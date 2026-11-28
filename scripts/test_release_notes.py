@@ -34,7 +34,8 @@ assert "compare/v0.1.0...head" in text
 assert text.rstrip().endswith(f"[Все изменения](https://github.com/{repo}/compare/v0.1.0...head)")
 assert "Linear" not in text and "Задачи в релизе" not in text
 
-first = notes.render(notes.shipped_commits("", "head"), "", "head", repo)
+with patch.object(notes, "run", return_value=log):
+    first = notes.render(notes.shipped_commits("", "head"), "", "head", repo)
 assert first.rstrip().endswith(f"[Все изменения](https://github.com/{repo}/commits/head)")
 
 empty = notes.render([], "v0.1.0", "head", repo)
