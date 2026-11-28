@@ -20,7 +20,7 @@ Releases этого репо.
 - `src/*_tests.rs` — тесты `#[gpui::test]` (UI, a11y, регрессии);
   `snapshots/` — эталон дерева доступности; `fixtures/engine/` — стенд
   контракта Engine.
-- `src/bin/check-source-size.rs` — гейт размера файлов; `windows/`, `build.rs` —
+- `scripts/check-source-size.mjs` — гейт размера файлов; `windows/`, `build.rs` —
   иконка. Манифест в exe кладёт `gpui-pre`: свой второй RT_MANIFEST роняет
   линковку MSVC с CVT1100 «duplicate resource».
 
@@ -187,7 +187,7 @@ hk run pre-push                             # или hk check --all
 
 - Мёртвый код удаляй сразу, вместе с тестами только на него. Не используй
   `#[allow(dead_code)]` и не добавляй `-A …` в clippy (`hk.pkl`, `ci.yml`):
-- Размер файла — не больше 300 строк (`src/bin/check-source-size.rs`);
+- Размер файла — не больше 300 строк (`scripts/check-source-size.mjs`);
   список `GRANDFATHERED` (`app.rs`, `chrome.rs`, `model.rs`, `pages.rs`) только
   сокращается: новый код клади в подмодули.
 - `gpui` (псевдоним `gpui-kit`) и `gpui-component` закреплены точными

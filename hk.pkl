@@ -42,7 +42,9 @@ local gate = new Mapping<String, Step> {
   ["cargo-deny"] { check = "cargo deny check advisories bans sources" }
   ["rustfmt"] { check = "cargo fmt --check" }
   ["ui-fmt"] { check = prettier }
-  ["source-size"] { check = "cargo run -q --bin check-source-size" }
+  // A script, not a `cargo run --bin`: a Rust build would compile the whole
+  // dependency graph before reading a single file.
+  ["source-size"] { check = "bun scripts/check-source-size.mjs" }
   ["ui-test"] {
     // The screens' own tests (headless nsh hosts), through the CLI whose
     // version has to match nsh-base; scripts/test-all.sh finds it either way.

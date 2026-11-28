@@ -133,9 +133,11 @@ jobs:
           fi
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - uses: oven-sh/setup-bun@v2
+        if: runner.os == 'Windows'
       - name: Source size
         if: runner.os == 'Windows'
-        run: cargo run --locked --bin check-source-size --target "$BUILD_TARGET"
+        run: bun scripts/check-source-size.mjs
       - name: Build
         run: cargo build --locked --bin atlas --target "$BUILD_TARGET"
 
