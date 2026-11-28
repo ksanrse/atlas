@@ -3,10 +3,9 @@ name = "atlas"
 version = "0.0.4"
 edition = "2021"
 description = "Atlas desktop client for Mundus using GPUI and NSH"
+license = "AGPL-3.0-or-later"
 publish = false
 default-run = "atlas"
-[workspace]
-members = ["crates/agenda-core"]
 
 [dependencies]
 # gpui-kit 0.11 routes windows and rendering through gpui-fast 0.1.19.
