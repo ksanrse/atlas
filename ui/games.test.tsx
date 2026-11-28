@@ -113,10 +113,15 @@ test("closes the add dialog from the backdrop and stays open on presses inside",
   await app.press("Игры");
   await app.press("Добавить игру");
   expect(app.texts()).toContain("Найти автоматически");
+  // The dimmed page around the card is the way out, and a press on the
+  // backdrop while the card shows its own progress is not: that step covers
+  // the backdrop's middle, so it is pressed here, before a scan starts.
+  await app.press("Закрыть окно >> nth=0");
+  expect(app.texts()).not.toContain("Найти автоматически");
+  // A press on a control inside the card leaves it open.
+  await app.press("Добавить игру");
   await app.press("Найти автоматически");
   expect(app.texts()).toContain("Добавить игры");
-  await app.press("Закрыть окно >> nth=0");
-  expect(app.texts()).not.toContain("Добавить игры");
 });
 
 test("opens the add dialog with the three ways to add games and does not scan by itself", async () => {

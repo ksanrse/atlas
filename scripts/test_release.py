@@ -13,7 +13,9 @@ from unittest.mock import patch
 import zipfile
 
 import release
-from release import next_version, set_version, version_tuple
+from release import (
+    next_version, nightly_tag, numeric_version, parse_nightly, set_version, version_code, version_tuple,
+)
 
 
 def test_release():
@@ -38,6 +40,48 @@ def test_release():
         pass
     else:
         raise AssertionError("Accepted a version downgrade")
+
+    # A nightly carries the crate's version plus its own number; anything that
+    # wants plain numbers (installer, phone) strips the suffix.
+    assert numeric_version("0.1.4-nightly.2") == "0.1.4"
+    assert numeric_version("0.1.4") == "0.1.4"
+    assert nightly_tag("0.1.4", 2) == "v0.1.4-nightly.2"
+    assert parse_nightly("v0.1.4-nightly.2") == ((0, 1, 4), 2)
+    assert parse_nightly("v0.1.4") is None
+    for invalid in ["v0.1.4-nightly.0", "v0.1.4-nightly", "0.1.4-nightly.2", "v0.1-nightly.2"]:
+        assert parse_nightly(invalid) is None, invalid
+    assert numeric_version("1.2.3-nightly.1") == "1.2.3"
+    for invalid in ["1.2", "v1.2.3", "nightly", ""]:
+        try:
+            numeric_version(invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Accepted invalid numeric version {invalid!r}")
+    for number in [0, -1]:
+        try:
+            nightly_tag("0.1.4", number)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Accepted nightly number {number}")
+
+    # The phone's build number: the version leads, the run number follows, so a
+    # rebuilt workflow (whose counter starts over) is still above installed apps.
+    assert version_code("0.1.4", 42) == 1_014_042
+    assert version_code("0.1.4-nightly.2", 42) == 1_014_042
+    assert version_code("0.1.4", 43) > version_code("0.1.4", 42)
+    assert version_code("0.1.5", 1) > version_code("0.1.4", 999)
+    assert version_code("0.0.4", 1) > 14, "the first builds shipped as 3 and 14"
+    assert version_code("0.1.4", 1042) == version_code("0.1.4", 42)  # 999 builds per version
+    assert version_code("0.1.4", 42) < 2**31 - 1, "Android versionCode is a signed 32-bit int"
+    for run in ["0", "-3", "x"]:
+        try:
+            version_code("0.1.4", run)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Accepted run number {run!r}")
 
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -94,17 +138,25 @@ def test_release():
             git("commit", "-m", "initial")
             real_run = release.run
 
-            def planned(tags):
+            def planned(tags, channel="stable"):
                 output = root / "output"
                 output.write_text("", encoding="utf-8")
                 pages = [[{"tag_name": tag, "draft": False, "prerelease": False} for tag in tags]]
                 with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output), "GITHUB_REPOSITORY": "test/repo"}), patch.object(
                     release, "run", side_effect=lambda *args: json.dumps(pages) if args[0] == "gh" else real_run(*args)
                 ):
-                    release.plan()
+                    release.plan(channel)
                 return dict(line.split("=", 1) for line in output.read_text("utf-8").splitlines())
 
             assert planned([])["version"] == "0.1.0"
+            assert planned([], "nightly")["tag"] == "v0.1.0-nightly.1"
+            assert planned([], "nightly")["prerelease"] == "true"
+            try:
+                planned([], "weekly")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Accepted an unknown release channel")
             git("tag", "v0.1.0")
             assert planned(["v0.1.0"])["release"] == "false"
             git("commit", "--allow-empty", "-m", "empty")
@@ -123,6 +175,28 @@ def test_release():
             # A tag without a published release must retry the same version.
             assert planned(["v0.1.0"])["version"] == "1.0.0"
             assert planned(["v0.1.0", "v1.0.0"])["release"] == "false"
+
+            # A nightly numbers itself beside the crate's version, from the last
+            # nightly tag, and never moves the version on the branch.
+            git("tag", "v1.0.0-nightly.1")
+            assert planned(["v0.1.0", "v1.0.0"])["release"] == "false"
+            result = planned(["v0.1.0", "v1.0.0"], "nightly")
+            assert result["tag"] == "" and result["release"] == "false", "No changes, no nightly"
+            Path("change.txt").write_text("nightly work", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-m", "nightly work")
+            result = planned(["v0.1.0", "v1.0.0"], "nightly")
+            assert result["tag"] == "v1.0.0-nightly.2", result
+            assert result["version"] == "1.0.0"
+            assert result["previous_tag"] == "v1.0.0-nightly.1"
+            assert result["prerelease"] == "true"
+            assert tomllib.loads(Path("Cargo.toml").read_text("utf-8"))["package"]["version"] == "1.0.0"
+            # A new crate version starts the numbering over.
+            set_version("1.1.0")
+            git("add", ".")
+            git("commit", "-m", "crate version 1.1.0")
+            assert planned([], "nightly")["tag"] == "v1.1.0-nightly.1"
+            assert planned([], "stable")["version"] == "1.1.0"
 
             # Publish against a local bare remote, including retry and concurrent work.
             Path("scripts").mkdir()

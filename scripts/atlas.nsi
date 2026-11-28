@@ -12,6 +12,11 @@ Unicode true
 !ifndef VERSION
   !define VERSION "0.0.0"
 !endif
+;; A nightly names itself `0.1.4-nightly.2`, but an executable's version
+;; resource takes four numbers: pass the plain part separately.
+!ifndef NUMERIC_VERSION
+  !define NUMERIC_VERSION "${VERSION}"
+!endif
 !ifndef EXE
   !define EXE "atlas.exe"
 !endif
@@ -25,11 +30,11 @@ InstallDir "$PROGRAMFILES64\Atlas"
 InstallDirRegKey HKLM "Software\Atlas" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
-VIProductVersion "${VERSION}.0"
+VIProductVersion "${NUMERIC_VERSION}.0"
 VIAddVersionKey "ProductName" "Atlas"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "Atlas installer"
-VIAddVersionKey "FileVersion" "${VERSION}.0"
+VIAddVersionKey "FileVersion" "${NUMERIC_VERSION}.0"
 
 Page directory
 Page instfiles
