@@ -108,7 +108,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libssl-dev libzstd-dev libvulkan1
+          sudo apt-get install -y \
+            clang libasound2-dev libegl1-mesa-dev libfontconfig-dev libgtk-3-dev \
+            libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev libxdo-dev \
+            libxkbcommon-x11-dev libzstd-dev
       - name: macOS build tools for Opus
         if: runner.os == 'macOS'
         run: brew install autoconf automake libtool
