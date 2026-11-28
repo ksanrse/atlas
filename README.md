@@ -46,7 +46,14 @@ MUNDUS_DATA_DIR=/tmp/mundus-dev cargo run
 To run without an Engine, with demo data and UI hot reload:
 
 ```sh
-node scripts/demo-dev.mjs
+make demo                 # or: node scripts/demo-dev.mjs
+make demo-off             # the window stays off screen and takes no focus
+make shot FILE=/tmp/a.png # snapshot of that window
 ```
+
+`make` is a convenience layer only: the scripts under `scripts/` use just Node's
+own modules, so nothing has to be installed beyond Node and cargo. On Windows,
+where there is no `make`, run `node scripts/demo-dev.mjs` and
+`node scripts/shot.mjs` instead.
 
 Contributor and agent rules are in [`AGENTS.md`](AGENTS.md).

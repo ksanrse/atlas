@@ -42,12 +42,14 @@ Atlas desktop app на GPUI и NSH (задачи и календарь) для M
 cargo run                                   # против живого Engine
 MUNDUS_DATA_DIR=<dir> cargo run             # другая папка данных
 ATLAS_DEMO=1 cargo run                     # без Engine
-node scripts/demo-dev.mjs                                  # демо + hot reload UI (nsh dev)
+make demo                                  # демо + hot reload UI (nsh dev)
 ```
 
-`node scripts/demo-dev.mjs` (`scripts/demo-dev.mjs`) поднимает `nsh dev --server-only` в `ui/`
-на порту 8790, если порт свободен, и запускает Atlas с `ATLAS_DEMO=1` и
-`ATLAS_NSH_DEV_SERVER`; выход из Atlas гасит сервер, поднятый скриптом.
+`make demo` — короткая запись для `node scripts/demo-dev.mjs` (`scripts/`;
+на Windows `make` нет, там вызывай `node` напрямую). Скрипт поднимает
+`nsh dev --server-only` в `ui/` на порту 8790, если порт свободен, и запускает
+Atlas с `ATLAS_DEMO=1` и `ATLAS_NSH_DEV_SERVER`; выход из Atlas гасит сервер,
+поднятый скриптом.
 Флаги: `--restart` (перезапустить dev-сервер), `--no-server` (сервер уже
 поднят вручную), `--port N`, `--release`, `--watch`.
 `--watch` следит за тем, что вшивается в бинарник (`src/`, `assets/`,
@@ -75,14 +77,16 @@ Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PAT
 Рабочий стол, фокус, клавиатура и мышь принадлежат человеку. Агент их не
 забирает: не активирует окна, не двигает курсор, не переключает Space.
 
-- Демо для проверки: `node scripts/demo-dev.mjs --offscreen`. Окно уходит за край экрана
-  (`ATLAS_OFFSCREEN=1`) и не берёт фокус, поэтому человек продолжает работу.
-- Снимок окна: `node scripts/shot.mjs /tmp/снимок.png`. Скрипт находит окно по имени
-  процесса и снимает его через `screencapture -l`: снимок настоящий, даже
-  если окно за другим окном или вне экрана.
+- Демо для проверки: `make demo-off` (это `node scripts/demo-dev.mjs
+  --offscreen`). Окно уходит за край экрана (`ATLAS_OFFSCREEN=1`) и не берёт
+  фокус, поэтому человек продолжает работу.
+- Снимок окна: `make shot FILE=/tmp/снимок.png` (или `node scripts/shot.mjs`).
+  Скрипт находит окно по имени процесса и снимает его через
+  `screencapture -l`: снимок настоящий, даже если окно за другим окном или
+  вне экрана.
 - UI-тесты — headless (`nsh test`). `nsh test --target macos` поднимает окно
   на экране: без прямой просьбы человека его не запускать.
-- Показать приложение человеку — только по его слову: `node scripts/demo-dev.mjs` без
+- Показать приложение человеку — только по его слову: `make demo` без
   `--offscreen`.
 
 Виртуальный дисплей штатными средствами macOS не создать: приватный
@@ -114,7 +118,7 @@ Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PAT
 ли тег, не менял ли версию. Если запускал без команды — сказать об этом сразу
 и предложить откат.
 
-Для проверки работы агент поднимает демо: `node scripts/demo-dev.mjs` (или `cargo run` с
+Для проверки работы агент поднимает демо: `make demo` (или `cargo run` с
 `ATLAS_DEMO=1`). Это единственный запуск, который разрешён без спроса.
 
 ## Проверки
