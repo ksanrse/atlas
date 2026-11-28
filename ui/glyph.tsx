@@ -2,8 +2,8 @@ import { Image } from "nsh";
 import { glyphs } from "./icons";
 import type { GlyphName } from "./icons";
 
-/// An icon from the app's dooicons set, tinted to the caller's color: the
-/// same look as `Icon` from imago-nsh, for the icons only this app draws.
+/// An icon from the app's dooicons set, tinted to the caller's color. Every
+/// screen draws its icons through this one.
 export function Glyph(props: {
   name: GlyphName;
   color: string;

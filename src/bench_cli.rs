@@ -1,9 +1,12 @@
 //! `atlas benchmark` runs the guest window and leaves the report on disk.
 //! `list` and `show` read that directory without opening a window.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+// `writeln!` into the attached console, which only the Windows branch opens.
+#[cfg(windows)]
+use std::io::Write;
 
 pub enum Boot {
     Run,

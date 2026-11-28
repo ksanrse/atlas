@@ -1,4 +1,12 @@
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+/// The six colours one appearance of a palette paints with.
+export type ThemeColors = {
+  background: string;
+  foreground: string;
+  muted: string;
+  border: string;
+  accent: string;
+  card: string;
+};
 
 export type PreviewTheme = {
   key: string;
@@ -26,7 +34,7 @@ const BLUE_LIGHT = "#1e86fc";
 const BLUE_DARK = "#1784fc";
 
 // Cobalt Foundry — the palette Atlas wears: forged steel greys lit by a cobalt
-// arc, the same scheme `imago-nsh/ui/palettes.ts` ships.
+// arc, the same scheme `src/palettes.rs` builds the host theme from.
 export const previewThemes: PreviewTheme[] = [
   {
     key: "cobalt-foundry",

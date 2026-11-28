@@ -3,6 +3,10 @@
 # CRLF on Windows checkouts and fail only there.
 snapshots/** text eol=lf
 
+# The host theme is written and compared byte-for-byte by a test; a Windows
+# checkout would otherwise hand it CRLF and fail only there.
+ui/theme.json text eol=lf
+
 # Binary payloads must never be EOL-normalized.
 *.png binary
 *.ico binary

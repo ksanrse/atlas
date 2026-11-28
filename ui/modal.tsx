@@ -1,6 +1,6 @@
 import { Text, View } from "nsh";
-import { Button as SharedButton } from "@makekosmos/imago-nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import { Button } from "./kit";
+import type { ThemeColors } from "./themes";
 
 /// The one modal shell of the app, after MonoCode's GPUI `modal.rs`: a dimmed
 /// page, a 16px card with a hairline rule, a 15/600 title, an optional back
@@ -96,7 +96,7 @@ export function ModalGhost(props: {
   onPress: () => void;
 }) {
   return (
-    <SharedButton
+    <Button
       label={props.label}
       colors={props.colors}
       onPress={props.onPress}
@@ -112,7 +112,7 @@ export function ModalPrimary(props: {
   onPress: () => void;
 }) {
   return (
-    <SharedButton
+    <Button
       label={props.label}
       colors={props.colors}
       onPress={props.onPress}

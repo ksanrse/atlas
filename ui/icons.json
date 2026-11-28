@@ -19,6 +19,11 @@
     "arrowRight": "chevron-right"
   },
   "local": {
-    "close": "window-close.svg"
+    "close": "window-close.svg",
+    "logbook": "logbook.svg",
+    "week": "week.svg",
+    "windowMin": "window-min.svg",
+    "windowMax": "window-max.svg",
+    "windowClose": "window-close.svg"
   }
 }

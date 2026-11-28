@@ -1,4 +1,4 @@
-use imago_nsh::ComponentContext;
+use nsh_platform_gpui::ComponentContext;
 use serde_json::json;
 
 #[cfg(target_os = "windows")]

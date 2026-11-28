@@ -1,7 +1,7 @@
 import { Input } from "nsh/base";
 import { Text, View } from "nsh";
-import { Button as SharedButton } from "@makekosmos/imago-nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import { Button } from "./kit";
+import type { ThemeColors } from "./themes";
 import { gameLibrary } from "./game-library";
 import { Modal } from "./modal";
 
@@ -21,14 +21,14 @@ export function ConfirmGameDialog(props: { colors: ThemeColors }) {
   if (!pending) return <View />;
   const footer = (
     <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
-      <SharedButton
+      <Button
         label="Назад"
         colors={props.colors}
         onPress={gameLibrary.cancelConfirm}
         className="border-0 px-0 py-0"
         style={{ backgroundColor: "transparent", borderColor: "transparent" }}
       />
-      <SharedButton
+      <Button
         label="Добавить"
         colors={props.colors}
         onPress={gameLibrary.confirmAdd}

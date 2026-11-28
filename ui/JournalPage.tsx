@@ -15,7 +15,7 @@ import {
 } from "nsh";
 import { Input } from "nsh/base";
 import { Menu, windows } from "nsh/desktop";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { CARD_RADIUS, GhostButton, SolidButton, colorAlpha } from "./chrome";
 import { Glyph } from "./glyph";
 import {

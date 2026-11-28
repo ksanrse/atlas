@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Демо-цикл разработки Atlas: nsh dev-сервер с hot reload + GPUI-хост в демо.
 //
-//   pnpm demo                 # поднять сервер (если не поднят) и запустить Atlas
-//   pnpm demo --restart       # перезапустить уже запущенный nsh dev-сервер
-//   pnpm demo --no-server     # не трогать сервер, только приложение
-//   pnpm demo --port 8800     # другой порт dev-сервера
-//   pnpm demo --release       # release-сборка Atlas
-//   pnpm demo --offscreen     # окно вне экрана и без фокуса: агент снимает его,
+//   node scripts/demo-dev.mjs                 # поднять сервер (если не поднят) и запустить Atlas
+//   node scripts/demo-dev.mjs --restart       # перезапустить уже запущенный nsh dev-сервер
+//   node scripts/demo-dev.mjs --no-server     # не трогать сервер, только приложение
+//   node scripts/demo-dev.mjs --port 8800     # другой порт dev-сервера
+//   node scripts/demo-dev.mjs --release       # release-сборка Atlas
+//   node scripts/demo-dev.mjs --offscreen     # окно вне экрана и без фокуса: агент снимает его,
 //                             # а человек продолжает работать за своими окнами
-//   pnpm demo --watch         # правки в src/, assets/, windows/ и манифестах
+//   node scripts/demo-dev.mjs --watch         # правки в src/, assets/, windows/ и манифестах
 //                             # пересобирают и перезапускают окно (правки в ui/
 //                             # по-прежнему идут через hot reload сервера)
 //
@@ -38,7 +38,7 @@ const uiDir = join(root, "ui");
 const logsDir = join(root, ".dev-logs");
 const isWindows = process.platform === "win32";
 const usage =
-  "использование: pnpm demo [--restart] [--no-server] [--port N] [--release] [--offscreen] [--watch]";
+  "использование: node scripts/demo-dev.mjs [--restart] [--no-server] [--port N] [--release] [--offscreen] [--watch]";
 
 function parseArgs(argv) {
   const options = {
@@ -49,7 +49,7 @@ function parseArgs(argv) {
     offscreen: false,
     watch: false,
   };
-  // pnpm иногда передаёт разделитель `--` как обычный аргумент.
+  // Менеджеры пакетов передают разделитель `--` как обычный аргумент.
   const args = argv[0] === "--" ? argv.slice(1) : argv;
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];

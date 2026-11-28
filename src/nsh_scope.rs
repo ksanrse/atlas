@@ -12,7 +12,7 @@ use std::{
 };
 
 use gpui::{img, prelude::*, AnyElement, App, ImageSource, RenderImage, Window};
-use imago_nsh::{ComponentContext, NativeComponent};
+use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::Value;
 
 use crate::scope::{

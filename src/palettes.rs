@@ -1,21 +1,20 @@
-//! Atlas's theme table: the shared palettes from `imago_nsh::imago_gpui`
-//! (zeron oklch→sRGB, maintained by hand in the imago repo, KOS-132) with the
-//! scheme Atlas wears by default in front.
+//! Atlas's theme table: the shared palettes in `palettes/shared.rs` (zeron
+//! oklch→sRGB, maintained by hand, KOS-132) with the scheme Atlas wears by
+//! default in front.
+
+mod shared;
 
 use std::sync::LazyLock;
 
-use imago_nsh::imago_gpui::palettes::{ThemeDef, THEMES as SHARED_THEMES};
-use imago_nsh::imago_gpui::Palette;
+use self::shared::{Palette, ThemeDef, THEMES as SHARED_THEMES};
 use serde_json::{json, Value};
 
 /// Cobalt Foundry: forged steel greys lit by a cobalt arc — the scheme
-/// `imago-nsh/ui/palettes.ts` ships. That palette carries no token for
-/// `accent_dim`, `warn`, `qe_chip_bg` or `qe_chip_fg`, so those four are
-/// derived here from the accent.
+/// the shared table ships. That palette carries no `accent_dim`, so the one
+/// here is derived from the accent.
 const COBALT_FOUNDRY: ThemeDef = ThemeDef {
     key: "cobalt-foundry",
     name: "Cobalt Foundry",
-    desc: "Кобальтовая дуга на литой стали",
     light: Palette {
         bg: 0xf7f8fa,
         fg: 0x111820,
@@ -30,10 +29,6 @@ const COBALT_FOUNDRY: ThemeDef = ThemeDef {
         sidebar_bg: 0xeff1f5,
         sidebar_divider: 0xdde2ea,
         destructive: 0xd5373c,
-        warn: 0xc9861a,
-        success: 0x1f8a5b,
-        qe_chip_bg: 0xdbe7fd,
-        qe_chip_fg: 0x1a4f9e,
     },
     dark: Palette {
         bg: 0x090c15,
@@ -49,10 +44,6 @@ const COBALT_FOUNDRY: ThemeDef = ThemeDef {
         sidebar_bg: 0x0d1019,
         sidebar_divider: 0x1e222b,
         destructive: 0xe67b71,
-        warn: 0xe0a33a,
-        success: 0x3fbf7f,
-        qe_chip_bg: 0x12304f,
-        qe_chip_fg: 0x6ab2ff,
     },
 };
 
@@ -95,7 +86,7 @@ fn palette_json(palette: &Palette) -> Value {
 /// A palette as the component theme NSH draws itself with (`setTheme`): shadcn's
 /// tokens, both appearances in one file. A table's grips, a selection, a scroll
 /// bar and a menu read these, so the accent chosen here reaches them — the
-/// shared `imago-nsh` theme's violet stays out of it.
+/// shared theme's violet stays out of it.
 pub fn nsh_theme(light: &Palette, dark: &Palette, accent: Option<u32>) -> Value {
     fn tokens(palette: &Palette, accent: u32) -> Value {
         let color = |value: u32| format!("#{value:06x}");
@@ -182,7 +173,11 @@ mod tests {
         if std::env::var_os("ATLAS_THEME_WRITE").is_some() {
             std::fs::write(path, &expected).unwrap();
         }
-        let actual = std::fs::read_to_string(path).unwrap_or_default();
+        // A Windows checkout can hold the file with CRLF; the generated text is
+        // LF-only, so line endings are normalised before the compare.
+        let actual = std::fs::read_to_string(path)
+            .unwrap_or_default()
+            .replace("\r\n", "\n");
         assert_eq!(
             actual, expected,
             "ui/theme.json is stale: regenerate it with `ATLAS_THEME_WRITE=1 cargo test --bin atlas -- theme`"

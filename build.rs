@@ -1,5 +1,11 @@
-//! Embed a Windows application manifest so the loader activates Common
-//! Controls v6 (required for TaskDialogIndirect from comctl32).
+//! Embed the Atlas icon into the Windows executable.
+//!
+//! The application manifest is not here: `gpui-pre` embeds its own RT_MANIFEST,
+//! and it already declares Per-Monitor V2 DPI awareness and the Common Controls
+//! v6 assembly that TaskDialogIndirect from comctl32 needs. Two RT_MANIFEST
+//! resources in one executable fail the MSVC link with CVT1100 "duplicate
+//! resource", so Atlas leaves that resource to the crate.
+//!
 //! Cross-compile path: x86_64-w64-mingw32-windres → COFF .o → rustc link-arg.
 
 use std::env;
@@ -14,9 +20,7 @@ fn main() {
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let windows_dir = manifest_dir.join("windows");
-    let manifest = windows_dir.join("app.manifest");
     let rc = windows_dir.join("app.rc");
-    println!("cargo:rerun-if-changed={}", manifest.display());
     println!("cargo:rerun-if-changed={}", rc.display());
     println!(
         "cargo:rerun-if-changed={}",
@@ -27,14 +31,16 @@ fn main() {
     // itself). GNU (cross or native mingw): windres → COFF .o → rustc link-arg.
     #[cfg(target_os = "windows")]
     if target.ends_with("-msvc") {
+        // An icon is cosmetic, so a host without a resource compiler is not a
+        // build failure — the manifest that must be there is `gpui-pre`'s.
         embed_resource::compile(&rc, embed_resource::NONE)
-            .manifest_required()
+            .manifest_optional()
             .unwrap();
         return;
     }
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
-    let obj = out_dir.join("app_manifest.o");
+    let obj = out_dir.join("app_icon.o");
 
     let windres = if target.starts_with("x86_64-pc-windows-gnu")
         || target.starts_with("x86_64-w64-windows-gnu")

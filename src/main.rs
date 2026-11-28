@@ -23,7 +23,7 @@ use gpui::{
 };
 #[cfg(target_os = "windows")]
 use gpui_fast_backend as _;
-use imago_nsh::{Bundle, NshApp};
+use nsh_platform_gpui::{App as NshApp, Bundle};
 
 /// `ATLAS_OFFSCREEN=1` parks the window far outside the desktop so automated
 /// soak runs (FPS/scroll benchmarks) don't pop a window on the user's screen.
@@ -156,15 +156,17 @@ fn open_atlas_window(cx: &mut App) -> (gpui::AnyWindowHandle, gpui::Entity<Atlas
             let nsh = cx.new(|cx| {
                 let initial = nsh_bridge::initial_snapshot(agenda.read(cx));
                 let demo = agenda.read(cx).demo;
-                let mut options = nsh_platform_gpui::AppOptions::default();
                 // NSH 0.7 mounts a plain JS root by default in a *desktop
                 // window of its own*; Atlas draws the app inside the host
                 // window it made (its own custom title bar, sidebar and all),
                 // so the root goes inline. Without this, the app opens a
                 // second OS window with the system's title bar and the host
                 // window stays empty.
-                options.inline_root = true;
-                let view = imago_nsh::AppView::new(options, window, cx);
+                let options = nsh_platform_gpui::AppOptions {
+                    inline_root: true,
+                    ..Default::default()
+                };
+                let view = nsh_platform_gpui::AppView::new(options, window, cx);
                 view.register_component(
                     "atlas.bridge",
                     std::rc::Rc::new({
@@ -245,7 +247,7 @@ fn main() {
     }
     // NSH 0.6 defaults to nsh/base's core part only (for Rust-only apps);
     // JS hosts register the full nsh/base set so RichEditor, Popover, etc. load.
-    nsh_platform_gpui::set_ui_sets(vec![imago_nsh::nsh_base_registry()]);
+    nsh_platform_gpui::set_ui_sets(vec![nsh_base::registry()]);
     let app = gpui::application();
     app.on_reopen(|cx: &mut App| {
         if cx.windows().is_empty() {

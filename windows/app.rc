@@ -1,3 +1,5 @@
-/* CREATEPROCESS_MANIFEST_RESOURCE_ID (1) / RT_MANIFEST (24) */
-1 24 "app.manifest"
+/* The application manifest is `gpui-pre`'s: that crate embeds its own
+   RT_MANIFEST (id 1) with DPI awareness and Common Controls v6. A second copy
+   of the same resource stops the MSVC linker with CVT1100 "duplicate resource",
+   so this file carries the icon only. */
 1 ICON "app.ico"

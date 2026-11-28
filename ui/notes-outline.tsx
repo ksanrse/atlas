@@ -1,5 +1,5 @@
 import { effect, Scroll, signal, Text, View } from "nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { colorAlpha } from "./chrome";
 
 /** One heading as the outline rail shows it: level (1..6), text, and document position. */

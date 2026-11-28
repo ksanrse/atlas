@@ -4,6 +4,8 @@ amends "package://github.com/jdx/hk/releases/download/v2.0.1/hk@2.0.1#/Config.pk
 // dir the cargo fork keeps under ~/.cargo/targets, and gpui-fast-windows' build
 // script appends to its generated bindings when it runs twice, which breaks the
 // whole workspace with "the name `QUAD_VERTEX_BYTES` is defined multiple times".
+// The fork is the only cargo on the dev machine (see `Cargo` in AGENTS.md):
+// stock cargo from Homebrew rust or the rustup proxy drops the shared cache.
 jobs = 1
 
 // Rust files plus the inputs that change how they build or lint.

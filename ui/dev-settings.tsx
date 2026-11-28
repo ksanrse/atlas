@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { SettingsRow, SettingsSection } from "./settings";
 import { surfaceWash } from "./chrome";
 

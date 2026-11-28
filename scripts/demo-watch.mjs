@@ -1,4 +1,4 @@
-// Что изменилось в исходниках Atlas — для `pnpm demo --watch`.
+// Что изменилось в исходниках Atlas — для `node scripts/demo-dev.mjs --watch`.
 //
 // Следим только за тем, что вшивается в бинарник: `src/`, `assets/`
 // (`include_bytes!`), `windows/` (манифест и иконка), `build.rs` и манифесты

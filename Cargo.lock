@@ -551,7 +551,7 @@ dependencies = [
  "gpui-fast",
  "gpui-kit",
  "image",
- "imago-nsh",
+ "nsh-base",
  "nsh-platform-gpui",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -3104,7 +3104,8 @@ dependencies = [
 [[package]]
 name = "gpui-fast"
 version = "0.1.19"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4c5e62370ab67c28a7fcb865fa3521cc8dbcfbd52ed7bb38fa81e75db4ee4c30"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -3471,7 +3472,8 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.14"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab22c23c1304a0b3f34f64568f59a4ce2abbfab3727273a90c66b37924d31089"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -4585,32 +4587,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a"
 
 [[package]]
-name = "imago-gpui"
-version = "0.1.0"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
-dependencies = [
- "gpui-base",
- "gpui-component",
- "gpui-kit",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "imago-nsh"
-version = "0.1.0"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
-dependencies = [
- "gpui-kit",
- "imago-gpui",
- "mundus-gpui-kit",
- "nsh-base",
- "nsh-platform-gpui",
-]
-
-[[package]]
 name = "imara-diff"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5358,21 +5334,6 @@ name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
-
-[[package]]
-name = "mundus-gpui-kit"
-version = "0.2.0"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
-dependencies = [
- "gpui-component",
- "gpui-kit",
- "imago-gpui",
- "serde",
- "serde_json",
- "tungstenite 0.24.0",
- "ureq 2.12.1",
- "uuid",
-]
 
 [[package]]
 name = "naga"
@@ -9535,24 +9496,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 dependencies = [
  "core_maths",
-]
-
-[[package]]
-name = "tungstenite"
-version = "0.24.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "18e5b8366ee7a95b16d32197d0b2604b43a0be89dc5fac9f8e96ccafbaedda8a"
-dependencies = [
- "byteorder",
- "bytes",
- "data-encoding",
- "http",
- "httparse",
- "log",
- "rand 0.8.8",
- "sha1 0.10.7",
- "thiserror 1.0.69",
- "utf-8",
 ]
 
 [[package]]

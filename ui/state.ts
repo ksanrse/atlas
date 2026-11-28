@@ -1,5 +1,22 @@
-import type { Appearance, ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { previewThemes, systemAccent } from "./themes";
+
+/// The appearance the settings hold: the mode and palette choice the host
+/// saves, the policy it reports, and what the platform can do about it.
+export type Appearance = {
+  settings: {
+    mode: string;
+    light_theme: string;
+    dark_theme: string;
+    accent_source: string;
+    accent_color?: string;
+    material: string;
+    font_size: number;
+    font_family: string;
+  };
+  policy: { following: boolean };
+  capabilities: { materials: string[]; wallpaper_accent: boolean };
+};
 
 export type Route =
   "journal" | "notes" | "tasks" | "games" | "settings" | "developers";

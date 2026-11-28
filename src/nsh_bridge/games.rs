@@ -13,7 +13,7 @@ pub(super) use worker::start_worker;
 use std::{path::PathBuf, sync::mpsc::Sender};
 
 use gpui::{App, PathPromptOptions};
-use imago_nsh::ComponentContext;
+use nsh_platform_gpui::ComponentContext;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
