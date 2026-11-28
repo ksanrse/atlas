@@ -183,19 +183,9 @@ TreeUpdate includes duplicate child #6019029188407155883
 или гонять против установленного Engine (но у него нет `discover_installed` в
 0.10.23).
 
-### 4.7 Незакоммиченное дерево
-
-```
-M  Cargo.lock Cargo.toml src/games.rs src/nsh_bridge.rs src/nsh_bridge/macos.rs
-M  src/nsh_bridge/macos/actions.rs ui/App.tsx ui/chrome.tsx ui/games.test.tsx ui/games.tsx
-?? src/nsh_bridge/games.rs src/nsh_bridge/games_discovery.rs src/nsh_bridge/games_worker.rs
-?? ui/modal.tsx ui/games-add.tsx ui/game-confirm.tsx ui/game-library.ts
-```
-
-`ui/bundle.js` — собранный nsh-сервером файл, руками не править.
-
 ## 5. Ловушки, на которые уже наступали
 
+- `ui/bundle.js` — собранный nsh-сервером файл, руками не править.
 - **nsh-дев перезагружает только UI.** Команды моста — Rust в `atlas.exe`
   (`src/nsh_bridge.rs` и `src/nsh_bridge/*.rs`): их правка требует
   `cargo build --bin atlas` (~1 мин) и перезапуска приложения; пока exe
