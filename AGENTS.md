@@ -150,6 +150,27 @@ hk run pre-push                             # или hk check --all
 сравнивает с ним с поправкой на отсутствие кнопок окна. Меняя дерево
 доступности, обнови снимок.
 
+### Cargo
+
+На машине разработчика стоит только форк `huacnlee/cargo`. `cargo --version`
+печатает `1.101.0 … (huacnlee/cargo 0.102.0-4)`. Стокового cargo нет.
+
+- Бинарник форка лежит в `~/.local/opt/cargo-fork/bin/cargo`. Ссылки и обёртки
+  на него стоят в `~/.cargo/bin`, `/opt/homebrew/bin` и
+  `/opt/homebrew/opt/rustup/bin`.
+- `rustc`, `rustfmt`, `clippy-driver` берутся из rustup. Версию задаёт
+  `rust-toolchain.toml` (сейчас 1.99.1).
+- Не ставь mbx и Homebrew rust (`brew install rust`). Они возвращают стоковый
+  cargo и отключают общий кэш.
+- Общий кэш зависимостей — `~/.cargo/targets/shared-deps`. Его включает строка
+  `[env] CARGO_SHARED_DEPS = "1"` в `~/.cargo/config.toml`. Без неё сборка идёт
+  в локальную `target/`.
+- `cargo +<toolchain>` не работает: этот режим делал прокси rustup. Вместо него
+  `RUSTUP_TOOLCHAIN=<toolchain> cargo …`.
+- `brew upgrade rustup` возвращает стоковый прокси. После обновления замени
+  `/opt/homebrew/Cellar/rustup/*/libexec/bin/cargo` обёрткой с одной строкой:
+  `exec "$HOME/.local/opt/cargo-fork/bin/cargo" "$@"`.
+
 ## Правила кода
 
 - Мёртвый код удаляй сразу, вместе с тестами только на него. Не используй
@@ -165,6 +186,11 @@ hk run pre-push                             # или hk check --all
   (0.9.x/0.8.x там, где эти крейты вообще есть), и сборка одного приложения
   от этого не ломается. `[patch.crates-io]` в `Cargo.toml` нет: всё
   приходит с crates.io.
+- `gpu-allocator 0.28` принимает `windows` от 0.53 до 0.62, а `wgpu-hal 29`
+  собран против 0.62. Cargo может выбрать другой диапазон, и тогда Windows
+  падает в `wgpu-hal` с «multiple different versions of crate `windows`».
+  После `cargo update` проверь `Cargo.lock`: у `gpu-allocator` должно быть
+  `windows 0.62.2`.
 - В `[profile.release]` `debug-assertions` должен оставаться `false`:
   иначе gpui-pre-windows не скомпилирует шейдеры (комментарий в `Cargo.toml`).
 - Цвета и шрифты — только через токены темы (`theme.rs`, `palettes.rs`).
