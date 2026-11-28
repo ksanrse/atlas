@@ -20,7 +20,8 @@ Atlas desktop app на GPUI и NSH (задачи и календарь) для M
   `snapshots/` — эталон дерева доступности; `fixtures/engine/` — стенд
   контракта Engine.
 - `src/bin/check-source-size.rs` — гейт размера файлов; `windows/`, `build.rs` —
-  иконка, манифест, VERSIONINFO.
+  иконка. Манифест в exe кладёт `gpui-pre`: свой второй RT_MANIFEST роняет
+  линковку MSVC с CVT1100 «duplicate resource».
 
 ## Границы
 
