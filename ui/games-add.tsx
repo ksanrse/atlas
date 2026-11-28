@@ -1,5 +1,5 @@
 import { LayoutAnimation, Text, View } from "nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { gameLibrary } from "./game-library";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";

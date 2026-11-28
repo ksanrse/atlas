@@ -1,7 +1,7 @@
 import { Scroll, Text, View, signal, nativeComponent } from "nsh";
 import { Popover } from "nsh/base";
-import { PageScroll, SectionTitle } from "@makekosmos/imago-nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import { PageScroll, SectionTitle } from "./kit";
+import type { ThemeColors } from "./themes";
 import { hoverWash } from "./chrome";
 import { interfaceSize } from "./reading-size";
 
@@ -24,10 +24,10 @@ const NativeToggle = nativeComponent<
   events: ["change"],
 });
 
-/// Settings primitives the shared imago-nsh kit has no shape for yet: a page
-/// column, a group of rows and a drop-down. They wear the kit's tokens
-/// (`SectionTitle`, colors, hover wash) so a screen that uses them matches the
-/// rest of the app; the switch is imago's own, through `atlas.toggle`.
+/// Settings primitives: a page column, a group of rows and a drop-down. They
+/// wear the shared parts' tokens (`SectionTitle`, colors, hover wash) so a
+/// screen that uses them matches the rest of the app; the switch is the host's
+/// own, through `atlas.toggle`.
 
 /** Whether the palette paints on a dark background, for the hover wash. */
 export function darkColors(colors: ThemeColors) {
@@ -134,7 +134,7 @@ export function SettingsRow(props: {
   );
 }
 
-/** A switch: imago's `Toggle`, so the press ticks and the look matches. */
+/** A switch: the host's `Toggle`, so the press ticks and the look matches. */
 export function Toggle(props: {
   colors: ThemeColors;
   label: string;
@@ -143,7 +143,7 @@ export function Toggle(props: {
   disabled?: boolean;
 }) {
   const colors = props.colors;
-  // The switch is a host view: it draws at imago's 44.8 x 28.8 and does not
+  // The switch is a host view: it draws at 44.8 x 28.8 and does not
   // report that size to the layout, so the box is reserved here. Without it the
   // row placed the switch on its edge and half of it hung out of the card.
   return (

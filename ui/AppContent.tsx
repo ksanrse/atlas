@@ -1,10 +1,8 @@
 import { Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import {
-  Dialog as SharedDialog,
-  Icon as SharedIcon,
-} from "@makekosmos/imago-nsh";
-import type { Appearance, IconName } from "@makekosmos/imago-nsh";
+import { Dialog } from "./kit";
+import { Glyph } from "./glyph";
+import type { GlyphName } from "./icons";
 import navigation from "./navigation.json";
 import { JournalPage } from "./JournalPage";
 import {
@@ -28,7 +26,7 @@ import type { MobileJournalTransition } from "./mobile-journal-transition";
 import { mobileJournalTransitionDuration } from "./mobile-journal-transition";
 import { mobileThemes } from "./mobile-themes";
 import Inter from "../assets/fonts/Inter.ttf";
-import type { JournalEntry, Route, Snapshot } from "./state";
+import type { Appearance, JournalEntry, Route, Snapshot } from "./state";
 
 export type ShortcutName = "sidebar" | "create" | "search" | "reload";
 export type Shortcuts = Record<ShortcutName, string>;
@@ -57,7 +55,7 @@ interface AppContentProps {
   command?(name: string, args?: unknown): void;
 }
 
-function iconForNavigation(id: string): IconName {
+function iconForNavigation(id: string): GlyphName {
   switch (id) {
     case "journal":
       return "logbook";
@@ -99,7 +97,7 @@ function TaskRows(props: {
             }}
           >
             {todo().is_completed && (
-              <SharedIcon
+              <Glyph
                 name="check"
                 size={10}
                 color={props.snapshot.colors.background}
@@ -354,7 +352,7 @@ export function AppContent(props: AppContentProps) {
                     cursor: "pointer",
                   }}
                 >
-                  <SharedIcon
+                  <Glyph
                     name="plus"
                     size={16}
                     color={props.snapshot.colors.background}
@@ -443,7 +441,7 @@ export function AppContent(props: AppContentProps) {
             />
           )}
           {props.taskDialogOpen && (
-            <SharedDialog title="Новая задача" colors={props.snapshot.colors}>
+            <Dialog title="Новая задача" colors={props.snapshot.colors}>
               <Input
                 value={props.newTaskTitle}
                 onChange={props.onSetNewTaskTitle}
@@ -470,7 +468,7 @@ export function AppContent(props: AppContentProps) {
                   onPress={() => props.onSubmitNewTask(props.newTaskTitle)}
                 />
               </View>
-            </SharedDialog>
+            </Dialog>
           )}
         </View>
       </View>

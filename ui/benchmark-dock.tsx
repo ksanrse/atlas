@@ -2,7 +2,7 @@
 // one only shows where the run is and what each stage measured.
 
 import { Clipboard, Scroll, Text, View, effect, signal } from "nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { formatBytes, formatPercent } from "./benchmark-load";
 import {
   stagePlan,

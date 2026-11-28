@@ -8,7 +8,7 @@ import {
   View,
 } from "nsh";
 import { Input } from "nsh/base";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { previewThemes } from "./themes";
 import { Glyph } from "./glyph";
 import type { JournalEntry, Note, Todo } from "./state";

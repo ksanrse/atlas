@@ -20,8 +20,7 @@ import {
 import { Input } from "nsh/base";
 import type { Point } from "nsh";
 import { Menu, windows } from "nsh/desktop";
-import { Button as SharedButton } from "@makekosmos/imago-nsh";
-import type { Appearance } from "@makekosmos/imago-nsh";
+import { Button } from "./kit";
 import navigation from "./navigation.json";
 import {
   fallback,
@@ -30,6 +29,7 @@ import {
   isSnapshot,
   resolveAppearanceColors,
 } from "./state";
+import type { Appearance } from "./state";
 import { cycleShortcut, shortcutOptions, shortcuts } from "./app-shortcuts";
 import { previewThemes } from "./themes";
 import { Glyph } from "./glyph";
@@ -1387,7 +1387,7 @@ function App() {
                     colors={snapshot().colors}
                     onPress={() => addTaskOpen.set(false)}
                   />
-                  <SharedButton
+                  <Button
                     label="Добавить"
                     colors={snapshot().colors}
                     onPress={() => {

@@ -1,5 +1,5 @@
 import { Clipboard, Text, View, signal } from "nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { SettingsRow, SettingsSection } from "./settings";
 import { DevelopersSection } from "./dev-settings";
 import { Glyph } from "./glyph";

@@ -1,7 +1,7 @@
 import { Input } from "nsh/base";
 import { effect, signal, Text, View } from "nsh";
-import { Button as SharedButton } from "@makekosmos/imago-nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import { Button } from "./kit";
+import type { ThemeColors } from "./themes";
 import { gameLibrary, guessTitle, visibleGameCards } from "./game-library";
 import { AddGamesDialog } from "./games-add";
 import { ConfirmGameDialog } from "./game-confirm";
@@ -234,7 +234,7 @@ export function GamesLibrary(props: {
                       : "Время ещё не посчитано")}
                 </Text>
               </View>
-              <SharedButton
+              <Button
                 label="Запустить"
                 colors={props.colors}
                 onPress={() => props.onLaunch(item.exePath)}
@@ -266,7 +266,7 @@ export function GamesLibrary(props: {
           onDismiss={props.onClearPick}
         >
           {props.pickedExes.map((path) => (
-            <SharedButton
+            <Button
               label={guessTitle(path)}
               colors={props.colors}
               onPress={() => {
@@ -280,7 +280,7 @@ export function GamesLibrary(props: {
               }}
             />
           ))}
-          <SharedButton
+          <Button
             label="Отмена"
             colors={props.colors}
             onPress={props.onClearPick}

@@ -13,8 +13,9 @@ Atlas desktop app на GPUI и NSH (задачи и календарь) для M
   общий UI.
 - `src/model/`, `src/store/` — состояние и транспорт к Engine
   (`src/store/transport.rs`: читает `engine.lock.json`, шлёт `POST /v1/rpc`).
-- `src/theme.rs`, `src/palettes.rs`, `src/appearance/` — тема; общее визуальное
-  ядро лежит в `imago-gpui` (репозиторий `makekosmos/imago`).
+- `src/theme.rs`, `src/palettes.rs`, `src/palettes/shared.rs`,
+  `src/appearance/` — тема; общие части экранов лежат в `ui/`
+  (`kit.tsx`, `glyph.tsx`, `themes.ts`).
 - `src/*_tests.rs` — тесты `#[gpui::test]` (UI, a11y, регрессии);
   `snapshots/` — эталон дерева доступности; `fixtures/engine/` — стенд
   контракта Engine.
@@ -41,10 +42,10 @@ Atlas desktop app на GPUI и NSH (задачи и календарь) для M
 cargo run                                   # против живого Engine
 MUNDUS_DATA_DIR=<dir> cargo run             # другая папка данных
 ATLAS_DEMO=1 cargo run                     # без Engine
-pnpm demo                                  # демо + hot reload UI (nsh dev)
+node scripts/demo-dev.mjs                                  # демо + hot reload UI (nsh dev)
 ```
 
-`pnpm demo` (`scripts/demo-dev.mjs`) поднимает `nsh dev --server-only` в `ui/`
+`node scripts/demo-dev.mjs` (`scripts/demo-dev.mjs`) поднимает `nsh dev --server-only` в `ui/`
 на порту 8790, если порт свободен, и запускает Atlas с `ATLAS_DEMO=1` и
 `ATLAS_NSH_DEV_SERVER`; выход из Atlas гасит сервер, поднятый скриптом.
 Флаги: `--restart` (перезапустить dev-сервер), `--no-server` (сервер уже
@@ -74,14 +75,14 @@ Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PAT
 Рабочий стол, фокус, клавиатура и мышь принадлежат человеку. Агент их не
 забирает: не активирует окна, не двигает курсор, не переключает Space.
 
-- Демо для проверки: `pnpm demo --offscreen`. Окно уходит за край экрана
+- Демо для проверки: `node scripts/demo-dev.mjs --offscreen`. Окно уходит за край экрана
   (`ATLAS_OFFSCREEN=1`) и не берёт фокус, поэтому человек продолжает работу.
-- Снимок окна: `pnpm shot /tmp/снимок.png`. Скрипт находит окно по имени
+- Снимок окна: `node scripts/shot.mjs /tmp/снимок.png`. Скрипт находит окно по имени
   процесса и снимает его через `screencapture -l`: снимок настоящий, даже
   если окно за другим окном или вне экрана.
 - UI-тесты — headless (`nsh test`). `nsh test --target macos` поднимает окно
   на экране: без прямой просьбы человека его не запускать.
-- Показать приложение человеку — только по его слову: `pnpm demo` без
+- Показать приложение человеку — только по его слову: `node scripts/demo-dev.mjs` без
   `--offscreen`.
 
 Виртуальный дисплей штатными средствами macOS не создать: приватный
@@ -113,7 +114,7 @@ Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PAT
 ли тег, не менял ли версию. Если запускал без команды — сказать об этом сразу
 и предложить откат.
 
-Для проверки работы агент поднимает демо: `pnpm demo` (или `cargo run` с
+Для проверки работы агент поднимает демо: `node scripts/demo-dev.mjs` (или `cargo run` с
 `ATLAS_DEMO=1`). Это единственный запуск, который разрешён без спроса.
 
 ## Проверки
@@ -157,9 +158,8 @@ hk run pre-push                             # или hk check --all
   две версии gpui в одной сборке и есть ошибка типов. Поднимать надо вместе
   с cortex/manager-gpui, memoria-gpui и dictation: они пока на старых пинах
   (0.9.x/0.8.x там, где эти крейты вообще есть), и сборка одного приложения
-  от этого не ломается. `imago-gpui` и `mundus-gpui-kit` закреплены по одному
-  rev репозитория `makekosmos/imago`, `[patch.crates-io]` (`gpui-pre*`,
-  `gpui-fast`) — по другому (ветка `nsh-0.7`).
+  от этого не ломается. `[patch.crates-io]` в `Cargo.toml` нет: всё
+  приходит с crates.io.
 - В `[profile.release]` `debug-assertions` должен оставаться `false`:
   иначе gpui-pre-windows не скомпилирует шейдеры (комментарий в `Cargo.toml`).
 - Цвета и шрифты — только через токены темы (`theme.rs`, `palettes.rs`).

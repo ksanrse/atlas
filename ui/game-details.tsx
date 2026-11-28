@@ -1,7 +1,7 @@
 import { Image, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { Button as SharedButton } from "@makekosmos/imago-nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import { Button } from "./kit";
+import type { ThemeColors } from "./themes";
 import type { GameCard, MetadataChoice, MetadataChoices } from "./game-library";
 import { Modal } from "./modal";
 
@@ -65,7 +65,7 @@ export function GameDetailsDialog(props: {
           color: props.colors.foreground,
         }}
       />
-      <SharedButton
+      <Button
         label="Сохранить"
         colors={props.colors}
         onPress={() => {

@@ -29,7 +29,9 @@ mod usage;
 
 use crate::model::Project;
 use crate::model::Todo;
-pub use imago_nsh::mundus_gpui_kit::engine_error::{EngineError, ErrorKind};
+mod engine_error;
+
+pub use engine_error::{EngineError, ErrorKind};
 use serde_json::{json, Value};
 pub use transport::Engine;
 

@@ -2,6 +2,7 @@ mod benchmark;
 mod benchmark_session;
 mod games;
 pub(crate) mod toggle;
+mod toggle_widget;
 
 use std::{
     cell::RefCell,
@@ -15,7 +16,7 @@ use std::{
 };
 
 use gpui::{App, Entity, Subscription, Window};
-use imago_nsh::{ComponentContext, NativeComponent};
+use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::{json, Value};
 
 use crate::{

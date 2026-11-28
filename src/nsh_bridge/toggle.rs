@@ -1,22 +1,20 @@
-//! `atlas.toggle`: imago's own settings switch for the TSX screens.
+//! `atlas.toggle`: the settings switch the TSX screens mount by name.
 //!
-//! nsh-base's `Switch` owns only the behaviour and leaves the look to the app,
-//! so this component draws imago's `Toggle` instead: the 44.8 x 28.8 geometry,
-//! the travelling thumb, the dash and ring marks, and the macOS haptic tick on
-//! every activation. The palette arrives as props because Atlas owns its theme.
+//! nsh-base's `Switch` owns the behaviour and leaves the look to the app, so
+//! the drawing lives in `toggle_widget`: the 44.8 x 28.8 pill, the travelling
+//! thumb, the dash and ring marks, and the macOS tick on every activation. The
+//! palette arrives as props because Atlas owns its theme.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gpui::{prelude::*, AnyElement, App, Window};
-use gpui_component::Disableable;
-use imago_nsh::{
-    imago_gpui::toggle::{Toggle, ToggleColors},
-    ComponentContext, NativeComponent,
-};
+use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::{json, Value};
 
-/// Imago keys the thumb's travel by element id, so every mounted switch needs
-/// its own. The id is a `&'static str`, hence the one small leak per switch.
+use super::toggle_widget::{Toggle, ToggleColors};
+
+/// The thumb's travel is keyed by element id, so every mounted switch needs its
+/// own. The id is a `&'static str`, hence the one small leak per switch.
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
 pub(crate) struct ToggleSwitch {
@@ -77,7 +75,7 @@ impl NativeComponent for ToggleSwitch {
     }
 }
 
-/// `#rrggbb` from the app's palette, the shape imago's toggle takes.
+/// `#rrggbb` from the app's palette, the shape the switch takes.
 fn set_color(target: &mut u32, value: Option<&Value>) {
     let Some(text) = value.and_then(Value::as_str) else {
         return;

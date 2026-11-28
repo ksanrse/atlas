@@ -12,8 +12,9 @@ members = ["crates/agenda-core"]
 # gpui-kit 0.11 routes windows and rendering through gpui-fast 0.1.19.
 gpui = { package = "gpui-kit", version = "=0.11.0", features = ["gpui-fast"] }
 gpui-component = { version = "=0.11.0", features = ["gpui-fast"] }
+# The full `nsh/base` UI set the screens expect (`nsh_base::registry()`).
+nsh-base = "=0.7.2"
 # NSH screens run in the same GPUI Fast renderer as the host app.
-imago-nsh = { git = "https://github.com/makekosmos/imago.git", branch = "nsh-0.7" }
 # Enables the NSH dev-server client in the embedded GPUI host.
 nsh-platform-gpui = { version = "=0.7.2", default-features = false, features = ["js", "dev"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
@@ -85,16 +86,10 @@ embed-resource = "3.0"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
 objc2-foundation = "=0.3.2"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSHapticFeedback", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 gpui-fast-backend = { package = "gpui-fast", version = "=0.1.19", features = ["windows-manifest-provided-by-host", "profiler"] }
 raw-window-handle = "0.6"
 
 
-[patch.crates-io]
-# gpui-fast and its gpui-pre compatibility dependency are patched from the
-# same Imago revision as the shared Atlas components. Atlas uses gpui-kit's
-# gpui-fast feature and doesn't import gpui-pre itself.
-gpui-fast = { git = "https://github.com/makekosmos/imago.git", branch = "nsh-0.7" }
-gpui-pre = { git = "https://github.com/makekosmos/imago.git", branch = "nsh-0.7" }

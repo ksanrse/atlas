@@ -1,6 +1,7 @@
 import { Text, View, colorScheme, keymap } from "nsh";
-import type { Appearance, ThemeColors } from "@makekosmos/imago-nsh";
-import { SectionTitle } from "@makekosmos/imago-nsh";
+import type { Appearance } from "./state";
+import { SectionTitle } from "./kit";
+import type { ThemeColors } from "./themes";
 import { codeSize, textSize, setReadingSize } from "./reading-size";
 import {
   KeyChip,

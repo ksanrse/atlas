@@ -3,8 +3,7 @@ import type { Point } from "nsh";
 import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
 import { platform } from "os";
-import { Icon as SharedIcon } from "@makekosmos/imago-nsh";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import { interfaceSize } from "./reading-size";
@@ -827,7 +826,7 @@ export function TitlebarOverlay(props: {
               cursor: "pointer",
             }}
           >
-            <SharedIcon name="windowMin" color={props.colors.muted} size={14} />
+            <Glyph name="windowMin" color={props.colors.muted} size={14} />
           </View>
           <View
             onPress={() => props.onChrome("window.zoom")}
@@ -843,7 +842,7 @@ export function TitlebarOverlay(props: {
               cursor: "pointer",
             }}
           >
-            <SharedIcon name="windowMax" color={props.colors.muted} size={14} />
+            <Glyph name="windowMax" color={props.colors.muted} size={14} />
           </View>
           <View
             onPress={() => props.onChrome("window.close")}
@@ -861,7 +860,7 @@ export function TitlebarOverlay(props: {
               cursor: "pointer",
             }}
           >
-            <SharedIcon
+            <Glyph
               name="windowClose"
               color={closeHovered() ? "#ffffff" : props.colors.muted}
               size={14}

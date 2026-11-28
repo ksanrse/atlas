@@ -1,5 +1,5 @@
 use gpui::{div, Context, IntoElement, ParentElement, Render, Styled, Window};
-use imago_nsh::AppView;
+use nsh_platform_gpui::AppView;
 
 use crate::app::Atlas;
 

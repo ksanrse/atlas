@@ -36,7 +36,7 @@ import type {
 } from "nsh/base";
 import type { ListRef, ViewRef } from "nsh";
 import { Menu, windows } from "nsh/desktop";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { colorAlpha, mixHex, surfaceWash, TITLEBAR_HEIGHT } from "./chrome";
 import { accentMark } from "./themes";
 import { Glyph } from "./glyph";

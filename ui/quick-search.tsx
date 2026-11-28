@@ -1,6 +1,6 @@
 import { Scroll, Text, View, signal } from "nsh";
 import { Input } from "nsh/base";
-import type { ThemeColors } from "@makekosmos/imago-nsh";
+import type { ThemeColors } from "./themes";
 import { Modal, ModalGhost } from "./modal";
 import { noteLabel, type Note, type JournalEntry } from "./state";
 

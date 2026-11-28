@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Снимок окна Atlas без единого клика по рабочему столу человека.
 //
-//   pnpm shot out.png              # снять окно Atlas
-//   pnpm shot out.png --wait 8     # ждать окно до восьми секунд
-//   pnpm shot out.png --app atlas  # другое имя процесса
+//   node scripts/shot.mjs out.png              # снять окно Atlas
+//   node scripts/shot.mjs out.png --wait 8     # ждать окно до восьми секунд
+//   node scripts/shot.mjs out.png --app atlas  # другое имя процесса
 //
 // `screencapture -l <id>` рисует само окно, поэтому оно может лежать за
-// другими окнами или стоять вне экрана (`pnpm demo --offscreen`): снимок всё
-// равно настоящий, а фокус, клавиатура и мышь остаются у человека.
+// другими окнами или стоять вне экрана (`node scripts/demo-dev.mjs
+// --offscreen`): снимок всё равно настоящий, а фокус, клавиатура и мышь
+// остаются у человека.
 // Хелпер, который ищет номер окна, собирается один раз в `.dev-logs/bin`.
 
 import { execFile, execFileSync } from "node:child_process";
@@ -22,7 +23,7 @@ const source = join(root, "scripts", "window-id.swift");
 const binDir = join(root, ".dev-logs", "bin");
 const helper = join(binDir, "window-id");
 
-const usage = "использование: pnpm shot <файл.png> [--wait С] [--app ИМЯ]";
+const usage = "использование: node scripts/shot.mjs <файл.png> [--wait С] [--app ИМЯ]";
 
 function parseArgs(argv) {
   const args = argv[0] === "--" ? argv.slice(1) : argv;

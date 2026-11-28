@@ -46,7 +46,7 @@ MUNDUS_DATA_DIR=/tmp/mundus-dev cargo run
 To run without an Engine, with demo data and UI hot reload:
 
 ```sh
-pnpm demo
+node scripts/demo-dev.mjs
 ```
 
 Contributor and agent rules are in [`AGENTS.md`](AGENTS.md).
