@@ -18,11 +18,18 @@ local rust_glob = List(
   ".cargo/**",
 )
 
-// The UI sources `bun fmt` owns: JS/TS/TSX, plus the JSON the screens read.
+// The formatter `bun fmt` used to be: a script of a package.json the repo no
+// longer has. Prettier comes from bun's own cache, pinned so a local push and
+// CI format the same way.
+local prettier = "bun x prettier@3.10.1 --check ."
+
+// The UI sources prettier owns: JS/TS/TSX, plus the JSON the screens read.
 local ui_glob = List("ui/*.ts", "ui/*.tsx", "ui/*.json", "scripts/*.mjs", "bunfig.toml", ".prettierignore")
 
 // Whole-project steps: run on every push and via `hk check --all`. They take no
 // file list on purpose — a push must not skip the gate when file matching fails.
+// CI runs this very list (`hk check --all`); the screens' tests have their own CI
+// job so their name shows in Checks, and CI skips the step with --skip-step.
 local gate = new Mapping<String, Step> {
   ["test"] {
     // Includes Engine protocol and cross-process persistence checks.
@@ -33,8 +40,16 @@ local gate = new Mapping<String, Step> {
     check = "cargo clippy --workspace --all-targets --all-features -- -D warnings"
   }
   ["cargo-deny"] { check = "cargo deny check advisories bans sources" }
-  ["ui-fmt"] { check = "bun fmt --check ." }
-  ["source-size"] { check = "cargo run -q --bin check-source-size" }
+  ["rustfmt"] { check = "cargo fmt --check" }
+  ["ui-fmt"] { check = prettier }
+  // A script, not a `cargo run --bin`: a Rust build would compile the whole
+  // dependency graph before reading a single file.
+  ["source-size"] { check = "bun scripts/check-source-size.mjs" }
+  ["ui-test"] {
+    // The screens' own tests (headless nsh hosts), through the CLI whose
+    // version has to match nsh-base; scripts/test-all.sh finds it either way.
+    check = "scripts/test-all.sh"
+  }
 }
 
 hooks {
@@ -49,7 +64,7 @@ hooks {
       }
       ["ui-fmt"] {
         glob = ui_glob
-        check = "bun fmt --check ."
+        check = prettier
       }
     }
   }

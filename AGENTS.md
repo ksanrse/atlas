@@ -1,8 +1,9 @@
 # AGENTS.md — Atlas
 
 Atlas desktop app на GPUI и NSH (задачи и календарь) для Mundus. История репозитория — `atlas-unified`, один бинарный
-крейт `atlas` (публикация релизов отключена до отдельного решения). Главная платформа — Windows; Linux и macOS собираются и
-проверяются в CI. Приложение ставится Engine из GitHub Releases этого репо.
+крейт `atlas`. Главная платформа — Windows; macOS собирается и проверяется в CI
+вместе с ней, на Linux идёт только гейт. Приложение ставится Engine из GitHub
+Releases этого репо.
 
 ## Карта
 
@@ -19,7 +20,7 @@ Atlas desktop app на GPUI и NSH (задачи и календарь) для M
 - `src/*_tests.rs` — тесты `#[gpui::test]` (UI, a11y, регрессии);
   `snapshots/` — эталон дерева доступности; `fixtures/engine/` — стенд
   контракта Engine.
-- `src/bin/check-source-size.rs` — гейт размера файлов; `windows/`, `build.rs` —
+- `scripts/check-source-size.mjs` — гейт размера файлов; `windows/`, `build.rs` —
   иконка. Манифест в exe кладёт `gpui-pre`: свой второй RT_MANIFEST роняет
   линковку MSVC с CVT1100 «duplicate resource».
 
@@ -99,22 +100,29 @@ Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PAT
 
 ## Релизы
 
-Правило человека, без исключений: **релиз выпускается только с его согласия**.
-Согласие — отдельная прямая команда в этом чате («выпускай релиз vX.Y.Z»).
-Молчание, «выглядит готовым», зелёный CI и «осталось только выпустить» — не
-согласие.
+Правило человека, без исключений: **официальный релиз выпускается только с его
+согласия**. Согласие — отдельная прямая команда в этом чате («выпускай релиз
+vX.Y.Z»). Молчание, «выглядит готовым», зелёный CI и «осталось только
+выпустить» — не согласие.
 
-Версию бампает, тег ставит и релиз публикует только человек, и только когда
-он об этом сказал. До этой команды агент делает ровно две вещи: коммит и
-`git push`. Ни `gh workflow run build.yml`, ни `gh release create|upload|edit|delete`,
-ни правка `version` в `Cargo.toml`, ни `scripts/release.py` — без явной команды.
+Версию бампает, тег ставит и официальный релиз публикует только человек.
+До этой команды агент делает ровно две вещи: коммит и `git push` в свою ветку.
+Ни `gh workflow run release.yml`, ни `gh release create|upload|edit|delete`,
+ни правка `version` в `Cargo.toml`, ни `scripts/release.py` — без явной
+команды.
 
-Внимание на расписание: workflow `build.yml` идёт и по `schedule`
-(`0 21 * * *`, 00:00 МСК), и там сам планирует и публикует релиз, если
-исходники изменились. Поэтому «я только запушил» не оправдание: спросить
-человека перед пушем в `main`, если пуш может попасть в ночной релиз.
-Перевести ночной релиз в ручной (`workflow_dispatch`) — только по команде
-человека.
+**В основную ветку агент не пушит.** Работа идёт в ветке по номеру задачи,
+сливает человек. Push в `main` запускает проверку, а не релиз, но правило
+прежнее: последнее слово за человеком.
+
+Каналы (`release.yml`):
+
+- **Ночной** — по расписанию (`0 21 * * *`, 00:00 МСК). Собирает пробную
+  сборку `vX.Y.Z-nightly.N` и выкладывает её как предварительную: она не
+  становится «Latest», версию в `Cargo.toml` не двигает, коммит в ветку не
+  делает. Ночь без изменений — выпуска нет.
+- **Официальный** — только ручным запуском с каналом `stable`. Он ставит тег
+  `vX.Y.Z`, ставит коммит версии и помечает выпуск как «Latest».
 
 Перед ответом «готово» агент проверяет: не запускал ли он сборку, не ставил
 ли тег, не менял ли версию. Если запускал без команды — сказать об этом сразу
@@ -125,16 +133,17 @@ Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PAT
 
 ## Проверки
 
-CI (`.github/workflows/build.yml`) запускается на каждый PR и на push в
-`main`. На Windows, Linux и macOS: `cargo fmt --check`, `cargo test --release`
-и release-сборка; clippy и гейт размера файлов — только на Windows; плюс
-проверка правил версий (`python scripts/test_release.py`,
-`scripts/test_release_notes.py`). `cargo shear` и `cargo deny` в CI не
-запускаются, только локально через `hk`. Ночью (00:00 МСК = 21:00 UTC) тот же
-workflow выпускает релиз, если исходники изменились.
+Проверка изменений — `.github/workflows/ci.yml` (`CI`): на каждый PR и на push
+в `main`. Джобы: `prepare` (правила версий: `python scripts/test_release.py`,
+`python scripts/test_release_notes.py`), `check` (`hk check --all`),
+`Build (x86_64-pc-windows-msvc)`, `Build (aarch64-apple-darwin)` и
+`UI tests (nsh)` — тесты экранов. Сборка Windows и macOS без `--release`:
+релизная сборка, упаковка и Android живут в `release.yml` и на каждый PR не
+идут. Linux в матрице сборки нет; на Linux идёт только гейт.
 
-Локальный гейт — `hk` (`hk.pkl`); pre-commit у него лёгкий (`cargo check` и
-`cargo fmt --check`), полный гейт идёт на pre-push:
+Локальный гейт — `hk` (`hk.pkl`), тот же список, что и в CI; pre-commit у него
+лёгкий (`cargo check`, размер файлов и `cargo fmt --check`), полный гейт идёт на
+pre-push:
 
 ```text
 cargo install hk --locked && hk install     # один раз на копию
@@ -143,7 +152,9 @@ hk run pre-push                             # или hk check --all
 
 Гейт: `cargo nextest run --workspace --all-features`, `cargo shear`,
 `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
-`cargo deny check advisories bans sources`, `check-source-size`.
+`cargo deny check advisories bans sources`, `cargo fmt --check`,
+`bun x prettier@3.10.1 --check .`, `check-source-size` и `scripts/test-all.sh` (тесты
+экранов через `nsh test`).
 `cargo-nextest`, `cargo-shear`, `cargo-deny` ставь через `cargo install`.
 Не обходи хуки через `--no-verify`.
 
@@ -175,8 +186,8 @@ hk run pre-push                             # или hk check --all
 ## Правила кода
 
 - Мёртвый код удаляй сразу, вместе с тестами только на него. Не используй
-  `#[allow(dead_code)]` и не добавляй `-A …` в clippy (`hk.pkl`, `build.yml`):
-- Размер файла — не больше 300 строк (`src/bin/check-source-size.rs`);
+  `#[allow(dead_code)]` и не добавляй `-A …` в clippy (`hk.pkl`, `ci.yml`):
+- Размер файла — не больше 300 строк (`scripts/check-source-size.mjs`);
   список `GRANDFATHERED` (`app.rs`, `chrome.rs`, `model.rs`, `pages.rs`) только
   сокращается: новый код клади в подмодули.
 - `gpui` (псевдоним `gpui-kit`) и `gpui-component` закреплены точными
@@ -201,8 +212,10 @@ hk run pre-push                             # или hk check --all
 
 ## Релиз
 
-Release workflow оставляет сборку и CI включёнными. Публикация отключена до
-отдельного решения; версию и тег вручную не меняй.
+Каналы и согласие человека описаны в разделе «Релизы» выше. Коротко: ночная
+сборка выходит сама и помечена предварительной, официальную выпускает человек
+ручным запуском `release.yml` с каналом `stable`. Версию и тег вручную не
+меняй.
 
 ## Тесты
 

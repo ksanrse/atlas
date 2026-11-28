@@ -17,10 +17,40 @@ def run(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
+NIGHTLY_TAG = re.compile(
+    r"v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))-nightly\.([1-9][0-9]*)"
+)
+
+
 def version_tuple(value):
     if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", value):
         raise ValueError(f"Expected a stable MAJOR.MINOR.PATCH version, got {value!r}")
     return tuple(map(int, value.split(".")))
+
+
+def numeric_version(value):
+    """The plain numbers a build tool wants: `0.1.4-nightly.2` is `0.1.4`.
+
+    The installer's VIProductVersion takes exactly four numbers, and
+    `nsh package --app-version` takes a version a phone can compare.
+    """
+    base = value.split("-", 1)[0]
+    version_tuple(base)
+    return base
+
+
+def nightly_tag(base, number):
+    version_tuple(base)
+    if number < 1:
+        raise ValueError(f"A nightly number starts at 1, got {number}")
+    return f"v{base}-nightly.{number}"
+
+
+def parse_nightly(tag):
+    match = NIGHTLY_TAG.fullmatch(tag)
+    if not match:
+        return None
+    return version_tuple(match[1]), int(match[2])
 
 
 def next_version(current, previous, changed):
@@ -41,8 +71,22 @@ def next_version(current, previous, changed):
 def app_version_code(version):
     """The Android build number: it only ever grows, and 0.0.1 shipped as 3, so
     the offset keeps every later build above what a phone already has."""
-    major, minor, patch = version_tuple(version)
+    major, minor, patch = version_tuple(numeric_version(version))
     return major * 1_000_000 + minor * 1_000 + patch + 10
+
+
+def version_code(version, run_number):
+    """The number `nsh package --build` gets: above the one a phone installed.
+
+    The version leads and the workflow's run number follows it, so a new build
+    of the same version is above the previous one, a renamed workflow (whose run
+    number starts over) still lands above what phones hold, and 999 builds of
+    one version stay distinct.
+    """
+    number = int(run_number)
+    if number < 1:
+        raise ValueError(f"A run number starts at 1, got {run_number}")
+    return app_version_code(version) * 1_000 + number % 1_000
 
 
 def set_version(version, root=Path(".")):
@@ -77,7 +121,19 @@ def set_version(version, root=Path(".")):
         nsh_path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
-def plan():
+def changes_since(previous_tag):
+    """Whether HEAD carries anything the last release or nightly does not."""
+    if not previous_tag:
+        return True
+    # Missing tags, rewritten history and Git errors must fail, never look like no changes.
+    subprocess.run(["git", "merge-base", "--is-ancestor", previous_tag, "HEAD"], check=True)
+    diff = subprocess.run(["git", "diff", "--quiet", previous_tag, "HEAD", "--"])
+    if diff.returncode not in (0, 1):
+        diff.check_returncode()
+    return diff.returncode == 1
+
+
+def published_stable_tag():
     # Published releases, not tags, are the baseline: a failed publication can retry.
     pages = json.loads(run(
         "gh", "api", "--paginate", "--slurp",
@@ -88,22 +144,44 @@ def plan():
         if not release["draft"] and not release["prerelease"]
         and re.fullmatch(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", release["tag_name"])
     ]
-    previous_tag = max(tags, key=lambda tag: version_tuple(tag[1:]), default=None)
-    changed = True
-    if previous_tag:
-        # Missing tags, rewritten history and Git errors must fail, never look like no changes.
-        subprocess.run(["git", "merge-base", "--is-ancestor", previous_tag, "HEAD"], check=True)
-        diff = subprocess.run(["git", "diff", "--quiet", previous_tag, "HEAD", "--"])
-        if diff.returncode not in (0, 1):
-            diff.check_returncode()
-        changed = diff.returncode == 1
+    return max(tags, key=lambda tag: version_tuple(tag[1:]), default=None)
+
+
+def last_nightly():
+    """The newest `vX.Y.Z-nightly.N` tag: the build the next nightly is measured from."""
+    tags = [tag for tag in run("git", "tag", "--list", "v*-nightly.*").split() if parse_nightly(tag)]
+    return max(tags, key=parse_nightly, default=None)
+
+
+def plan(channel="stable"):
+    """Plan one release: nightly is a trial build, stable is the release a person asks for."""
+    if channel not in ("stable", "nightly"):
+        raise ValueError(f"Unknown release channel {channel!r}")
     current = tomllib.loads(Path("Cargo.toml").read_text("utf-8"))["package"]["version"]
-    version = next_version(current, previous_tag[1:] if previous_tag else None, changed)
-    values = {"version": version or "", "release": str(version is not None).lower(), "sha": run("git", "rev-parse", "HEAD"), "previous_tag": previous_tag or ""}
+    sha = run("git", "rev-parse", "HEAD")
+    if channel == "nightly":
+        # A nightly never touches the version on the branch: it numbers itself
+        # beside the crate's version and restarts at 1 when that version moves.
+        previous_tag = last_nightly()
+        changed = changes_since(previous_tag)
+        version, prerelease = current, True
+        number = parse_nightly(previous_tag)[1] + 1 if previous_tag and parse_nightly(previous_tag)[0] == version_tuple(current) else 1
+        tag = nightly_tag(version, number) if changed else ""
+    else:
+        previous_tag = published_stable_tag()
+        changed = changes_since(previous_tag)
+        version = next_version(current, previous_tag[1:] if previous_tag else None, changed)
+        prerelease = False
+        tag = f"v{version}" if version else ""
+    values = {
+        "channel": channel, "sha": sha, "version": version or "", "tag": tag,
+        "release": str(tag != "").lower(), "prerelease": str(prerelease).lower(),
+        "previous_tag": previous_tag or "",
+    }
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for key, value in values.items():
             print(f"{key}={value}", file=output)
-    print(f"Release v{version}" if version else "No changes since the last release")
+    print(f"Release {tag}" if tag else f"No changes since {previous_tag or 'the first release'}")
 
 
 def package(target):
@@ -170,15 +248,22 @@ def package(target):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("plan")
+    commands.add_parser("plan").add_argument(
+        "--channel", choices=["stable", "nightly"], default=os.environ.get("RELEASE_CHANNEL", "stable"),
+    )
     commands.add_parser("set").add_argument("version")
+    version_code_command = commands.add_parser("version-code")
+    version_code_command.add_argument("version")
+    version_code_command.add_argument("run_number")
     commands.add_parser("package").add_argument("target", choices=[
         "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin",
     ])
     args = parser.parse_args()
     if args.command == "plan":
-        plan()
+        plan(args.channel)
     elif args.command == "set":
         set_version(args.version)
+    elif args.command == "version-code":
+        print(version_code(args.version, args.run_number))
     else:
         package(args.target)

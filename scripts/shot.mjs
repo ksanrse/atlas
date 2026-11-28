@@ -23,7 +23,8 @@ const source = join(root, "scripts", "window-id.swift");
 const binDir = join(root, ".dev-logs", "bin");
 const helper = join(binDir, "window-id");
 
-const usage = "использование: node scripts/shot.mjs <файл.png> [--wait С] [--app ИМЯ]";
+const usage =
+  "использование: node scripts/shot.mjs <файл.png> [--wait С] [--app ИМЯ]";
 
 function parseArgs(argv) {
   const args = argv[0] === "--" ? argv.slice(1) : argv;

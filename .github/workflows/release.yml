@@ -1,44 +1,56 @@
-name: Build and release
+name: Release
+
+# Two channels, one workflow.
+#
+# A nightly is a trial build: the schedule numbers it beside the crate's version
+# (`v0.0.4-nightly.1`), publishes it as a prerelease and never as the latest
+# release, and leaves the version on the branch alone. The release people
+# download on purpose is a manual run on the stable channel, which is the only
+# thing that carries `--latest` and the only thing that bumps `Cargo.toml`.
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   schedule:
     - cron: '0 21 * * *' # 00:00 Moscow (UTC+3)
   workflow_dispatch:
+    inputs:
+      channel:
+        description: 'nightly publishes vX.Y.Z-nightly.N as a prerelease; stable publishes vX.Y.Z as Latest'
+        type: choice
+        options: [stable, nightly]
+        default: stable
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'release' || github.ref }}
+  group: release
   cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: '0'
+  RELEASE_CHANNEL: ${{ github.event_name == 'schedule' && 'nightly' || inputs.channel }}
 
 jobs:
   prepare:
     runs-on: ubuntu-24.04
     outputs:
-      sha: ${{ steps.plan.outputs.sha || steps.source.outputs.sha }}
+      sha: ${{ steps.plan.outputs.sha }}
       version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
       release: ${{ steps.plan.outputs.release }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
       previous_tag: ${{ steps.plan.outputs.previous_tag }}
+      channel: ${{ steps.plan.outputs.channel }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Validate release branch
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
-      - id: source
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -48,14 +60,13 @@ jobs:
           python scripts/test_release_notes.py
       - name: Plan release
         id: plan
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/release.py plan
+        run: python scripts/release.py plan --channel "$RELEASE_CHANNEL"
 
   build:
     needs: prepare
-    if: needs.prepare.outputs.release != 'false'
+    if: needs.prepare.outputs.release == 'true'
     name: Build (${{ matrix.target }})
     strategy:
       fail-fast: false
@@ -73,6 +84,7 @@ jobs:
         shell: bash
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
       BUILD_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v6
@@ -83,22 +95,23 @@ jobs:
         with:
           python-version: '3.12'
       - name: Apply release version
-        if: needs.prepare.outputs.release == 'true'
         run: python scripts/release.py set "$RELEASE_VERSION"
       - name: Install Rust
         run: |
-          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
-          rustup default stable
+          rustup toolchain install --profile minimal --component rustfmt --component clippy
           rustup target add "$BUILD_TARGET"
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
-          save-if: ${{ github.event_name != 'pull_request' }}
+          key: ${{ matrix.target }}-release
+          cache-on-failure: true
       - name: Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libssl-dev libzstd-dev libvulkan1
+          sudo apt-get install -y \
+            clang libasound2-dev libegl1-mesa-dev libfontconfig-dev libgtk-3-dev \
+            libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev libxdo-dev \
+            libxkbcommon-x11-dev libzstd-dev
       - name: macOS build tools for Opus
         if: runner.os == 'macOS'
         run: brew install autoconf automake libtool
@@ -113,17 +126,6 @@ jobs:
           if ! xcrun --find metal; then
             xcodebuild -downloadComponent MetalToolchain
           fi
-      - name: Formatting
-        run: cargo fmt --check
-      - name: Clippy
-        if: runner.os == 'Windows'
-        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - name: Tests
-        timeout-minutes: 40
-        run: cargo test --locked --release --workspace --all-features --target "$BUILD_TARGET"
-      - name: Source size
-        if: runner.os == 'Windows'
-        run: cargo run --locked --release --bin check-source-size --target "$BUILD_TARGET"
       - name: Release build
         run: cargo build --locked --release --bin atlas --target "$BUILD_TARGET"
       - name: Package
@@ -134,17 +136,16 @@ jobs:
         run: |
           choco install nsis --no-progress -y
           # NSIS resolves relative paths against the script's own folder: give
-          # it absolute ones.
-          # A push carries no release version: the crate's own is the truth.
-          $version = $env:RELEASE_VERSION
-          if ([string]::IsNullOrWhiteSpace($version)) {
-            $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
-          }
+          # it absolute ones. The release name may carry a nightly suffix, but
+          # VIProductVersion takes four numbers, so both go in.
+          $version = $env:RELEASE_TAG.Substring(1)
+          $numeric = $env:RELEASE_VERSION
           $exe = Join-Path $PWD "target\$env:BUILD_TARGET\release\atlas.exe"
           $out = Join-Path $PWD "dist\Atlas-Setup.exe"
           if (-not (Test-Path $exe)) { throw "no binary at $exe" }
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" `
             /DVERSION="$version" `
+            /DNUMERIC_VERSION="$numeric" `
             /DEXE="$exe" `
             /DOUT="$out" `
             (Join-Path $PWD "scripts\atlas.nsi")
@@ -163,11 +164,12 @@ jobs:
   android:
     name: Build (android)
     needs: prepare
-    if: needs.prepare.outputs.release != 'false'
+    if: needs.prepare.outputs.release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD_NUMBER: ${{ github.run_number }}
       # The phone bundle is built from nsh's own runtime: pinned, so a new nsh
       # commit cannot change the app under us.
       NSH_REV: 2f51d8611677c8a6bbad937b39756e8d0cc45350
@@ -181,12 +183,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Apply release version
-        run: |
-          set -euo pipefail
-          # A push plans no release: the crate's version stands, and the bundle
-          # still carries the number a release would give it.
-          version="${RELEASE_VERSION:-$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')}"
-          python scripts/release.py set "$version"
+        run: python scripts/release.py set "$RELEASE_VERSION"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -205,9 +202,11 @@ jobs:
           (yes | sudo /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null) || true
           sudo /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager \
             "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION" > /dev/null
-          echo "ANDROID_HOME=/opt/android-sdk" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=/opt/android-sdk/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=/opt/android-sdk" >> "$GITHUB_ENV"
+          {
+            echo "ANDROID_HOME=/opt/android-sdk"
+            echo "ANDROID_NDK_HOME=/opt/android-sdk/ndk/$NDK_VERSION"
+            echo "ANDROID_SDK_ROOT=/opt/android-sdk"
+          } >> "$GITHUB_ENV"
       - name: Install Rust
         run: |
           rustup toolchain install stable --profile minimal
@@ -216,16 +215,24 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: android
-          save-if: ${{ github.event_name != 'pull_request' }}
+          cache-on-failure: true
+      # `rust-cache` covers the dependency build; the runtime's own target dir is
+      # what used to cost half an hour, and it is keyed by the pinned revision.
+      - uses: actions/cache@v5
+        with:
+          path: /opt/nsh/target
+          key: nsh-android-${{ env.NSH_REV }}-${{ env.NDK_VERSION }}
       - name: nsh runtime
         run: |
           set -euo pipefail
-          git clone --quiet https://github.com/longbridge/nsh.git /opt/nsh
+          if [ ! -d /opt/nsh/.git ]; then
+            git clone --quiet https://github.com/longbridge/nsh.git /opt/nsh
+          fi
           git -C /opt/nsh checkout --quiet "$NSH_REV"
           cd /opt/nsh
           cargo xtask android --release --abi arm64-v8a --abi armeabi-v7a --abi x86_64
           mkdir -p /opt/nsh-runtime/android
-          ln -s /opt/nsh/target/android/release /opt/nsh-runtime/android/release
+          ln -sfn /opt/nsh/target/android/release /opt/nsh-runtime/android/release
           cargo build --release -p nsh-cli --bin nsh
           echo "NSH_RUNTIME=/opt/nsh-runtime" >> "$GITHUB_ENV"
           echo "/opt/nsh/target/release" >> "$GITHUB_PATH"
@@ -254,13 +261,16 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ATLAS_ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          version="${RELEASE_VERSION:-$(python -c 'import json; print(json.load(open("ui/nsh.json"))["version"])')}"
-          build=$(python -c 'import json; print(json.load(open("ui/nsh.json"))["build"])')
+          # The build number only ever grows: it is derived from the version,
+          # with the workflow's own run number on top, so the phone accepts the
+          # next build of the same version and a reset run counter cannot put
+          # it below what a phone already has installed.
+          build=$(python scripts/release.py version-code "$RELEASE_VERSION" "$BUILD_NUMBER")
           nsh package --target android ui/Mobile.tsx \
             --keystore /opt/atlas-keystore.jks \
             --key-alias "$ATLAS_KEY_ALIAS" \
             --keystore-password "$KEY_PASSWORD" \
-            --app-version "$version" \
+            --app-version "$RELEASE_VERSION" \
             --build "$build" \
             -o dist
           ls -la dist
@@ -277,9 +287,10 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      pull-requests: read
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
       SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       GH_TOKEN: ${{ github.token }}
@@ -297,22 +308,41 @@ jobs:
           pattern: atlas-*
           merge-multiple: true
           path: dist
-      - name: Generate task and contributor notes
-        env:
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+      - name: Release notes
         run: python scripts/release_notes.py --previous "$PREVIOUS_TAG" --head "$SOURCE_SHA"
-      - name: Commit version and tag the tested source
+      - name: Commit the version and tag it (stable)
+        if: needs.prepare.outputs.prerelease == 'false'
         run: bash scripts/publish-version.sh
+      - name: Tag the tested source (nightly)
+        if: needs.prepare.outputs.prerelease == 'true'
+        run: |
+          set -euo pipefail
+          # A nightly changes nothing on the branch: it marks the commit it was
+          # built from, so the next nightly has something to measure from.
+          if git rev-parse --verify "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$SOURCE_SHA"
+          else
+            git tag "$RELEASE_TAG" "$SOURCE_SHA"
+            git push origin "refs/tags/$RELEASE_TAG"
+          fi
       - name: Publish all platforms together
         run: |
-          tag="v$RELEASE_VERSION"
+          set -euo pipefail
           cd dist
-          sha256sum *.zip *.tar.gz > SHA256SUMS.txt
+          sha256sum ./*.zip ./*.tar.gz > SHA256SUMS.txt
           cd ..
-          if gh release view "$tag" --json isDraft > release-state.json; then
+          if gh release view "$RELEASE_TAG" --json isDraft > release-state.json; then
             python -c 'import json; assert json.load(open("release-state.json"))["isDraft"], "Release already published"'
-            gh release upload "$tag" dist/* --clobber
+            gh release upload "$RELEASE_TAG" dist/* --clobber
           else
-            gh release create "$tag" dist/* --verify-tag --draft --title "Atlas $tag" --notes-file release-notes.md
+            flags=(--verify-tag --draft --title "Atlas $RELEASE_TAG" --notes-file release-notes.md)
+            if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+            gh release create "$RELEASE_TAG" dist/* "${flags[@]}"
           fi
-          gh release edit "$tag" --notes-file release-notes.md --draft=false --latest
+          # A nightly must never take the "Latest" badge from the release a
+          # person downloads on purpose.
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft=false --prerelease --latest=false
+          else
+            gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft=false --latest
+          fi

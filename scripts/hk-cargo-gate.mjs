@@ -54,6 +54,7 @@ function run(command, args) {
 }
 
 dropCorruptShaderBindings();
-// Warns past 300 lines, fails past 500 (src/bin/check-source-size.rs).
-run("cargo", ["run", "-q", "--bin", "check-source-size"]);
+// Warns past 300 lines, fails past 500 (scripts/check-source-size.mjs). It
+// reads files and starts no cargo, so it cannot race the build below.
+run("bun", ["scripts/check-source-size.mjs"]);
 run("cargo", ["check", "--quiet"]);

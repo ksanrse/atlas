@@ -2,13 +2,7 @@ import { nativeComponent } from "nsh";
 import { canNavigateToRoute, resolveAppearanceColors } from "./state";
 import { previewThemes } from "./themes";
 import { mobileThemes } from "./mobile-themes";
-import type {
-  Appearance,
-  JournalEntry,
-  Note,
-  Route,
-  Snapshot,
-} from "./state";
+import type { Appearance, JournalEntry, Note, Route, Snapshot } from "./state";
 
 interface AtlasBridgeProps {
   route: Route;

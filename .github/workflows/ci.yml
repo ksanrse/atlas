@@ -1,0 +1,182 @@
+name: CI
+
+# Every change is checked here: the lint, test and format gate that pre-push
+# runs, both platforms' builds, and the screens' own tests. Nothing is
+# published: release builds and archives live in `release.yml`.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run it replaced.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test version rules
+        run: |
+          python scripts/test_release.py
+          python scripts/test_release_notes.py
+      - id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  check:
+    # The list in `hk.pkl` and nothing else: CI runs the same gate pre-push does.
+    # The screens' tests have their own job below, so their step is skipped here
+    # rather than run twice.
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install --profile minimal --component rustfmt --component clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Linux dependencies
+        run: |
+          sudo apt-get update
+          # What the Linux build needs: ALSA (gpui's audio), xdo, EGL and the
+          # windowing headers. The release workflow carried the short list
+          # because no job had ever compiled for Linux.
+          sudo apt-get install -y \
+            clang libasound2-dev libegl1-mesa-dev libfontconfig-dev libgtk-3-dev \
+            libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev libxdo-dev \
+            libxkbcommon-x11-dev libzstd-dev
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-shear,cargo-deny
+      - uses: oven-sh/setup-bun@v2
+      - name: Install hk
+        env:
+          HK_VERSION: '2.5.0'
+        run: |
+          set -euo pipefail
+          curl -fsSLo /tmp/hk.tar.gz "https://github.com/jdx/hk/releases/download/v${HK_VERSION}/hk-x86_64-unknown-linux-gnu.tar.gz"
+          sudo tar -xzf /tmp/hk.tar.gz -C /usr/local/bin hk
+          hk --version
+      - name: Gate
+        run: hk check --all --skip-step ui-test
+
+  build:
+    needs: prepare
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+          # SDK 26+ enables Tahoe's native window controls, matching Cortex.
+          - os: macos-26
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUILD_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install --profile minimal --component rustfmt --component clippy
+          rustup target add "$BUILD_TARGET"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          cache-on-failure: true
+      - name: macOS build tools for Opus
+        if: runner.os == 'macOS'
+        run: brew install autoconf automake libtool
+      - name: macOS SDK and Metal compiler
+        if: runner.os == 'macOS'
+        run: |
+          macos_sdk_version=$(xcrun --sdk macosx --show-sdk-version)
+          if [ "${macos_sdk_version%%.*}" -lt 26 ]; then
+            echo "Atlas requires macOS SDK 26+ for native Tahoe window controls (found $macos_sdk_version)" >&2
+            exit 1
+          fi
+          if ! xcrun --find metal; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - uses: oven-sh/setup-bun@v2
+        if: runner.os == 'Windows'
+      - name: Source size
+        if: runner.os == 'Windows'
+        run: bun scripts/check-source-size.mjs
+      - name: Build
+        run: cargo build --locked --bin atlas --target "$BUILD_TARGET"
+
+  ui-tests:
+    # Runs the screens with the CLI the app links (nsh-base), taken ready-made
+    # from its own release: no clone and no 15-minute build here.
+    name: UI tests (nsh)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - name: nsh version
+        id: nsh
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["dependencies"]["nsh-base"].lstrip("="))')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: ~/nsh
+          key: nsh-cli-${{ steps.nsh.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Install nsh
+        run: |
+          set -euo pipefail
+          version="${{ steps.nsh.outputs.version }}"
+          if [ ! -x "$HOME/nsh/bin/nsh" ]; then
+            curl -fsSLo /tmp/nsh.tar.gz "https://github.com/longbridge/nsh/releases/download/v${version}/nsh-linux-x86_64.tar.gz"
+            mkdir -p "$HOME/nsh"
+            tar -xzf /tmp/nsh.tar.gz -C "$HOME/nsh" --strip-components=1
+          fi
+          "$HOME/nsh/bin/nsh" --version
+      - name: Runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1 libfreetype6 libwayland-client0 libxkbcommon0 libx11-6 libxcb1 libvulkan1
+      - name: UI tests
+        working-directory: ui
+        run: '"$HOME/nsh/bin/nsh" test'

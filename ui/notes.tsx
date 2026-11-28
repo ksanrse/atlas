@@ -326,7 +326,11 @@ export function languageLabel(name: string): string {
 /// larger than the limit is left out rather than making the note unwieldy.
 const PICTURE_LIMIT = 4 * 1024 * 1024;
 
-function pictureUri(file: {
+/// A `file:` URL a file manager copied is worth inserting as a picture when it
+/// names one: the editor reads the file itself, so no bytes travel with it.
+const PICTURE_FILE = /\.(png|jpe?g|gif|webp|heic|avif)$/i;
+
+export function pictureUri(file: {
   name: string;
   mime: string;
   data: Uint8Array;
@@ -357,21 +361,31 @@ function insertPicture(session: RichEditorSession, src: string) {
   }
 }
 
+/// The pictures a paste brings, in the order they go in: the files' bytes as
+/// `data:` URIs, then the `file:` URLs a file manager copied. Files that are
+/// not pictures are left alone: the editor inserts nothing for them, and
+/// neither does the app yet. A source knows nothing of the session, so the
+/// choice is testable without a screen.
+export function pictureSources(pasted: RichEditorPastedFiles): string[] {
+  const sources: string[] = [];
+  for (const file of pasted.files) {
+    if (!file.mime || !file.mime.startsWith("image/")) continue;
+    const src = pictureUri(file);
+    if (src) sources.push(src);
+  }
+  for (const uri of pasted.uris) {
+    if (PICTURE_FILE.test(uri)) sources.push(uri);
+  }
+  return sources;
+}
+
 /// Puts the pasted pictures into the note, one after another, where the caret
-/// was. Files that are not pictures are left alone: the editor inserts nothing
-/// for them, and neither does the app yet.
+/// was.
 function pastePictures(
   pasted: RichEditorPastedFiles,
   session: RichEditorSession,
 ) {
-  for (const file of pasted.files) {
-    if (!file.mime || !file.mime.startsWith("image/")) continue;
-    const src = pictureUri(file);
-    if (src) insertPicture(session, src);
-  }
-  for (const uri of pasted.uris) {
-    if (PICTURE_FILE.test(uri)) insertPicture(session, uri);
-  }
+  for (const src of pictureSources(pasted)) insertPicture(session, src);
 }
 
 /// Names a code block: the same attribute the scanner reads.
