@@ -2973,7 +2973,7 @@ dependencies = [
  "log",
  "presser",
  "thiserror 2.0.21",
- "windows 0.58.0",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -3104,7 +3104,7 @@ dependencies = [
 [[package]]
 name = "gpui-fast"
 version = "0.1.19"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#1448957cd75d32acda8e5ceb0520b20f663d6ce7"
+source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -3471,7 +3471,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.14"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#1448957cd75d32acda8e5ceb0520b20f663d6ce7"
+source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -4354,7 +4354,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.58.0",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -4587,7 +4587,7 @@ checksum = "65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a"
 [[package]]
 name = "imago-gpui"
 version = "0.1.0"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#1448957cd75d32acda8e5ceb0520b20f663d6ce7"
+source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
 dependencies = [
  "gpui-base",
  "gpui-component",
@@ -4601,7 +4601,7 @@ dependencies = [
 [[package]]
 name = "imago-nsh"
 version = "0.1.0"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#1448957cd75d32acda8e5ceb0520b20f663d6ce7"
+source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
 dependencies = [
  "gpui-kit",
  "imago-gpui",
@@ -5362,7 +5362,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 [[package]]
 name = "mundus-gpui-kit"
 version = "0.2.0"
-source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#1448957cd75d32acda8e5ceb0520b20f663d6ce7"
+source = "git+https://github.com/makekosmos/imago.git?branch=nsh-0.7#2316e2aa3c71333d71b4eaf37457ae87a98f8a7a"
 dependencies = [
  "gpui-component",
  "gpui-kit",
@@ -5577,9 +5577,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-base"
-version = "0.7.1"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f921a5c7c9cb251d4ebb45a462705e33235d6897ee97c21fc55687bb02144338"
+checksum = "b61119945b6d8fe57119bdef6beb5f8496791e3465fd2c65254898b6238c23dc"
 dependencies = [
  "chrono",
  "html5ever",
@@ -5757,9 +5757,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-gpui"
-version = "0.7.1"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eeaf10de539ba7f877201f506c8884a3d0a0678123b976ad339edd37ee2f6e4b"
+checksum = "543f90cd30750045c73f2b8c24f335719410e52ed616809ba8edb09b5de73407"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -8923,7 +8923,7 @@ version = "0.2.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c2499c2d826531388872b2268718aed907a39bd785ab0dcfe57fab26283f92e"
 dependencies = [
- "skrifa 0.40.0",
+ "skrifa 0.44.0",
  "yazi",
  "zeno",
 ]
