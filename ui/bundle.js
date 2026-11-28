@@ -8,7 +8,7 @@ import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, com
 setup(null, null, null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
 
 //#endregion
-//#region ../node_modules/.pnpm/@makekosmos+imago-nsh@https_6aac098089f45291b681748c9279272c/node_modules/@makekosmos/imago-nsh/crates/imago-nsh/ui/icons.ts
+//#region ../node_modules/@makekosmos/imago-nsh/crates/imago-nsh/ui/icons.ts
 const icons = {
 	mundus: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20854%20841%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M848.85895%20312.15771C833.823%20246.3922%20789.67505%20200.34573%20750.2724%20209.29922C719.13416%20216.38741%20414.19922%20453.55243%20336.24701%20504.18228C403.00226%20439.42935%20679.25177%20166.39703%20693.11469%20137.61795C710.65662%20101.21774%20675.57306%2047.923195%20614.73621%2018.664467C553.89935%20-10.594261%20490.39661%20-4.8384075%20472.80139%2031.615091C458.93848%2060.394169%20320.19763%20399.6716%20311.18674%20492.19101C302.17584%20399.6716%20394.95541%2060.447464%20381.0925%2031.615091C363.5506%20-4.8384075%20299.99451%20-10.594261%20239.15767%2018.664467C178.32083%2047.923195%20143.23724%20101.21774%20160.77916%20137.61795C174.64207%20166.39703%20219.37186%20439.48267%20286.12711%20504.18228C208.12158%20453.55243%20134.75906%20216.38741%20103.62083%20209.29922C64.164856%20200.29243%2020.016878%20246.3389%205.0342722%20312.15771C-10.001652%20377.92322%209.7798576%20438.57248%2049.235832%20447.57925C80.374062%20454.66742%20187.75366%20543.08728%20279.99533%20531.3092C191.75259%20560.6745%2094.663284%20517.02222%2069.656731%20536.95441C38.038635%20562.16272%2046.516647%20625.37006%2088.638565%20678.13171C130.70715%20730.89337%20190.47778%20753.22388%20222.09589%20728.01556C247.10245%20708.08337%20249.01703%20632.46222%20297.32394%20553C265.2793%20640.29651%20304.74017%20735.79651%20304.74017%20767.77325C304.74017%20808.22388%20359.44498%20841%20427%20841C494.55502%20841%20549.2605%20808.22388%20549.2605%20767.77325C549.2605%20735.84979%20357.2009%20640.29651%20325.15625%20553C373.46317%20632.46222%20606.89819%20708.08337%20631.90472%20728.01556C663.52283%20753.22388%20723.29346%20730.89337%20765.36206%20678.13171C807.43066%20625.37006%20815.96136%20562.16272%20784.34326%20536.95441C759.33673%20517.02222%20430.72763%20560.6745%20342.48489%20531.3092C434.72656%20543.08728%20773.57263%20454.66742%20804.76416%20447.57925C844.22015%20438.57248%20864.00165%20377.97653%20848.9657%20312.15771L848.85895%20312.15771Z%22%20fill%3D%22currentColor%22%20fill-rule%3D%22nonzero%22%2F%3E%3C%2Fsvg%3E",
 	about: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M16%202V6M8%202V6%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M13%204H11C7.22876%204%205.34315%204%204.17157%205.17157C3%206.34315%203%208.22876%203%2012V14C3%2017.7712%203%2019.6569%204.17157%2020.8284C5.34315%2022%207.22876%2022%2011%2022H13C16.7712%2022%2018.6569%2022%2019.8284%2020.8284C21%2019.6569%2021%2017.7712%2021%2014V12C21%208.22876%2021%206.34315%2019.8284%205.17157C18.6569%204%2016.7712%204%2013%204Z%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M3%2010H21%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M10%2018.5002L9.99999%2013.8474C9.99999%2013.6557%209.86325%2013.5002%209.69458%2013.5002H9M14%2018.4983L15.4855%2013.8923C15.4951%2013.8626%2015.5%2013.8315%2015.5%2013.8002C15.5%2013.6346%2015.3657%2013.5002%2015.2%2013.5002L13%2013.5%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E",
@@ -51,7 +51,7 @@ const icons = {
 };
 
 //#endregion
-//#region ../node_modules/.pnpm/@makekosmos+imago-nsh@https_6aac098089f45291b681748c9279272c/node_modules/@makekosmos/imago-nsh/crates/imago-nsh/ui/components.tsx
+//#region ../node_modules/@makekosmos/imago-nsh/crates/imago-nsh/ui/components.tsx
 function Icon(props) {
 	return (() => {
 		const __nsh_hv0 = element("image");
@@ -108,7 +108,7 @@ function PageScroll(props) {
 }
 
 //#endregion
-//#region ../node_modules/.pnpm/@makekosmos+imago-nsh@https_6aac098089f45291b681748c9279272c/node_modules/@makekosmos/imago-nsh/crates/imago-nsh/ui/palettes.ts
+//#region ../node_modules/@makekosmos/imago-nsh/crates/imago-nsh/ui/palettes.ts
 /**
 * Cobalt Foundry: forged steel greys lit by a cobalt arc. The Manager wears it
 * as its signature scheme; every consumer may ship its own palettes next to
@@ -746,6 +746,7 @@ const TILE_JOURNAL = "#ff6800";
 const TILE_NOTES = "#1f4fa8";
 const TILE_TASKS = "#333944";
 const TILE_GAMES = "#6b1224";
+const TILE_NEUTRAL = TILE_TASKS;
 function tabTileGradient(route) {
 	if (route === "journal") return {
 		top: "#ff8f3d",
@@ -755,15 +756,14 @@ function tabTileGradient(route) {
 		top: "#3f7fd6",
 		bottom: TILE_NOTES
 	};
-	if (route === "tasks") return {
-		top: "#565d69",
-		bottom: TILE_TASKS
-	};
 	if (route === "games") return {
 		top: "#a02b3c",
 		bottom: TILE_GAMES
 	};
-	return null;
+	return {
+		top: "#565d69",
+		bottom: TILE_NEUTRAL
+	};
 }
 function TabIcon(props) {
 	if (props.route === "journal") return component(Glyph, {
@@ -816,10 +816,10 @@ function TabChip(props) {
 	const hoverPlate = ink(.07);
 	const plate = () => props.tab.active ? activePlate : over() ? hoverPlate : restPlate;
 	const face = tabTileGradient(props.tab.route);
-	const tileBottom = face?.bottom ?? ink(.2);
-	const tileTop = face?.top ?? ink(.27);
-	const tileInk = face ? "#ffffff" : props.dark ? "#ffffff" : "#1d1d1f";
-	const sheen = colorAlpha("#ffffff", face ? .16 : .05);
+	const tileBottom = face.bottom;
+	const tileTop = face.top;
+	const tileInk = "#ffffff";
+	const sheen = colorAlpha("#ffffff", .16);
 	return (() => {
 		const __nsh_hv0 = element("view");
 		bindProp(__nsh_hv0, "onPress", () => props.onSelect);
@@ -870,7 +870,7 @@ function TabChip(props) {
 			borderRadius: 5,
 			backgroundImage: `linear-gradient(180deg, ${tileTop} 0%, ${tileBottom} 100%)`,
 			borderWidth: 1,
-			borderColor: face ? colorAlpha("#ffffff", .14) : ink(.1)
+			borderColor: colorAlpha("#ffffff", .14)
 		}));
 		const __nsh_hv4 = element("view");
 		prop(__nsh_hv4, "class", "absolute");
@@ -3782,7 +3782,7 @@ function mountSingle(doc) {
 	});
 	editor = made;
 }
-const TASK_CLASSES = { taskCheckbox: "w-4 h-4" };
+const TASK_CLASSES = { taskCheckbox: "w-4 h-4 rounded-[4px] border-[1.5px] border-border checked:border-primary checked:bg-primary" };
 function makeEditor(doc, paste) {
 	const options = (content) => ({
 		extensions: editorExtensions(),
@@ -5595,21 +5595,6 @@ function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = fa
 		taskCheckbox: {
 			marginRight: 8,
 			marginTop: 3
-		},
-		taskCheckboxIndicator: {
-			width: 16,
-			height: 16,
-			borderWidth: 1.5,
-			borderColor: colors.border,
-			borderRadius: 4
-		},
-		taskCheckboxChecked: {
-			width: 16,
-			height: 16,
-			borderWidth: 1.5,
-			borderColor: colors.accent,
-			borderRadius: 4,
-			backgroundColor: colors.accent
 		},
 		nodes: {
 			paragraph: {
@@ -10159,7 +10144,7 @@ function App() {
 				get colors() {
 					return snapshot().colors;
 				},
-				onPress: () => changeRoute(item.id)
+				onPress: () => selectSidebarPage(item.id)
 			})));
 			append(__nsh_hv13, __nsh_hv14);
 			append(__nsh_hv13, __nsh_hv15);

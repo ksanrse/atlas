@@ -1071,10 +1071,16 @@ function mountSingle(doc: unknown) {
 
 /// The editor for a document when the schema takes it, an empty one
 /// otherwise, so a broken note still opens.
-/// The classes every note editor wears. A task's checkbox is drawn inside a
-/// box the editor makes from the app's classes: without a size there is
-/// nothing to see and nothing to press.
-const TASK_CLASSES = { taskCheckbox: "w-4 h-4" };
+/// The classes every note editor wears. A task's checkbox is one box the
+/// editor makes (`taskCheckbox`): a `Checkbox` paints nothing itself, so the
+/// box is the square. It carries both states — the empty square, and the
+/// accent fill of a checked task — because NSH follows the item's `checked`
+/// state in classes and has no per-state style for the box. `primary` is the
+/// palette's accent, in both appearances.
+const TASK_CLASSES = {
+  taskCheckbox:
+    "w-4 h-4 rounded-[4px] border-[1.5px] border-border checked:border-primary checked:bg-primary",
+};
 
 function makeEditor(doc: unknown, paste?: RichEditorPlugin): RichEditorSession {
   const options = (content: unknown) => ({
@@ -3443,25 +3449,10 @@ function documentStyles(
     placeholder: { color: colors.muted },
     caret: { backgroundColor: colors.accent },
     // The box a task's checkbox sits in: the editor keeps room for it, and the
-    // square inside is `taskCheckboxIndicator` — a `Checkbox` draws nothing of
-    // its own, so these two entries are what make a checklist a checklist. The
-    // checked one is the same square with the accent fill.
+    // box itself is the square — a `Checkbox` draws nothing of its own. Its
+    // size, border and checked fill come from the `checked:` classes in
+    // `TASK_CLASSES`; only the room around it is a style here.
     taskCheckbox: { marginRight: 8, marginTop: 3 },
-    taskCheckboxIndicator: {
-      width: 16,
-      height: 16,
-      borderWidth: 1.5,
-      borderColor: colors.border,
-      borderRadius: 4,
-    },
-    taskCheckboxChecked: {
-      width: 16,
-      height: 16,
-      borderWidth: 1.5,
-      borderColor: colors.accent,
-      borderRadius: 4,
-      backgroundColor: colors.accent,
-    },
     nodes: {
       paragraph: {
         fontSize: textSize(),
