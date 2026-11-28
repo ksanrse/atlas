@@ -427,9 +427,15 @@ mod tests {
         assert!(director.x + director.w + guest.w < 1920.0 + 10.0);
     }
 
+    /// A bench folder is recognised by the name of one of its components, so a
+    /// Windows path only reads as one on Windows: elsewhere the whole string is
+    /// a single file name with no separators.
     #[test]
     fn scrub_only_touches_a_bench_directory() {
+        #[cfg(windows)]
         assert!(disposable(Path::new(r"C:\Temp\mundus-atlas-bench-1\data")));
+        assert!(disposable(Path::new("/tmp/mundus-atlas-bench-1/data")));
+        assert!(!disposable(Path::new("/home/a/.local/share/Mundus")));
         assert!(!disposable(Path::new(r"C:\Users\a\AppData\Roaming\Mundus")));
     }
 }
