@@ -173,7 +173,11 @@ mod tests {
         if std::env::var_os("ATLAS_THEME_WRITE").is_some() {
             std::fs::write(path, &expected).unwrap();
         }
-        let actual = std::fs::read_to_string(path).unwrap_or_default();
+        // A Windows checkout can hold the file with CRLF; the generated text is
+        // LF-only, so line endings are normalised before the compare.
+        let actual = std::fs::read_to_string(path)
+            .unwrap_or_default()
+            .replace("\r\n", "\n");
         assert_eq!(
             actual, expected,
             "ui/theme.json is stale: regenerate it with `ATLAS_THEME_WRITE=1 cargo test --bin atlas -- theme`"
