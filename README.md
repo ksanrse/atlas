@@ -46,14 +46,15 @@ MUNDUS_DATA_DIR=/tmp/mundus-dev cargo run
 To run without an Engine, with demo data and UI hot reload:
 
 ```sh
-make demo                 # or: node scripts/demo-dev.mjs
-make demo-off             # the window stays off screen and takes no focus
-make shot FILE=/tmp/a.png # snapshot of that window
+just demo                  # demo data, hot reload, no Engine
+just demo-off              # the window stays off screen and takes no focus
+just shot /tmp/a.png       # snapshot of that window
 ```
 
-`make` is a convenience layer only: the scripts under `scripts/` use just Node's
-own modules, so nothing has to be installed beyond Node and cargo. On Windows,
-where there is no `make`, run `node scripts/demo-dev.mjs` and
-`node scripts/shot.mjs` instead.
+[`just`](https://github.com/casey/just) is needed once: `brew install just`,
+`cargo install just` or `scoop install just`. The recipes only call the scripts
+under `scripts/`, which use Node's own modules, so nothing else has to be
+installed. Without `just`, the same commands are `node scripts/demo-dev.mjs` and
+`node scripts/shot.mjs`.
 
 Contributor and agent rules are in [`AGENTS.md`](AGENTS.md).
