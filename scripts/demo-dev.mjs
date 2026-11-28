@@ -210,7 +210,9 @@ function spawnAtlas(options) {
   // у человека. Снимок окна при этом настоящий (`screencapture -l`).
   if (options.offscreen) env.ATLAS_OFFSCREEN = "1";
   env.ATLAS_NSH_DEV_SERVER = `ws://127.0.0.1:${options.port}/ws`;
-  const args = ["run", "--bin", "atlas"];
+  // `dev` is what puts nsh's dev-server client in the binary: a release build
+  // leaves the feature off, so the demo is the only place hot reload exists.
+  const args = ["run", "--bin", "atlas", "--features", "dev"];
   if (options.release) args.push("--release");
   log(
     `Atlas: ATLAS_DEMO=1 ATLAS_NSH_DEV_SERVER=${env.ATLAS_NSH_DEV_SERVER}${options.offscreen ? " ATLAS_OFFSCREEN=1" : ""}`,

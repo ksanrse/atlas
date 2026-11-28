@@ -58,6 +58,11 @@ just demo-off              # the window stays off screen and takes no focus
 just shot /tmp/a.png       # snapshot of that window
 ```
 
+Hot reload is the demo's alone: `scripts/demo-dev.mjs` builds Atlas with the
+`dev` feature, which brings in nsh's dev-server client. `cargo run`, `just run`
+and a release build leave that feature off and load the screens bundled into the
+binary (`ui/bundle.js`), so a shipped Atlas carries no hot-reload client.
+
 [`just`](https://github.com/casey/just) is needed once: `brew install just`,
 `cargo install just` or `scoop install just`. The recipes only call the scripts
 under `scripts/`, which use Node's own modules, so nothing else has to be
