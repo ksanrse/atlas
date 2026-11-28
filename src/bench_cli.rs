@@ -4,6 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+// `writeln!` into the attached console, which only the Windows branch opens.
+#[cfg(windows)]
+use std::io::Write;
+
 pub enum Boot {
     Run,
     Exit(i32),
