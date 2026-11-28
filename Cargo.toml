@@ -15,7 +15,7 @@ gpui-component = { version = "=0.11.0", features = ["gpui-fast"] }
 # NSH screens run in the same GPUI Fast renderer as the host app.
 imago-nsh = { git = "https://github.com/makekosmos/imago.git", branch = "nsh-0.7" }
 # Enables the NSH dev-server client in the embedded GPUI host.
-nsh-platform-gpui = { version = "=0.7.1", default-features = false, features = ["js", "dev"] }
+nsh-platform-gpui = { version = "=0.7.2", default-features = false, features = ["js", "dev"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -98,18 +98,3 @@ raw-window-handle = "0.6"
 # gpui-fast feature and doesn't import gpui-pre itself.
 gpui-fast = { git = "https://github.com/makekosmos/imago.git", branch = "nsh-0.7" }
 gpui-pre = { git = "https://github.com/makekosmos/imago.git", branch = "nsh-0.7" }
-# NSH 0.7.1 from the fork: a checklist needs the editor's
-# `taskCheckboxIndicator` and `taskCheckboxChecked` parts, which upstream
-# declined (longbridge/nsh#3390); the capability that replaces them, a node view
-# with editable content, is tracked in longbridge/nsh#3414.
-nsh-base = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-core = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-dev = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-engine = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-i18n = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-js = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-macros = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-package = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-testing = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-updater = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
-nsh-platform-gpui = { git = "https://github.com/ksanrse/nsh.git", rev = "c054a86c0221a626b615788178480a673e07fcf7" }
