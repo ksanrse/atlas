@@ -283,11 +283,19 @@ hk run pre-push                             # или hk check --all
 Гейт: `cargo nextest run --workspace --all-features`, `cargo shear`,
 `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
 `cargo deny check advisories bans sources`, `cargo fmt --check`,
+Гейт: `cargo nextest run --workspace --all-features`, `cargo shear`,
+`cargo clippy --workspace --all-targets --all-features -- -D warnings`,
+`cargo deny check advisories bans sources`, `cargo fmt --check`,
 `bun fmt --check` (встроенный форматтер Bun, нужен 1.4.5 или новее),
-`bun scripts/check-source-size.mjs` и `scripts/test-all.sh` (тесты экранов через
-`nsh test`).
+`bun scripts/check-source-size.mjs`, `scripts/test-all.sh` (тесты экранов через
+`nsh test`) и `node scripts/check-bundle.mjs` (свежесть `ui/bundle.js`).
 `cargo-nextest`, `cargo-shear`, `cargo-deny` ставь через `cargo install`.
 Не обходи хуки через `--no-verify`.
+
+Правка любого файла в `ui/` требует пересобрать `ui/bundle.js` и закоммитить
+его в том же изменении: `cd ui && nsh build -o . .`. В бинарник вшивается
+именно этот файл, а шаг `bundle` сравнивает его байты с исходниками экранов.
+Устаревший файл роняет гейт, а не выпуск.
 
 Rust-тесты — обычные `#[test]` в `src/**/*_tests.rs` и в `#[cfg(test)] mod tests`
 рядом с кодом; `#[gpui::test]` есть только в `src/app/engine_tests.rs`.

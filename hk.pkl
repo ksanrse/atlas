@@ -51,6 +51,11 @@ local gate = new Mapping<String, Step> {
     // version has to match nsh-base; scripts/test-all.sh finds it either way.
     check = "scripts/test-all.sh"
   }
+  // The interface file the binary embeds must match the screens. Every other
+  // step reads `ui/*.tsx` directly, so a stale `ui/bundle.js` passes them and
+  // a release ships the old face of every screen. Needs the same nsh CLI the
+  // step above uses.
+  ["bundle"] { check = "node scripts/check-bundle.mjs" }
 }
 
 hooks {

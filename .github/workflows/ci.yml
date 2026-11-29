@@ -75,6 +75,9 @@ jobs:
         with:
           tool: cargo-nextest,cargo-shear,cargo-deny
       - uses: oven-sh/setup-bun@v2
+      # The gate rebuilds `ui/bundle.js`, which needs the same CLI the screens'
+      # tests use; both jobs install it here.
+      - uses: ./.github/actions/nsh-cli
       - name: Install hk
         env:
           HK_VERSION: '2.5.0'
@@ -144,7 +147,8 @@ jobs:
 
   ui-tests:
     # Runs the screens with the CLI the app links (nsh-base), taken ready-made
-    # from its own release: no clone and no 15-minute build here.
+    # from its own release: no clone and no 15-minute build here. The gate
+    # rebuilds `ui/bundle.js` with the same CLI, so both install it the same way.
     name: UI tests (nsh)
     needs: prepare
     runs-on: ubuntu-24.04
@@ -154,28 +158,7 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
-      - name: nsh version
-        id: nsh
-        run: |
-          set -euo pipefail
-          # One source for the nsh version: the lock file the app builds
-          # against, which the Android job reads too.
-          version=$(python3 scripts/nsh_version.py)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v5
-        with:
-          path: ~/nsh
-          key: nsh-cli-${{ steps.nsh.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
-      - name: Install nsh
-        run: |
-          set -euo pipefail
-          version="${{ steps.nsh.outputs.version }}"
-          if [ ! -x "$HOME/nsh/bin/nsh" ]; then
-            curl -fsSLo /tmp/nsh.tar.gz "https://github.com/longbridge/nsh/releases/download/v${version}/nsh-linux-x86_64.tar.gz"
-            mkdir -p "$HOME/nsh"
-            tar -xzf /tmp/nsh.tar.gz -C "$HOME/nsh" --strip-components=1
-          fi
-          "$HOME/nsh/bin/nsh" --version
+      - uses: ./.github/actions/nsh-cli
       - name: Runtime libraries
         run: |
           sudo apt-get update
