@@ -79,6 +79,14 @@ function firstDifference(expected, actual) {
   return offset;
 }
 
+if (!existsSync(bundlePath)) {
+  console.error(
+    "Bundle check: ui/bundle.js is missing. The binary embeds it, so build and " +
+      `commit it: ${FIX}`,
+  );
+  process.exit(1);
+}
+
 const nsh = nshBin();
 const pinned = pinnedVersion();
 const installed = installedVersion(nsh);
