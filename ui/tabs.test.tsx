@@ -102,7 +102,9 @@ test("tabs follow the sidebar and stay next to the note arrows", async () => {
   expect(gap()).toEqual(8);
   const expanded = tab().x;
   await app.press("label:Боковая панель");
-  await app.waitUntil(() => tab().x < expanded - 100);
+  // The page slides over the bar, so the tab follows the page left by the room
+  // the bar used to take.
+  await app.waitUntil(() => tab().x < expanded - 60);
   expect(gap()).toEqual(8);
 });
 

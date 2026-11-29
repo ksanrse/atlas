@@ -38,7 +38,9 @@ on purpose, and a person publishes it by hand. A nightly arrives as an update on
 when **Пробные версии** is on in Settings; the released version never waits for
 one.
 
-Atlas needs a running Mundus Engine. Without one, it shows a "not connected" banner.
+Atlas needs a running Mundus Engine. Without one it opens with an empty journal
+and saves nothing, because there is nowhere to write. Start the Engine first (see
+[Development](#development)), then open Atlas.
 
 ## Installing
 

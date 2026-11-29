@@ -1,0 +1,33 @@
+name: nsh CLI
+description: Install the nsh CLI that Cargo.lock pins, ready-made from its own release.
+
+# Two jobs need the same CLI and must want the same version: the gate rebuilds
+# `ui/bundle.js` with it, and the screens' tests run the app against it. The
+# version comes from `scripts/nsh_version.py` — the lock file the app builds
+# against — instead of a constant each job carries and nobody bumps.
+
+runs:
+  using: composite
+  steps:
+    - name: Version
+      id: version
+      shell: bash
+      run: echo "value=$(python3 scripts/nsh_version.py)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v5
+      with:
+        path: ~/nsh
+        key: nsh-cli-${{ steps.version.outputs.value }}-${{ runner.os }}-${{ runner.arch }}
+    - name: Install
+      shell: bash
+      run: |
+        set -euo pipefail
+        version="${{ steps.version.outputs.value }}"
+        if [ ! -x "$HOME/nsh/bin/nsh" ]; then
+          curl -fsSLo /tmp/nsh.tar.gz "https://github.com/longbridge/nsh/releases/download/v${version}/nsh-linux-x86_64.tar.gz"
+          mkdir -p "$HOME/nsh"
+          tar -xzf /tmp/nsh.tar.gz -C "$HOME/nsh" --strip-components=1
+        fi
+        # On PATH as plain `nsh`, so scripts that look for the CLI on PATH find
+        # this one.
+        echo "$HOME/nsh/bin" >> "$GITHUB_PATH"
+        "$HOME/nsh/bin/nsh" --version

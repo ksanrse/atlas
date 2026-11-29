@@ -28,7 +28,9 @@ export const PAGE_SLIDE_MS = 200;
 /// How far the bar's controls sit below its top edge. Zero centres a control
 /// of any height in the bar; a positive pad pushed everything down by half of it.
 export const TITLEBAR_TOP_PAD = 0;
-export const SIDEBAR_WIDTH = 282;
+/// The bar keeps this width whether it shows or not: hiding slides the page
+/// over it, so nothing squeezes and the rows stay where the eye left them.
+export const SIDEBAR_WIDTH = 240;
 export const ROW_HEIGHT = 32;
 // Sidebar rows follow the reference layout: 40pt tall, 10pt radius.
 export const NAV_ROW_HEIGHT = 40;
@@ -65,10 +67,11 @@ export function animatePanes() {
   });
 }
 
-// Zeron RESIZE: cubic-bezier(0, 0, 0.58, 1). The signal is the width
-// last painted, so a new toggle retargets from the screen, not from a clock
-// that has already run ahead of the frame. Hiding is quicker than the old
-// 200 ms; opening runs 1.5 times faster than hiding.
+// Zeron RESIZE: cubic-bezier(0, 0, 0.58, 1). The signal is the page's inset —
+// how far the bar leaves it from the window's edge — as last painted, so a new
+// toggle retargets from the screen, not from a clock that has already run ahead
+// of the frame. Hiding is quicker than the old 200 ms; opening runs 1.5 times
+// faster than hiding.
 export const SIDEBAR_HIDE_MS = 150;
 export const SIDEBAR_OPEN_MS = 100;
 export const SIDEBAR_MOTION_MS = SIDEBAR_HIDE_MS;
@@ -154,7 +157,9 @@ export function animateSidebar(open: boolean, now?: number) {
   if (now === undefined) scheduleSidebar();
 }
 
-export function sidebarPaneWidth() {
+/// How far the page stands from the window's left edge: the bar's width while
+/// it shows, nothing while the page covers it.
+export function sidebarInset() {
   return sidebarWidth();
 }
 

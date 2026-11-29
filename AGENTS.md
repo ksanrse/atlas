@@ -7,37 +7,79 @@ Releases этого репо.
 
 ## Карта
 
-- `HANDOFF.md` — незавершённая работа по играм: что сделано, известные
-  проблемы, чеклист. Читать первым, если задача про игры.
-- `src/main.rs`, `src/app.rs`, `src/app/` — оболочка приложения и окна.
-- `src/pages/` — экраны; `src/widgets.rs`, `src/chrome.rs`, `src/text_field.rs` —
-  общий UI.
-- `src/model/`, `src/store/` — состояние и транспорт к Engine
-  (`src/store/transport.rs`: читает `engine.lock.json`, шлёт `POST /v1/rpc`).
-- `src/theme.rs`, `src/palettes.rs`, `src/palettes/shared.rs`,
-  `src/appearance/` — тема; общие части экранов лежат в `ui/`
-  (`kit.tsx`, `glyph.tsx`, `themes.ts`).
-- `src/*_tests.rs` — тесты `#[gpui::test]` (UI, a11y, регрессии);
-  `snapshots/` — эталон дерева доступности; `fixtures/engine/` — стенд
-  контракта Engine.
-- `scripts/check-source-size.mjs` — гейт размера файлов; `windows/`, `build.rs` —
-  иконка. Манифест в exe кладёт `gpui-pre`: свой второй RT_MANIFEST роняет
-  линковку MSVC с CVT1100 «duplicate resource».
+- `src/main.rs` — окно и его окружение: размер и место из `ATLAS_WINDOW` или
+  `ATLAS_OFFSCREEN`, горячие клавиши, меню macOS (`src/macos_menu.rs`), рамка
+  окна на Windows (`src/win_chrome.rs`).
+- `src/app.rs`, `src/app/` — состояние приложения и связь с хранилищем:
+  `engine.rs` (загрузка, ошибки, подписка на события), `actions.rs`,
+  `appearance.rs` (тема), `engine_tests.rs` (единственные тесты
+  `#[gpui::test]`).
+- `src/nsh_bridge.rs`, `src/nsh_bridge/` — команды от экранов к Rust и события
+  обратно: `games*` — игры, `benchmark*` — замеры, `toggle*` — переключатель.
+- `src/nsh_host.rs`, `src/e2e/` — хост NSH и сценарии e2e (только с фичей
+  `e2e`).
+- `src/model.rs`, `src/model/` — модель задач и проектов (`Todo`, `Project`),
+  демо-данные и разбор вставленного текста.
+- `src/store.rs`, `src/store/` — всё общение с Engine: `transport.rs` (читает
+  `engine.lock.json`, шлёт `POST /v1/rpc`), `mapping.rs` (задача),
+  `projects.rs`, `journal.rs`, `notes.rs`, `live.rs` (события WebSocket),
+  `worker.rs` (поток хранилища), `payload_fixtures.rs` (payload'ы для
+  `fixtures/engine/`).
+- `src/games.rs` — поиск exe для игр; `src/audio.rs` — запись и воспроизведение
+  голоса.
+- `src/brand.rs` — имя продукта и папки данных; `src/update.rs` —
+  автообновление; `src/assets.rs` — шрифты; `src/bench_cli.rs` — CLI замеров.
+- `src/palettes.rs`, `src/palettes/shared.rs`, `src/appearance.rs` — палитры и
+  тема приложения; экраны берут те же значения из `ui/themes.ts` и
+  `ui/shell-theme.ts`.
+- `ui/*.tsx` — экраны: `App.tsx` (оболочка), `JournalPage.tsx`, `notes.tsx`,
+  `games.tsx` с `games-add.tsx`, `game-confirm.tsx`, `game-details.tsx`,
+  `settings.tsx` с разделами (`developer-page.tsx`, `dev-settings.tsx`,
+  `AtlasAppearanceSettings.tsx`, `update-settings.tsx`). Общий каркас —
+  `chrome.tsx`, `kit.tsx`, `modal.tsx`, `glyph.tsx`, `quick-search.tsx`,
+  `Mobile.tsx`. Тесты экранов — `ui/*.test.tsx` (`nsh test`).
+- `scripts/` — `check-source-size.mjs` (гейт размера), `demo-dev.mjs`,
+  `demo-watch.mjs`, `shot.mjs`, `test.sh`, `test-all.sh` (цикл разработки),
+  `release.py` (сборка и выпуск).
+- `fixtures/engine/` — стенд контракта Engine: payload'ы, которые Atlas
+  записывает, байт в байт.
+- `docs/` — `atlas-requirements.md`, `games.md` (игры) и `screens/` (снимки
+  Android).
+- `windows/`, `build.rs` — иконка. Манифест в exe кладёт `gpui-pre`: свой второй
+  RT_MANIFEST роняет линковку MSVC с CVT1100 «duplicate resource».
 
 ## Границы
 
 - Все данные идут через операции Engine. Приложение никогда не открывает
-  SQLite само (`cortex/docs/write-boundary.md`) и не хранит копию задач.
+  SQLite само (`mundus/docs/write-boundary.md`) и не хранит копию задач.
 - Engine ищется по `engine.lock.json`; порядок кандидатов: `MUNDUS_DATA_DIR`,
   `KOSMOS_DATA_DIR`, `<config>/Mundus`, `<config>/Kosmos` — побеждает первая
   папка с lock-файлом (`src/store/transport.rs`, `src/brand.rs`). Старые
   `KOSMOS_*`/`Kosmos` — переходный запас под `MIGRATION(KOS-267)`.
-- Переменные окружения для разработки: `ATLAS_DEMO=1` (демо без Engine,
-  ничего не сохраняется), `ATLAS_DEVTASKS=N`, `ATLAS_ROUTE`,
-  `ATLAS_OVERLAY`, `ATLAS_FPS`, `ATLAS_VSYNC`, `ATLAS_OFFSCREEN`,
-  `ATLAS_EMIT_FIXTURES`. `ATLAS_NSH_DEV_SERVER` действует только в сборке с
-  фичей `dev` (её включает демо-скрипт). Без Engine и без `ATLAS_DEMO` приложение показывает
-  ошибку подключения, а не тестовые карточки.
+  Папку с недоступным Engine приложение не пропускает: пустая `MUNDUS_DATA_DIR`
+  без lock-файла отдаст окно живой папке `Mundus` в конфиге.
+- Переменные окружения разработки:
+  - `ATLAS_DEMO=1` — демо без Engine, ничего не сохраняется; `ATLAS_DEVTASKS=N`
+    включает демо (`N` не влияет на набор задач);
+  - `ATLAS_ROUTE=<экран>`, `ATLAS_NOTE=<id>` — на чём открыть окно;
+  - `ATLAS_OFFSCREEN=1` — окно вне экрана и без фокуса;
+    `ATLAS_WINDOW=x,y,ширина,высота` — место и размер в логических пикселях;
+  - `ATLAS_FPS=1` снимает фоновое ограничение кадров;
+  - `ATLAS_ALLOW_MULTIPLE=1` разрешает второй экземпляр (по умолчанию второй
+    запуск только поднимает уже открытое окно).
+
+  Замеры и служебные ключи:
+
+  - `ATLAS_BENCH_ROLE`, `ATLAS_BENCH_CLI`, `ATLAS_BENCH_EXIT`,
+    `ATLAS_BENCH_PROGRESS`, `ATLAS_BENCH_NO_FOCUS` — замеры;
+  - `ATLAS_EMIT_FIXTURES=1` перегенерирует `fixtures/engine/*.json`,
+    `ATLAS_THEME_WRITE=1` — `ui/theme.json`;
+  - `ATLAS_NSH_DEV_SERVER` действует только в сборке с фичей `dev` (её включает
+    демо-скрипт); `ATLAS_E2E`, `ATLAS_E2E_OUT` — сценарии e2e (фича `e2e`);
+  - `ATLAS_TEST_CLIENT` читают только тесты переживания перезапуска.
+- Без Engine и без `ATLAS_DEMO` приложение открывается пустым: тестовые карточки
+  не появляются, а отказ хранилища уходит в лог строкой
+  `[storage] engine error: …`.
 
 ## Запуск
 
@@ -75,8 +117,15 @@ CLI `nsh` должен совпадать по версии с `nsh-base`, ко�
 `longbridge/nsh`. Своей константы в workflow нет.
 `ATLAS_ROUTE=notes` открывает окно сразу на нужной странице.
 
-Engine берётся из `makekosmos/cortex`: `pnpm run dev -- --engine-only` в корне
-cortex (общая папка данных — `--data-dir DIR`, тот же `DIR` отдай приложению).
+Engine берётся из репозитория `mundus` (`ksanrse/mundus`). В его корне:
+
+```text
+pnpm run dev -- --engine-only --data-dir DIR
+```
+
+Тот же `DIR` отдай приложению через `MUNDUS_DATA_DIR`. Файл
+`engine.lock.json` в этой папке — всё, что нужно Atlas, чтобы найти движок.
+
 На Linux нужен `ld.lld` в `PATH` (`.cargo/config.toml`). Релизная сборка на
 Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PATH`:
 шейдеры вшиваются при сборке.
@@ -103,6 +152,32 @@ Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PAT
 включает (проверено: `applySettings` вернул true, дисплея в
 `CGGetActiveDisplayList` нет). Отдельный монитор возможен только через
 сторонний драйвер вроде BetterDisplay, и это решение человека.
+
+## Мост и экраны
+
+- `ui/bundle.js` — собранный файл, руками не править: его пишет
+  `nsh build` (`cd ui && nsh build -o . .`), а хост вшивает эту копию в
+  бинарник. После сборки удали `ui/assets/` и верни `ui/capabilities.json`
+  в его компактный вид, если бандл их переписал.
+- `nsh dev` перезагружает только экраны. Команды моста — Rust в
+  `src/nsh_bridge.rs` и `src/nsh_bridge/*.rs`: их правка требует
+  `cargo build --bin atlas` и перезапуска окна. Пока exe запущен, линкер не
+  может его заменить (`error: failed to remove file`).
+- Новая команда бесполезна, пока её имя не добавлено в `match`-диспетчер в
+  `src/nsh_bridge.rs`. Ветка `_ => {}` глотает вызов молча: ни ошибки, ни
+  строки в логе. Так уже терялись `games.browse-folder` и `games.launch`.
+- nsh реактивен как Solid: тело компонента выполняется один раз. Сигнал читай
+  только в JSX (атрибут или ребёнок): значение, снятое в теле в `const`,
+  замирает на моменте монтирования.
+- Ширина — это кадр, а не стиль: `transition` её не анимирует. Расширение
+  модалки делает `LayoutAnimation.configureNext(LayoutAnimation.create(…))`
+  перед сменой состояния; `transform` и `opacity` анимируются и обычным
+  `transitionProperty`.
+- В модалке (`ui/modal.tsx`) футер — один ряд: `w-full`, распорка или подсказка
+  рядом выбивают последнюю кнопку из дерева доступности. Затемнение — сосед
+  карточки, а не её предок: иначе нажатие внутри карточки закрывает окно.
+- Демо, замеры и тесты пишут только в свою папку данных (`MUNDUS_DATA_DIR`),
+  а не в папку установленного Mundus.
 
 ## Релизы
 
@@ -196,9 +271,9 @@ Windows — «More info → Run anyway»; macOS — правый клик → «
 релизная сборка, упаковка и Android живут в `release.yml` и на каждый PR не
 идут. Linux в матрице сборки нет; на Linux идёт только гейт.
 
-Локальный гейт — `hk` (`hk.pkl`), тот же список, что и в CI; pre-commit у него
-лёгкий (`cargo check`, размер файлов и `cargo fmt --check`), полный гейт идёт на
-pre-push:
+Локальный гейт — `hk` (`hk.pkl`), тот же список, что и в CI. На pre-commit он
+лёгкий: `cargo check` вместе с гейтом размера (`scripts/hk-cargo-gate.mjs`),
+`cargo fmt --check` и форматтер экранов. Полный гейт идёт на pre-push:
 
 ```text
 cargo install hk --locked && hk install     # один раз на копию
@@ -208,14 +283,23 @@ hk run pre-push                             # или hk check --all
 Гейт: `cargo nextest run --workspace --all-features`, `cargo shear`,
 `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
 `cargo deny check advisories bans sources`, `cargo fmt --check`,
-`bun x prettier@3.10.1 --check .`, `check-source-size` и `scripts/test-all.sh` (тесты
-экранов через `nsh test`).
+Гейт: `cargo nextest run --workspace --all-features`, `cargo shear`,
+`cargo clippy --workspace --all-targets --all-features -- -D warnings`,
+`cargo deny check advisories bans sources`, `cargo fmt --check`,
+`bun fmt --check` (встроенный форматтер Bun, нужен 1.4.5 или новее),
+`bun scripts/check-source-size.mjs`, `scripts/test-all.sh` (тесты экранов через
+`nsh test`) и `node scripts/check-bundle.mjs` (свежесть `ui/bundle.js`).
 `cargo-nextest`, `cargo-shear`, `cargo-deny` ставь через `cargo install`.
 Не обходи хуки через `--no-verify`.
 
-Снимок `snapshots/a11y-inbox.txt` — дерево Windows/Linux; на macOS тест
-сравнивает с ним с поправкой на отсутствие кнопок окна. Меняя дерево
-доступности, обнови снимок.
+Правка любого файла в `ui/` требует пересобрать `ui/bundle.js` и закоммитить
+его в том же изменении: `cd ui && nsh build -o . .`. В бинарник вшивается
+именно этот файл, а шаг `bundle` сравнивает его байты с исходниками экранов.
+Устаревший файл роняет гейт, а не выпуск.
+
+Rust-тесты — обычные `#[test]` в `src/**/*_tests.rs` и в `#[cfg(test)] mod tests`
+рядом с кодом; `#[gpui::test]` есть только в `src/app/engine_tests.rs`.
+Экраны проверяют `ui/*.test.tsx` через `nsh test`, без окна на экране.
 
 ### Cargo
 
@@ -241,18 +325,20 @@ hk run pre-push                             # или hk check --all
 ## Правила кода
 
 - Мёртвый код удаляй сразу, вместе с тестами только на него. Не используй
-  `#[allow(dead_code)]` и не добавляй `-A …` в clippy (`hk.pkl`, `ci.yml`):
-- Размер файла — не больше 300 строк (`scripts/check-source-size.mjs`);
-  список `GRANDFATHERED` (`app.rs`, `chrome.rs`, `model.rs`, `pages.rs`) только
-  сокращается: новый код клади в подмодули.
+  `#[allow(dead_code)]` и не добавляй `-A …` в clippy (`hk.pkl`, `ci.yml`).
+- Размер файла: с 300 строк — предупреждение, с 500 — гейт падает
+  (`scripts/check-source-size.mjs`). Исключения (`GRANDFATHERED` там же) —
+  `ui/JournalPage.tsx`, `ui/App.tsx`, `ui/Mobile.tsx`, `ui/notes.tsx`,
+  `ui/chrome.tsx`, `src/audio.rs`, `src/nsh_bridge.rs`, `src/store/notes.rs`.
+  Список только сокращается: новый код клади в подмодули, а файл из списка
+  дели, когда его трогаешь.
 - `gpui` (псевдоним `gpui-kit`) и `gpui-component` закреплены точными
   версиями (`=0.11.0`, вместе с транзитивным `gpui-base`). Их диктует nsh:
   0.7.2 требует `gpui-fast 0.1.19`, а тот приходит только с gpui-kit 0.11 —
-  две версии gpui в одной сборке и есть ошибка типов. Поднимать надо вместе
-  с cortex/manager-gpui, memoria-gpui и dictation: они пока на старых пинах
-  (0.9.x/0.8.x там, где эти крейты вообще есть), и сборка одного приложения
-  от этого не ломается. `[patch.crates-io]` в `Cargo.toml` нет: всё
-  приходит с crates.io.
+  две версии gpui в одной сборке и есть ошибка типов. Поднимать пины надо
+  вместе с остальными приложениями на gpui: `dictation` и соседние
+  репозитории. У них свои пины. Сборка одного приложения от расхождения не
+  ломается. `[patch.crates-io]` в `Cargo.toml` нет: всё приходит с crates.io.
 - `gpu-allocator 0.28` принимает `windows` от 0.53 до 0.62, а `wgpu-hal 29`
   собран против 0.62. Cargo может выбрать другой диапазон, и тогда Windows
   падает в `wgpu-hal` с «multiple different versions of crate `windows`».
@@ -260,17 +346,10 @@ hk run pre-push                             # или hk check --all
   `windows 0.62.2`.
 - В `[profile.release]` `debug-assertions` должен оставаться `false`:
   иначе gpui-pre-windows не скомпилирует шейдеры (комментарий в `Cargo.toml`).
-- Цвета и шрифты — только через токены темы (`theme.rs`, `palettes.rs`).
+- Цвета и шрифты — только через токены темы (`palettes.rs`, `ui/themes.ts`).
   Сохраняй клавиатурный доступ, фокус и доступные имена элементов.
 - Подписки, таймеры и слушатели снимай при уничтожении окна или view.
 - Строки интерфейса — русские; смотри соседние экраны.
-
-## Релиз
-
-Каналы и согласие человека описаны в разделе «Релизы» выше. Коротко: ночная
-сборка выходит сама и помечена предварительной, официальную выпускает человек
-ручным запуском `release.yml` с каналом `stable`. Версию и тег вручную не
-меняй.
 
 ## Тесты
 
