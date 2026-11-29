@@ -187,22 +187,26 @@ fn open_atlas_window(cx: &mut App) -> (gpui::AnyWindowHandle, gpui::Entity<Atlas
                     std::rc::Rc::new(|context| Box::new(nsh_scope::AtlasScope::new(context))),
                 );
                 view.on_error(|message| eprintln!("Atlas nsh: {message}"));
+                // Dev server: the UI comes from `nsh dev` and hot reloads; the
+                // initial snapshot still rides in as a host param. The client
+                // lives behind nsh's `dev` feature, which only the demo turns
+                // on, so a release binary has no hot reload to connect to and
+                // loads the bundle it was built with.
+                #[cfg(feature = "dev")]
                 if let Ok(url) = std::env::var("ATLAS_NSH_DEV_SERVER") {
-                    // Dev server: the UI comes from `nsh dev` and hot reloads;
-                    // the initial snapshot still rides in as a host param.
                     let mut params = serde_json::Map::new();
                     params.insert("atlas".into(), initial.clone());
                     view.host().set_params(params);
                     view.connect_dev_server(url, cx);
-                } else {
-                    let initial =
-                        serde_json::to_string(&initial).expect("serialize initial Atlas state");
-                    let source = format!(
-                        "globalThis.__MUNDUS_ATLAS_INITIAL__={initial};\n{}",
-                        include_str!("../ui/bundle.js")
-                    );
-                    view.load(NshApp::Js(Bundle::source(source)));
+                    return view;
                 }
+                let initial =
+                    serde_json::to_string(&initial).expect("serialize initial Atlas state");
+                let source = format!(
+                    "globalThis.__MUNDUS_ATLAS_INITIAL__={initial};\n{}",
+                    include_str!("../ui/bundle.js")
+                );
+                view.load(NshApp::Js(Bundle::source(source)));
                 view
             });
             let view = cx.new(|_| nsh_host::AtlasShell {

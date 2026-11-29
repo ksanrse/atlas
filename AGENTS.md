@@ -35,7 +35,8 @@ Releases этого репо.
 - Переменные окружения для разработки: `ATLAS_DEMO=1` (демо без Engine,
   ничего не сохраняется), `ATLAS_DEVTASKS=N`, `ATLAS_ROUTE`,
   `ATLAS_OVERLAY`, `ATLAS_FPS`, `ATLAS_VSYNC`, `ATLAS_OFFSCREEN`,
-  `ATLAS_EMIT_FIXTURES`. Без Engine и без `ATLAS_DEMO` приложение показывает
+  `ATLAS_EMIT_FIXTURES`. `ATLAS_NSH_DEV_SERVER` действует только в сборке с
+  фичей `dev` (её включает демо-скрипт). Без Engine и без `ATLAS_DEMO` приложение показывает
   ошибку подключения, а не тестовые карточки.
 
 ## Запуск
@@ -52,7 +53,9 @@ just demo                                  # демо + hot reload UI (nsh dev)
 `scoop install just`). Скрипт поднимает
 `nsh dev --server-only` в `ui/` на порту 8790, если порт свободен, и запускает
 Atlas с `ATLAS_DEMO=1` и `ATLAS_NSH_DEV_SERVER`; выход из Atlas гасит сервер,
-поднятый скриптом.
+поднятый скриптом. Клиент dev-сервера живёт за фичей `dev`: скрипт передаёт
+`--features dev`, а `cargo run`, `just run` и релизная сборка идут без неё и
+берут экраны из вшитого `ui/bundle.js`.
 Флаги: `--restart` (перезапустить dev-сервер), `--no-server` (сервер уже
 поднят вручную), `--port N`, `--release`, `--watch`.
 `--watch` следит за тем, что вшивается в бинарник (`src/`, `assets/`,
