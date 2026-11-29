@@ -409,7 +409,7 @@ const CARD_GAP$1 = 8;
 function slideDirection(from, to) {
 	return to > from ? 1 : -1;
 }
-const SIDEBAR_WIDTH = 282;
+const SIDEBAR_WIDTH = 240;
 const ROW_HEIGHT = 32;
 const NAV_ROW_HEIGHT = 40;
 const CONTROL_RADIUS = 6;
@@ -447,7 +447,7 @@ const SIDEBAR_MOTION_MS = 150;
 function sidebarMotionMs(open) {
 	return open ? 100 : 150;
 }
-const sidebarWidth = signal(282);
+const sidebarWidth = signal(240);
 let sidebarTween = null;
 let sidebarScheduled = false;
 function easeOut(t) {
@@ -488,7 +488,7 @@ function scheduleSidebar() {
 	});
 }
 function animateSidebar(open, now) {
-	const to = open ? 282 : 0;
+	const to = open ? 240 : 0;
 	const from = sidebarWidth();
 	if (from === to) {
 		sidebarTween = null;
@@ -502,7 +502,7 @@ function animateSidebar(open, now) {
 	};
 	if (now === void 0) scheduleSidebar();
 }
-function sidebarPaneWidth() {
+function sidebarInset() {
 	return sidebarWidth();
 }
 function surfaceWash(dark, alpha = .05) {
@@ -10099,7 +10099,7 @@ function App() {
 		});
 		bindProp(__nsh_hv10, "style", () => ({ backgroundColor: shell ? shellFill(snapshot().colors, dark()) : snapshot().colors.background }));
 		const __nsh_hv11 = element("view");
-		prop(__nsh_hv11, "class", "h-full w-full flex-row");
+		prop(__nsh_hv11, "class", "relative h-full w-full flex-row");
 		const __nsh_hv21 = element("view");
 		prop(__nsh_hv21, "class", "relative min-h-0 min-w-0 flex-1");
 		prop(__nsh_hv21, "onLayout", (event) => {
@@ -10107,7 +10107,7 @@ function App() {
 			pageWidth.set(event.bounds.size.width);
 		});
 		bindProp(__nsh_hv21, "style", () => ({ ...shell ? {
-			marginLeft: 8,
+			marginLeft: sidebarInset() + 8,
 			marginRight: 8,
 			marginTop: 48,
 			marginBottom: 8,
@@ -10351,14 +10351,18 @@ function App() {
 			}
 		})]);
 		append(__nsh_hv11, __nsh_hv21);
-		insert(__nsh_hv11, () => shell && !benchPanel() && (() => {
+		insert(__nsh_hv11, () => shell && !benchPanel() && sidebarInset() > 0 && (() => {
 			const __nsh_hv12 = element("view");
-			prop(__nsh_hv12, "class", "h-full shrink-0 overflow-hidden");
-			bindProp(__nsh_hv12, "style", () => ({ width: sidebarPaneWidth() }));
+			prop(__nsh_hv12, "class", "absolute top-0 bottom-0 left-0 overflow-hidden");
+			bindProp(__nsh_hv12, "accessibilityElementsHidden", () => !sidebarVisible());
+			bindProp(__nsh_hv12, "style", () => ({
+				width: 240,
+				pointerEvents: sidebarVisible() ? "auto" : "none"
+			}));
 			const __nsh_hv13 = element("view");
 			prop(__nsh_hv13, "class", "relative box-border h-full");
 			bindProp(__nsh_hv13, "style", () => ({
-				width: 282,
+				width: 240,
 				paddingTop: 48 + 8,
 				paddingBottom: 8,
 				paddingLeft: 8,
@@ -10571,7 +10575,7 @@ function App() {
 				return route() === "games";
 			},
 			get pageInset() {
-				return pageLeft() > 0 ? pageLeft() : sidebarPaneWidth() + 8;
+				return pageLeft() > 0 ? pageLeft() : sidebarInset() + 8;
 			},
 			get dimmed() {
 				return searchOpen() || addTaskOpen() || gameLibrary.addOpen() || pickedExes().length > 1;
