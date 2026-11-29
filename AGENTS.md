@@ -208,10 +208,15 @@ hk run pre-push                             # или hk check --all
 Гейт: `cargo nextest run --workspace --all-features`, `cargo shear`,
 `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
 `cargo deny check advisories bans sources`, `cargo fmt --check`,
-`bun x prettier@3.10.1 --check .`, `check-source-size` и `scripts/test-all.sh` (тесты
-экранов через `nsh test`).
+`bun x prettier@3.10.1 --check .`, `check-source-size`, `scripts/test-all.sh`
+(тесты экранов через `nsh test`) и `scripts/check-bundle.mjs`.
 `cargo-nextest`, `cargo-shear`, `cargo-deny` ставь через `cargo install`.
 Не обходи хуки через `--no-verify`.
+
+Правка любого файла в `ui/` требует пересобрать `ui/bundle.js` и закоммитить
+его в том же изменении: `cd ui && nsh build -o . .`. В бинарник вшивается
+именно этот файл, а шаг `bundle` сравнивает его байты с исходниками экранов.
+Устаревший файл роняет гейт, а не выпуск.
 
 Снимок `snapshots/a11y-inbox.txt` — дерево Windows/Linux; на macOS тест
 сравнивает с ним с поправкой на отсутствие кнопок окна. Меняя дерево
