@@ -137,6 +137,15 @@ vX.Y.Z»). Молчание, «выглядит готовым», зелёный
 Для проверки работы агент поднимает демо: `just demo` (или `cargo run` с
 `ATLAS_DEMO=1`). Это единственный запуск, который разрешён без спроса.
 
+Платного сертификата нет, нотаризации нет, SignPath не подключаем. macOS-бандл
+подписывается ad-hoc (`codesign --force --deep --sign -` в
+`scripts/release.py`), поэтому Windows показывает SmartScreen, а macOS —
+Gatekeeper. Шаги для человека живут в `README.md`, раздел «Installing»:
+Windows — «More info → Run anyway»; macOS — правый клик → «Open», иначе
+«Privacy & Security → Open Anyway», а на «повреждено» —
+`xattr -dr com.apple.quarantine /Applications/Atlas.app`. Обещать
+нотаризацию или сертификат нельзя.
+
 ## Проверки
 
 Проверка изменений — `.github/workflows/ci.yml` (`CI`): на каждый PR и на push

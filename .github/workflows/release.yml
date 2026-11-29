@@ -337,7 +337,9 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          sha256sum ./*.zip ./*.tar.gz > SHA256SUMS.txt
+          # Everything a person can download, the disk image included: the
+          # README sends readers here before they open an unsigned build.
+          sha256sum ./*.zip ./*.tar.gz ./*.dmg ./*.exe ./*.apk > SHA256SUMS.txt
           cd ..
           if gh release view "$RELEASE_TAG" --json isDraft > release-state.json; then
             python -c 'import json; assert json.load(open("release-state.json"))["isDraft"], "Release already published"'

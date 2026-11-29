@@ -234,12 +234,19 @@ def package(target):
         with tarfile.open(dist / f"{name}.tar.gz", "w:gz") as archive:
             archive.add(app, arcname=app.name)
         # The disk image is what a person downloads and drags to Applications:
-        # a tarball of a bundle hides that the bundle is the app.
+        # a tarball of a bundle hides that the bundle is the app. The image
+        # holds the app beside a shortcut to /Applications, so the drag has an
+        # obvious place to go and the install is one gesture.
+        image = dist / "Atlas-image"
+        shutil.rmtree(image, ignore_errors=True)
+        shutil.copytree(app, image / app.name, symlinks=True)
+        (image / "Applications").symlink_to("/Applications")
         subprocess.run(
-            ["hdiutil", "create", "-volname", "Atlas", "-srcfolder", str(app),
+            ["hdiutil", "create", "-volname", "Atlas", "-srcfolder", str(image),
              "-ov", "-format", "UDZO", str(dist / f"{name}.dmg")],
             check=True, capture_output=True,
         )
+        shutil.rmtree(image)
     else:
         with tarfile.open(dist / f"{name}.tar.gz", "w:gz") as archive:
             archive.add(binary, arcname=binary.name)

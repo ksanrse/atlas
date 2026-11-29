@@ -262,6 +262,9 @@ def test_release():
                         if "apple" in target:
                             plist = plistlib.load(archive.extractfile("Atlas.app/Contents/Info.plist"))
                             assert plist["CFBundleShortVersionString"] == "1.0.2"
+                            # The disk image stages the bundle beside an
+                            # /Applications shortcut, then takes the stage away.
+                            assert not (Path("dist") / "Atlas-image").exists()
         finally:
             os.chdir(previous_cwd)
     print("Release version checks passed")
