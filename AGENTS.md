@@ -69,7 +69,10 @@ Atlas с `ATLAS_DEMO=1` и `ATLAS_NSH_DEV_SERVER`; выход из Atlas гас�
 CLI `nsh` должен совпадать по версии с `nsh-base`, который линкует хост
 (сейчас 0.7.2): старый CLI не знает компонентов вроде `RichEditor` и падает
 на «`nsh/base` has no export». Скрипт берёт `~/.nsh/bin/nsh`, если он
-есть, иначе `nsh` из `PATH`; путь можно задать через `NSH_BIN`.
+есть, иначе `nsh` из `PATH`; путь можно задать через `NSH_BIN`. Версия одна
+на всю сборку: `scripts/nsh_version.py` читает её из `Cargo.lock`, по ней
+`UI tests (nsh)` ставит CLI, а `Build (android)` берёт тег `vX.Y.Z` в
+`longbridge/nsh`. Своей константы в workflow нет.
 `ATLAS_ROUTE=notes` открывает окно сразу на нужной странице.
 
 Engine берётся из `makekosmos/cortex`: `pnpm run dev -- --engine-only` в корне

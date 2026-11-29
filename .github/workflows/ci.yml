@@ -38,6 +38,7 @@ jobs:
         run: |
           python scripts/test_release.py
           python scripts/test_release_notes.py
+          python scripts/test_nsh_version.py
       - id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -157,7 +158,9 @@ jobs:
         id: nsh
         run: |
           set -euo pipefail
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["dependencies"]["nsh-base"].lstrip("="))')
+          # One source for the nsh version: the lock file the app builds
+          # against, which the Android job reads too.
+          version=$(python3 scripts/nsh_version.py)
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v5
         with:
