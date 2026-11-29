@@ -34,7 +34,9 @@ Every build is on [GitHub Releases](https://github.com/ksanrse/atlas/releases):
 There are two channels. **Nightly builds** (`vX.Y.Z-nightly.N`) are trial builds:
 they come out on their own every night, they are marked as a prerelease, and they
 never take the "Latest" badge. A **release** (`vX.Y.Z`) is the build to install
-on purpose, and a person publishes it by hand.
+on purpose, and a person publishes it by hand. A nightly arrives as an update only
+when **Пробные версии** is on in Settings; the released version never waits for
+one.
 
 Atlas needs a running Mundus Engine. Without one, it shows a "not connected" banner.
 
@@ -55,12 +57,17 @@ compare it with `shasum -a 256 <file>` on macOS or
 1. Download `Atlas-Setup.exe` and run it.
 2. Windows shows a blue **Windows protected your PC** box. Click **More info**,
    then **Run anyway**.
-3. Windows may then ask whether to let the installer make changes: it writes to
-   `Program Files`, so answer **Yes**. Atlas appears in the Start menu and on the
-   desktop.
+3. The installer needs no administrator rights: it writes to
+   `%LOCALAPPDATA%\Atlas`, a folder of your own. Atlas appears in the Start menu
+   and on the desktop.
 
 The ZIP works the same way: unzip it, run `atlas.exe`, and answer the same
 **More info → Run anyway** on the first launch.
+
+Atlas updates itself: **Настройки → Обновления** checks for a newer build,
+downloads it, verifies its signature and replaces the app when it restarts. An
+install under `Program Files` cannot be replaced that way, and the app then
+offers the download page instead.
 
 ### macOS (Apple Silicon)
 

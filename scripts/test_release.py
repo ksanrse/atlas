@@ -106,6 +106,20 @@ def test_release():
         assert bundle["build"] == 1_000_010
         assert bundle["name"] == "Atlas"
         set_version("1.0.0", root)  # Idempotent across matrix jobs and reruns.
+        # A nightly says so in the bundle's own version: two nightlies share the
+        # crate's, and only the higher one is offered as an update.
+        set_version("1.0.0", root, bundle_version="1.0.0-nightly.3")
+        bundle = json.loads((root / "ui" / "nsh.json").read_text("utf-8"))
+        assert bundle["version"] == "1.0.0-nightly.3"
+        assert bundle["build"] == 1_000_010
+        set_version("1.0.0", root, bundle_version="1.0.0")
+        for wrong in ["1.0.1", "1.0.0-nightly.0", "1.0.0-rc.1", "nightly"]:
+            try:
+                set_version("1.0.0", root, bundle_version=wrong)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"Accepted bundle version {wrong!r}")
         before = (root / "Cargo.toml").read_bytes()
         (root / "Cargo.lock").write_text('version = 4\n', encoding="utf-8")
         try:
@@ -134,6 +148,17 @@ def test_release():
             git("config", "commit.gpgsign", "false")
             Path("Cargo.toml").write_text(manifest, encoding="utf-8")
             Path("Cargo.lock").write_text(lock, encoding="utf-8")
+            # The packaged app's own metadata: the archives carry it beside the
+            # executable, and the update manifest reads its version.
+            Path("ui").mkdir()
+            Path("ui/nsh.json").write_text(json.dumps({
+                "name": "Atlas", "id": "com.mundus.atlas", "version": "1.0.0", "build": 1_000_000,
+                "updater": {
+                    "github": "test/atlas",
+                    "channels": {"beta": "https://example.invalid/nightly/latest.json"},
+                    "publicKey": "kWtdtixa7w/DEba5C5+fC5pSgUstdDOI0jRdt8zUDIc=",
+                },
+            }), encoding="utf-8")
             git("add", ".")
             git("commit", "-m", "initial")
             real_run = release.run
@@ -242,29 +267,62 @@ def test_release():
             assert git("rev-parse", "origin/main") == concurrent
             assert not git("tag", "--list", "v1.0.2")
 
-            # Archives contain the right executable; the macOS bundle embeds the version.
+            # Archives carry one top directory, the executable and the files the
+            # updater reads: `nsh/app.json` and `nsh/assets/nsh-updater.json`.
             for target in ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]:
                 filename = "atlas.exe" if "windows" in target else "atlas"
                 binary = Path("target") / target / "release" / filename
-                binary.parent.mkdir(parents=True)
+                binary.parent.mkdir(parents=True, exist_ok=True)
                 binary.write_bytes(b"test executable")
                 with patch.object(release.subprocess, "run") as signer:
                     release.package(target)
                     assert signer.called == ("apple" in target)
-                stem = f"dist/atlas-1.0.2-{target}"
+                stem = f"dist/atlas-1.0.2-{release.PLATFORMS[target]}"
                 if "windows" in target:
                     with zipfile.ZipFile(stem + ".zip") as archive:
-                        assert archive.read(filename) == b"test executable"
+                        assert archive.read("Atlas/" + filename) == b"test executable"
+                        config = json.loads(archive.read("Atlas/nsh/assets/nsh-updater.json"))
+                        assert json.loads(archive.read("Atlas/nsh/app.json")) == {"id": "com.mundus.atlas"}
+                        assert config["version"] == "1.0.2"
+                        assert config["github"] == "test/atlas"
+                        assert config["publicKey"] == "kWtdtixa7w/DEba5C5+fC5pSgUstdDOI0jRdt8zUDIc="
                 else:
                     with tarfile.open(stem + ".tar.gz") as archive:
-                        executable = "Atlas.app/Contents/MacOS/atlas" if "apple" in target else filename
+                        executable = (
+                            "Atlas.app/Contents/MacOS/atlas" if "apple" in target
+                            else "Atlas/atlas"
+                        )
                         assert archive.extractfile(executable).read() == b"test executable"
                         if "apple" in target:
                             plist = plistlib.load(archive.extractfile("Atlas.app/Contents/Info.plist"))
                             assert plist["CFBundleShortVersionString"] == "1.0.2"
+                            config = json.loads(archive.extractfile(
+                                "Atlas.app/Contents/Resources/nsh/assets/nsh-updater.json"
+                            ).read())
+                            assert config["version"] == "1.0.2"
                             # The disk image stages the bundle beside an
                             # /Applications shortcut, then takes the stage away.
                             assert not (Path("dist") / "Atlas-image").exists()
+                assert any(release.UPDATE_ARCHIVE.fullmatch(path.name) for path in Path("dist").iterdir())
+
+            # The manifest names every archive, and the key goes to a file only
+            # because the tool takes a path.
+            with patch.dict(os.environ, {"ATLAS_UPDATE_SECRET": "not a real key"}), \
+                    patch.object(release, "run") as manifest_run:
+                release.manifest("https://example.invalid/releases/download/v1.0.2")
+            arguments = manifest_run.call_args.args
+            assert arguments[:2] == ("nsh", "update-manifest")
+            assert arguments[-4:] == ("--base-url", "https://example.invalid/releases/download/v1.0.2/", "-o", "dist")
+            archives = arguments[2:arguments.index("--entry")]
+            assert len(archives) == 3, archives
+            assert all(release.UPDATE_ARCHIVE.fullmatch(Path(name).name) for name in archives)
+            with patch.dict(os.environ, {"ATLAS_UPDATE_SECRET": ""}):
+                try:
+                    release.manifest("https://example.invalid/")
+                except SystemExit:
+                    pass
+                else:
+                    raise AssertionError("Signed a manifest without a key")
         finally:
             os.chdir(previous_cwd)
     print("Release version checks passed")

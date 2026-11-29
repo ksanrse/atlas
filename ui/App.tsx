@@ -58,6 +58,8 @@ import {
   setNotes,
 } from "./notes";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
+import { UpdatesSection } from "./update-settings";
+import { nshUpdatePorts } from "./update-nsh";
 import { GamesLibrary, livePrograms } from "./games";
 import { SettingsPage as SettingsPageScroll } from "./settings";
 import { DevelopersPage } from "./developer-page";
@@ -605,6 +607,10 @@ function SettingsPage() {
         shortcuts={shortcuts()}
         onPatch={setAppearance}
         onChangeShortcut={cycleShortcut}
+      />
+      <UpdatesSection
+        colors={snapshot().colors}
+        ports={nshUpdatePorts(askEngine)}
       />
     </SettingsPageScroll>
   );

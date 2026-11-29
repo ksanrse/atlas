@@ -1073,6 +1073,15 @@ impl NativeComponent for AtlasBridge {
             }
             "window.drag" => crate::win_chrome::drag(window),
             "window.titlebar-double-click" => crate::win_chrome::titlebar_double_click(window),
+            // A new version is in place and waits for this run to end: the app
+            // quits now and starts again, which `crate::update` does once the
+            // window is gone.
+            "app.quit" => {
+                if args.get("relaunch").and_then(Value::as_bool) == Some(true) {
+                    crate::update::request_relaunch();
+                }
+                cx.quit();
+            }
             "window.minimize" => window.minimize_window(),
             "window.zoom" => crate::win_chrome::toggle_zoom(window),
             "window.close" => crate::win_chrome::request_close(window),

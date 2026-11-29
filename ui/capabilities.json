@@ -5,5 +5,5 @@
   "statusBar": false,
   "clipboard": true,
   "picker": false,
-  "openUrl": false
+  "openUrl": true
 }

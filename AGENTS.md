@@ -146,6 +146,46 @@ Windows — «More info → Run anyway»; macOS — правый клик → «
 `xattr -dr com.apple.quarantine /Applications/Atlas.app`. Обещать
 нотаризацию или сертификат нельзя.
 
+## Обновления
+
+Атлас обновляет себя сам через `nsh/updater`: проверка, скачивание, проверка
+подписи и замена приложения. Своего протокола нет. Сеть даёт движок NSH
+(`nsh_engine::net`), ключ и адрес манифеста — файл `nsh-updater.json`.
+
+- `src/update.rs` отдаёт этот файл движку (`Bundle::updater_config`). Он же
+  ждёт прежний процесс после перезапуска. При выходе он зовёт
+  `nsh_core::restart::run_at_exit`, затем `spawn_after_exit`, если человек
+  выбрал перезапуск. Команда выхода — `app.quit` у `atlas.bridge`.
+- Работа выхода висит на `app.on_app_quit`. Код после `app.run` её не
+  получит: на macOS приложение завершается внутри AppKit, и `app.run` не
+  возвращается. Код после него остаётся запасным путём для других платформ.
+  Повторный вызов отсекает флаг в `src/update.rs`.
+- Экран — `ui/update-settings.tsx` в настройках. Чистые решения —
+  `ui/update-model.ts`, мост к `nsh/updater` — `ui/update-nsh.ts`. Канал
+  «Пробные версии» лежит в `Storage` под ключом
+  `mundus.atlas.updates.channel.v1`.
+- Публичный ключ подписи — `ui/nsh.json` → `updater.publicKey`. Секретный
+  ключ лежит только в секретах GitHub под именем `ATLAS_UPDATE_SECRET`.
+  В репозиторий он не попадает, и в логи его выводить нельзя. Ключ выпущен
+  один раз (`nsh keygen`): новая пара ломает доверие у уже установленных
+  копий.
+- Раскладка пакета — та, что ждёт `Installation::of`: `nsh/app.json` и
+  `nsh/assets/nsh-updater.json` рядом с exe, на macOS — в
+  `Contents/Resources/nsh`. Архив обновления держит один каталог верхнего
+  уровня. Имя архива — `atlas-<версия>-<os>-<arch>.<ext>`. Всё это пишет
+  `scripts/release.py package`.
+- Манифест `latest.json` и подпись `latest.json.sig` пишет
+  `scripts/release.py manifest` через `nsh update-manifest`. Нужен CLI NSH
+  той же версии, что `nsh-base`; в `publish` он скачивается готовым.
+- Каналы: стабильный — `releases/latest/download/latest.json` (github
+  `ksanrse/atlas`), пробный — тег `nightly`, куда ночная сборка кладёт свой
+  манифест. Ночная версия называется `X.Y.Z-nightly.N`: иначе обновление не
+  считается новее. Её ставит `release.py set --bundle`.
+- Установщик Windows ставит в `%LOCALAPPDATA%\Atlas` без прав
+  администратора: приложение может заменить себя только в своей папке.
+  Установка в `Program Files` делает `canInstall` ложным — тогда экран
+  предлагает скачать выпуск вручную.
+
 ## Проверки
 
 Проверка изменений — `.github/workflows/ci.yml` (`CI`): на каждый PR и на push

@@ -5,7 +5,15 @@
   "build": 1,
   "capabilities": {
     "host": [],
-    "clipboard": true
+    "clipboard": true,
+    "openUrl": true
+  },
+  "updater": {
+    "github": "ksanrse/atlas",
+    "channels": {
+      "beta": "https://github.com/ksanrse/atlas/releases/download/nightly/latest.json"
+    },
+    "publicKey": "kWtdtixa7w/DEba5C5+fC5pSgUstdDOI0jRdt8zUDIc="
   },
   "theme": "./theme.json"
 }

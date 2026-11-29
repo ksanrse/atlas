@@ -541,6 +541,7 @@ dependencies = [
  "gpui-fast",
  "gpui-kit",
  "nsh-base",
+ "nsh-core",
  "nsh-platform-gpui",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",

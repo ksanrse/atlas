@@ -9,12 +9,29 @@ import re
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import tomllib
 import zipfile
 
 
 def run(*args):
     return subprocess.check_output(args, text=True).strip()
+
+
+# The platform names `nsh update-manifest` reads off an archive's name
+# (`<name>-<version>-<os>-<arch>.<ext>`, `nsh_updater::platform`).
+PLATFORMS = {
+    "x86_64-pc-windows-msvc": "windows-x86_64",
+    "aarch64-apple-darwin": "macos-aarch64",
+    "x86_64-unknown-linux-gnu": "linux-x86_64",
+}
+
+# What `nsh update-manifest` accepts: `<name>-<version>-<os>-<arch>.<ext>`.
+UPDATE_ARCHIVE = re.compile(
+    r"^[a-z0-9]+-(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+    r"(?:-nightly\.[1-9][0-9]*)?-(?:windows|macos|linux)-(?:x86_64|aarch64|arm64)"
+    r"\.(?:zip|tar\.gz)$"
+)
 
 
 NIGHTLY_TAG = re.compile(
@@ -89,8 +106,25 @@ def version_code(version, run_number):
     return app_version_code(version) * 1_000 + number % 1_000
 
 
-def set_version(version, root=Path(".")):
+# What an update manifest may name: a release, or a nightly beside it
+# (`0.1.4-nightly.2`), which is newer than the one before it but older than the
+# release it runs beside.
+UPDATE_VERSION = re.compile(
+    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-nightly\.[1-9][0-9]*)?$"
+)
+
+
+def set_version(version, root=Path("."), bundle_version=None):
+    """Writes the crate's version, and the app bundle's own.
+
+    The bundle's is what the app reports to its updater, and a nightly says so
+    there: two nightlies share the crate's version, and an update is offered only
+    when the bundle's version is the higher one.
+    """
     version_tuple(version)
+    bundle_version = bundle_version or version
+    if not UPDATE_VERSION.fullmatch(bundle_version) or numeric_version(bundle_version) != version:
+        raise ValueError(f"Expected a bundle version of {version}, got {bundle_version!r}")
     manifest_path, lock_path = root / "Cargo.toml", root / "Cargo.lock"
     manifest, lock = manifest_path.read_text("utf-8"), lock_path.read_text("utf-8")
     package = tomllib.loads(manifest)["package"]["name"]
@@ -116,7 +150,7 @@ def set_version(version, root=Path(".")):
     nsh_path = root / "ui" / "nsh.json"
     if nsh_path.exists():
         bundle = json.loads(nsh_path.read_text("utf-8"))
-        bundle["version"] = version
+        bundle["version"] = bundle_version
         bundle["build"] = app_version_code(version)
         nsh_path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
@@ -184,16 +218,61 @@ def plan(channel="stable"):
     print(f"Release {tag}" if tag else f"No changes since {previous_tag or 'the first release'}")
 
 
+def bundle_metadata(root=Path(".")):
+    """`ui/nsh.json`: the app's id, name, version and the source of its updates."""
+    return json.loads((root / "ui" / "nsh.json").read_text("utf-8"))
+
+
+def write_resources(resources, bundle):
+    """The two files a packaged Atlas keeps beside its executable.
+
+    `nsh/app.json` names the app, and `nsh/assets/nsh-updater.json` says where
+    its updates come from: `nsh/updater` reads the second one at run time, and
+    the installer compares it byte for byte with the one it was given before it
+    replaces anything, so an update meant for another build is refused.
+    """
+    nsh = resources / "nsh"
+    (nsh / "assets").mkdir(parents=True, exist_ok=True)
+    (nsh / "app.json").write_text(
+        json.dumps({"id": bundle["id"]}), encoding="utf-8", newline="\n",
+    )
+    updater = bundle.get("updater")
+    if not updater:
+        return
+    config = {
+        "id": bundle["id"], "name": bundle["name"],
+        "version": bundle["version"], "build": bundle.get("build", 1),
+        **updater,
+    }
+    (nsh / "assets" / "nsh-updater.json").write_text(
+        json.dumps(config, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n",
+    )
+
+
 def package(target):
     version = tomllib.loads(Path("Cargo.toml").read_text("utf-8"))["package"]["version"]
     version_tuple(version)
     dist = Path("dist")
     dist.mkdir(exist_ok=True)
-    name = f"atlas-{version}-{target}"
+    bundle = bundle_metadata()
+    # The archive's name is what the manifest lists: `<name>-<version>-<os>-<arch>`.
+    name = f"atlas-{version}-{PLATFORMS[target]}"
     binary = Path("target") / target / "release" / ("atlas.exe" if "windows" in target else "atlas")
     if "windows" in target:
+        # One directory on top, as an update archive wants it: the executable
+        # with the resources beside it, exactly as they sit once installed.
+        app = dist / "Atlas"
+        shutil.rmtree(app, ignore_errors=True)
+        app.mkdir(parents=True)
+        shutil.copy2(binary, app / "atlas.exe")
+        write_resources(app, bundle)
         with zipfile.ZipFile(dist / f"{name}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-            archive.write(binary, binary.name)
+            for path in sorted(app.rglob("*")):
+                if path.is_file():
+                    archive.write(path, path.relative_to(dist).as_posix())
+        # `dist/Atlas` stays: the Windows installer packs the same tree, so the
+        # executable and the resources arrive in one piece.
     elif "apple" in target:
         app = dist / "Atlas.app"
         contents = app / "Contents"
@@ -216,6 +295,9 @@ def package(target):
                 )
         resources = contents / "Resources"
         resources.mkdir(exist_ok=True)
+        # Before the signature: a resource added afterwards leaves the bundle
+        # signed over files it no longer holds.
+        write_resources(resources, bundle)
         subprocess.run(
             ["iconutil", "-c", "icns", str(iconset), "-o", str(resources / "atlas.icns")],
             check=True,
@@ -248,8 +330,53 @@ def package(target):
         )
         shutil.rmtree(image)
     else:
+        # As on Windows: one directory, the executable and the resources in it.
+        app = dist / "Atlas"
+        shutil.rmtree(app, ignore_errors=True)
+        app.mkdir(parents=True)
+        shutil.copy2(binary, app / "atlas")
+        write_resources(app, bundle)
         with tarfile.open(dist / f"{name}.tar.gz", "w:gz") as archive:
-            archive.add(binary, arcname=binary.name)
+            archive.add(app, arcname=app.name)
+        shutil.rmtree(app)
+
+
+def update_archives(dist=Path("dist")):
+    """The archives a person's updater downloads: the ones the manifest lists."""
+    return sorted(
+        path for path in dist.glob("atlas-*")
+        if path.is_file() and UPDATE_ARCHIVE.fullmatch(path.name)
+    )
+
+
+def manifest(base_url, notes=None, dist=Path("dist"), root=Path(".")):
+    """Write and sign `latest.json` for the archives in `dist`.
+
+    Signature and hashes are `nsh`'s own (`nsh update-manifest`), so the file the
+    app checks at run time and the file the release publishes are made by the
+    same rules. The key arrives in `ATLAS_UPDATE_SECRET`, a GitHub secret: it is
+    never written into the repository, and it goes to a file only because the
+    tool takes a path.
+    """
+    archives = update_archives(dist)
+    if not archives:
+        raise SystemExit("no update archives in dist: package a target first")
+    key = os.environ.get("ATLAS_UPDATE_SECRET", "").strip()
+    if not key:
+        raise SystemExit("ATLAS_UPDATE_SECRET is not set: the manifest cannot be signed")
+    with tempfile.TemporaryDirectory() as scratch:
+        key_path = Path(scratch) / "update.secret"
+        key_path.write_text(key + "\n", encoding="utf-8")
+        key_path.chmod(0o600)
+        run(
+            "nsh", "update-manifest", *map(str, archives),
+            "--entry", str(root / "ui"),
+            "--key", str(key_path),
+            *(["--notes", str(notes)] if notes else []),
+            "--base-url", base_url if base_url.endswith("/") else base_url + "/",
+            "-o", str(dist),
+        )
+    print(f"Signed {dist / 'latest.json'} for {', '.join(path.name for path in archives)}")
 
 
 if __name__ == "__main__":
@@ -258,19 +385,29 @@ if __name__ == "__main__":
     commands.add_parser("plan").add_argument(
         "--channel", choices=["stable", "nightly"], default=os.environ.get("RELEASE_CHANNEL", "stable"),
     )
-    commands.add_parser("set").add_argument("version")
+    set_command = commands.add_parser("set")
+    set_command.add_argument("version")
+    set_command.add_argument(
+        "--bundle",
+        help="the version the app carries (`0.1.4-nightly.2`); the crate's unless given",
+    )
     version_code_command = commands.add_parser("version-code")
     version_code_command.add_argument("version")
     version_code_command.add_argument("run_number")
     commands.add_parser("package").add_argument("target", choices=[
         "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin",
     ])
+    manifest_command = commands.add_parser("manifest")
+    manifest_command.add_argument("--base-url", required=True)
+    manifest_command.add_argument("--notes")
     args = parser.parse_args()
     if args.command == "plan":
         plan(args.channel)
     elif args.command == "set":
-        set_version(args.version)
+        set_version(args.version, bundle_version=args.bundle)
     elif args.command == "version-code":
         print(version_code(args.version, args.run_number))
+    elif args.command == "manifest":
+        manifest(args.base_url, args.notes)
     else:
         package(args.target)
