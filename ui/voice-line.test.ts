@@ -38,7 +38,9 @@ test("lets a crest travel while the volume holds still", () => {
   // from freezing the line.
   expect(later).not.toEqual(start);
   expect(Math.max(...later)).toBeGreaterThanOrEqual(VOICE_LINE_MIN);
-  expect(Math.max(...later)).toBeLessThanOrEqual(VOICE_LINE_MIN + VOICE_LINE_MAX);
+  expect(Math.max(...later)).toBeLessThanOrEqual(
+    VOICE_LINE_MIN + VOICE_LINE_MAX,
+  );
 });
 
 test("tapers the ends of the line", () => {

@@ -30,7 +30,9 @@ export function voiceLineBars(
   return Array.from({ length: VOICE_LINE_BARS }, (_, index) => {
     const middle = Math.sin((Math.PI * (index + 0.5)) / VOICE_LINE_BARS);
     const crest = 0.55 + 0.45 * Math.sin(index * 0.5 - phase);
-    return VOICE_LINE_MIN + Math.round(loudness * VOICE_LINE_MAX * middle * crest);
+    return (
+      VOICE_LINE_MIN + Math.round(loudness * VOICE_LINE_MAX * middle * crest)
+    );
   });
 }
 
@@ -62,8 +64,7 @@ export function VoiceLine(props: {
             backgroundColor: colorAlpha(
               props.colors.foreground,
               0.24 +
-                0.6 *
-                  Math.sin((Math.PI * (index + 0.5)) / VOICE_LINE_BARS),
+                0.6 * Math.sin((Math.PI * (index + 0.5)) / VOICE_LINE_BARS),
             ),
           }}
         />
