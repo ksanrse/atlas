@@ -35,6 +35,11 @@ nsh-platform-gpui = { version = "=0.7.2", default-features = false, features = [
   "svg",
   "net",
 ] }
+# A host of the embedded screens keeps the shell's restart plumbing: a staged
+# update moves into place when this run ends, and the next run waits for this
+# one before it takes the single-instance lock. The version is
+# nsh-platform-gpui's own; `updater` is the feature that links `nsh-updater`.
+nsh-core = { version = "=0.7.2", features = ["updater"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

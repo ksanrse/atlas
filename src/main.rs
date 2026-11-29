@@ -15,6 +15,7 @@ mod nsh_bridge;
 mod nsh_host;
 mod palettes;
 mod store;
+mod update;
 mod win_chrome;
 use gpui::{
     actions, px, size, App, AppContext, Bounds, KeyBinding, Styled, WindowBounds, WindowOptions,
@@ -200,7 +201,14 @@ fn open_atlas_window(cx: &mut App) -> (gpui::AnyWindowHandle, gpui::Entity<Atlas
                     "globalThis.__MUNDUS_ATLAS_INITIAL__={initial};\n{}",
                     include_str!("../ui/bundle.js")
                 );
-                view.load(NshApp::Js(Bundle::source(source)));
+                // The update file the release lays beside the executable: the
+                // engine reads it for `nsh/updater`, and the installer compares
+                // the very bytes it has with the ones on disk before it swaps
+                // the app. A development run has none, and then the screen shows
+                // no update check at all.
+                let mut bundle = Bundle::source(source);
+                bundle.updater_config = update::config().map(Into::into);
+                view.load(NshApp::Js(bundle));
                 view
             });
             let view = cx.new(|_| nsh_host::AtlasShell {
@@ -239,6 +247,9 @@ fn main() {
         win_chrome::trace(&format!("panic {info}"));
     }));
     win_chrome::trace("start");
+    // An update that started this run: the instance it replaced must be gone
+    // before the single-instance lock is free.
+    update::wait_for_replaced_process();
     if !win_chrome::claim_single_instance() {
         win_chrome::trace("start: another Atlas is already running");
         return;
@@ -254,6 +265,13 @@ fn main() {
         cx.activate(true);
     });
     app.run(|cx: &mut App| {
+        // A quit ends the process inside AppKit on macOS, before `run` returns:
+        // the update staged for the way out installs here, while the app still
+        // has a host to do it. The subscription lives as long as the app.
+        std::mem::forget(cx.on_app_quit(|_| {
+            update::finish_exit();
+            std::future::ready(())
+        }));
         gpui_component::init(cx);
         cx.text_system()
             .add_fonts(font_bytes())
@@ -275,4 +293,7 @@ fn main() {
             cx.activate(true);
         }
     });
+    // What an update prepared lands here for the platforms whose `run` returns;
+    // on macOS the quit callback below has already done it.
+    update::finish_exit();
 }

@@ -1,8 +1,9 @@
 import { append, bindProp, component, each, element, font, insert, list, prop, setup, text } from "nsh:rt";
-import { Animated, Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createAnimatedValue, createMotion, effect, host, keymap, mount, nativeComponent, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
+import { Animated, Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createAnimatedValue, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, windows } from "nsh/desktop";
 import { platform } from "os";
 import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
+import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/updater";
 
 //#region \0nsh-app
 setup(null, null, null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
@@ -6559,6 +6560,309 @@ function AtlasAppearanceSettings(props) {
 }
 
 //#endregion
+//#region update-model.ts
+const UPDATE_CHANNEL_KEY = "mundus.atlas.updates.channel.v1";
+function channelFromStored(value) {
+	return value === "beta" ? "beta" : "stable";
+}
+function storedChannel(channel) {
+	return channel;
+}
+function channelArguments(channel) {
+	return channel === "beta" ? { channel: "beta" } : {};
+}
+function canCheck(version) {
+	return typeof version === "string" && version.length > 0;
+}
+function versionLine(version, build) {
+	if (!canCheck(version)) return "Версия не указана";
+	if (typeof build !== "number" || build <= 0) return `Версия ${version}`;
+	return `Версия ${version}, сборка ${build}`;
+}
+function round1(value) {
+	return value.toFixed(1).replace(".", ",");
+}
+function formatBytes$1(bytes) {
+	if (!Number.isFinite(bytes) || bytes < 0) return "0 КБ";
+	if (bytes < 1024) return `${Math.round(bytes)} Б`;
+	const kb = bytes / 1024;
+	if (kb < 1024) return `${Math.round(kb)} КБ`;
+	const mb = kb / 1024;
+	if (mb < 1024) return `${round1(mb)} МБ`;
+	return `${round1(mb / 1024)} ГБ`;
+}
+function downloadPercent(received, total) {
+	if (typeof total !== "number" || total <= 0) return null;
+	const share = Math.round(received / total * 100);
+	return Math.max(0, Math.min(100, share));
+}
+function notesText(notes) {
+	const text = (notes ?? "").trim();
+	return text.length > 0 ? text : "Описание изменений не указано.";
+}
+function failureText(error) {
+	const message = error instanceof Error ? error.message : String(error ?? "");
+	if (/HTTP 404|not found/i.test(message)) return "Сайт выпуска не отвечает.";
+	if (/HTTP 5\d\d/i.test(message)) return "Сервер выпуска временно недоступен.";
+	if (/network|connection|timed out|timeout|dns|proxy|tls|offline|socket/i.test(message)) return "Нет связи с сайтом выпуска. Проверьте подключение.";
+	if (/signature/i.test(message)) return "Подпись обновления не подходит. Скачайте выпуск с сайта вручную.";
+	if (/no such channel|declares no channel/i.test(message)) return "В этой сборке нет пробного канала обновлений.";
+	if (/version|manifest/i.test(message)) return "Файл обновления не подходит к этой версии.";
+	return "Не удалось проверить обновления.";
+}
+function idleText(checked, found) {
+	if (!checked) return "Проверка ещё не выполнялась.";
+	return found ? "" : "Установлена последняя версия.";
+}
+
+//#endregion
+//#region update-settings.tsx
+function UpdatesSection(props) {
+	const colors = () => props.colors;
+	const ports = props.ports;
+	const phase = signal({ kind: "idle" });
+	const beta = signal(channelFromStored(null) === "beta");
+	const channel = () => beta() ? "beta" : "stable";
+	const installable = () => canCheck(ports.version()) && ports.version() !== null;
+	Storage.getItem(UPDATE_CHANNEL_KEY).then((value) => {
+		beta.set(channelFromStored(value) === "beta");
+	});
+	const check = () => {
+		if (phase().kind === "checking" || phase().kind === "downloading") return;
+		phase.set({ kind: "checking" });
+		ports.check(channel()).then((update) => {
+			phase.set(update ? {
+				kind: "found",
+				update
+			} : { kind: "current" });
+		}).catch((error) => {
+			phase.set({
+				kind: "failed",
+				message: failureText(error)
+			});
+		});
+	};
+	const download = (update) => {
+		phase.set({
+			kind: "downloading",
+			update,
+			received: 0,
+			total: null
+		});
+		ports.download((received, total) => {
+			phase.set({
+				kind: "downloading",
+				update,
+				received,
+				total
+			});
+		}).then(() => {
+			phase.set({
+				kind: "ready",
+				update
+			});
+		}).catch((error) => {
+			phase.set({
+				kind: "failed",
+				message: failureText(error)
+			});
+		});
+	};
+	const status = () => {
+		const state = phase();
+		switch (state.kind) {
+			case "checking": return "Ищем обновление…";
+			case "current": return "Установлена последняя версия.";
+			case "found": return `Доступна версия ${state.update.version}.`;
+			case "downloading": {
+				const percent = downloadPercent(state.received, state.total);
+				if (percent === null) return "Скачиваем обновление…";
+				if (state.total === null) return `Скачано ${formatBytes$1(state.received)}.`;
+				return `Скачано ${percent}% (${formatBytes$1(state.received)} из ${formatBytes$1(state.total)}).`;
+			}
+			case "ready": return `Версия ${state.update.version} скачана и ждёт перезапуска.`;
+			case "failed": return state.message;
+			default: return idleText(false, false);
+		}
+	};
+	const restart = () => {
+		ports.installOnQuit().then(() => {
+			ports.quit(true);
+		}).catch((error) => {
+			phase.set({
+				kind: "failed",
+				message: failureText(error)
+			});
+		});
+	};
+	const found = () => {
+		const state = phase();
+		if (state.kind === "found" || state.kind === "downloading") return state.update;
+		if (state.kind === "ready") return state.update;
+		return null;
+	};
+	return component(SettingsSection, {
+		get colors() {
+			return colors();
+		},
+		title: "Обновления",
+		note: "Atlas ставит новую версию сам: скачивает, проверяет подпись и заменяет приложение при выходе.",
+		get children() {
+			return [
+				component(SettingsRow, {
+					get colors() {
+						return colors();
+					},
+					title: "Установленная версия",
+					get description() {
+						return ports.version() ? void 0 : "Демо или сборка без пакета";
+					},
+					first: true,
+					get children() {
+						return (() => {
+							const __nsh_hv0 = element("text");
+							prop(__nsh_hv0, "class", "text-[12px]");
+							bindProp(__nsh_hv0, "style", () => ({ color: colors().muted }));
+							insert(__nsh_hv0, () => versionLine(ports.version(), ports.build()));
+							return __nsh_hv0;
+						})();
+					}
+				}),
+				component(SettingsRow, {
+					get colors() {
+						return colors();
+					},
+					title: "Пробные версии",
+					description: "Ночные сборки: новые возможности раньше, но ошибки возможны.",
+					get children() {
+						return component(Toggle, {
+							get colors() {
+								return colors();
+							},
+							label: "Пробные версии",
+							get on() {
+								return beta();
+							},
+							get disabled() {
+								return !installable();
+							},
+							onPress: () => {
+								const next = !beta();
+								beta.set(next);
+								Storage.setItem(UPDATE_CHANNEL_KEY, storedChannel(next ? "beta" : "stable"));
+							}
+						});
+					}
+				}),
+				component(SettingsRow, {
+					get colors() {
+						return colors();
+					},
+					title: "Проверка обновлений",
+					get description() {
+						return status();
+					},
+					get children() {
+						return (() => {
+							const __nsh_hv1 = element("view");
+							prop(__nsh_hv1, "class", "flex-row items-center");
+							prop(__nsh_hv1, "style", { gap: 8 });
+							insert(__nsh_hv1, [
+								() => found() && found().canInstall ? component(Button, {
+									get colors() {
+										return colors();
+									},
+									get label() {
+										return phase().kind === "ready" ? "Перезапустить" : "Скачать";
+									},
+									selected: true,
+									onPress: () => {
+										if (phase().kind === "ready") {
+											restart();
+											return;
+										}
+										const update = found();
+										if (update) download(update);
+									}
+								}) : null,
+								() => found() && !found().canInstall ? component(Button, {
+									get colors() {
+										return colors();
+									},
+									label: "Открыть страницу",
+									selected: true,
+									onPress: () => ports.open(found().url)
+								}) : null,
+								component(Button, {
+									get colors() {
+										return colors();
+									},
+									label: "Проверить",
+									get disabled() {
+										return !installable() || phase().kind === "downloading";
+									},
+									onPress: check
+								})
+							]);
+							return __nsh_hv1;
+						})();
+					}
+				}),
+				() => found() ? (() => {
+					const __nsh_hv2 = element("view");
+					bindProp(__nsh_hv2, "style", () => ({
+						paddingLeft: 14,
+						paddingRight: 14,
+						paddingTop: 11,
+						paddingBottom: 12,
+						borderTopWidth: 1,
+						borderColor: colors().border
+					}));
+					const __nsh_hv3 = element("text");
+					prop(__nsh_hv3, "class", "mb-1 text-[12px] font-semibold");
+					bindProp(__nsh_hv3, "style", () => ({ color: colors().foreground }));
+					const __nsh_hv4 = text("Что нового в версии ");
+					append(__nsh_hv3, __nsh_hv4);
+					insert(__nsh_hv3, () => found().version);
+					const __nsh_hv5 = element("text");
+					prop(__nsh_hv5, "class", "text-[12px]");
+					bindProp(__nsh_hv5, "style", () => ({ color: colors().muted }));
+					insert(__nsh_hv5, () => notesText(found().notes));
+					append(__nsh_hv2, __nsh_hv3);
+					append(__nsh_hv2, __nsh_hv5);
+					return __nsh_hv2;
+				})() : null
+			];
+		}
+	});
+}
+
+//#endregion
+//#region update-nsh.ts
+function nshUpdatePorts(command) {
+	return {
+		version: () => shellInfo().version ?? null,
+		build: () => shellInfo().build ?? null,
+		check: async (channel) => {
+			const update = channel === "beta" ? await checkForUpdate(channelArguments(channel)) : await checkForUpdate();
+			if (!update) return null;
+			return {
+				version: update.version,
+				notes: update.notes ?? null,
+				url: update.url,
+				canInstall: update.canInstall
+			};
+		},
+		download: (onProgress) => downloadUpdate((progress) => onProgress(progress.received, progress.total ?? null)),
+		installOnQuit: () => installOnQuit(),
+		quit: (relaunch) => command("app.quit", { relaunch }),
+		open: (url) => {
+			openUrl(url);
+		}
+	};
+}
+
+//#endregion
 //#region game-library-utils.ts
 function visibleGameCards(cards, query) {
 	const search = query.trim().toLocaleLowerCase();
@@ -9468,23 +9772,34 @@ function SettingsPage() {
 			return snapshot().colors;
 		},
 		get children() {
-			return [(() => {
-				const __nsh_hv8 = element("text");
-				prop(__nsh_hv8, "class", "mb-6 text-[22px] font-semibold");
-				bindProp(__nsh_hv8, "style", () => ({ color: snapshot().colors.foreground }));
-				const __nsh_hv9 = text("Настройки");
-				append(__nsh_hv8, __nsh_hv9);
-				return __nsh_hv8;
-			})(), component(AtlasAppearanceSettings, {
-				appearance: () => snapshot().appearance,
-				editable: () => snapshot().appearanceEditable,
-				colors: () => snapshot().colors,
-				get shortcuts() {
-					return shortcuts();
-				},
-				onPatch: setAppearance,
-				onChangeShortcut: cycleShortcut
-			})];
+			return [
+				(() => {
+					const __nsh_hv8 = element("text");
+					prop(__nsh_hv8, "class", "mb-6 text-[22px] font-semibold");
+					bindProp(__nsh_hv8, "style", () => ({ color: snapshot().colors.foreground }));
+					const __nsh_hv9 = text("Настройки");
+					append(__nsh_hv8, __nsh_hv9);
+					return __nsh_hv8;
+				})(),
+				component(AtlasAppearanceSettings, {
+					appearance: () => snapshot().appearance,
+					editable: () => snapshot().appearanceEditable,
+					colors: () => snapshot().colors,
+					get shortcuts() {
+						return shortcuts();
+					},
+					onPatch: setAppearance,
+					onChangeShortcut: cycleShortcut
+				}),
+				component(UpdatesSection, {
+					get colors() {
+						return snapshot().colors;
+					},
+					get ports() {
+						return nshUpdatePorts(askEngine);
+					}
+				})
+			];
 		}
 	});
 }

@@ -95,7 +95,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Apply release version
-        run: python scripts/release.py set "$RELEASE_VERSION"
+        # The bundle carries the tag's version: a nightly names itself there, and
+        # that is the version an update compares itself with.
+        run: python scripts/release.py set "$RELEASE_VERSION" --bundle "${RELEASE_TAG#v}"
       - name: Install Rust
         run: |
           rustup toolchain install --profile minimal --component rustfmt --component clippy
@@ -148,6 +150,7 @@ jobs:
             /DNUMERIC_VERSION="$numeric" `
             /DEXE="$exe" `
             /DOUT="$out" `
+            /DPAYLOAD="$(Join-Path $PWD 'dist\Atlas')" `
             (Join-Path $PWD "scripts\atlas.nsi")
           if (-not (Test-Path dist\Atlas-Setup.exe)) { throw "NSIS produced no installer" }
       - uses: actions/upload-artifact@v7
@@ -169,6 +172,7 @@ jobs:
     timeout-minutes: 120
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
       BUILD_NUMBER: ${{ github.run_number }}
       NDK_VERSION: 27.2.12479018
     steps:
@@ -180,7 +184,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Apply release version
-        run: python scripts/release.py set "$RELEASE_VERSION"
+        # The bundle carries the tag's version: a nightly names itself there, and
+        # that is the version an update compares itself with.
+        run: python scripts/release.py set "$RELEASE_VERSION" --bundle "${RELEASE_TAG#v}"
       - name: nsh version
         id: nsh
         run: |
@@ -316,8 +322,32 @@ jobs:
           pattern: atlas-*
           merge-multiple: true
           path: dist
+      - name: nsh CLI (the manifest's signer)
+        run: |
+          set -euo pipefail
+          # The CLI signs and hashes the update manifest: one version serves the
+          # desktop builds, as it does the phone's.
+          version=$(python3 scripts/nsh_version.py)
+          asset="nsh-linux-x86_64.tar.gz"
+          base="https://github.com/longbridge/nsh/releases/download/v$version"
+          curl -fsSL "$base/$asset" -o "/tmp/$asset"
+          curl -fsSL "$base/$asset.sha256" -o "/tmp/$asset.sha256"
+          (cd /tmp && sha256sum -c "$asset.sha256")
+          tar -xzf "/tmp/$asset" -C /opt
+          echo "/opt/nsh/bin" >> "$GITHUB_PATH"
+      - name: Apply release version
+        # The manifest names the version the archives carry, and the publish job
+        # checks out the branch: without this the two disagree.
+        run: python scripts/release.py set "$RELEASE_VERSION" --bundle "${RELEASE_TAG#v}"
       - name: Release notes
         run: python scripts/release_notes.py --previous "$PREVIOUS_TAG" --head "$SOURCE_SHA"
+      - name: Update manifest
+        env:
+          ATLAS_UPDATE_SECRET: ${{ secrets.ATLAS_UPDATE_SECRET }}
+        run: |
+          python scripts/release.py manifest \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/" \
+            --notes release-notes.md
       - name: Commit the version and tag it (stable)
         if: needs.prepare.outputs.prerelease == 'false'
         run: bash scripts/publish-version.sh
@@ -336,18 +366,21 @@ jobs:
       - name: Publish all platforms together
         run: |
           set -euo pipefail
-          cd dist
           # Everything a person can download, the disk image included: the
-          # README sends readers here before they open an unsigned build.
-          sha256sum ./*.zip ./*.tar.gz ./*.dmg ./*.exe ./*.apk > SHA256SUMS.txt
-          cd ..
+          # README sends readers here before they open an unsigned build. The
+          # manifest and its signature ride along: the app's own check reads
+          # them from the newest release.
+          shopt -s nullglob
+          assets=(dist/*.zip dist/*.tar.gz dist/*.dmg dist/*.exe dist/*.apk)
+          shopt -u nullglob
+          (cd dist && sha256sum "${assets[@]##dist/}" > SHA256SUMS.txt)
           if gh release view "$RELEASE_TAG" --json isDraft > release-state.json; then
             python -c 'import json; assert json.load(open("release-state.json"))["isDraft"], "Release already published"'
-            gh release upload "$RELEASE_TAG" dist/* --clobber
+            gh release upload "$RELEASE_TAG" "${assets[@]}" dist/latest.json dist/latest.json.sig --clobber
           else
             flags=(--verify-tag --draft --title "Atlas $RELEASE_TAG" --notes-file release-notes.md)
             if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
-            gh release create "$RELEASE_TAG" dist/* "${flags[@]}"
+            gh release create "$RELEASE_TAG" "${assets[@]}" dist/latest.json dist/latest.json.sig "${flags[@]}"
           fi
           # A nightly must never take the "Latest" badge from the release a
           # person downloads on purpose.
@@ -355,4 +388,17 @@ jobs:
             gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft=false --prerelease --latest=false
           else
             gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft=false --latest
+          fi
+      - name: Trial channel pointer (nightly)
+        if: needs.prepare.outputs.prerelease == 'true'
+        run: |
+          set -euo pipefail
+          # The trial channel has one address, whatever the nightly is called:
+          # the release an app is told to read (`updater.channels.beta`).
+          if gh release view nightly > /dev/null 2>&1; then
+            gh release upload nightly dist/latest.json dist/latest.json.sig --clobber
+          else
+            gh release create nightly --title "Atlas — пробные сборки" --prerelease --latest=false \
+              --notes "Пробный канал: здесь лежит подписанный манифест последней ночной сборки." \
+              dist/latest.json dist/latest.json.sig
           fi
