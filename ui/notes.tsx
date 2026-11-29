@@ -40,6 +40,7 @@ import type { ThemeColors } from "./themes";
 import { colorAlpha, mixHex, surfaceWash, TITLEBAR_HEIGHT } from "./chrome";
 import { accentMark } from "./themes";
 import { Glyph } from "./glyph";
+import { EngineBanner } from "./engine-banner";
 import { languageOf, scan, tokenColors } from "./highlight";
 import type { TokenKind } from "./highlight";
 import {
@@ -1912,12 +1913,22 @@ let pendingPreview: { id: string; title: string; text: string } | null = null;
 let savedBody = "";
 let savedTitle = "";
 
+/// The save the editor is waiting on. `dirty` stays true until the bridge
+/// confirms the write: a failed save must not look saved, and the retry has to
+/// send the same text again.
+let pendingSave: {
+  id: string;
+  body: string;
+  title: string;
+  text: string;
+} | null = null;
+
 function flushSave() {
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
-  if (!dirty()) return;
+  if (!dirty() || pendingSave) return;
   const note = selected();
   if (!note || (!editor && !split)) return;
   const title = noteLabel(draftTitle());
@@ -1928,14 +1939,43 @@ function flushSave() {
     dirty.set(false);
     return;
   }
-  savedBody = serialized;
-  savedTitle = title;
-  dirty.set(false);
+  pendingSave = { id: text(note.id), body: serialized, title, text: body };
   commands.save(text(note.id), title, doc);
+}
+
+/// The bridge stored the note: only now is the text what the library holds.
+export function confirmNoteSave(id: string) {
+  const pending = pendingSave;
+  if (!pending || pending.id !== id) return;
+  pendingSave = null;
+  savedBody = pending.body;
+  savedTitle = pending.title;
   // The library's copy waits: writing it here re-renders the page under the
   // editor, and the editor loses the caret (the slash menu never opens after a
   // save). It lands when the page is left.
-  pendingPreview = { id: text(note.id), title, text: body };
+  pendingPreview = { id: pending.id, title: pending.title, text: pending.text };
+  const note = selected();
+  const unchanged =
+    note !== null &&
+    JSON.stringify(currentDoc()) === savedBody &&
+    noteLabel(draftTitle()) === savedTitle;
+  if (unchanged) dirty.set(false);
+  // Typed again while the save was on its way: that text is newer than the one
+  // the Engine stored, so it goes out as the next save.
+  else scheduleSave();
+}
+
+/// The save did not reach the Engine: the text stays marked unsaved, and the
+/// banner's retry sends it again.
+export function failNoteSave(id: string | null) {
+  if (!pendingSave || (id && pendingSave.id !== id)) return;
+  pendingSave = null;
+  dirty.set(true);
+}
+
+/// Sends the failed save again; the retry on the notes banner calls this.
+export function retryNoteSave() {
+  flushSave();
 }
 
 function applyPreview() {
@@ -2007,6 +2047,9 @@ export function NotesPage(props: {
   titlebarInset: number;
   onBack?: () => void;
   benchmarkNotes?: Note[] | null;
+  /// The Engine's own Russian text while notes cannot be read or written.
+  error?: () => string | null;
+  onRetry?: () => void;
 }) {
   if (!asked) {
     // The page owns the read: the host answers with the current notes.
@@ -2014,11 +2057,26 @@ export function NotesPage(props: {
     loading.set(true);
     commands.reload();
   }
+  const engineError = () => props.error?.() ?? null;
+  const retry = () => {
+    // The failed save goes first: the retry reloads the library, and the reload
+    // must not swallow the text that never reached the Engine.
+    retryNoteSave();
+    props.onRetry?.();
+  };
   return (
     <View
       class="min-h-0 flex-1 flex-col"
       style={{ paddingTop: props.titlebarInset }}
     >
+      {props.error && (
+        <EngineBanner
+          message={engineError}
+          onRetry={retry}
+          colors={props.colors}
+          retryLabel="Повторить сохранение заметки"
+        />
+      )}
       {selected() ? (
         <Each
           of={[{ id: selectedId() ?? "" }]}
@@ -2032,6 +2090,7 @@ export function NotesPage(props: {
           dark={props.dark}
           onBack={props.onBack}
           benchmarkNotes={props.benchmarkNotes}
+          engineError={props.error}
         />
       )}
     </View>
@@ -2045,6 +2104,7 @@ function LibraryView(props: {
   dark: boolean;
   onBack?: () => void;
   benchmarkNotes?: Note[] | null;
+  engineError?: () => string | null;
 }) {
   const colors = props.colors;
   const items = () => props.benchmarkNotes ?? notes();
@@ -2078,7 +2138,11 @@ function LibraryView(props: {
         {loading() && !props.benchmarkNotes ? (
           skeletonLibrary(colors, props.dark)
         ) : items().length === 0 ? (
-          <EmptyLibrary colors={colors} />
+          // An unreadable library is not an empty one: the banner above says
+          // what happened, and a "create your first note" card would lie.
+          props.engineError?.() ? null : (
+            <EmptyLibrary colors={colors} />
+          )
         ) : compact() ? (
           libraryList(
             items(),

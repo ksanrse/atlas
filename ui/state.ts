@@ -79,6 +79,13 @@ export type Snapshot = {
   /// what NSH draws for itself reads them (`ui/shell-theme.ts`).
   nshTheme?: unknown;
   sidebarVisible: boolean;
+  /// What the screens draw about the Engine: the Russian text `Atlas` holds,
+  /// and `loading` until the first load answers, so an empty list is never
+  /// shown as a healthy account.
+  storage?: {
+    state: "ok" | "loading" | "error";
+    message: string | null;
+  };
   chrome: "native" | "tsx";
   demo?: boolean;
   /// Set on the guest window that runs the benchmark away from the user's data.
