@@ -6,7 +6,12 @@ pub(crate) mod live;
 pub mod mapping;
 #[cfg(test)]
 mod mapping_tests;
+mod migrate;
+#[cfg(test)]
+mod migrate_tests;
 mod notes;
+#[cfg(test)]
+mod notes_tests;
 mod ops;
 #[cfg(test)]
 mod payload_fixtures;
@@ -44,7 +49,7 @@ pub struct Snapshot {
 /// Note types the journal screens read; the live watcher relays their changes.
 pub(crate) static JOURNAL_TYPES: &[&str] = &journal::NOTE_TYPES;
 /// The shared note type the notes screen reads and writes.
-pub(crate) static NOTE_TYPES: &[&str] = &notes::NOTE_TYPES;
+pub(crate) static NOTE_TYPES: &[&str] = &[notes::NOTE_TYPE];
 
 mod worker;
 pub use worker::{Command, Mutation, Reply, Worker};
@@ -118,9 +123,10 @@ impl Engine {
     }
 
     pub fn load(&self) -> Result<Snapshot, EngineError> {
-        // Atlas declares its own types before it reads anything; `core.task`
-        // objects written before that keep loading under their old id.
-        types::ensure_registered(self);
+        // Objects written before Atlas moved to the kernel's types are read
+        // under their old id, and rewritten onto `core.*` here — at start and
+        // after a reload that brought one in.
+        migrate::legacy(self);
         let links = self.project_links()?;
         let mut snapshot = Snapshot::default();
         for type_id in mapping::TASK_TYPES {
@@ -183,9 +189,6 @@ impl Engine {
         object: Value,
         snapshot: Option<Value>,
     ) -> Result<(), EngineError> {
-        // A new object may be the first thing written after a start that
-        // happened before the Engine came up.
-        types::ensure_registered(self);
         let mut request = json!({"object":object});
         if let Some(snapshot) = snapshot {
             request["expectedSnapshot"] = snapshot;

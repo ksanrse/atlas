@@ -15,8 +15,8 @@ const supported = [
     icon: "journal",
     status: "Готово",
     operation: "objects.list",
-    params: { typeId: "com.mundus.atlas.journal" },
-    example: [{ id: "example", typeId: "com.mundus.atlas.journal" }],
+    params: { typeId: "core.note" },
+    example: [{ id: "example", typeId: "core.note", title: "Запись" }],
   },
   {
     title: "Заметки",
@@ -31,10 +31,8 @@ const supported = [
     icon: "check",
     status: "В разработке",
     operation: "objects.list",
-    params: { typeId: "com.mundus.atlas.task" },
-    example: [
-      { id: "example", typeId: "com.mundus.atlas.task", title: "Задача" },
-    ],
+    params: { typeId: "core.task" },
+    example: [{ id: "example", typeId: "core.task", title: "Задача" }],
   },
   {
     title: "Игры",

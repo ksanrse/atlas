@@ -1,14 +1,18 @@
-//! Journal entries are notes: `com.mundus.atlas.journal` objects, plus the
-//! `core.note` daily notes other clients write with
-//! `propsJson.extensions.entry_kind = "journal"`. A `core.note` without that
-//! marker is somebody else's note and stays out of the journal.
+//! Journal entries are notes: `core.note` objects with `kind = "journal"`. A
+//! note without that kind is somebody else's note and stays out of the journal.
+//! The clip of a voice entry rides in `voice` (`{durationMs, peaks, data}`).
+//!
+//! Three older shapes are still read: an Atlas journal object
+//! (`com.mundus.atlas.journal`), a note with `extensions.entry_kind = "journal"`
+//! and the clip in `extensions.voice`. `migrate` rewrites them; until it does,
+//! they open here exactly as before.
 use super::{ops, types, Engine, EngineError, ErrorKind};
 use serde_json::{json, Value};
 
-const NOTE_TYPE: &str = types::JOURNAL_TYPE;
-const NOTE_VERSION: &str = types::JOURNAL_VERSION;
-/// Journal notes written before Atlas declared its own type.
-const LEGACY_NOTE_TYPE: &str = "core.note";
+const NOTE_TYPE: &str = types::NOTE_TYPE;
+const NOTE_VERSION: &str = types::NOTE_VERSION;
+/// Journal notes written before the journal became a `core.note` kind.
+pub(super) const LEGACY_NOTE_TYPE: &str = types::LEGACY_JOURNAL_TYPE;
 pub(super) const NOTE_TYPES: [&str; 2] = [NOTE_TYPE, LEGACY_NOTE_TYPE];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -87,20 +91,12 @@ impl Engine {
         if text.trim().is_empty() && voice.is_none() {
             return Err(invalid("journal entry is empty"));
         }
-        // A write may be the first thing after a start that happened before the
-        // Engine came up, so the declaration is retried here.
-        types::ensure_registered(self);
         let id = format!("journal:{}", uuid::Uuid::new_v4());
         let expected = self.snapshot(&id)?;
         if expected["exists"] == true {
             return Err(conflict("generated journal id already exists"));
         }
         let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-        let mut extensions = serde_json::Map::new();
-        extensions.insert("entry_kind".into(), json!("journal"));
-        if let Some(voice) = voice {
-            extensions.insert("voice".into(), voice);
-        }
         let object = json!({
             "id": id,
             "typeId": NOTE_TYPE,
@@ -109,10 +105,7 @@ impl Engine {
             "createdAt": now,
             "updatedAt": now,
             "contentJson": document(text),
-            "propsJson": {
-                "description": text,
-                "extensions": Value::Object(extensions)
-            },
+            "propsJson": journal_props(text, voice),
             "deletedAt": null
         });
         self.upsert_journal(object, expected)?;
@@ -136,18 +129,13 @@ impl Engine {
         }
         let mut object = current;
         object["contentJson"] = document(text);
+        object["typeId"] = json!(NOTE_TYPE);
+        object["typeVersion"] = json!(NOTE_VERSION);
         object["updatedAt"] =
             json!(chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
-        let mut props = object["propsJson"].as_object().cloned().unwrap_or_default();
-        props.insert("description".into(), json!(text));
-        let mut extensions = props
-            .get("extensions")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        extensions.insert("entry_kind".into(), json!("journal"));
-        props.insert("extensions".into(), Value::Object(extensions));
-        object["propsJson"] = Value::Object(props);
+        // The clip is not part of this edit: keep the one the entry has, under
+        // either the current or the older shape.
+        object["propsJson"] = journal_props(text, voice_of(&object));
         self.upsert_journal(object, before.snapshot.clone())?;
         self.stable_journal_read(&before.id)?
             .ok_or_else(|| EngineError::local(ErrorKind::Malformed, "updated journal note missing"))
@@ -188,10 +176,7 @@ impl Engine {
                 text: content_text(&object["contentJson"]),
                 created_at: object["createdAt"].as_str().unwrap_or_default().to_owned(),
                 updated_at: object["updatedAt"].as_str().unwrap_or_default().to_owned(),
-                voice: object["propsJson"]["extensions"]
-                    .get("voice")
-                    .filter(|voice| !voice.is_null())
-                    .cloned(),
+                voice: voice_of(&object),
                 snapshot: after,
             }));
         }
@@ -214,9 +199,34 @@ impl Engine {
     }
 }
 
-/// The type says journal, or a legacy note carries the marker.
+/// The type says journal, the note carries `kind = "journal"`, or a legacy note
+/// carries the old marker.
 fn is_journal(object: &Value) -> bool {
-    object["typeId"] == NOTE_TYPE || object["propsJson"]["extensions"]["entry_kind"] == "journal"
+    object["typeId"] == LEGACY_NOTE_TYPE
+        || object["propsJson"]["kind"] == "journal"
+        || object["propsJson"]["extensions"]["entry_kind"] == "journal"
+}
+
+/// The props of a journal note: what `core.note` 0.2.0 declares and nothing
+/// else — the schema is closed.
+fn journal_props(text: &str, voice: Option<Value>) -> Value {
+    json!({
+        "description": text,
+        "kind": "journal",
+        "voice": voice.unwrap_or(Value::Null)
+    })
+}
+
+/// The clip an entry carries, under the current shape (`voice`) or the old one
+/// (`extensions.voice`).
+fn voice_of(object: &Value) -> Option<Value> {
+    [
+        &object["propsJson"]["voice"],
+        &object["propsJson"]["extensions"]["voice"],
+    ]
+    .into_iter()
+    .find(|voice| !voice.is_null())
+    .cloned()
 }
 
 fn is_active_journal(object: &Value) -> bool {

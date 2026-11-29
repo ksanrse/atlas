@@ -71,6 +71,24 @@ fn legacy_states_read_as_two_states_and_survive_edits() {
     assert!(todo.is_someday && todo.status == Status::Todo);
 }
 
+/// A task written by an Atlas that declared its own type keeps that id: the
+/// Engine refuses the in-place move to `core.task` (see `mapping::version_for`),
+/// so an edit must not ask for one.
+#[test]
+fn a_legacy_task_is_written_back_under_its_own_id() {
+    let mut object = stored(json!({"state":{"kind":"open","at":null},
+        "planning":{"kind":"inbox","period":"any","date":null}}));
+    object["typeId"] = json!(mapping::LEGACY_TASK_TYPE);
+    let todo = mapping::read(&object).unwrap();
+    let written = mapping::write_at(object, Some(&todo), &todo, NOW).unwrap();
+    assert_eq!(written["typeId"], mapping::LEGACY_TASK_TYPE);
+    assert_eq!(written["typeVersion"], "0.1.0");
+    // A new one is `core.task` 0.2.0.
+    let fresh = mapping::write_at(Value::Null, None, &todo, NOW).unwrap();
+    assert_eq!(fresh["typeId"], mapping::TASK_TYPE);
+    assert_eq!(fresh["typeVersion"], mapping::TASK_VERSION);
+}
+
 #[test]
 fn write_then_read_round_trips_every_status() {
     for status in [Status::Inbox, Status::Todo, Status::Done] {

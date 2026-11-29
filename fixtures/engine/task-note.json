@@ -39,7 +39,7 @@
     }
   },
   "title": "Задача",
-  "typeId": "com.mundus.atlas.task",
-  "typeVersion": "0.1.0",
+  "typeId": "core.task",
+  "typeVersion": "0.2.0",
   "updatedAt": "2026-05-15T10:00:00.000Z"
 }

@@ -15,10 +15,8 @@ use std::path::PathBuf;
 // path here → regenerate (`ATLAS_EMIT_FIXTURES=1 cargo test engine_payload_fixtures`),
 // then copy the files into `cortex/core/crates/kernel/tests/fixtures/agenda/`.
 //
-// Cortex's copy still pins `core.task`: that test validates against the static
-// canonical registrations, and `com.mundus.atlas.task` only exists once this
-// app declares it. Re-copying these files therefore waits for the Cortex side
-// to register the Atlas type in that test.
+// Atlas writes the kernel's own `core.task`, so the fixtures no longer wait for
+// anything on the Kernel side: the same bytes pass there as here.
 // ---------------------------------------------------------------------------
 
 const NOW: &str = "2026-05-15T10:00:00.000Z";

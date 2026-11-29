@@ -8888,10 +8888,11 @@ const supported = [
 		icon: "journal",
 		status: "Готово",
 		operation: "objects.list",
-		params: { typeId: "com.mundus.atlas.journal" },
+		params: { typeId: "core.note" },
 		example: [{
 			id: "example",
-			typeId: "com.mundus.atlas.journal"
+			typeId: "core.note",
+			title: "Запись"
 		}]
 	},
 	{
@@ -8911,10 +8912,10 @@ const supported = [
 		icon: "check",
 		status: "В разработке",
 		operation: "objects.list",
-		params: { typeId: "com.mundus.atlas.task" },
+		params: { typeId: "core.task" },
 		example: [{
 			id: "example",
-			typeId: "com.mundus.atlas.task",
+			typeId: "core.task",
 			title: "Задача"
 		}]
 	},

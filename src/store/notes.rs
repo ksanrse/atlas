@@ -2,23 +2,19 @@
 //! declares. That is what makes a note readable by another application, and it
 //! keeps the body under the kernel's rich-text contract.
 //!
-//! The screen is a rich text editor, so the body is a document of the
-//! contract's shape (`application/vnd.kosmos.richtext+json`: `doc`,
-//! paragraphs, headings, lists, tables, the common marks) and rides in
-//! `contentJson`. `propsJson.description` keeps the same content as plain text:
-//! the contract's required field, and what the note list shows.
+//! The body is a document of the contract's shape
+//! (`application/vnd.kosmos.richtext+json`) and rides in `contentJson`;
+//! `propsJson.description` keeps the same content as plain text, which is what
+//! the note list shows. A note says `kind = "note"` — that is how the journal
+//! tells itself apart — and carries no props bag: the schema is closed.
 
-use super::{ops, Engine, EngineError, ErrorKind};
+use super::{ops, types, Engine, EngineError, ErrorKind};
 use serde_json::{json, Value};
 
-/// The kernel's note type. Its 0.2.0 version is the one whose body contract
-/// knows tables; objects written earlier keep their version on update.
-pub(super) const NOTE_TYPE: &str = "core.note";
-pub(super) const NOTE_VERSION: &str = "0.2.0";
-/// The type ids the live watcher subscribes to.
-pub(super) const NOTE_TYPES: [&str; 1] = [NOTE_TYPE];
-/// Journal entries written before the journal had a type of its own are notes
-/// carrying this marker. The notes screen leaves them to the Journal screen.
+pub(super) const NOTE_TYPE: &str = types::NOTE_TYPE;
+pub(super) const NOTE_VERSION: &str = types::NOTE_VERSION;
+/// Journal entries used to be notes carrying this marker. The notes screen
+/// still leaves them to the Journal screen.
 const JOURNAL_MARKER: &str = "entry_kind";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -87,7 +83,7 @@ impl Engine {
             "createdAt": now,
             "updatedAt": now,
             "contentJson": body_doc(doc),
-            "propsJson": {"description": plain_text(doc), "extensions": {}},
+            "propsJson": note_props(&plain_text(doc), None),
             "deletedAt": null
         });
         self.upsert_note(object, expected)?;
@@ -103,13 +99,13 @@ impl Engine {
             .ok_or_else(|| conflict("note is missing or no longer a note"))?;
         object["title"] = json!(clean_title(title));
         object["contentJson"] = body_doc(doc);
+        object["typeId"] = json!(NOTE_TYPE);
+        object["typeVersion"] = json!(NOTE_VERSION);
         object["updatedAt"] = json!(now());
-        let mut props = object["propsJson"].as_object().cloned().unwrap_or_default();
-        props.insert("description".into(), json!(plain_text(doc)));
-        props
-            .entry("extensions".to_owned())
-            .or_insert_with(|| json!({}));
-        object["propsJson"] = Value::Object(props);
+        // The bag is closed: only what the schema declares. A clip on a note is
+        // not ours to edit, so it is kept as it is.
+        let voice = object["propsJson"]["voice"].clone();
+        object["propsJson"] = note_props(&plain_text(doc), Some(voice));
         self.upsert_note(object, expected)?;
         let (saved, _) = self.stable_note_read(&before.id)?.ok_or_else(|| {
             EngineError::local(ErrorKind::InvalidRequest, "saved note is missing")
@@ -182,17 +178,28 @@ impl Engine {
     }
 }
 
-fn is_note(object: &Value) -> bool {
+pub(super) fn is_note(object: &Value) -> bool {
     object["typeId"] == NOTE_TYPE
         && object.get("deletedAt").is_none_or(Value::is_null)
+        && object["propsJson"]["kind"] != "journal"
         && object["propsJson"]["extensions"]
             .get(JOURNAL_MARKER)
             .is_none_or(Value::is_null)
 }
 
+/// The props of a note: `description`, `kind`, and a clip when one is there to
+/// keep. `core.note` 0.2.0 declares nothing else, and no extra key is allowed.
+pub(super) fn note_props(text: &str, voice: Option<Value>) -> Value {
+    let mut props = json!({"description": text, "kind": "note"});
+    if let Some(voice) = voice.filter(|voice| !voice.is_null()) {
+        props["voice"] = voice;
+    }
+    props
+}
+
 /// The plain text of a note: the field the contract requires, else the text
 /// the document holds.
-fn note_text(object: &Value) -> String {
+pub(super) fn note_text(object: &Value) -> String {
     object["propsJson"]["description"]
         .as_str()
         .map(str::to_owned)
@@ -201,7 +208,7 @@ fn note_text(object: &Value) -> String {
 
 /// A document the contract accepts: the editor's own, or an empty one when the
 /// app sent nothing.
-fn body_doc(doc: &Value) -> Value {
+pub(super) fn body_doc(doc: &Value) -> Value {
     if is_document(doc) {
         doc.clone()
     } else {
@@ -215,7 +222,7 @@ fn is_document(doc: &Value) -> bool {
 
 /// Lines to a `doc`: one paragraph per line, blank lines dropped. Used for an
 /// empty body and for the demo notes.
-fn document(body: &str) -> Value {
+pub(super) fn document(body: &str) -> Value {
     let mut content = Vec::new();
     for line in body.lines() {
         if line.trim().is_empty() {
@@ -229,7 +236,7 @@ fn document(body: &str) -> Value {
     json!({"type": "doc", "content": content})
 }
 
-fn plain_text(content: &Value) -> String {
+pub(super) fn plain_text(content: &Value) -> String {
     fn collect(value: &Value, output: &mut String) {
         match value {
             Value::Object(object) => {
@@ -278,75 +285,4 @@ fn invalid(detail: &str) -> EngineError {
 
 fn conflict(detail: &str) -> EngineError {
     EngineError::local(ErrorKind::Conflict, detail)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn document_keeps_every_line_as_a_paragraph() {
-        let doc = document("# Заголовок\n\nтекст\n| a | b |");
-        let content = doc["content"].as_array().expect("paragraphs");
-        assert_eq!(content.len(), 3);
-        assert_eq!(content[0]["content"][0]["text"], "# Заголовок");
-        assert_eq!(content[2]["content"][0]["text"], "| a | b |");
-    }
-
-    #[test]
-    fn plain_text_returns_the_lines_back() {
-        let text = plain_text(&document("первая\nвторая"));
-        assert_eq!(text, "первая\nвторая");
-    }
-
-    #[test]
-    fn note_text_prefers_the_field_the_contract_requires() {
-        let object = json!({
-            "propsJson": {"description": "Заметка"},
-            "contentJson": document("Заметка")
-        });
-        assert_eq!(note_text(&object), "Заметка");
-        let object = json!({
-            "propsJson": {},
-            "contentJson": document("из документа")
-        });
-        assert_eq!(note_text(&object), "из документа");
-    }
-
-    #[test]
-    fn a_body_that_is_not_a_document_becomes_an_empty_one() {
-        assert_eq!(body_doc(&json!(null)), document(""));
-        let doc = json!({"type": "doc", "content": [{"type": "paragraph"}]});
-        assert_eq!(body_doc(&doc), doc);
-    }
-
-    #[test]
-    fn a_demo_note_keeps_the_document_the_screen_sent() {
-        let doc = json!({
-            "type": "doc",
-            "content": [
-                {"type": "heading", "attrs": {"level": 1}, "content": [{"type": "text", "text": "Заголовок"}]},
-                {"type": "paragraph", "content": [{"type": "text", "text": "текст"}]}
-            ]
-        });
-        let note = Note::demo_doc("demo:one", "Заметка", &doc, "2026-11-09T12:00:00.000Z");
-        assert_eq!(note.doc, doc);
-        assert!(note.text.contains("Заголовок"));
-        assert!(note.text.contains("текст"));
-    }
-
-    #[test]
-    fn journal_entries_are_not_notes() {
-        let object = json!({
-            "id": "n1",
-            "typeId": NOTE_TYPE,
-            "deletedAt": null,
-            "propsJson": {"extensions": {"entry_kind": "journal"}}
-        });
-        assert!(!is_note(&object));
-        let note = json!({"id": "n2", "typeId": NOTE_TYPE, "propsJson": {}});
-        assert!(is_note(&note));
-        let deleted = json!({"id": "n3", "typeId": NOTE_TYPE, "deletedAt": "2026-01-01"});
-        assert!(!is_note(&deleted));
-    }
 }

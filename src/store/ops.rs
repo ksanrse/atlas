@@ -5,8 +5,6 @@
 //! Keeping them in one list makes the contract reviewable and turns a typo in
 //! a call site into a compile error instead of an `unknown operation`.
 
-pub(super) const TYPES_REGISTER: &str = "types.register";
-
 pub(super) const OBJECTS_LIST: &str = "objects.list";
 pub(super) const OBJECTS_GET: &str = "objects.get";
 pub(super) const OBJECTS_SNAPSHOT: &str = "objects.snapshot";
