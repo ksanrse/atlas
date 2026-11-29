@@ -1237,7 +1237,7 @@ const VOICE_LINE_FLOOR = .05;
 * `requestAnimationFrame` loop does on its canvas. The step divides the 100 ms
 * of a bar evenly: an uneven step lands mid-bar and jumps the rest twice.
 */
-const VOICE_LINE_STEP_MS = 25;
+const STEP_MS = 25;
 /** One bar per 100 ms: at five points a bar that is fifty points a second. */
 const SAMPLE_MS = 100;
 /** Room for the whole line plus the sample the right edge is blending into. */
@@ -1302,7 +1302,7 @@ function voiceLineStep(level, active) {
 		if (newest >= 0 || clock() > 0) resetVoiceLine();
 		return;
 	}
-	clock.set(clock() + 25);
+	clock.set(clock() + STEP_MS);
 	const ordinal = Math.floor(clock() / SAMPLE_MS);
 	while (newest < ordinal) {
 		newest += 1;
@@ -1335,7 +1335,7 @@ function startSpin() {
 	spinning = true;
 	setInterval(() => {
 		voiceLineStep(readLevel(), readActive());
-	}, 25);
+	}, STEP_MS);
 }
 /**
 * The live microphone: a row of bars that fills the recording compartment and

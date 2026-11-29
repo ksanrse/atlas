@@ -29,7 +29,12 @@ export const VOICE_LINE_FLOOR = 0.05;
  * `requestAnimationFrame` loop does on its canvas. The step divides the 100 ms
  * of a bar evenly: an uneven step lands mid-bar and jumps the rest twice.
  */
-export const VOICE_LINE_STEP_MS = 25;
+const STEP_MS = 25;
+
+/** The clock's step, for tests that have to run it by hand. */
+export function voiceLineStepMs() {
+  return STEP_MS;
+}
 /** One bar per 100 ms: at five points a bar that is fifty points a second. */
 const SAMPLE_MS = 100;
 /** Room for the whole line plus the sample the right edge is blending into. */
@@ -104,7 +109,7 @@ export function voiceLineStep(level: number, active: boolean) {
     if (newest >= 0 || clock() > 0) resetVoiceLine();
     return;
   }
-  clock.set(clock() + VOICE_LINE_STEP_MS);
+  clock.set(clock() + STEP_MS);
   const ordinal = Math.floor(clock() / SAMPLE_MS);
   while (newest < ordinal) {
     newest += 1;
@@ -148,7 +153,7 @@ function startSpin() {
   spinning = true;
   setInterval(() => {
     voiceLineStep(readLevel(), readActive());
-  }, VOICE_LINE_STEP_MS);
+  }, STEP_MS);
 }
 
 /**

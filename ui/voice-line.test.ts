@@ -4,7 +4,6 @@ import {
   VOICE_LINE_FLOOR,
   VOICE_LINE_MAX,
   VOICE_LINE_MIN,
-  VOICE_LINE_STEP_MS,
   barAlpha,
   barHeight,
   edgeAlpha,
@@ -12,12 +11,13 @@ import {
   voiceBarValue,
   voiceLineClock,
   voiceLineStep,
+  voiceLineStepMs,
   voiceValue,
 } from "./voice-line";
 
 /** Runs the clock for `ms` of recording at one loudness, or a changing one. */
 const run = (level: number | ((step: number) => number), ms: number) => {
-  for (let step = 0; step < ms / VOICE_LINE_STEP_MS; step += 1) {
+  for (let step = 0; step < ms / voiceLineStepMs(); step += 1) {
     const value = typeof level === "number" ? level : level(step);
     voiceLineStep(value, true);
   }
