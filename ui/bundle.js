@@ -1210,6 +1210,98 @@ function SolidButton(props) {
 }
 
 //#endregion
+//#region voice-line.tsx
+/**
+* The line is ElevenLabs' live waveform, drawn with views instead of a canvas:
+* bars three points wide with a point between them, growing out of the middle,
+* quiet ones dimmer than loud ones, and the newest value on the right.
+*/
+const VOICE_LINE_BARS = 128;
+/** A bar at rest is a dot; at full voice it takes eight tenths of the height. */
+const VOICE_LINE_MIN = 4;
+const VOICE_LINE_MAX = 51;
+/** Quietest value a bar can hold, so silence still draws the dotted resting line. */
+const VOICE_LINE_FLOOR = .05;
+/** One bar per tick: the same 50 ms the composer counts the recording in. */
+const SAMPLE_MS = 50;
+/**
+* The values seen so far, oldest first, and when the last one landed. The wave
+* has to remember: a line that only knows the current loudness can pulse, but
+* it cannot travel the way a microphone looks when someone is speaking.
+*/
+let samples = [];
+let sampledAt = -1;
+/** Forgets the take: a new recording starts from an empty line. */
+function resetVoiceLine() {
+	samples = [];
+	sampledAt = -1;
+}
+/**
+* One bar's value: the recorder's 0..100 loudness on a 0..1 scale.
+*
+* The 0.55 curve is the one the recorded bars use, so a quiet word at 20 draws
+* half the range instead of hugging the floor. Nothing goes below the floor: a
+* value there is what draws the dotted line the compartment rests on.
+*/
+function voiceValue(level) {
+	const clamped = Math.max(0, Math.min(100, level)) / 100;
+	return Math.max(VOICE_LINE_FLOOR, Math.pow(clamped, .55));
+}
+/** A bar's height in points, and how solid it is: quiet bars stay faint. */
+function barHeight(value) {
+	return Math.max(4, Math.round(value * 51));
+}
+function barAlpha(value) {
+	return .4 + value * .6;
+}
+/**
+* The bars of the live microphone line, left to right.
+*
+* A stopped recording rests on the floor everywhere. While it runs, one value
+* lands per tick and the line fills from the right: what was said a moment ago
+* travels left, and the part of the line not yet reached rests on the floor.
+*/
+function voiceLineValues(level, elapsed, active) {
+	if (!active) {
+		resetVoiceLine();
+		return new Array(128).fill(VOICE_LINE_FLOOR);
+	}
+	if (elapsed < sampledAt) resetVoiceLine();
+	if (sampledAt < 0 || elapsed - sampledAt >= SAMPLE_MS) {
+		sampledAt = elapsed;
+		samples.push(voiceValue(level));
+		if (samples.length > 128) samples.shift();
+	}
+	const padding = 128 - samples.length;
+	return Array.from({ length: 128 }, (_, index) => index < padding ? VOICE_LINE_FLOOR : samples[index - padding]);
+}
+/**
+* The live microphone: a row of bars that fills the recording compartment and
+* travels as the loudness comes in. This replaced a GPU scope whose every frame
+* went through a shader; plain views need no shader to compile and no second GPU
+* stack to link.
+*/
+function VoiceLine(props) {
+	const values = voiceLineValues(props.level, props.elapsed, props.active);
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "h-full w-full flex-row items-center");
+		prop(__nsh_hv0, "style", { gap: 1 });
+		insert(__nsh_hv0, () => values.map((value) => (() => {
+			const __nsh_hv1 = element("view");
+			prop(__nsh_hv1, "class", "flex-1");
+			bindProp(__nsh_hv1, "style", () => ({
+				height: barHeight(value),
+				borderRadius: 1.5,
+				backgroundColor: colorAlpha(props.colors.foreground, barAlpha(value))
+			}));
+			return __nsh_hv1;
+		})()));
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region journal-model.ts
 const monthNamesInDate = [
 	"января",
@@ -1286,15 +1378,6 @@ function formatJournalStamp(createdAt, _now = /* @__PURE__ */ new Date()) {
 
 //#endregion
 //#region JournalPage.tsx
-/** The mic: the journal's voice button, tinted from the bubble it sits on. */
-const DotScope = nativeComponent("atlas.scope", {
-	props: [
-		"level",
-		"active",
-		"done"
-	],
-	events: []
-});
 const COMPOSER_RADIUS = 25;
 const COMPOSER_EXPANDED_RADIUS = 18;
 const COMPOSER_COMPACT_HEIGHT = 49;
@@ -2272,19 +2355,18 @@ function JournalPage(props) {
 			}));
 			const __nsh_hv30 = element("view");
 			prop(__nsh_hv30, "class", "absolute left-0 right-0 top-0 bottom-0");
-			insert(__nsh_hv30, component(DotScope, {
+			insert(__nsh_hv30, component(VoiceLine, {
 				get level() {
 					return props.level();
+				},
+				get elapsed() {
+					return props.elapsed();
 				},
 				get active() {
 					return props.recording();
 				},
-				get done() {
-					return !props.recording();
-				},
-				style: {
-					width: "100%",
-					height: "100%"
+				get colors() {
+					return props.colors;
 				}
 			}));
 			append(__nsh_hv29, __nsh_hv30);
@@ -3060,6 +3142,7 @@ function languageLabel(name) {
 	return found ? found[1] : name || "Простой текст";
 }
 const PICTURE_LIMIT = 4194304;
+const PICTURE_FILE = /\.(png|jpe?g|gif|webp|heic|avif)$/i;
 function pictureUri(file) {
 	if (file.data.byteLength > PICTURE_LIMIT) {
 		console.log("[atlas-notes] picture is larger than 4 MiB:", file.name);
@@ -3075,13 +3158,18 @@ function insertPicture(session, src) {
 		if (typeof found?.pos === "number") session.run(setNodeAttribute(found.pos, "width", PICTURE_WIDTH));
 	} catch {}
 }
-function pastePictures(pasted, session) {
+function pictureSources(pasted) {
+	const sources = [];
 	for (const file of pasted.files) {
 		if (!file.mime || !file.mime.startsWith("image/")) continue;
 		const src = pictureUri(file);
-		if (src) insertPicture(session, src);
+		if (src) sources.push(src);
 	}
-	for (const uri of pasted.uris) if (PICTURE_FILE.test(uri)) insertPicture(session, uri);
+	for (const uri of pasted.uris) if (PICTURE_FILE.test(uri)) sources.push(uri);
+	return sources;
+}
+function pastePictures(pasted, session) {
+	for (const src of pictureSources(pasted)) insertPicture(session, src);
 }
 const copiedId = signal(null);
 let copiedTimer = null;
