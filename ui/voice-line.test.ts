@@ -1,58 +1,60 @@
 import { expect, test } from "nsh/test";
 import {
   VOICE_LINE_BARS,
+  VOICE_LINE_FLOOR,
   VOICE_LINE_MAX,
   VOICE_LINE_MIN,
+  barAlpha,
+  barHeight,
   resetVoiceLine,
-  voiceLineBars,
+  voiceLineValues,
+  voiceValue,
 } from "./voice-line";
 
-const flat = (heights: number[]) => heights.every((h) => h === VOICE_LINE_MIN);
+const quiet = (values: number[]) =>
+  values.every((value) => value === VOICE_LINE_FLOOR);
 
-test("fills every bar position, not a short run in the middle", () => {
+test("draws a bar for every position across the compartment", () => {
   resetVoiceLine();
-  // The bars stretch across the compartment with `flex-1`: the count is what
-  // decides how many there are, and every one of them must be drawn.
-  expect(voiceLineBars(70, 200, true)).toHaveLength(VOICE_LINE_BARS);
-  expect(VOICE_LINE_BARS).toBeGreaterThan(60);
+  // The bars stretch with `flex-1`; the count is what keeps them about three
+  // points wide on a desktop window.
+  expect(voiceLineValues(70, 200, true)).toHaveLength(VOICE_LINE_BARS);
+  expect(VOICE_LINE_BARS).toBeGreaterThan(100);
 });
 
-test("rests flat until a recording runs, and forgets the last take", () => {
+test("rests as a dotted line and forgets the previous take", () => {
   resetVoiceLine();
-  voiceLineBars(90, 0, true);
-  voiceLineBars(90, 60, true);
+  voiceLineValues(90, 0, true);
+  voiceLineValues(90, 60, true);
   // Not recording: the compartment may still be fading out, and it must not
   // keep waving at a level nobody is measuring.
-  expect(flat(voiceLineBars(90, 120, false))).toBe(true);
-  // The next take starts empty: nothing from the previous one survives.
-  const fresh = voiceLineBars(0, 0, true);
-  expect(flat(fresh)).toBe(true);
+  expect(quiet(voiceLineValues(90, 120, false))).toBe(true);
+  // A new take starts from the floor, not from the last take's wave.
+  expect(quiet(voiceLineValues(0, 0, true))).toBe(true);
 });
 
-test("rises with the microphone and stays inside the compartment", () => {
-  resetVoiceLine();
-  for (const level of [20, 50, 80, 100]) {
-    voiceLineBars(level, level, true);
-  }
-  const loudest = Math.max(...voiceLineBars(100, 400, true));
-  expect(loudest).toBeGreaterThan(VOICE_LINE_MIN);
-  expect(loudest).toBeLessThanOrEqual(VOICE_LINE_MIN + VOICE_LINE_MAX);
-  // A silent stretch draws nothing: the line reads as silence, not as a
-  // meter stuck at its last value.
-  resetVoiceLine();
-  expect(flat(voiceLineBars(0, 0, true))).toBe(true);
+test("grows with the microphone and stays inside the compartment", () => {
+  expect(barHeight(voiceValue(0))).toBe(VOICE_LINE_MIN);
+  expect(barHeight(voiceValue(100))).toBe(VOICE_LINE_MAX);
+  // Louder is taller, and never past the bar's room in a 64 point compartment.
+  expect(barHeight(voiceValue(20))).toBeLessThan(barHeight(voiceValue(80)));
+  expect(barHeight(voiceValue(100))).toBeLessThan(64);
+  expect(barHeight(voiceValue(80)) - barHeight(voiceValue(20))).toBeGreaterThan(
+    5,
+  );
+  // Quiet bars stay faint, loud ones solid.
+  expect(barAlpha(voiceValue(10))).toBeLessThan(barAlpha(voiceValue(90)));
 });
 
-test("travels: the same loudness draws a different line a moment later", () => {
+test("travels: the same voice draws a different line a moment later", () => {
   resetVoiceLine();
-  voiceLineBars(70, 0, true);
-  const first = voiceLineBars(70, 100, true);
-  const second = voiceLineBars(70, 200, true);
-  voiceLineBars(90, 300, true);
-  const third = voiceLineBars(90, 400, true);
+  voiceLineValues(70, 0, true);
+  const first = voiceLineValues(70, 100, true);
+  const second = voiceLineValues(70, 200, true);
+  voiceLineValues(90, 300, true);
+  const third = voiceLineValues(90, 400, true);
   expect(second).not.toEqual(first);
   expect(third).not.toEqual(second);
-  // The same 96 bars are drawn all along; only their heights move.
-  expect(second).toHaveLength(VOICE_LINE_BARS);
-  expect(third).toHaveLength(VOICE_LINE_BARS);
+  // Newest on the right: the wave enters there and leaves on the left.
+  expect(second[VOICE_LINE_BARS - 1]).toBeGreaterThan(VOICE_LINE_FLOOR);
 });
