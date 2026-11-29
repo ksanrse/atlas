@@ -11,13 +11,13 @@ import {
   signal,
   Text,
   View,
-  nativeComponent,
 } from "nsh";
 import { Input } from "nsh/base";
 import { Menu, windows } from "nsh/desktop";
 import type { ThemeColors } from "./themes";
 import { CARD_RADIUS, GhostButton, SolidButton, colorAlpha } from "./chrome";
 import { Glyph } from "./glyph";
+import { VoiceLine } from "./voice-line";
 import {
   buildJournalDays,
   formatJournalDay,
@@ -25,15 +25,6 @@ import {
 } from "./journal-model";
 import type { JournalEntry } from "./state";
 import { accentMark, journalBubble } from "./themes";
-
-/** The mic: the journal's voice button, tinted from the bubble it sits on. */
-const DotScope = nativeComponent<
-  { level: number; active: boolean; done: boolean },
-  {}
->("atlas.scope", {
-  props: ["level", "active", "done"],
-  events: [],
-});
 
 const COMPOSER_RADIUS = 25;
 const COMPOSER_EXPANDED_RADIUS = 18;
@@ -858,11 +849,10 @@ export function JournalPage(props: {
                   style={{ height: scopeHeight(), opacity: scopeOpacity() }}
                 >
                   <View class="absolute left-0 right-0 top-0 bottom-0">
-                    <DotScope
-                      level={props.level()}
-                      active={props.recording()}
-                      done={!props.recording()}
-                      style={{ width: "100%", height: "100%" }}
+                    <VoiceLine
+                      level={props.level}
+                      active={props.recording}
+                      colors={props.colors}
                     />
                   </View>
                 </View>

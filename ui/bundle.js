@@ -1210,6 +1210,166 @@ function SolidButton(props) {
 }
 
 //#endregion
+//#region voice-line.tsx
+/**
+* The line follows the `Waveform` component from ElevenLabs' UI kit, drawn with
+* views instead of a canvas: bars four points wide with two between them,
+* rounded ends, growing out of the middle, quiet ones dimmer than loud ones,
+* the newest value on the right and both edges faded out.
+*/
+const VOICE_LINE_BARS = 110;
+/** Bar heights in points, as the reference sets them. */
+const VOICE_LINE_GAP = 2;
+const VOICE_LINE_RADIUS = 2;
+const VOICE_LINE_MIN = 4;
+const VOICE_LINE_MAX = 51;
+/** Bars lost to the edge fade: about the 24 points the reference fades. */
+const VOICE_LINE_FADE_BARS = 4;
+/** Quietest value a bar can hold, so silence still draws the resting line. */
+const VOICE_LINE_FLOOR = .05;
+/**
+* The clock of the line.
+*
+* The host sends one loudness value every 60 ms, and drawing only when it lands
+* gives ten jumps a second: the line looks like a low frame rate rather than
+* like a wave. So the line keeps its own clock at forty steps a second and
+* slides between the samples it has, which is what the reference's
+* `requestAnimationFrame` loop does on its canvas. The step divides the 100 ms
+* of a bar evenly: an uneven step lands mid-bar and jumps the rest twice.
+*/
+const STEP_MS = 25;
+/** One bar per 100 ms: at five points a bar that is fifty points a second. */
+const SAMPLE_MS = 100;
+/** Room for the whole line plus the sample the right edge is blending into. */
+const CAPACITY = 240;
+/**
+* Milliseconds since this take started. It is a signal, not a plain number, so
+* a style binding that reads it is redrawn on every step; a read hidden inside
+* a helper function is not enough to make the drawing follow the clock.
+*/
+const clock = signal(0);
+/** The samples this take holds, by ordinal. */
+let ring = new Array(CAPACITY).fill(VOICE_LINE_FLOOR);
+let newest = -1;
+/** The component hands its getters over once, so the clock can read the take. */
+let readLevel = () => 0;
+let readActive = () => false;
+let spinning = false;
+/** Forgets the take: a new recording starts from an empty line. */
+function resetVoiceLine() {
+	clock.set(0);
+	newest = -1;
+	ring = new Array(CAPACITY).fill(VOICE_LINE_FLOOR);
+}
+function wrap(ordinal) {
+	return (ordinal % CAPACITY + CAPACITY) % CAPACITY;
+}
+/**
+* One bar's value: the recorder's 0..100 loudness on a 0..1 scale.
+*
+* The 0.55 curve is the one the recorded bars use, so a quiet word at 20 draws
+* half the range instead of hugging the floor. Nothing goes below the floor: a
+* value there is what draws the resting line.
+*/
+function voiceValue(level) {
+	const clamped = Math.max(0, Math.min(100, level)) / 100;
+	return Math.max(VOICE_LINE_FLOOR, Math.pow(clamped, .55));
+}
+/** A bar's height in points, and how solid it is: quiet bars stay faint. */
+function barHeight(value) {
+	return Math.max(4, Math.round(value * 51));
+}
+/**
+* Quiet bars are barely there and loud ones stay short of solid: the line is a
+* background for the timer and the stop button, not the loudest thing on screen.
+*/
+function barAlpha(value) {
+	return .3 + value * .45;
+}
+/**
+* The edge fade: the first and last bars dim to nothing, as the reference's
+* gradient does over the outer 24 points. Without it the line ends on a hard
+* wall and reads as a cut-off picture rather than as a living wave.
+*/
+function edgeAlpha(index, total = 110) {
+	const fromLeft = (index + 1) / 4;
+	const fromRight = (total - index) / 4;
+	return Math.max(0, Math.min(1, Math.min(fromLeft, fromRight)));
+}
+/** One step of the clock: a stopped take rests, a running one stores its value. */
+function voiceLineStep(level, active) {
+	if (!active) {
+		if (newest >= 0 || clock() > 0) resetVoiceLine();
+		return;
+	}
+	clock.set(clock() + STEP_MS);
+	const ordinal = Math.floor(clock() / SAMPLE_MS);
+	while (newest < ordinal) {
+		newest += 1;
+		ring[wrap(newest)] = voiceValue(level);
+	}
+}
+function sampleAt(ordinal) {
+	if (newest < 0) return VOICE_LINE_FLOOR;
+	if (ordinal >= newest) return ring[wrap(newest)];
+	if (ordinal < newest - CAPACITY + 1) return VOICE_LINE_FLOOR;
+	return ring[wrap(ordinal)];
+}
+/**
+* The bar at `index`, left to right, at `at` milliseconds of the take.
+*
+* A bar stands on the 100 ms grid of the samples, so most of the time it sits
+* between two of them: the line slides smoothly instead of jumping a whole bar.
+* The caller passes the clock, so the binding that draws the bar reads the
+* signal itself and is redrawn with it.
+*/
+function voiceBarValue(index, at) {
+	const position = at / SAMPLE_MS - (109 - index);
+	const whole = Math.floor(position);
+	const blend = position - whole;
+	const before = sampleAt(whole);
+	return before + (sampleAt(whole + 1) - before) * blend;
+}
+function startSpin() {
+	if (spinning) return;
+	spinning = true;
+	setInterval(() => {
+		voiceLineStep(readLevel(), readActive());
+	}, STEP_MS);
+}
+/**
+* The live microphone: a row of bars that fills the recording compartment and
+* travels as the loudness comes in. This replaced a GPU scope whose every frame
+* went through a shader; plain views need no shader to compile and no second GPU
+* stack to link.
+*
+* The props are getters, not numbers: a component body runs once, so a value
+* handed over as a number would freeze at the first frame. The style bindings
+* below re-read the clock on every change, which is how the line moves.
+*/
+function VoiceLine(props) {
+	readLevel = props.level;
+	readActive = props.active;
+	startSpin();
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "h-full w-full flex-row items-center");
+		prop(__nsh_hv0, "style", { gap: 2 });
+		insert(__nsh_hv0, () => Array.from({ length: 110 }, (_, index) => (() => {
+			const __nsh_hv1 = element("view");
+			prop(__nsh_hv1, "class", "flex-1");
+			bindProp(__nsh_hv1, "style", () => ({
+				height: barHeight(voiceBarValue(index, clock())),
+				borderRadius: 2,
+				backgroundColor: colorAlpha(props.colors.foreground, barAlpha(voiceBarValue(index, clock())) * edgeAlpha(index))
+			}));
+			return __nsh_hv1;
+		})()));
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region journal-model.ts
 const monthNamesInDate = [
 	"января",
@@ -1286,15 +1446,6 @@ function formatJournalStamp(createdAt, _now = /* @__PURE__ */ new Date()) {
 
 //#endregion
 //#region JournalPage.tsx
-/** The mic: the journal's voice button, tinted from the bubble it sits on. */
-const DotScope = nativeComponent("atlas.scope", {
-	props: [
-		"level",
-		"active",
-		"done"
-	],
-	events: []
-});
 const COMPOSER_RADIUS = 25;
 const COMPOSER_EXPANDED_RADIUS = 18;
 const COMPOSER_COMPACT_HEIGHT = 49;
@@ -2272,19 +2423,15 @@ function JournalPage(props) {
 			}));
 			const __nsh_hv30 = element("view");
 			prop(__nsh_hv30, "class", "absolute left-0 right-0 top-0 bottom-0");
-			insert(__nsh_hv30, component(DotScope, {
+			insert(__nsh_hv30, component(VoiceLine, {
 				get level() {
-					return props.level();
+					return props.level;
 				},
 				get active() {
-					return props.recording();
+					return props.recording;
 				},
-				get done() {
-					return !props.recording();
-				},
-				style: {
-					width: "100%",
-					height: "100%"
+				get colors() {
+					return props.colors;
 				}
 			}));
 			append(__nsh_hv29, __nsh_hv30);
@@ -3060,6 +3207,7 @@ function languageLabel(name) {
 	return found ? found[1] : name || "Простой текст";
 }
 const PICTURE_LIMIT = 4194304;
+const PICTURE_FILE = /\.(png|jpe?g|gif|webp|heic|avif)$/i;
 function pictureUri(file) {
 	if (file.data.byteLength > PICTURE_LIMIT) {
 		console.log("[atlas-notes] picture is larger than 4 MiB:", file.name);
@@ -3075,13 +3223,18 @@ function insertPicture(session, src) {
 		if (typeof found?.pos === "number") session.run(setNodeAttribute(found.pos, "width", PICTURE_WIDTH));
 	} catch {}
 }
-function pastePictures(pasted, session) {
+function pictureSources(pasted) {
+	const sources = [];
 	for (const file of pasted.files) {
 		if (!file.mime || !file.mime.startsWith("image/")) continue;
 		const src = pictureUri(file);
-		if (src) insertPicture(session, src);
+		if (src) sources.push(src);
 	}
-	for (const uri of pasted.uris) if (PICTURE_FILE.test(uri)) insertPicture(session, uri);
+	for (const uri of pasted.uris) if (PICTURE_FILE.test(uri)) sources.push(uri);
+	return sources;
+}
+function pastePictures(pasted, session) {
+	for (const src of pictureSources(pasted)) insertPicture(session, src);
 }
 const copiedId = signal(null);
 let copiedTimer = null;
