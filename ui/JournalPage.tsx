@@ -851,7 +851,6 @@ export function JournalPage(props: {
                   <View class="absolute left-0 right-0 top-0 bottom-0">
                     <VoiceLine
                       level={props.level}
-                      elapsed={props.elapsed}
                       active={props.recording}
                       colors={props.colors}
                     />

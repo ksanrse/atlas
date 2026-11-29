@@ -1217,8 +1217,8 @@ function SolidButton(props) {
 * rounded ends, growing out of the middle, quiet ones dimmer than loud ones,
 * the newest value on the right and both edges faded out.
 */
-const VOICE_LINE_BARS = 88;
-/** Bar widths and heights in points, as the reference sets them. */
+const VOICE_LINE_BARS = 110;
+/** Bar heights in points, as the reference sets them. */
 const VOICE_LINE_GAP = 2;
 const VOICE_LINE_RADIUS = 2;
 const VOICE_LINE_MIN = 4;
@@ -1227,19 +1227,42 @@ const VOICE_LINE_MAX = 51;
 const VOICE_LINE_FADE_BARS = 4;
 /** Quietest value a bar can hold, so silence still draws the resting line. */
 const VOICE_LINE_FLOOR = .05;
-/** One bar per tick: the same 50 ms the composer counts the recording in. */
-const SAMPLE_MS = 50;
 /**
-* The values seen so far, oldest first, and when the last one landed. The wave
-* has to remember: a line that only knows the current loudness can pulse, but
-* it cannot travel the way a microphone looks when someone is speaking.
+* The clock of the line.
+*
+* The host sends one loudness value every 60 ms, and drawing only when it lands
+* gives ten jumps a second: the line looks like a low frame rate rather than
+* like a wave. So the line keeps its own clock at forty steps a second and
+* slides between the samples it has, which is what the reference's
+* `requestAnimationFrame` loop does on its canvas. The step divides the 100 ms
+* of a bar evenly: an uneven step lands mid-bar and jumps the rest twice.
 */
-let samples = [];
-let sampledAt = -1;
+const VOICE_LINE_STEP_MS = 25;
+/** One bar per 100 ms: at five points a bar that is fifty points a second. */
+const SAMPLE_MS = 100;
+/** Room for the whole line plus the sample the right edge is blending into. */
+const CAPACITY = 240;
+/**
+* Milliseconds since this take started. It is a signal, not a plain number, so
+* a style binding that reads it is redrawn on every step; a read hidden inside
+* a helper function is not enough to make the drawing follow the clock.
+*/
+const clock = signal(0);
+/** The samples this take holds, by ordinal. */
+let ring = new Array(CAPACITY).fill(VOICE_LINE_FLOOR);
+let newest = -1;
+/** The component hands its getters over once, so the clock can read the take. */
+let readLevel = () => 0;
+let readActive = () => false;
+let spinning = false;
 /** Forgets the take: a new recording starts from an empty line. */
 function resetVoiceLine() {
-	samples = [];
-	sampledAt = -1;
+	clock.set(0);
+	newest = -1;
+	ring = new Array(CAPACITY).fill(VOICE_LINE_FLOOR);
+}
+function wrap(ordinal) {
+	return (ordinal % CAPACITY + CAPACITY) % CAPACITY;
 }
 /**
 * One bar's value: the recorder's 0..100 loudness on a 0..1 scale.
@@ -1256,40 +1279,63 @@ function voiceValue(level) {
 function barHeight(value) {
 	return Math.max(4, Math.round(value * 51));
 }
+/**
+* Quiet bars are barely there and loud ones stay short of solid: the line is a
+* background for the timer and the stop button, not the loudest thing on screen.
+*/
 function barAlpha(value) {
-	return .4 + value * .6;
+	return .3 + value * .45;
 }
 /**
 * The edge fade: the first and last bars dim to nothing, as the reference's
 * gradient does over the outer 24 points. Without it the line ends on a hard
 * wall and reads as a cut-off picture rather than as a living wave.
 */
-function edgeAlpha(index, total = 88) {
+function edgeAlpha(index, total = 110) {
 	const fromLeft = (index + 1) / 4;
 	const fromRight = (total - index) / 4;
 	return Math.max(0, Math.min(1, Math.min(fromLeft, fromRight)));
 }
-/**
-* The value of the bar at `index`, left to right, for the loudness and the
-* recording clock the host has now.
-*
-* A stopped recording rests on the floor everywhere. While it runs, one value
-* lands per tick and the line fills from the right: what was said a moment ago
-* travels left, and the part not yet reached rests on the floor.
-*/
-function voiceBarValue(index, level, elapsed, active) {
+/** One step of the clock: a stopped take rests, a running one stores its value. */
+function voiceLineStep(level, active) {
 	if (!active) {
-		resetVoiceLine();
-		return VOICE_LINE_FLOOR;
+		if (newest >= 0 || clock() > 0) resetVoiceLine();
+		return;
 	}
-	if (elapsed < sampledAt) resetVoiceLine();
-	if (sampledAt < 0 || elapsed - sampledAt >= SAMPLE_MS) {
-		sampledAt = elapsed;
-		samples.push(voiceValue(level));
-		if (samples.length > 88) samples.shift();
+	clock.set(clock() + 25);
+	const ordinal = Math.floor(clock() / SAMPLE_MS);
+	while (newest < ordinal) {
+		newest += 1;
+		ring[wrap(newest)] = voiceValue(level);
 	}
-	const padding = 88 - samples.length;
-	return index < padding ? VOICE_LINE_FLOOR : samples[index - padding];
+}
+function sampleAt(ordinal) {
+	if (newest < 0) return VOICE_LINE_FLOOR;
+	if (ordinal >= newest) return ring[wrap(newest)];
+	if (ordinal < newest - CAPACITY + 1) return VOICE_LINE_FLOOR;
+	return ring[wrap(ordinal)];
+}
+/**
+* The bar at `index`, left to right, at `at` milliseconds of the take.
+*
+* A bar stands on the 100 ms grid of the samples, so most of the time it sits
+* between two of them: the line slides smoothly instead of jumping a whole bar.
+* The caller passes the clock, so the binding that draws the bar reads the
+* signal itself and is redrawn with it.
+*/
+function voiceBarValue(index, at) {
+	const position = at / SAMPLE_MS - (109 - index);
+	const whole = Math.floor(position);
+	const blend = position - whole;
+	const before = sampleAt(whole);
+	return before + (sampleAt(whole + 1) - before) * blend;
+}
+function startSpin() {
+	if (spinning) return;
+	spinning = true;
+	setInterval(() => {
+		voiceLineStep(readLevel(), readActive());
+	}, 25);
 }
 /**
 * The live microphone: a row of bars that fills the recording compartment and
@@ -1299,20 +1345,23 @@ function voiceBarValue(index, level, elapsed, active) {
 *
 * The props are getters, not numbers: a component body runs once, so a value
 * handed over as a number would freeze at the first frame. The style bindings
-* below re-read them on every signal change, which is how the line moves.
+* below re-read the clock on every change, which is how the line moves.
 */
 function VoiceLine(props) {
+	readLevel = props.level;
+	readActive = props.active;
+	startSpin();
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "class", "h-full w-full flex-row items-center");
 		prop(__nsh_hv0, "style", { gap: 2 });
-		insert(__nsh_hv0, () => Array.from({ length: 88 }, (_, index) => (() => {
+		insert(__nsh_hv0, () => Array.from({ length: 110 }, (_, index) => (() => {
 			const __nsh_hv1 = element("view");
 			prop(__nsh_hv1, "class", "flex-1");
 			bindProp(__nsh_hv1, "style", () => ({
-				height: barHeight(voiceBarValue(index, props.level(), props.elapsed(), props.active())),
+				height: barHeight(voiceBarValue(index, clock())),
 				borderRadius: 2,
-				backgroundColor: colorAlpha(props.colors.foreground, barAlpha(voiceBarValue(index, props.level(), props.elapsed(), props.active())) * edgeAlpha(index))
+				backgroundColor: colorAlpha(props.colors.foreground, barAlpha(voiceBarValue(index, clock())) * edgeAlpha(index))
 			}));
 			return __nsh_hv1;
 		})()));
@@ -2377,9 +2426,6 @@ function JournalPage(props) {
 			insert(__nsh_hv30, component(VoiceLine, {
 				get level() {
 					return props.level;
-				},
-				get elapsed() {
-					return props.elapsed;
 				},
 				get active() {
 					return props.recording;
