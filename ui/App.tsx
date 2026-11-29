@@ -93,7 +93,7 @@ import {
   TitlebarOverlay,
   animateSidebar,
   animateTabs,
-  sidebarPaneWidth,
+  sidebarInset,
   shellFill,
   RecentRow,
   SidebarRow,
@@ -1124,11 +1124,19 @@ function App() {
           finishAppearanceImport(appearance ?? undefined)
         }
       />
-      <View class="h-full w-full flex-row">
-        {shell && !benchPanel() && (
+      <View class="relative h-full w-full flex-row">
+        {shell && !benchPanel() && sidebarInset() > 0 && (
+          // The bar holds its width while it hides: the page slides over it, so
+          // the rows do not move and nothing is cut off on the way out. It goes
+          // when the page has covered it — the last frame of the tween — and
+          // until then it is out of the accessibility tree and off the mouse.
           <View
-            class="h-full shrink-0 overflow-hidden"
-            style={{ width: sidebarPaneWidth() }}
+            class="absolute top-0 bottom-0 left-0 overflow-hidden"
+            accessibilityElementsHidden={!sidebarVisible()}
+            style={{
+              width: SIDEBAR_WIDTH,
+              pointerEvents: sidebarVisible() ? "auto" : "none",
+            }}
           >
             <View
               class="relative box-border h-full"
@@ -1225,7 +1233,8 @@ function App() {
           style={{
             ...(shell
               ? {
-                  marginLeft: CARD_GAP,
+                  // The bar's inset, not its width: the page is what moves.
+                  marginLeft: sidebarInset() + CARD_GAP,
                   marginRight: CARD_GAP,
                   // MonoCode's rhythm: the bar is 48, the page starts right
                   // under it, its own hairline border the only separator.
@@ -1435,9 +1444,7 @@ function App() {
           colors={snapshot().colors}
           dark={dark()}
           showAddGame={route() === "games"}
-          pageInset={
-            pageLeft() > 0 ? pageLeft() : sidebarPaneWidth() + CARD_GAP
-          }
+          pageInset={pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP}
           dimmed={
             searchOpen() ||
             addTaskOpen() ||
