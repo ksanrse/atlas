@@ -18,12 +18,13 @@ local rust_glob = List(
   ".cargo/**",
 )
 
-// The formatter `bun fmt` used to be: a script of a package.json the repo no
-// longer has. Prettier comes from bun's own cache, pinned so a local push and
-// CI format the same way.
-local prettier = "bun x prettier@3.10.1 --check ."
+// Bun's built-in formatter: it prints what Prettier 3 prints, and it reads
+// `.prettierignore` and `bunfig.toml` the same way. Needs bun 1.4.5 or newer —
+// older builds have no `fmt` subcommand. `bun fmt` (no flag) is the fix step.
+local fmt = "bun fmt --check"
 
-// The UI sources prettier owns: JS/TS/TSX, plus the JSON the screens read.
+// The files the formatter owns (see `.prettierignore`): JS/TS/TSX, plus the JSON
+// the screens read.
 local ui_glob = List("ui/*.ts", "ui/*.tsx", "ui/*.json", "scripts/*.mjs", "bunfig.toml", ".prettierignore")
 
 // Whole-project steps: run on every push and via `hk check --all`. They take no
@@ -41,7 +42,7 @@ local gate = new Mapping<String, Step> {
   }
   ["cargo-deny"] { check = "cargo deny check advisories bans sources" }
   ["rustfmt"] { check = "cargo fmt --check" }
-  ["ui-fmt"] { check = prettier }
+  ["ui-fmt"] { check = fmt }
   // A script, not a `cargo run --bin`: a Rust build would compile the whole
   // dependency graph before reading a single file.
   ["source-size"] { check = "bun scripts/check-source-size.mjs" }
@@ -69,7 +70,8 @@ hooks {
       }
       ["ui-fmt"] {
         glob = ui_glob
-        check = prettier
+        check = fmt
+        fix = "bun fmt"
       }
     }
   }

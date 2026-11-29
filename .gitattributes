@@ -1,8 +1,3 @@
-# The a11y snapshot is byte-compared in tests (`actual != expected` against
-# snapshots/a11y-inbox.txt). Pin LF so core.autocrlf does not rewrite it to
-# CRLF on Windows checkouts and fail only there.
-snapshots/** text eol=lf
-
 # The host theme is written and compared byte-for-byte by a test; a Windows
 # checkout would otherwise hand it CRLF and fail only there.
 ui/theme.json text eol=lf
