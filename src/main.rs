@@ -13,9 +13,7 @@ mod macos_menu;
 mod model;
 mod nsh_bridge;
 mod nsh_host;
-mod nsh_scope;
 mod palettes;
-mod scope;
 mod store;
 mod win_chrome;
 use gpui::{
@@ -181,10 +179,6 @@ fn open_atlas_window(cx: &mut App) -> (gpui::AnyWindowHandle, gpui::Entity<Atlas
                     std::rc::Rc::new(|context| {
                         Box::new(nsh_bridge::toggle::ToggleSwitch::new(context))
                     }),
-                );
-                view.register_component(
-                    "atlas.scope",
-                    std::rc::Rc::new(|context| Box::new(nsh_scope::AtlasScope::new(context))),
                 );
                 view.on_error(|message| eprintln!("Atlas nsh: {message}"));
                 // Dev server: the UI comes from `nsh dev` and hot reloads; the
