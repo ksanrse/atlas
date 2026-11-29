@@ -170,9 +170,6 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
       BUILD_NUMBER: ${{ github.run_number }}
-      # The phone bundle is built from nsh's own runtime: pinned, so a new nsh
-      # commit cannot change the app under us.
-      NSH_REV: 2f51d8611677c8a6bbad937b39756e8d0cc45350
       NDK_VERSION: 27.2.12479018
     steps:
       - uses: actions/checkout@v6
@@ -184,6 +181,15 @@ jobs:
           python-version: '3.12'
       - name: Apply release version
         run: python scripts/release.py set "$RELEASE_VERSION"
+      - name: nsh version
+        id: nsh
+        run: |
+          set -euo pipefail
+          # The same nsh the desktop crates resolve to: the phone runtime is
+          # built from its tag, so one version serves both builds.
+          version=$(python3 scripts/nsh_version.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "nsh $version, from Cargo.lock"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -217,18 +223,20 @@ jobs:
           key: android
           cache-on-failure: true
       # `rust-cache` covers the dependency build; the runtime's own target dir is
-      # what used to cost half an hour, and it is keyed by the pinned revision.
+      # what used to cost half an hour, and it is keyed by the nsh version.
       - uses: actions/cache@v5
         with:
           path: /opt/nsh/target
-          key: nsh-android-${{ env.NSH_REV }}-${{ env.NDK_VERSION }}
+          key: nsh-android-${{ steps.nsh.outputs.version }}-${{ env.NDK_VERSION }}
       - name: nsh runtime
         run: |
           set -euo pipefail
+          tag="v${{ steps.nsh.outputs.version }}"
           if [ ! -d /opt/nsh/.git ]; then
             git clone --quiet https://github.com/longbridge/nsh.git /opt/nsh
           fi
-          git -C /opt/nsh checkout --quiet "$NSH_REV"
+          git -C /opt/nsh fetch --quiet --tags origin "+refs/tags/$tag:refs/tags/$tag"
+          git -C /opt/nsh checkout --quiet "$tag"
           cd /opt/nsh
           cargo xtask android --release --abi arm64-v8a --abi armeabi-v7a --abi x86_64
           mkdir -p /opt/nsh-runtime/android
