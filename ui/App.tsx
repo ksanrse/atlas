@@ -41,12 +41,19 @@ import type {
   Route,
   Snapshot,
 } from "./state";
-import { JournalPage, markJournalArriving } from "./JournalPage";
+import {
+  JournalPage,
+  confirmJournalCreate,
+  failJournalCreate,
+  markJournalArriving,
+} from "./JournalPage";
 import {
   addNote,
   bindNoteCommands,
   closeOpenNote,
+  confirmNoteSave,
   createOpenNote,
+  failNoteSave,
   hasOpenNote,
   notes,
   NotesPage,
@@ -57,6 +64,7 @@ import {
   requestNoteTitleFocus,
   setNotes,
 } from "./notes";
+import { EngineBanner } from "./engine-banner";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
 import { UpdatesSection } from "./update-settings";
 import { nshUpdatePorts } from "./update-nsh";
@@ -252,6 +260,18 @@ const voicePlaying = signal<string | null>(null);
 let voiceStartedAt = 0;
 const pickedExes = signal<string[]>([]);
 const pickSource = signal("manual");
+/// Engine failures the journal and the notes bridges report. The tasks list
+/// reads its own from the snapshot (`storage`), which the app shell owns.
+const journalError = signal<string | null>(null);
+const notesError = signal<string | null>(null);
+
+/// Every banner's retry: the same command reloads the tasks, the journal and
+/// the notes, each from its own Engine client.
+function retryEngine() {
+  journalError.set(null);
+  notesError.set(null);
+  askEngine("reload");
+}
 /// The sidebar's page list. A component body runs once, so the list a
 /// setting hides lives in a signal the effect below keeps current.
 const pageNavigation = navigation.filter((item) => !item.footer);
@@ -280,8 +300,11 @@ const Bridge = nativeComponent<
     state: Snapshot;
     navigate: { route: Route };
     journal: JournalEntry[];
+    journalCreated: { requestId: string | null; entry: JournalEntry };
     notes: Note[];
     notesCreated: Note;
+    noteSaved: { id: string };
+    storage: { scope: string; message: string | null };
     voiceLevel: { level: number };
     voiceRecorded: JournalVoice & Record<string, unknown>;
     voicePlayed: Record<string, never>;
@@ -306,8 +329,11 @@ const Bridge = nativeComponent<
     "state",
     "navigate",
     "journal",
+    "journalCreated",
     "notes",
     "notesCreated",
+    "noteSaved",
+    "storage",
     "voiceLevel",
     "voiceRecorded",
     "voicePlayed",
@@ -409,29 +435,49 @@ function setAppearance(patch: Record<string, unknown>) {
   void Storage.setItem(appearanceKey, JSON.stringify(settings));
 }
 
+/// The Engine failure the app shell owns: `Atlas.storage_error` written by a
+/// failed load, an unreachable Engine or a refused save.
+function taskEngineError(): string | null {
+  return snapshot().storage?.state === "error"
+    ? (snapshot().storage?.message ?? null)
+    : null;
+}
+
 function TaskPage() {
   return (
-    <Scroll
-      class="min-h-0 flex-1 px-7 pb-5"
-      style={{
-        paddingTop: snapshot().chrome === "tsx" ? 0 : TITLEBAR_HEIGHT,
-      }}
-    >
-      <View class="mx-auto w-full max-w-[640px]">
-        {snapshot().todos.length === 0 ? (
-          <View class="items-center py-12">
-            <Text
-              class="text-[13px]"
-              style={{ color: snapshot().colors.muted }}
-            >
-              Задач пока нет
-            </Text>
-          </View>
-        ) : (
-          <TaskRows />
-        )}
-      </View>
-    </Scroll>
+    <View class="min-h-0 flex-1 flex-col">
+      <EngineBanner
+        message={taskEngineError}
+        onRetry={retryEngine}
+        colors={snapshot().colors}
+        retryLabel="Повторить загрузку задач"
+      />
+      <Scroll
+        class="min-h-0 flex-1 px-7 pb-5"
+        style={{
+          paddingTop: snapshot().chrome === "tsx" ? 0 : TITLEBAR_HEIGHT,
+        }}
+      >
+        <View class="mx-auto w-full max-w-[640px]">
+          {snapshot().todos.length === 0 ? (
+            // An unreadable list is not an empty one: the banner above says what
+            // happened, and "no tasks yet" would read as a healthy account.
+            taskEngineError() ? null : (
+              <View class="items-center py-12">
+                <Text
+                  class="text-[13px]"
+                  style={{ color: snapshot().colors.muted }}
+                >
+                  Задач пока нет
+                </Text>
+              </View>
+            )
+          ) : (
+            <TaskRows />
+          )}
+        </View>
+      </Scroll>
+    </View>
   );
 }
 
@@ -451,7 +497,17 @@ function askEngine(name: string, args?: unknown) {
 }
 
 function createJournal(text: string, id: string) {
-  askEngine("journal.create", { text });
+  // In the window the bridge answers `journalCreated`: no entry is added here,
+  // so the list shows only what the Engine stored, and the composer keeps its
+  // text until that answer arrives.
+  if (hosted) {
+    askEngine("journal.create", { text, requestId: id });
+    return;
+  }
+  // The preview has no Engine and nothing to store: the draft is the store, and
+  // the composer clears as it always did. The entry is the one that was just
+  // typed, so it can play its arrival like a stored one.
+  markJournalArriving(id);
   snapshot.set({
     ...snapshot(),
     journalEntries: [
@@ -459,6 +515,7 @@ function createJournal(text: string, id: string) {
       { id, text, createdAt: new Date().toISOString() },
     ],
   });
+  confirmJournalCreate(id, id);
   persistPreviewSnapshot();
 }
 
@@ -1063,6 +1120,30 @@ function App() {
         onJournal={(entries) =>
           snapshot.set({ ...snapshot(), journalEntries: entries })
         }
+        onJournalCreated={(event) => {
+          // The entry the Engine stored, and the confirmation the composer
+          // waits for before it lets the text go.
+          confirmJournalCreate(event.requestId, event.entry.id);
+          const entries = snapshot().journalEntries.filter(
+            (entry) => entry.id !== event.entry.id,
+          );
+          snapshot.set({
+            ...snapshot(),
+            journalEntries: [...entries, event.entry],
+          });
+        }}
+        onStorage={(event) => {
+          if (event.scope === "journal") {
+            journalError.set(event.message);
+            if (event.message) failJournalCreate();
+          } else if (event.scope === "notes") {
+            notesError.set(event.message);
+            // A save that did not reach the Engine must stay unsaved, so the
+            // retry sends it again instead of trusting the old copy.
+            if (event.message) failNoteSave(null);
+          }
+        }}
+        onNoteSaved={(event) => confirmNoteSave(event.id)}
         onNotes={(next) => {
           setNotes(next);
           // A demo run names the note it opens on: the screen cannot take a
@@ -1262,6 +1343,8 @@ function App() {
               <JournalPage
                 entries={() => snapshot().journalEntries}
                 colors={snapshot().colors}
+                error={journalError}
+                onRetry={retryEngine}
                 onCreate={createJournal}
                 onUpdate={updateJournal}
                 onDelete={deleteJournal}
@@ -1282,6 +1365,8 @@ function App() {
                 dark={dark()}
                 titlebarInset={0}
                 benchmarkNotes={benchmarkNotes()}
+                error={notesError}
+                onRetry={retryEngine}
               />
             )}
             {!benchPanel() && route() === "tasks" && (

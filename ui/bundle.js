@@ -1211,6 +1211,48 @@ function SolidButton(props) {
 }
 
 //#endregion
+//#region engine-banner.tsx
+function EngineBanner(props) {
+	const colors = props.colors;
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "w-full");
+		insert(__nsh_hv0, () => props.message() && (() => {
+			const __nsh_hv1 = element("view");
+			prop(__nsh_hv1, "class", "mx-7 mt-3 flex-row items-center rounded-[10px] border px-3 py-2");
+			bindProp(__nsh_hv1, "style", () => ({
+				borderColor: colors.border,
+				gap: 10
+			}));
+			const __nsh_hv2 = element("text");
+			prop(__nsh_hv2, "class", "min-w-0 flex-1 text-[12px]");
+			bindProp(__nsh_hv2, "style", () => ({ color: colors.muted }));
+			insert(__nsh_hv2, () => props.message());
+			const __nsh_hv3 = element("view");
+			bindProp(__nsh_hv3, "onPress", () => props.onRetry);
+			prop(__nsh_hv3, "role", "button");
+			bindProp(__nsh_hv3, "accessibilityLabel", () => props.retryLabel ?? "Повторить");
+			prop(__nsh_hv3, "class", "h-7 items-center justify-center rounded-[8px] border px-3");
+			prop(__nsh_hv3, "hoverStyle", { opacity: .88 });
+			bindProp(__nsh_hv3, "style", () => ({
+				borderColor: colors.border,
+				cursor: "pointer"
+			}));
+			const __nsh_hv4 = element("text");
+			prop(__nsh_hv4, "class", "text-[12px]");
+			bindProp(__nsh_hv4, "style", () => ({ color: colors.foreground }));
+			const __nsh_hv5 = text("Повторить");
+			append(__nsh_hv4, __nsh_hv5);
+			append(__nsh_hv3, __nsh_hv4);
+			append(__nsh_hv1, __nsh_hv2);
+			append(__nsh_hv1, __nsh_hv3);
+			return __nsh_hv1;
+		})());
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region voice-line.tsx
 /**
 * The line follows the `Waveform` component from ElevenLabs' UI kit, drawn with
@@ -1601,6 +1643,26 @@ const journalScrollY = signal(0);
 const editingJournalId = signal(null);
 const editingJournalText = signal("");
 const arrivingId = signal(null);
+/**
+* The create the composer is waiting on. The field keeps its text until the
+* bridge confirms the write: a failed create must not eat what the person
+* wrote, and an entry that never reached the Engine must not show up as one.
+*/
+const pendingCreate = signal(null);
+const createConfirmation = signal(null);
+let confirmSeq = 0;
+let handledConfirm = 0;
+function confirmJournalCreate(requestId, entryId) {
+	confirmSeq += 1;
+	createConfirmation.set({
+		requestId,
+		entryId,
+		seq: confirmSeq
+	});
+}
+function failJournalCreate() {
+	pendingCreate.set(null);
+}
 /**
 * The recording compartment hands over to the message: the scope plays its
 * "done" clear, the block fades, and only then does the field close the gap.
@@ -2080,13 +2142,7 @@ function JournalPage(props) {
 		if (!scopeMounted) return;
 		runScopeExit();
 	});
-	const send = (text) => {
-		const value = text.trim();
-		if (!value) return;
-		const id = nextEntryId();
-		arrivingId.set(id);
-		animateSend();
-		props.onCreate(value, id);
+	const clearComposer = () => {
 		journalDraft.set("");
 		journalDraftContentHeight.set(composerLine());
 		journalScrollY.set(0);
@@ -2096,6 +2152,29 @@ function JournalPage(props) {
 		});
 		composerCaret.reset();
 		composerRef?.focus();
+	};
+	effect(() => {
+		const done = createConfirmation();
+		if (!done || done.seq <= handledConfirm) return;
+		handledConfirm = done.seq;
+		const pending = pendingCreate();
+		if (!pending) return;
+		if (done.requestId && done.requestId !== pending.requestId) return;
+		pendingCreate.set(null);
+		if (journalDraft().trim() !== pending.text) return;
+		clearComposer();
+	});
+	const send = (text) => {
+		const value = text.trim();
+		if (!value) return;
+		if (pendingCreate()?.text === value) return;
+		const id = nextEntryId();
+		animateSend();
+		pendingCreate.set({
+			requestId: id,
+			text: value
+		});
+		props.onCreate(value, id);
 	};
 	return (() => {
 		const __nsh_hv15 = element("view");
@@ -2160,7 +2239,7 @@ function JournalPage(props) {
 				}
 			}), ((entry) => entry.id)));
 			return __nsh_hv20;
-		})(), ((group) => group.key)), () => groups().length === 0 && (() => {
+		})(), ((group) => group.key)), () => groups().length === 0 && !props.error() && (() => {
 			const __nsh_hv22 = element("view");
 			prop(__nsh_hv22, "class", "flex-1 items-center justify-center py-12");
 			const __nsh_hv23 = element("text");
@@ -2450,6 +2529,18 @@ function JournalPage(props) {
 		append(__nsh_hv26, __nsh_hv27);
 		append(__nsh_hv16, __nsh_hv17);
 		append(__nsh_hv16, __nsh_hv26);
+		insert(__nsh_hv16, component(EngineBanner, {
+			get message() {
+				return props.error;
+			},
+			get onRetry() {
+				return props.onRetry;
+			},
+			get colors() {
+				return props.colors;
+			},
+			retryLabel: "Повторить загрузку дневника"
+		}), __nsh_hv17);
 		append(__nsh_hv15, __nsh_hv16);
 		return __nsh_hv15;
 	})();
@@ -4329,12 +4420,13 @@ function scheduleSave() {
 let pendingPreview = null;
 let savedBody = "";
 let savedTitle = "";
+let pendingSave = null;
 function flushSave() {
 	if (saveTimer) {
 		clearTimeout(saveTimer);
 		saveTimer = null;
 	}
-	if (!dirty()) return;
+	if (!dirty() || pendingSave) return;
 	const note = selected();
 	if (!note || !editor && !split) return;
 	const title = noteLabel(draftTitle());
@@ -4345,15 +4437,35 @@ function flushSave() {
 		dirty.set(false);
 		return;
 	}
-	savedBody = serialized;
-	savedTitle = title;
-	dirty.set(false);
-	commands.save(text$1(note.id), title, doc);
-	pendingPreview = {
+	pendingSave = {
 		id: text$1(note.id),
+		body: serialized,
 		title,
 		text: body
 	};
+	commands.save(text$1(note.id), title, doc);
+}
+function confirmNoteSave(id) {
+	const pending = pendingSave;
+	if (!pending || pending.id !== id) return;
+	pendingSave = null;
+	savedBody = pending.body;
+	savedTitle = pending.title;
+	pendingPreview = {
+		id: pending.id,
+		title: pending.title,
+		text: pending.text
+	};
+	if (selected() !== null && JSON.stringify(currentDoc()) === savedBody && noteLabel(draftTitle()) === savedTitle) dirty.set(false);
+	else scheduleSave();
+}
+function failNoteSave(id) {
+	if (!pendingSave || id && pendingSave.id !== id) return;
+	pendingSave = null;
+	dirty.set(true);
+}
+function retryNoteSave() {
+	flushSave();
 }
 function applyPreview() {
 	if (!pendingPreview) return;
@@ -4410,11 +4522,23 @@ function NotesPage(props) {
 		loading.set(true);
 		commands.reload();
 	}
+	const engineError = () => props.error?.() ?? null;
+	const retry = () => {
+		retryNoteSave();
+		props.onRetry?.();
+	};
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "class", "min-h-0 flex-1 flex-col");
 		bindProp(__nsh_hv0, "style", () => ({ paddingTop: props.titlebarInset }));
-		insert(__nsh_hv0, () => selected() ? each(() => [{ id: selectedId() ?? "" }], (row) => component(NoteView, {
+		insert(__nsh_hv0, [() => props.error && component(EngineBanner, {
+			message: engineError,
+			onRetry: retry,
+			get colors() {
+				return props.colors;
+			},
+			retryLabel: "Повторить сохранение заметки"
+		}), () => selected() ? each(() => [{ id: selectedId() ?? "" }], (row) => component(NoteView, {
 			get colors() {
 				return props.colors;
 			},
@@ -4433,8 +4557,11 @@ function NotesPage(props) {
 			},
 			get benchmarkNotes() {
 				return props.benchmarkNotes;
+			},
+			get engineError() {
+				return props.error;
 			}
-		}));
+		})]);
 		return __nsh_hv0;
 	})();
 }
@@ -4448,7 +4575,7 @@ function LibraryView(props) {
 		prop(__nsh_hv6, "class", "min-h-0 flex-1");
 		bindProp(__nsh_hv6, "style", () => ({ pointerEvents: props.benchmarkNotes ? "none" : "auto" }));
 		prop(__nsh_hv6, "onLayout", (event) => gridWidth.set(event.bounds.size.width));
-		insert(__nsh_hv6, () => loading() && !props.benchmarkNotes ? skeletonLibrary(colors, props.dark) : items().length === 0 ? component(EmptyLibrary, { colors }) : compact() ? libraryList(items(), colors, props.dark, Boolean(props.benchmarkNotes)) : libraryGrid(items(), colors, props.dark, Boolean(props.benchmarkNotes)));
+		insert(__nsh_hv6, () => loading() && !props.benchmarkNotes ? skeletonLibrary(colors, props.dark) : items().length === 0 ? props.engineError?.() ? null : component(EmptyLibrary, { colors }) : compact() ? libraryList(items(), colors, props.dark, Boolean(props.benchmarkNotes)) : libraryGrid(items(), colors, props.dark, Boolean(props.benchmarkNotes)));
 		const __nsh_hv7 = element("view");
 		prop(__nsh_hv7, "onPress", () => {
 			if (!props.benchmarkNotes) createNote();
@@ -9503,6 +9630,13 @@ const voicePlaying = signal(null);
 let voiceStartedAt = 0;
 const pickedExes = signal([]);
 const pickSource = signal("manual");
+const journalError = signal(null);
+const notesError = signal(null);
+function retryEngine() {
+	journalError.set(null);
+	notesError.set(null);
+	askEngine("reload");
+}
 const pageNavigation = navigation_default.filter((item) => !item.footer);
 loadRecent();
 if (!hosted) loadPreview().then((saved) => {
@@ -9526,8 +9660,11 @@ const Bridge = nativeComponent("atlas.bridge", {
 		"state",
 		"navigate",
 		"journal",
+		"journalCreated",
 		"notes",
 		"notesCreated",
+		"noteSaved",
+		"storage",
 		"voiceLevel",
 		"voiceRecorded",
 		"voicePlayed",
@@ -9611,25 +9748,39 @@ function setAppearance(patch) {
 	});
 	Storage.setItem(appearanceKey, JSON.stringify(settings));
 }
+function taskEngineError() {
+	return snapshot().storage?.state === "error" ? snapshot().storage?.message ?? null : null;
+}
 function TaskPage() {
 	return (() => {
-		const __nsh_hv3 = element("scroll");
-		prop(__nsh_hv3, "class", "min-h-0 flex-1 px-7 pb-5");
-		bindProp(__nsh_hv3, "style", () => ({ paddingTop: snapshot().chrome === "tsx" ? 0 : 48 }));
-		const __nsh_hv4 = element("view");
-		prop(__nsh_hv4, "class", "mx-auto w-full max-w-[640px]");
-		insert(__nsh_hv4, () => snapshot().todos.length === 0 ? (() => {
-			const __nsh_hv5 = element("view");
-			prop(__nsh_hv5, "class", "items-center py-12");
-			const __nsh_hv6 = element("text");
-			prop(__nsh_hv6, "class", "text-[13px]");
-			bindProp(__nsh_hv6, "style", () => ({ color: snapshot().colors.muted }));
-			const __nsh_hv7 = text("Задач пока нет");
+		const __nsh_hv3 = element("view");
+		prop(__nsh_hv3, "class", "min-h-0 flex-1 flex-col");
+		const __nsh_hv4 = element("scroll");
+		prop(__nsh_hv4, "class", "min-h-0 flex-1 px-7 pb-5");
+		bindProp(__nsh_hv4, "style", () => ({ paddingTop: snapshot().chrome === "tsx" ? 0 : 48 }));
+		const __nsh_hv5 = element("view");
+		prop(__nsh_hv5, "class", "mx-auto w-full max-w-[640px]");
+		insert(__nsh_hv5, () => snapshot().todos.length === 0 ? taskEngineError() ? null : (() => {
+			const __nsh_hv6 = element("view");
+			prop(__nsh_hv6, "class", "items-center py-12");
+			const __nsh_hv7 = element("text");
+			prop(__nsh_hv7, "class", "text-[13px]");
+			bindProp(__nsh_hv7, "style", () => ({ color: snapshot().colors.muted }));
+			const __nsh_hv8 = text("Задач пока нет");
+			append(__nsh_hv7, __nsh_hv8);
 			append(__nsh_hv6, __nsh_hv7);
-			append(__nsh_hv5, __nsh_hv6);
-			return __nsh_hv5;
+			return __nsh_hv6;
 		})() : component(TaskRows, {}));
+		append(__nsh_hv4, __nsh_hv5);
 		append(__nsh_hv3, __nsh_hv4);
+		insert(__nsh_hv3, component(EngineBanner, {
+			message: taskEngineError,
+			onRetry: retryEngine,
+			get colors() {
+				return snapshot().colors;
+			},
+			retryLabel: "Повторить загрузку задач"
+		}), __nsh_hv4);
 		return __nsh_hv3;
 	})();
 }
@@ -9645,7 +9796,14 @@ function askEngine(name, args) {
 	} catch {}
 }
 function createJournal(text, id) {
-	askEngine("journal.create", { text });
+	if (hosted) {
+		askEngine("journal.create", {
+			text,
+			requestId: id
+		});
+		return;
+	}
+	markJournalArriving(id);
 	snapshot.set({
 		...snapshot(),
 		journalEntries: [...snapshot().journalEntries, {
@@ -9654,6 +9812,7 @@ function createJournal(text, id) {
 			createdAt: (/* @__PURE__ */ new Date()).toISOString()
 		}]
 	});
+	confirmJournalCreate(id, id);
 	persistPreviewSnapshot();
 }
 function createVoiceJournal(voice, id) {
@@ -9774,12 +9933,12 @@ function SettingsPage() {
 		get children() {
 			return [
 				(() => {
-					const __nsh_hv8 = element("text");
-					prop(__nsh_hv8, "class", "mb-6 text-[22px] font-semibold");
-					bindProp(__nsh_hv8, "style", () => ({ color: snapshot().colors.foreground }));
-					const __nsh_hv9 = text("Настройки");
-					append(__nsh_hv8, __nsh_hv9);
-					return __nsh_hv8;
+					const __nsh_hv9 = element("text");
+					prop(__nsh_hv9, "class", "mb-6 text-[22px] font-semibold");
+					bindProp(__nsh_hv9, "style", () => ({ color: snapshot().colors.foreground }));
+					const __nsh_hv10 = text("Настройки");
+					append(__nsh_hv9, __nsh_hv10);
+					return __nsh_hv9;
 				})(),
 				component(AtlasAppearanceSettings, {
 					appearance: () => snapshot().appearance,
@@ -10091,22 +10250,22 @@ function App() {
 		animateSidebar(true);
 	};
 	return (() => {
-		const __nsh_hv10 = element("view");
-		prop(__nsh_hv10, "class", "relative h-full w-full");
-		prop(__nsh_hv10, "onMouseUp", (event) => {
+		const __nsh_hv11 = element("view");
+		prop(__nsh_hv11, "class", "relative h-full w-full");
+		prop(__nsh_hv11, "onMouseUp", (event) => {
 			if (event.button === "back") walkHistory(-1);
 			if (event.button === "forward") walkHistory(1);
 		});
-		bindProp(__nsh_hv10, "style", () => ({ backgroundColor: shell ? shellFill(snapshot().colors, dark()) : snapshot().colors.background }));
-		const __nsh_hv11 = element("view");
-		prop(__nsh_hv11, "class", "h-full w-full flex-row");
-		const __nsh_hv21 = element("view");
-		prop(__nsh_hv21, "class", "relative min-h-0 min-w-0 flex-1");
-		prop(__nsh_hv21, "onLayout", (event) => {
+		bindProp(__nsh_hv11, "style", () => ({ backgroundColor: shell ? shellFill(snapshot().colors, dark()) : snapshot().colors.background }));
+		const __nsh_hv12 = element("view");
+		prop(__nsh_hv12, "class", "h-full w-full flex-row");
+		const __nsh_hv22 = element("view");
+		prop(__nsh_hv22, "class", "relative min-h-0 min-w-0 flex-1");
+		prop(__nsh_hv22, "onLayout", (event) => {
 			pageLeft.set(event.bounds.origin.x);
 			pageWidth.set(event.bounds.size.width);
 		});
-		bindProp(__nsh_hv21, "style", () => ({ ...shell ? {
+		bindProp(__nsh_hv22, "style", () => ({ ...shell ? {
 			marginLeft: 8,
 			marginRight: 8,
 			marginTop: 48,
@@ -10117,13 +10276,13 @@ function App() {
 			backgroundColor: snapshot().colors.background,
 			overflow: "hidden"
 		} : {} }));
-		const __nsh_hv22 = element("view");
-		prop(__nsh_hv22, "class", "min-h-0 min-w-0 flex-col");
-		bindProp(__nsh_hv22, "style", () => ({
+		const __nsh_hv23 = element("view");
+		prop(__nsh_hv23, "class", "min-h-0 min-w-0 flex-col");
+		bindProp(__nsh_hv23, "style", () => ({
 			flex: 1,
 			transform: sliding() ? [{ translateX: pageSlideX }, { translateY: pageSlideY }] : void 0
 		}));
-		insert(__nsh_hv22, [
+		insert(__nsh_hv23, [
 			() => benchPanel() && component(BenchmarkPanel, {
 				get colors() {
 					return snapshot().colors;
@@ -10136,6 +10295,8 @@ function App() {
 				get colors() {
 					return snapshot().colors;
 				},
+				error: journalError,
+				onRetry: retryEngine,
 				onCreate: createJournal,
 				onUpdate: updateJournal,
 				onDelete: deleteJournal,
@@ -10161,19 +10322,21 @@ function App() {
 				titlebarInset: 0,
 				get benchmarkNotes() {
 					return benchmarkNotes();
-				}
+				},
+				error: notesError,
+				onRetry: retryEngine
 			}),
 			() => !benchPanel() && route() === "tasks" && (() => {
-				const __nsh_hv23 = element("view");
-				prop(__nsh_hv23, "class", "min-h-0 flex-1");
-				insert(__nsh_hv23, [component(TaskPage, {}), () => shell && (() => {
-					const __nsh_hv24 = element("view");
-					prop(__nsh_hv24, "onPress", openNewTask);
-					prop(__nsh_hv24, "role", "button");
-					prop(__nsh_hv24, "accessibilityLabel", "Новая задача");
-					prop(__nsh_hv24, "class", "absolute items-center justify-center rounded-full");
-					prop(__nsh_hv24, "hoverStyle", { opacity: .85 });
-					bindProp(__nsh_hv24, "style", () => ({
+				const __nsh_hv24 = element("view");
+				prop(__nsh_hv24, "class", "min-h-0 flex-1");
+				insert(__nsh_hv24, [component(TaskPage, {}), () => shell && (() => {
+					const __nsh_hv25 = element("view");
+					prop(__nsh_hv25, "onPress", openNewTask);
+					prop(__nsh_hv25, "role", "button");
+					prop(__nsh_hv25, "accessibilityLabel", "Новая задача");
+					prop(__nsh_hv25, "class", "absolute items-center justify-center rounded-full");
+					prop(__nsh_hv25, "hoverStyle", { opacity: .85 });
+					bindProp(__nsh_hv25, "style", () => ({
 						right: 16,
 						bottom: 16,
 						width: 32,
@@ -10181,21 +10344,21 @@ function App() {
 						backgroundColor: snapshot().colors.foreground,
 						cursor: "pointer"
 					}));
-					insert(__nsh_hv24, component(Glyph, {
+					insert(__nsh_hv25, component(Glyph, {
 						name: "plus",
 						size: 16,
 						get color() {
 							return snapshot().colors.background;
 						}
 					}));
-					return __nsh_hv24;
+					return __nsh_hv25;
 				})()]);
-				return __nsh_hv23;
+				return __nsh_hv24;
 			})(),
 			() => !benchPanel() && route() === "games" && (() => {
-				const __nsh_hv25 = element("view");
-				prop(__nsh_hv25, "class", "min-h-0 flex-1");
-				insert(__nsh_hv25, component(GamesLibrary, {
+				const __nsh_hv26 = element("view");
+				prop(__nsh_hv26, "class", "min-h-0 flex-1");
+				insert(__nsh_hv26, component(GamesLibrary, {
 					get colors() {
 						return snapshot().colors;
 					},
@@ -10220,13 +10383,13 @@ function App() {
 						askEngine("games.clear-pick");
 					}
 				}));
-				return __nsh_hv25;
+				return __nsh_hv26;
 			})(),
 			() => !benchPanel() && route() === "settings" && (() => {
-				const __nsh_hv26 = element("view");
-				prop(__nsh_hv26, "class", "min-h-0 flex-1");
-				insert(__nsh_hv26, component(SettingsPage, {}));
-				return __nsh_hv26;
+				const __nsh_hv27 = element("view");
+				prop(__nsh_hv27, "class", "min-h-0 flex-1");
+				insert(__nsh_hv27, component(SettingsPage, {}));
+				return __nsh_hv27;
 			})(),
 			() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
 				get colors() {
@@ -10265,8 +10428,8 @@ function App() {
 				}
 			})
 		]);
-		append(__nsh_hv21, __nsh_hv22);
-		insert(__nsh_hv21, [() => searchOpen() && component(QuickSearch, {
+		append(__nsh_hv22, __nsh_hv23);
+		insert(__nsh_hv22, [() => searchOpen() && component(QuickSearch, {
 			get colors() {
 				return snapshot().colors;
 			},
@@ -10297,10 +10460,10 @@ function App() {
 			onDismiss: () => addTaskOpen.set(false),
 			get footer() {
 				return (() => {
-					const __nsh_hv27 = element("view");
-					prop(__nsh_hv27, "class", "flex-row items-center justify-end");
-					prop(__nsh_hv27, "style", { gap: 8 });
-					insert(__nsh_hv27, [component(ModalGhost, {
+					const __nsh_hv28 = element("view");
+					prop(__nsh_hv28, "class", "flex-row items-center justify-end");
+					prop(__nsh_hv28, "style", { gap: 8 });
+					insert(__nsh_hv28, [component(ModalGhost, {
 						label: "Отмена",
 						get colors() {
 							return snapshot().colors;
@@ -10327,37 +10490,37 @@ function App() {
 							return snapshot().colors.background;
 						}
 					})]);
-					return __nsh_hv27;
+					return __nsh_hv28;
 				})();
 			},
 			get children() {
 				return (() => {
-					const __nsh_hv28 = element("input");
-					bindProp(__nsh_hv28, "value", () => newTaskTitle());
-					prop(__nsh_hv28, "onChange", (e) => newTaskTitle.set(e.value));
-					prop(__nsh_hv28, "onSubmit", (event) => {
+					const __nsh_hv29 = element("input");
+					bindProp(__nsh_hv29, "value", () => newTaskTitle());
+					prop(__nsh_hv29, "onChange", (e) => newTaskTitle.set(e.value));
+					prop(__nsh_hv29, "onSubmit", (event) => {
 						createTodo(event.text);
 						addTaskOpen.set(false);
 					});
-					prop(__nsh_hv28, "placeholder", "Название задачи");
-					prop(__nsh_hv28, "accessibilityLabel", "Название задачи");
-					prop(__nsh_hv28, "class", "h-10 rounded-lg px-3 text-[13px]");
-					bindProp(__nsh_hv28, "style", () => ({
+					prop(__nsh_hv29, "placeholder", "Название задачи");
+					prop(__nsh_hv29, "accessibilityLabel", "Название задачи");
+					prop(__nsh_hv29, "class", "h-10 rounded-lg px-3 text-[13px]");
+					bindProp(__nsh_hv29, "style", () => ({
 						backgroundColor: snapshot().colors.background,
 						color: snapshot().colors.foreground
 					}));
-					return __nsh_hv28;
+					return __nsh_hv29;
 				})();
 			}
 		})]);
-		append(__nsh_hv11, __nsh_hv21);
-		insert(__nsh_hv11, () => shell && !benchPanel() && (() => {
-			const __nsh_hv12 = element("view");
-			prop(__nsh_hv12, "class", "h-full shrink-0 overflow-hidden");
-			bindProp(__nsh_hv12, "style", () => ({ width: sidebarPaneWidth() }));
+		append(__nsh_hv12, __nsh_hv22);
+		insert(__nsh_hv12, () => shell && !benchPanel() && (() => {
 			const __nsh_hv13 = element("view");
-			prop(__nsh_hv13, "class", "relative box-border h-full");
-			bindProp(__nsh_hv13, "style", () => ({
+			prop(__nsh_hv13, "class", "h-full shrink-0 overflow-hidden");
+			bindProp(__nsh_hv13, "style", () => ({ width: sidebarPaneWidth() }));
+			const __nsh_hv14 = element("view");
+			prop(__nsh_hv14, "class", "relative box-border h-full");
+			bindProp(__nsh_hv14, "style", () => ({
 				width: 282,
 				paddingTop: 48 + 8,
 				paddingBottom: 8,
@@ -10365,16 +10528,16 @@ function App() {
 				paddingRight: shell ? 0 : 8,
 				backgroundColor: shellFill(snapshot().colors, dark())
 			}));
-			const __nsh_hv14 = element("view");
-			prop(__nsh_hv14, "onPressDown", () => askEngine("window.drag"));
-			prop(__nsh_hv14, "class", "absolute left-0 right-0 bottom-0");
-			prop(__nsh_hv14, "style", { top: 48 });
 			const __nsh_hv15 = element("view");
-			prop(__nsh_hv15, "style", {
+			prop(__nsh_hv15, "onPressDown", () => askEngine("window.drag"));
+			prop(__nsh_hv15, "class", "absolute left-0 right-0 bottom-0");
+			prop(__nsh_hv15, "style", { top: 48 });
+			const __nsh_hv16 = element("view");
+			prop(__nsh_hv16, "style", {
 				gap: 1,
 				pointerEvents: "box-none"
 			});
-			insert(__nsh_hv15, () => pageNavigation.map((item) => component(SidebarRow, {
+			insert(__nsh_hv16, () => pageNavigation.map((item) => component(SidebarRow, {
 				compact: true,
 				get label() {
 					return item.label;
@@ -10393,13 +10556,13 @@ function App() {
 				},
 				onPress: () => selectSidebarPage(item.id)
 			})));
-			const __nsh_hv20 = element("view");
-			prop(__nsh_hv20, "class", "mt-auto");
-			prop(__nsh_hv20, "style", {
+			const __nsh_hv21 = element("view");
+			prop(__nsh_hv21, "class", "mt-auto");
+			prop(__nsh_hv21, "style", {
 				gap: 1,
 				pointerEvents: "box-none"
 			});
-			insert(__nsh_hv20, () => footerNavigation.map((item) => component(SidebarRow, {
+			insert(__nsh_hv21, () => footerNavigation.map((item) => component(SidebarRow, {
 				compact: true,
 				get label() {
 					return item.label;
@@ -10418,24 +10581,24 @@ function App() {
 				},
 				onPress: () => selectSidebarPage(item.id)
 			})));
-			append(__nsh_hv13, __nsh_hv14);
-			append(__nsh_hv13, __nsh_hv15);
-			append(__nsh_hv13, __nsh_hv20);
-			insert(__nsh_hv13, () => recent().length > 0 && (() => {
-				const __nsh_hv16 = element("view");
-				prop(__nsh_hv16, "class", "mt-5");
-				prop(__nsh_hv16, "style", { pointerEvents: "box-none" });
-				const __nsh_hv17 = element("text");
-				prop(__nsh_hv17, "class", "mb-1 text-[11px] font-medium");
-				bindProp(__nsh_hv17, "style", () => ({
+			append(__nsh_hv14, __nsh_hv15);
+			append(__nsh_hv14, __nsh_hv16);
+			append(__nsh_hv14, __nsh_hv21);
+			insert(__nsh_hv14, () => recent().length > 0 && (() => {
+				const __nsh_hv17 = element("view");
+				prop(__nsh_hv17, "class", "mt-5");
+				prop(__nsh_hv17, "style", { pointerEvents: "box-none" });
+				const __nsh_hv18 = element("text");
+				prop(__nsh_hv18, "class", "mb-1 text-[11px] font-medium");
+				bindProp(__nsh_hv18, "style", () => ({
 					color: snapshot().colors.muted,
 					paddingLeft: 10
 				}));
-				const __nsh_hv18 = text("Недавно открытые");
-				append(__nsh_hv17, __nsh_hv18);
-				const __nsh_hv19 = element("view");
-				prop(__nsh_hv19, "style", { gap: 1 });
-				insert(__nsh_hv19, () => recent().map((entry) => component(RecentRow, {
+				const __nsh_hv19 = text("Недавно открытые");
+				append(__nsh_hv18, __nsh_hv19);
+				const __nsh_hv20 = element("view");
+				prop(__nsh_hv20, "style", { gap: 1 });
+				insert(__nsh_hv20, () => recent().map((entry) => component(RecentRow, {
 					entry,
 					get selected() {
 						return entry.kind === "note" && route() === "notes" && openNoteId() === entry.id;
@@ -10448,15 +10611,15 @@ function App() {
 					},
 					onPress: () => openRecentEntry(entry)
 				})));
-				append(__nsh_hv16, __nsh_hv17);
-				append(__nsh_hv16, __nsh_hv19);
-				return __nsh_hv16;
-			})(), __nsh_hv20);
-			append(__nsh_hv12, __nsh_hv13);
-			return __nsh_hv12;
-		})(), __nsh_hv21);
-		append(__nsh_hv10, __nsh_hv11);
-		insert(__nsh_hv10, component(Bridge, {
+				append(__nsh_hv17, __nsh_hv18);
+				append(__nsh_hv17, __nsh_hv20);
+				return __nsh_hv17;
+			})(), __nsh_hv21);
+			append(__nsh_hv13, __nsh_hv14);
+			return __nsh_hv13;
+		})(), __nsh_hv22);
+		append(__nsh_hv11, __nsh_hv12);
+		insert(__nsh_hv11, component(Bridge, {
 			class: "absolute left-0 top-0 h-px w-px",
 			ref: (node) => {
 				commandRef = (name, args) => node.command(name, args);
@@ -10506,6 +10669,24 @@ function App() {
 				...snapshot(),
 				journalEntries: entries
 			}),
+			onJournalCreated: (event) => {
+				confirmJournalCreate(event.requestId, event.entry.id);
+				const entries = snapshot().journalEntries.filter((entry) => entry.id !== event.entry.id);
+				snapshot.set({
+					...snapshot(),
+					journalEntries: [...entries, event.entry]
+				});
+			},
+			onStorage: (event) => {
+				if (event.scope === "journal") {
+					journalError.set(event.message);
+					if (event.message) failJournalCreate();
+				} else if (event.scope === "notes") {
+					notesError.set(event.message);
+					if (event.message) failNoteSave(null);
+				}
+			},
+			onNoteSaved: (event) => confirmNoteSave(event.id),
 			onNotes: (next) => {
 				setNotes(next);
 				const first = snapshot().openNote;
@@ -10559,8 +10740,8 @@ function App() {
 			},
 			onBenchmarkStatus: applyStatus,
 			onAppearanceImported: (appearance) => finishAppearanceImport(appearance ?? void 0)
-		}), __nsh_hv11);
-		insert(__nsh_hv10, () => shell && component(TitlebarOverlay, {
+		}), __nsh_hv12);
+		insert(__nsh_hv11, () => shell && component(TitlebarOverlay, {
 			get colors() {
 				return snapshot().colors;
 			},
@@ -10599,7 +10780,7 @@ function App() {
 				return benchPanel();
 			}
 		}));
-		return __nsh_hv10;
+		return __nsh_hv11;
 	})();
 }
 mount(App);

@@ -16,6 +16,7 @@ import { Input } from "nsh/base";
 import { Menu, windows } from "nsh/desktop";
 import type { ThemeColors } from "./themes";
 import { CARD_RADIUS, GhostButton, SolidButton, colorAlpha } from "./chrome";
+import { EngineBanner } from "./engine-banner";
 import { Glyph } from "./glyph";
 import { VoiceLine } from "./voice-line";
 import {
@@ -178,6 +179,36 @@ const journalScrollY = signal(0);
 const editingJournalId = signal<string | null>(null);
 const editingJournalText = signal("");
 const arrivingId = signal<string | null>(null);
+/**
+ * The create the composer is waiting on. The field keeps its text until the
+ * bridge confirms the write: a failed create must not eat what the person
+ * wrote, and an entry that never reached the Engine must not show up as one.
+ */
+const pendingCreate = signal<{ requestId: string; text: string } | null>(null);
+const createConfirmation = signal<{
+  requestId: string | null;
+  entryId: string;
+  seq: number;
+} | null>(null);
+let confirmSeq = 0;
+/// The last confirmation the composer answered; anything older is history.
+let handledConfirm = 0;
+
+/// The bridge stored the entry: the composer may clear now.
+export function confirmJournalCreate(
+  requestId: string | null,
+  entryId: string,
+) {
+  confirmSeq += 1;
+  createConfirmation.set({ requestId, entryId, seq: confirmSeq });
+}
+
+/// The write did not reach the Engine. The text stays in the field, and the
+/// next Enter sends it again instead of waiting for a confirmation that is
+/// never coming.
+export function failJournalCreate() {
+  pendingCreate.set(null);
+}
 /**
  * The recording compartment hands over to the message: the scope plays its
  * "done" clear, the block fades, and only then does the field close the gap.
@@ -642,6 +673,9 @@ function JournalBubble(props: {
 export function JournalPage(props: {
   entries: () => readonly JournalEntry[];
   colors: ThemeColors;
+  /// The Engine's own Russian text while the journal cannot be read or written.
+  error: () => string | null;
+  onRetry: () => void;
   onCreate(text: string, id: string): void;
   onUpdate(id: string, text: string): void;
   onDelete(id: string): void;
@@ -718,13 +752,9 @@ export function JournalPage(props: {
     runScopeExit();
   });
 
-  const send = (text: string) => {
-    const value = text.trim();
-    if (!value) return;
-    const id = nextEntryId();
-    arrivingId.set(id);
-    animateSend();
-    props.onCreate(value, id);
+  /// Clears the field once the write is confirmed: the text stays in it until
+  /// then, so Enter with a dead Engine costs nothing.
+  const clearComposer = () => {
     journalDraft.set("");
     journalDraftContentHeight.set(composerLine());
     journalScrollY.set(0);
@@ -733,9 +763,43 @@ export function JournalPage(props: {
     composerRef?.focus();
   };
 
+  effect(() => {
+    const done = createConfirmation();
+    // Each confirmation is answered once: a stale one — the answer to a create
+    // that ended before this one started — must not touch a newer draft.
+    if (!done || done.seq <= handledConfirm) return;
+    handledConfirm = done.seq;
+    const pending = pendingCreate();
+    if (!pending) return;
+    if (done.requestId && done.requestId !== pending.requestId) return;
+    pendingCreate.set(null);
+    // Typed again while the write was on its way: that text is newer than the
+    // one the Engine stored, and clearing would erase it.
+    if (journalDraft().trim() !== pending.text) return;
+    clearComposer();
+  });
+
+  const send = (text: string) => {
+    const value = text.trim();
+    if (!value) return;
+    // The button and the field's own submit can both fire for one press, and a
+    // second write of the same text would store it twice: one is in flight.
+    if (pendingCreate()?.text === value) return;
+    const id = nextEntryId();
+    animateSend();
+    pendingCreate.set({ requestId: id, text: value });
+    props.onCreate(value, id);
+  };
+
   return (
     <View class="min-h-0 flex-1 overflow-hidden">
       <View class="relative min-h-0 flex-1 flex-col items-center">
+        <EngineBanner
+          message={props.error}
+          onRetry={props.onRetry}
+          colors={props.colors}
+          retryLabel="Повторить загрузку дневника"
+        />
         <View class="relative min-h-0 w-full flex-1">
           <Scroll
             ref={(node) => {
@@ -794,7 +858,7 @@ export function JournalPage(props: {
                   </View>
                 )}
               </Each>
-              {groups().length === 0 && (
+              {groups().length === 0 && !props.error() && (
                 <View class="flex-1 items-center justify-center py-12">
                   <Text
                     class="text-[13px]"
