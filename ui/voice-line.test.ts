@@ -3,49 +3,56 @@ import {
   VOICE_LINE_BARS,
   VOICE_LINE_MAX,
   VOICE_LINE_MIN,
+  resetVoiceLine,
   voiceLineBars,
 } from "./voice-line";
 
-test("keeps the line quiet and flat until a recording runs", () => {
+const flat = (heights: number[]) => heights.every((h) => h === VOICE_LINE_MIN);
+
+test("fills every bar position, not a short run in the middle", () => {
+  resetVoiceLine();
+  // The bars stretch across the compartment with `flex-1`: the count is what
+  // decides how many there are, and every one of them must be drawn.
+  expect(voiceLineBars(70, 200, true)).toHaveLength(VOICE_LINE_BARS);
+  expect(VOICE_LINE_BARS).toBeGreaterThan(60);
+});
+
+test("rests flat until a recording runs, and forgets the last take", () => {
+  resetVoiceLine();
+  voiceLineBars(90, 0, true);
+  voiceLineBars(90, 60, true);
   // Not recording: the compartment may still be fading out, and it must not
   // keep waving at a level nobody is measuring.
-  expect(voiceLineBars(90, 500, false).every((h) => h === VOICE_LINE_MIN)).toBe(
-    true,
-  );
-  // Recording but silent: the same flat line, so a mute microphone reads as
-  // silence instead of as a broken meter.
-  expect(voiceLineBars(0, 500, true).every((h) => h === VOICE_LINE_MIN)).toBe(
-    true,
-  );
+  expect(flat(voiceLineBars(90, 120, false))).toBe(true);
+  // The next take starts empty: nothing from the previous one survives.
+  const fresh = voiceLineBars(0, 0, true);
+  expect(flat(fresh)).toBe(true);
 });
 
-test("rises with the microphone and never leaves the compartment", () => {
-  let previous = 0;
+test("rises with the microphone and stays inside the compartment", () => {
+  resetVoiceLine();
   for (const level of [20, 50, 80, 100]) {
-    const bars = voiceLineBars(level, 0, true);
-    expect(bars).toHaveLength(VOICE_LINE_BARS);
-    const loudest = Math.max(...bars);
-    expect(loudest).toBeGreaterThan(previous);
-    expect(loudest).toBeLessThanOrEqual(VOICE_LINE_MIN + VOICE_LINE_MAX);
-    previous = loudest;
+    voiceLineBars(level, level, true);
   }
+  const loudest = Math.max(...voiceLineBars(100, 400, true));
+  expect(loudest).toBeGreaterThan(VOICE_LINE_MIN);
+  expect(loudest).toBeLessThanOrEqual(VOICE_LINE_MIN + VOICE_LINE_MAX);
+  // A silent stretch draws nothing: the line reads as silence, not as a
+  // meter stuck at its last value.
+  resetVoiceLine();
+  expect(flat(voiceLineBars(0, 0, true))).toBe(true);
 });
 
-test("lets a crest travel while the volume holds still", () => {
-  const start = voiceLineBars(70, 0, true);
-  const later = voiceLineBars(70, 400, true);
-  // Same loudness, different picture: that motion is what keeps a long word
-  // from freezing the line.
-  expect(later).not.toEqual(start);
-  expect(Math.max(...later)).toBeGreaterThanOrEqual(VOICE_LINE_MIN);
-  expect(Math.max(...later)).toBeLessThanOrEqual(
-    VOICE_LINE_MIN + VOICE_LINE_MAX,
-  );
-});
-
-test("tapers the ends of the line", () => {
-  const bars = voiceLineBars(100, 120, true);
-  const middle = bars[Math.floor(VOICE_LINE_BARS / 2)];
-  expect(bars[0]).toBeLessThan(middle);
-  expect(bars[VOICE_LINE_BARS - 1]).toBeLessThan(middle);
+test("travels: the same loudness draws a different line a moment later", () => {
+  resetVoiceLine();
+  voiceLineBars(70, 0, true);
+  const first = voiceLineBars(70, 100, true);
+  const second = voiceLineBars(70, 200, true);
+  voiceLineBars(90, 300, true);
+  const third = voiceLineBars(90, 400, true);
+  expect(second).not.toEqual(first);
+  expect(third).not.toEqual(second);
+  // The same 96 bars are drawn all along; only their heights move.
+  expect(second).toHaveLength(VOICE_LINE_BARS);
+  expect(third).toHaveLength(VOICE_LINE_BARS);
 });

@@ -2,45 +2,67 @@ import { View } from "nsh";
 import { colorAlpha } from "./chrome";
 import type { ThemeColors } from "./themes";
 
-/** Bars in the line: enough to read as a wave, few enough to stay cheap. */
-export const VOICE_LINE_BARS = 30;
+/** Bars across the line: they stretch to the compartment's width (`flex-1`). */
+export const VOICE_LINE_BARS = 96;
 /** Bar heights inside the recording compartment, in points. */
 export const VOICE_LINE_MIN = 3;
 export const VOICE_LINE_MAX = 30;
-/** How fast the crest travels, in radians per second. */
-const TRAVEL = 5.2;
+/** One bar per tick: the same 50 ms the composer counts the recording in. */
+const SAMPLE_MS = 50;
 
 /**
- * The bar heights of the live microphone line, top to bottom of the wave.
+ * The levels seen so far, oldest first, and when the last one landed. The wave
+ * has to remember: a line that only knows the current loudness can pulse, but
+ * it cannot travel the way a microphone looks when someone is speaking.
+ */
+let samples: number[] = [];
+let sampledAt = -1;
+
+/** Forgets the take: a new recording starts from an empty line. */
+export function resetVoiceLine() {
+  samples = [];
+  sampledAt = -1;
+}
+
+/**
+ * The bar heights of the live microphone line, left to right.
  *
- * The loudness comes from the host on the recorder's 0..100 scale and takes the
- * same 0.55 curve the recorded bars use, so a quiet word at 20 still draws half
- * the range instead of hugging the floor. The crest moves with `elapsed`, which
- * is what makes the line look alive while a person speaks at one steady volume.
+ * The loudness arrives from the host on the recorder's 0..100 scale, one value
+ * per tick, and takes the same 0.55 curve the recorded bars use: a quiet word
+ * at 20 draws half the range instead of hugging the floor. A stopped recording,
+ * and silence before the first sound, both rest at the minimum height.
  */
 export function voiceLineBars(
   level: number,
   elapsed: number,
   active: boolean,
 ): number[] {
-  const loudness = active
-    ? Math.pow(Math.max(0, Math.min(100, level)) / 100, 0.55)
-    : 0;
-  const phase = (Math.max(0, elapsed) / 1000) * TRAVEL;
+  if (!active) {
+    resetVoiceLine();
+    return new Array<number>(VOICE_LINE_BARS).fill(VOICE_LINE_MIN);
+  }
+  // A second take counts from zero again.
+  if (elapsed < sampledAt) resetVoiceLine();
+  if (sampledAt < 0 || elapsed - sampledAt >= SAMPLE_MS) {
+    sampledAt = elapsed;
+    samples.push(Math.max(0, Math.min(100, level)));
+    if (samples.length > VOICE_LINE_BARS) samples.shift();
+  }
+  // The line fills from the right: what was said a moment ago travels left.
+  const padding = VOICE_LINE_BARS - samples.length;
   return Array.from({ length: VOICE_LINE_BARS }, (_, index) => {
-    const middle = Math.sin((Math.PI * (index + 0.5)) / VOICE_LINE_BARS);
-    const crest = 0.55 + 0.45 * Math.sin(index * 0.5 - phase);
-    return (
-      VOICE_LINE_MIN + Math.round(loudness * VOICE_LINE_MAX * middle * crest)
-    );
+    if (index < padding) return VOICE_LINE_MIN;
+    const value = samples[index - padding];
+    const loudness = Math.pow(value / 100, 0.55);
+    return VOICE_LINE_MIN + Math.round(loudness * VOICE_LINE_MAX);
   });
 }
 
 /**
- * The live microphone: a row of bars that rises with the loudness the host
- * sends and lets a crest travel through while the recording runs. This replaced
- * a GPU scope whose every frame went through a shader; the same picture as
- * plain views needs no shader to compile and no second GPU stack to link.
+ * The live microphone: a line of bars that fills the recording compartment and
+ * travels as the loudness comes in. This replaced a GPU scope whose every frame
+ * went through a shader; plain views need no shader to compile and no second GPU
+ * stack to link.
  */
 export function VoiceLine(props: {
   level: number;
@@ -50,22 +72,14 @@ export function VoiceLine(props: {
 }) {
   const heights = voiceLineBars(props.level, props.elapsed, props.active);
   return (
-    <View
-      class="h-full w-full flex-row items-center justify-center"
-      style={{ gap: 2 }}
-    >
-      {heights.map((height, index) => (
+    <View class="h-full w-full flex-row items-center" style={{ gap: 1 }}>
+      {heights.map((height) => (
         <View
+          class="flex-1"
           style={{
-            width: 3,
             height,
-            borderRadius: 1.5,
-            // Brighter at the crest of the bell, so the line reads as one shape.
-            backgroundColor: colorAlpha(
-              props.colors.foreground,
-              0.24 +
-                0.6 * Math.sin((Math.PI * (index + 0.5)) / VOICE_LINE_BARS),
-            ),
+            borderRadius: 2,
+            backgroundColor: colorAlpha(props.colors.foreground, 0.82),
           }}
         />
       ))}
