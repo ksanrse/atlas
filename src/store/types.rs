@@ -7,9 +7,8 @@
 //! entry is a note with `kind = "journal"`; its voice clip rides in `voice`.
 //!
 //! The old ids stay here for two reasons: objects written before the move are
-//! still read under them, and `migrate` rewrites them in place — a project and
-//! a journal entry once, a task never (see `mapping::version_for`: the Engine
-//! answers two different snapshots for it, so the move is refused as stale).
+//! still read under them, and `migrate` rewrites them in place — with the same
+//! id and the snapshot the read returned, so no link points at a new object.
 //! The kernel's schemas are closed (`additionalProperties: false`), so a write
 //! must carry exactly the props the version declares — which is why the
 //! versions below are pinned by a test rather than discovered at run time.
@@ -22,10 +21,9 @@ pub const PROJECT_TYPE: &str = "core.project";
 pub const PROJECT_VERSION: &str = "0.1.0";
 pub const NOTE_TYPE: &str = "core.note";
 
-/// What Atlas wrote before the move: read, then rewritten by `migrate` — all
-/// but the task, which the Engine refuses to move in place (see `mapping`).
+/// What Atlas wrote before the move: read, then rewritten by `migrate`.
 pub const LEGACY_TASK_TYPE: &str = "com.mundus.atlas.task";
-/// The version a legacy task keeps until the Engine can move it.
+/// The version a legacy task is stored under until `migrate` moves it.
 pub const LEGACY_TASK_VERSION: &str = "0.1.0";
 pub const LEGACY_PROJECT_TYPE: &str = "com.mundus.atlas.project";
 pub const LEGACY_JOURNAL_TYPE: &str = "com.mundus.atlas.journal";

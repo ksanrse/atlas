@@ -9,13 +9,11 @@ use serde_json::{json, Value};
 /// stay on the object untouched.
 pub const TASK_TYPE: &str = types::TASK_TYPE;
 pub const TASK_VERSION: &str = types::TASK_VERSION;
-/// Tasks written by an Atlas that still declared its own type. They keep that
-/// id, and `write` keeps it too: the Engine compares the snapshot of an object
-/// that is not yet `core.task` with its own task-merge state
-/// (`local_commit.rs` against `object_write.rs`), and the two never agree, so a
-/// write that asks for the new type is refused as `stale_snapshot` whatever the
-/// client sends. Reading both ids works and a new task is `core.task`; moving
-/// the old ones waits for the Engine.
+/// Tasks written by an Atlas that declared its own type. `read` accepts them,
+/// and `migrate` moves each object onto `core.task` in place under its own id
+/// with the snapshot the Engine returned for the read. Until a pass succeeds
+/// `write` keeps the stored id, so a save still lands on an Engine older than
+/// the type switch in Mundus (`task_merge/local_commit.rs`).
 pub const LEGACY_TASK_TYPE: &str = types::LEGACY_TASK_TYPE;
 /// Both ids `read` accepts; `load` lists each of them.
 pub const TASK_TYPES: [&str; 2] = [TASK_TYPE, LEGACY_TASK_TYPE];
@@ -25,7 +23,8 @@ pub fn is_task(object: &Value) -> bool {
 }
 
 /// The `typeVersion` a write stores: the one belonging to the object's own
-/// `typeId`, so a legacy task never borrows a `core.task` version.
+/// `typeId`. A migrated task is already `core.task`; one the pass could not
+/// move yet keeps its old id and that id's version.
 fn version_for(object: &Value) -> &'static str {
     if object["typeId"] == LEGACY_TASK_TYPE {
         types::LEGACY_TASK_VERSION

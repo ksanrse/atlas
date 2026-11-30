@@ -111,6 +111,7 @@ pub(super) struct FakeEngine {
 struct State {
     objects: HashMap<String, Value>,
     revisions: HashMap<String, u64>,
+    links: Vec<Value>,
     sequence: u64,
 }
 
@@ -170,6 +171,12 @@ impl FakeEngine {
         self.replace_object(&id, object);
     }
 
+    /// A link another writer left behind. The pass rewrites objects only, so a
+    /// migrated object keeps every link that points at it.
+    pub(super) fn add_link(&self, link: Value) {
+        self.state.lock().unwrap().links.push(link);
+    }
+
     fn replace_object(&self, id: &str, object: Value) {
         let mut state = self.state.lock().unwrap();
         state.sequence += 1;
@@ -225,7 +232,7 @@ fn serve(mut socket: TcpStream, shared: &Arc<Mutex<State>>) -> bool {
             "objects.list" => {
                 json!({"ok":true,"data":state.objects.values().filter(|o| o["typeId"] == request["typeId"]).cloned().collect::<Vec<_>>()})
             }
-            "links.list" => json!({"ok":true,"data":[]}),
+            "links.list" => json!({"ok":true,"data":state.links}),
             "objects.snapshot" => json!({"ok":true,"data":snapshot(&state, &id)}),
             "objects.get" => json!({"ok":true,"data":state.objects.get(&id)}),
             "objects.upsert" => {

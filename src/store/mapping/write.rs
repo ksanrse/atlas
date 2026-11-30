@@ -67,7 +67,8 @@ pub fn write_at(
     }
     object["updatedAt"] = json!(now);
     // An object keeps the type id it was stored under; only the version that
-    // belongs to that id is set. A new object is written as `core.task` 0.2.0.
+    // belongs to that id is set. A new object — and one `migrate` moved — is
+    // `core.task` 0.2.0.
     object["typeVersion"] = json!(version_for(&object));
     Ok(object)
 }

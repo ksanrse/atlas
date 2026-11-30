@@ -76,15 +76,24 @@ fn legacy_objects_move_onto_the_core_types_once() {
         snapshot.todos.iter().any(|todo| todo.id == "t1"),
         "the old task is still in the list"
     );
-    // A task stays where it is: the Engine refuses to move an object that is not
-    // yet `core.task` (see `mapping`), so the pass leaves it and keeps reading
-    // it under its own id — with the fields Atlas does not show intact.
+    // A task moves onto the kernel's type under its own id: the fields Atlas does
+    // not show and the props bag come with it, unchanged.
     let task = fake.object("t1");
-    assert_eq!(task["typeId"], types::LEGACY_TASK_TYPE);
-    assert_eq!(task["typeVersion"], "0.1.0");
+    assert_eq!(task["typeId"], types::TASK_TYPE);
+    assert_eq!(task["typeVersion"], types::TASK_VERSION);
+    assert_eq!(task["createdAt"], NOW);
     assert_eq!(task["propsJson"]["deadline"], json!("2026-11-01T00:00:00Z"));
     assert_eq!(task["propsJson"]["priority"], json!("high"));
     assert_eq!(task["propsJson"]["checklist"].as_array().unwrap().len(), 1);
+    assert!(task["propsJson"]["extensions"].is_object(), "{task}");
+    // Nothing is left under the old id: a second read lists nothing to move.
+    let leftover = engine
+        .rpc(
+            super::ops::OBJECTS_LIST,
+            json!({"typeId": types::LEGACY_TASK_TYPE}),
+        )
+        .unwrap();
+    assert_eq!(leftover, json!([]));
 
     assert!(snapshot.projects.iter().any(|project| project.id == "p1"));
     assert_eq!(fake.object("p1")["typeId"], types::PROJECT_TYPE);
@@ -137,8 +146,10 @@ fn an_object_that_arrives_later_moves_on_the_next_load() {
     fake.insert(legacy_task("t2"));
     let snapshot = engine.load().unwrap();
     assert!(snapshot.todos.iter().any(|todo| todo.id == "t2"));
-    // A legacy task is read as it is; a journal entry arriving late is moved.
-    assert_eq!(fake.object("t2")["typeId"], types::LEGACY_TASK_TYPE);
+    // A task from a device whose Atlas is still old moves on the next read, like
+    // the journal entry below it.
+    assert_eq!(fake.object("t2")["typeId"], types::TASK_TYPE);
+    assert_eq!(fake.object("t2")["propsJson"]["priority"], json!("high"));
     fake.insert(legacy_journal("j2", None));
     engine.load().unwrap();
     assert_eq!(fake.object("j2")["typeId"], types::NOTE_TYPE);
@@ -146,16 +157,19 @@ fn an_object_that_arrives_later_moves_on_the_next_load() {
     fake.stop();
 }
 
-/// A project moved without its links: the task keeps its project, because the
-/// pass rewrites the object and never its links.
+/// The pass rewrites the object, never its links: a task keeps the project it is
+/// filed under after the switch.
 #[test]
 fn a_task_keeps_its_project_link() {
     let fake = FakeEngine::start(vec![legacy_task("t1"), legacy_project("p1")]);
+    fake.add_link(json!({"id":"l1","linkType":"project",
+        "sourceObjectId":"t1","targetObjectId":"p1"}));
     let engine = fake.client();
     let snapshot = engine.load().unwrap();
     assert_eq!(snapshot.todos.len(), 1);
     assert!(snapshot.projects.iter().any(|project| project.id == "p1"));
     assert_eq!(fake.object("p1")["typeId"], types::PROJECT_TYPE);
-    assert_eq!(fake.object("t1")["typeId"], types::LEGACY_TASK_TYPE);
+    assert_eq!(fake.object("t1")["typeId"], types::TASK_TYPE);
+    assert_eq!(snapshot.todos[0].project_id.as_deref(), Some("p1"));
     fake.stop();
 }

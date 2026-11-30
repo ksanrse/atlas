@@ -1,28 +1,25 @@
 //! One pass over the objects Atlas wrote before it moved to the kernel's types.
 //!
-//! `com.mundus.atlas.project|journal` are read-only leftovers now, and a
+//! `com.mundus.atlas.task|project|journal` are read-only leftovers now, and a
 //! `core.note` may still carry the old props bag with `entry_kind` and `voice`
-//! in it. A pass rewrites them onto `core.project` 0.1.0 and `core.note` 0.2.0
-//! with `kind` and `voice`.
+//! in it. A pass rewrites them onto `core.task` 0.2.0, `core.project` 0.1.0 and
+//! `core.note` 0.2.0 with `kind` and `voice`.
 //!
-//! A legacy task is left where it is. The Engine compares the snapshot of an
-//! object that is not yet `core.task` with its own task-merge state, and the two
-//! never agree — so a write that asks for the new type is refused as
-//! `object_conflict:stale_snapshot`, whatever the client sends (see `mapping`).
-//! A new task is `core.task`; the old ones are read and written back under their
-//! own id, and the pass that moves them waits for the Engine
-//! (`local_commit.rs` against `object_write.rs`).
+//! The move is an ordinary `objects.upsert` of the same id, guarded by the
+//! snapshot the Engine returned for the read: no delete, no new id, so links,
+//! journal ids and anything else that names the object keep working. The Engine
+//! carries an object's own links over when it starts a task history for the
+//! switched type (`task_merge/local_commit.rs`).
 //!
-//! Every object keeps its id and its snapshot guard, so links, journal ids and
-//! concurrent edits survive: an object that changed while the pass read it is
-//! skipped and retried on the next load.
+//! Every object keeps its snapshot guard, so concurrent edits survive: an object
+//! that changed while the pass read it is skipped and retried on the next load.
 //!
 //! It runs from `Engine::load` — at start, and again after a reload that brought
 //! something in. An object synced from a device whose Atlas is still old
 //! therefore turns up in the shared lists on the next read, not at the next
 //! restart. A second pass finds nothing to do.
 
-use super::{journal, notes, ops, projects, types, Engine, EngineError, ErrorKind};
+use super::{journal, mapping, notes, ops, projects, types, Engine, EngineError, ErrorKind};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -33,51 +30,90 @@ use std::sync::atomic::{AtomicBool, Ordering};
 static NOTES_SEEN: AtomicBool = AtomicBool::new(false);
 
 /// Every leftover shape, rewritten in place. Failing to convert one object must
-/// not hide the task list, so the error is reported and the pass goes on.
+/// not hide the task list, and one family failing must not hold up the others:
+/// each pass reports its error and the next one starts.
 pub(super) fn legacy(engine: &Engine) {
-    let pass = (|| -> Result<(), EngineError> {
-        // A project is an ordinary object: the props match on both sides of the
-        // move, so the id and the version are the whole difference.
-        for id in ids(engine, projects::LEGACY_PROJECT_TYPE)? {
-            rewrite(
-                engine,
-                &id,
-                types::PROJECT_TYPE,
-                types::PROJECT_VERSION,
-                |object| Some(object["propsJson"].clone()),
-            )?;
-        }
-        // Journal entries written as an Atlas type are few and their type id is
-        // gone from the Engine's registry: convert them on every pass, so one
-        // that arrives from an older device does not wait for a restart.
-        for id in ids(engine, journal::LEGACY_NOTE_TYPE)? {
-            rewrite(
-                engine,
-                &id,
-                types::NOTE_TYPE,
-                types::NOTE_VERSION,
-                note_props,
-            )?;
-        }
-        // Notes in the older props bag (`kind` and the clip in it) are the many
-        // ones: their type id is still current, so the read path understands
-        // them, and this rewrite happens once per start.
-        if !NOTES_SEEN.swap(true, Ordering::Relaxed) {
-            for id in ids(engine, notes::NOTE_TYPE)? {
-                rewrite(
-                    engine,
-                    &id,
-                    types::NOTE_TYPE,
-                    types::NOTE_VERSION,
-                    note_props,
-                )?;
-            }
-        }
-        Ok(())
-    })();
-    if let Err(error) = pass {
-        eprintln!("[storage] legacy types were not migrated: {error}");
+    report("tasks", move_tasks(engine));
+    report("projects", move_projects(engine));
+    report("journal", move_journals(engine));
+    // Notes in the older props bag (`kind` and the clip in it) are the many
+    // ones: their type id is still current, so the read path understands them,
+    // and this rewrite happens once per start.
+    if !NOTES_SEEN.swap(true, Ordering::Relaxed) {
+        report("notes", move_notes(engine));
     }
+}
+
+fn report(family: &str, pass: Result<(), EngineError>) {
+    if let Err(error) = pass {
+        eprintln!("[storage] legacy {family} were not migrated: {error}");
+    }
+}
+
+/// A task written as `com.mundus.atlas.task`: the props are the ones
+/// `core.task` declares, so the object moves onto the kernel's type with its id,
+/// its content and its props untouched. The Engine starts a task history for the
+/// switched object and carries its links over, so a project stays attached.
+///
+/// Every pass, not once per start: a task can arrive from a device whose Atlas
+/// is still old, and the list Atlas reads already asks for the old id.
+fn move_tasks(engine: &Engine) -> Result<(), EngineError> {
+    for id in ids(engine, mapping::LEGACY_TASK_TYPE)? {
+        rewrite(
+            engine,
+            &id,
+            types::TASK_TYPE,
+            types::TASK_VERSION,
+            |object| Some(object["propsJson"].clone()),
+        )?;
+    }
+    Ok(())
+}
+
+/// A project is an ordinary object: the props match on both sides of the move,
+/// so the id and the version are the whole difference.
+fn move_projects(engine: &Engine) -> Result<(), EngineError> {
+    for id in ids(engine, projects::LEGACY_PROJECT_TYPE)? {
+        rewrite(
+            engine,
+            &id,
+            types::PROJECT_TYPE,
+            types::PROJECT_VERSION,
+            |object| Some(object["propsJson"].clone()),
+        )?;
+    }
+    Ok(())
+}
+
+/// Journal entries written as an Atlas type are few and their type id is gone
+/// from the Engine's registry: convert them on every pass, so one that arrives
+/// from an older device does not wait for a restart.
+fn move_journals(engine: &Engine) -> Result<(), EngineError> {
+    for id in ids(engine, journal::LEGACY_NOTE_TYPE)? {
+        rewrite(
+            engine,
+            &id,
+            types::NOTE_TYPE,
+            types::NOTE_VERSION,
+            note_props,
+        )?;
+    }
+    Ok(())
+}
+
+/// Notes still carrying the `core.note` 0.1.0 props bag. Their id is current,
+/// so only the props move.
+fn move_notes(engine: &Engine) -> Result<(), EngineError> {
+    for id in ids(engine, notes::NOTE_TYPE)? {
+        rewrite(
+            engine,
+            &id,
+            types::NOTE_TYPE,
+            types::NOTE_VERSION,
+            note_props,
+        )?;
+    }
+    Ok(())
 }
 
 /// The ids under `type_id`, deleted objects included: a deleted object is still

@@ -71,18 +71,26 @@ fn legacy_states_read_as_two_states_and_survive_edits() {
     assert!(todo.is_someday && todo.status == Status::Todo);
 }
 
-/// A task written by an Atlas that declared its own type keeps that id: the
-/// Engine refuses the in-place move to `core.task` (see `mapping::version_for`),
-/// so an edit must not ask for one.
+/// A write stores the version that belongs to the object's own id. A task the
+/// pass has not moved yet keeps `com.mundus.atlas.task`, so an Engine older than
+/// the type switch still saves it; a moved or new one is `core.task` 0.2.0.
 #[test]
-fn a_legacy_task_is_written_back_under_its_own_id() {
-    let mut object = stored(json!({"state":{"kind":"open","at":null},
-        "planning":{"kind":"inbox","period":"any","date":null}}));
+fn a_task_is_written_under_the_id_it_has() {
+    let props = json!({"state":{"kind":"open","at":null},
+        "planning":{"kind":"inbox","period":"any","date":null}});
+    let mut object = stored(props.clone());
     object["typeId"] = json!(mapping::LEGACY_TASK_TYPE);
     let todo = mapping::read(&object).unwrap();
     let written = mapping::write_at(object, Some(&todo), &todo, NOW).unwrap();
     assert_eq!(written["typeId"], mapping::LEGACY_TASK_TYPE);
     assert_eq!(written["typeVersion"], "0.1.0");
+    // Once the pass moved it, the object is `core.task` 0.2.0.
+    let mut moved = stored(props);
+    moved["typeVersion"] = json!(mapping::TASK_VERSION);
+    let todo = mapping::read(&moved).unwrap();
+    let written = mapping::write_at(moved, Some(&todo), &todo, NOW).unwrap();
+    assert_eq!(written["typeId"], mapping::TASK_TYPE);
+    assert_eq!(written["typeVersion"], mapping::TASK_VERSION);
     // A new one is `core.task` 0.2.0.
     let fresh = mapping::write_at(Value::Null, None, &todo, NOW).unwrap();
     assert_eq!(fresh["typeId"], mapping::TASK_TYPE);

@@ -24,6 +24,8 @@ ignore = [
     # maintainers stepped back and no successor is in the graph.
     "RUSTSEC-2026-0150", # audiopus_sys
     "RUSTSEC-2026-0543", # chrono
+    # curve25519-dalek 4.1.3 via ed25519-dalek (nsh-updater/nsh-package). Bug only in the AVX-512 backend, which 4.x enables only on nightly; Atlas builds on stable. Fix is >=5.1.0; recheck when nsh moves to ed25519-dalek 3 / curve25519-dalek 5.
+    "RUSTSEC-2026-0620",
 ]
 
 [bans]
