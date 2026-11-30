@@ -49,7 +49,11 @@ local gate = new Mapping<String, Step> {
   ["ui-test"] {
     // The screens' own tests (headless nsh hosts), through the CLI whose
     // version has to match nsh-base; scripts/test-all.sh finds it either way.
-    check = "scripts/test-all.sh"
+    // Through `bash` by name: hk hands a step to `cmd.exe` on Windows, which
+    // cannot run a `.sh` file itself. Inside a git hook the shell that starts hk
+    // is git's own, so `bash` is on PATH there — the same command works from
+    // macOS and Linux.
+    check = "bash scripts/test-all.sh"
   }
   // The interface file the binary embeds must match the screens. Every other
   // step reads `ui/*.tsx` directly, so a stale `ui/bundle.js` passes them and
