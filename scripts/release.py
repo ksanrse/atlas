@@ -256,8 +256,12 @@ def package(target):
     dist = Path("dist")
     dist.mkdir(exist_ok=True)
     bundle = bundle_metadata()
-    # The archive's name is what the manifest lists: `<name>-<version>-<os>-<arch>`.
-    name = f"atlas-{version}-{PLATFORMS[target]}"
+    archive_version = bundle["version"]
+    if not UPDATE_VERSION.fullmatch(archive_version) or numeric_version(archive_version) != version:
+        raise ValueError(f"Expected a bundle version of {version}, got {archive_version!r}")
+    # The archive's name is what `nsh update-manifest` reads: the version the
+    # app carries, including a nightly suffix.
+    name = f"atlas-{archive_version}-{PLATFORMS[target]}"
     binary = Path("target") / target / "release" / ("atlas.exe" if "windows" in target else "atlas")
     if "windows" in target:
         # One directory on top, as an update archive wants it: the executable

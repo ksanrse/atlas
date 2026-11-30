@@ -323,6 +323,26 @@ def test_release():
                     pass
                 else:
                     raise AssertionError("Signed a manifest without a key")
+
+            # A nightly archive is named after the bundle's version, which
+            # `nsh update-manifest` requires, not the crate's plain numbers.
+            set_version("1.0.2", bundle_version="1.0.2-nightly.1")
+            for stale in Path("dist").glob("atlas-*"):
+                stale.unlink()
+            for target in ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]:
+                filename = "atlas.exe" if "windows" in target else "atlas"
+                binary = Path("target") / target / "release" / filename
+                binary.parent.mkdir(parents=True, exist_ok=True)
+                binary.write_bytes(b"test executable")
+                with patch.object(release.subprocess, "run") as signer:
+                    release.package(target)
+                    assert signer.called == ("apple" in target)
+                platform = release.PLATFORMS[target]
+                archive = Path("dist") / f"atlas-1.0.2-nightly.1-{platform}{'.zip' if 'windows' in target else '.tar.gz'}"
+                assert archive.is_file(), archive
+                assert release.UPDATE_ARCHIVE.fullmatch(archive.name)
+                crate_named = Path("dist") / f"atlas-1.0.2-{platform}{'.zip' if 'windows' in target else '.tar.gz'}"
+                assert not crate_named.exists(), crate_named
         finally:
             os.chdir(previous_cwd)
     print("Release version checks passed")
