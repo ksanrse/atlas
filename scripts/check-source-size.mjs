@@ -21,7 +21,6 @@ const GRANDFATHERED = new Set([
   // Grown past the limit in the 0.0.2 push: split into modules after it ships.
   "src/audio.rs",
   "src/nsh_bridge.rs",
-  "src/store/notes.rs",
   "ui/App.tsx",
   "ui/Mobile.tsx",
   "ui/notes.tsx",

@@ -2,18 +2,19 @@ use super::types;
 use crate::model::{Status, Todo};
 use serde_json::{json, Value};
 
-/// `com.mundus.atlas.task` (see `types`): the type Atlas declares and writes.
-/// Atlas-only fields live in extensions; the project is an Engine `project`
-/// link (see `projects`), never a prop. Props and content owned by other
-/// clients stay intact. Fields Atlas does not show (deadline, reminders,
-/// priority, checklist, recurrence, tags, evening period) stay on the object
-/// untouched.
+/// `core.task` (see `types`): the kernel's task, which every Mundus
+/// application reads. Atlas-only fields live in extensions; the project is an
+/// Engine `project` link (see `projects`), never a prop. Fields Atlas does not
+/// show (deadline, reminders, priority, checklist, recurrence, evening period)
+/// stay on the object untouched.
 pub const TASK_TYPE: &str = types::TASK_TYPE;
 pub const TASK_VERSION: &str = types::TASK_VERSION;
-/// Tasks created before Atlas declared its own type. They stay `core.task`:
-/// the mapping reads them and `write` keeps the stored `typeId`.
-pub const LEGACY_TASK_TYPE: &str = "core.task";
-pub const LEGACY_TASK_VERSION: &str = "0.1.0";
+/// Tasks written by an Atlas that declared its own type. `read` accepts them,
+/// and `migrate` moves each object onto `core.task` in place under its own id
+/// with the snapshot the Engine returned for the read. Until a pass succeeds
+/// `write` keeps the stored id, so a save still lands on an Engine older than
+/// the type switch in Mundus (`task_merge/local_commit.rs`).
+pub const LEGACY_TASK_TYPE: &str = types::LEGACY_TASK_TYPE;
 /// Both ids `read` accepts; `load` lists each of them.
 pub const TASK_TYPES: [&str; 2] = [TASK_TYPE, LEGACY_TASK_TYPE];
 
@@ -22,10 +23,11 @@ pub fn is_task(object: &Value) -> bool {
 }
 
 /// The `typeVersion` a write stores: the one belonging to the object's own
-/// `typeId`, so an old `core.task` never borrows an Atlas version.
+/// `typeId`. A migrated task is already `core.task`; one the pass could not
+/// move yet keeps its old id and that id's version.
 fn version_for(object: &Value) -> &'static str {
     if object["typeId"] == LEGACY_TASK_TYPE {
-        LEGACY_TASK_VERSION
+        types::LEGACY_TASK_VERSION
     } else {
         TASK_VERSION
     }

@@ -7,7 +7,7 @@ test("a supported type opens as a code block under its icon", async () => {
   await app.press("Тип Дневник");
   const shown = app.texts().join("\n");
   expect(shown).toContain("objects.list");
-  expect(shown).toContain("com.mundus.atlas.journal");
+  expect(shown).toContain("core.note");
   expect(shown).not.toContain("Пример результата");
 });
 

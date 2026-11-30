@@ -117,10 +117,7 @@ fn restart_client() {
             let stored = engine
                 .rpc(ops::OBJECTS_GET, json!({"id":project.id}))
                 .unwrap();
-            assert_eq!(
-                stored["typeId"], "com.mundus.atlas.project",
-                "saved project: {stored}"
-            );
+            assert_eq!(stored["typeId"], "core.project", "saved project: {stored}");
             let links = engine.rpc(ops::LINKS_LIST, json!({})).unwrap();
             assert_eq!(
                 links,

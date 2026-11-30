@@ -56,29 +56,38 @@ fn journal_filter_order_and_crud_use_expected_snapshots() {
         "new entries do not reuse daily-note ids"
     );
     let stored = fake.object(&created.id);
-    assert_eq!(stored["typeId"], "com.mundus.atlas.journal");
+    assert_eq!(stored["typeId"], "core.note");
+    assert_eq!(stored["typeVersion"], "0.2.0");
     assert_eq!(
         stored["contentJson"]["content"][0]["content"][0]["text"],
         "Первая запись"
     );
-    assert_eq!(stored["propsJson"]["extensions"]["entry_kind"], "journal");
+    assert_eq!(stored["propsJson"]["kind"], "journal");
     assert_eq!(stored["propsJson"]["description"], "Первая запись");
-    assert_eq!(stored["propsJson"].as_object().unwrap().len(), 2);
+    assert_eq!(stored["propsJson"]["voice"], serde_json::Value::Null);
+    assert_eq!(stored["propsJson"].as_object().unwrap().len(), 3);
 
-    let mut with_extension = stored;
-    with_extension["propsJson"]["extensions"]["foreign"] = json!({"keep":true});
-    fake.replace_object(&created.id, with_extension);
+    // A clip written by an older Atlas sits in the bag: an edit of the text is
+    // not the place to drop it, so it moves to `voice` and the bag goes.
+    let clip = json!({"durationMs":700,"peaks":[0.5],"data":"AAAA"});
+    let mut with_clip = stored;
+    with_clip["propsJson"]["extensions"] = json!({"entry_kind":"journal","voice":clip});
+    fake.replace_object(&created.id, with_clip);
     let base = engine
         .journal_list()
         .unwrap()
         .into_iter()
         .find(|entry| entry.id == created.id)
         .unwrap();
+    assert_eq!(base.voice, Some(clip.clone()), "an old clip still opens");
     let updated = engine.journal_update(&base, "Изменённая запись").unwrap();
     assert_eq!(updated.text, "Изменённая запись");
-    assert_eq!(
-        fake.object(&created.id)["propsJson"]["extensions"]["foreign"]["keep"],
-        true
+    assert_eq!(updated.voice, Some(clip.clone()));
+    let after = fake.object(&created.id);
+    assert_eq!(after["propsJson"]["voice"], clip);
+    assert!(
+        after["propsJson"].get("extensions").is_none(),
+        "the bag is closed: {after}"
     );
 
     engine.journal_delete(&updated).unwrap();
@@ -88,7 +97,10 @@ fn journal_filter_order_and_crud_use_expected_snapshots() {
     fake.stop();
 }
 
-struct FakeEngine {
+/// A stand-in for the Engine: JSON bodies over one connection per request, the
+/// snapshots a write has to expect, and nothing else. Shared with
+/// `migrate_tests`, which needs the same guard.
+pub(super) struct FakeEngine {
     directory: std::path::PathBuf,
     state: Arc<Mutex<State>>,
     port: u16,
@@ -99,11 +111,12 @@ struct FakeEngine {
 struct State {
     objects: HashMap<String, Value>,
     revisions: HashMap<String, u64>,
+    links: Vec<Value>,
     sequence: u64,
 }
 
 impl FakeEngine {
-    fn start(objects: Vec<Value>) -> Self {
+    pub(super) fn start(objects: Vec<Value>) -> Self {
         let directory =
             std::env::temp_dir().join(format!("atlas-journal-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&directory).unwrap();
@@ -141,14 +154,27 @@ impl FakeEngine {
         }
     }
 
-    fn client(&self) -> Engine {
+    pub(super) fn client(&self) -> Engine {
         let mut engine = Engine::with_timeout(Duration::from_secs(3));
         engine.data_dir = Some(self.directory.clone());
         engine
     }
 
-    fn object(&self, id: &str) -> Value {
+    pub(super) fn object(&self, id: &str) -> Value {
         self.state.lock().unwrap().objects[id].clone()
+    }
+
+    /// Stores `object` as a writer outside Atlas would: a new object, or a
+    /// replaced one.
+    pub(super) fn insert(&self, object: Value) {
+        let id = object["id"].as_str().unwrap().to_owned();
+        self.replace_object(&id, object);
+    }
+
+    /// A link another writer left behind. The pass rewrites objects only, so a
+    /// migrated object keeps every link that points at it.
+    pub(super) fn add_link(&self, link: Value) {
+        self.state.lock().unwrap().links.push(link);
     }
 
     fn replace_object(&self, id: &str, object: Value) {
@@ -159,7 +185,7 @@ impl FakeEngine {
         state.objects.insert(id.to_owned(), object);
     }
 
-    fn stop(mut self) {
+    pub(super) fn stop(mut self) {
         let _ = TcpStream::connect(("127.0.0.1", self.port))
             .and_then(|mut socket| socket.write_all(b"GET /stop HTTP/1.1\r\n\r\n"));
         if let Some(server) = self.server.take() {
@@ -206,6 +232,7 @@ fn serve(mut socket: TcpStream, shared: &Arc<Mutex<State>>) -> bool {
             "objects.list" => {
                 json!({"ok":true,"data":state.objects.values().filter(|o| o["typeId"] == request["typeId"]).cloned().collect::<Vec<_>>()})
             }
+            "links.list" => json!({"ok":true,"data":state.links}),
             "objects.snapshot" => json!({"ok":true,"data":snapshot(&state, &id)}),
             "objects.get" => json!({"ok":true,"data":state.objects.get(&id)}),
             "objects.upsert" => {
