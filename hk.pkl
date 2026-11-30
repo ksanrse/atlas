@@ -1,11 +1,10 @@
 amends "package://github.com/jdx/hk/releases/download/v2.0.1/hk@2.0.1#/Config.pkl"
 
 // One step at a time. Two cargo invocations at once race on the shared target
-// dir the cargo fork keeps under ~/.cargo/targets, and gpui-fast-windows' build
-// script appends to its generated bindings when it runs twice, which breaks the
-// whole workspace with "the name `QUAD_VERTEX_BYTES` is defined multiple times".
-// The fork is the only cargo on the dev machine (see `Cargo` in AGENTS.md):
-// stock cargo from Homebrew rust or the rustup proxy drops the shared cache.
+// dir the cargo fork keeps under ~/.cargo/targets (see `gate` for why the cargo
+// steps are marked `exclusive` as well). The fork is the only cargo on the dev
+// machine (see `Cargo` in AGENTS.md): stock cargo from Homebrew rust or the
+// rustup proxy drops the shared cache.
 jobs = 1
 
 // Rust files plus the inputs that change how they build or lint.
@@ -31,17 +30,35 @@ local ui_glob = List("ui/*.ts", "ui/*.tsx", "ui/*.json", "scripts/*.mjs", "bunfi
 // file list on purpose — a push must not skip the gate when file matching fails.
 // CI runs this very list (`hk check --all`); the screens' tests have their own CI
 // job so their name shows in Checks, and CI skips the step with --skip-step.
+//
+// Every step that starts cargo is `exclusive`: on hk 2.0.1 the `jobs` setting at
+// the top does not keep steps apart (only `HK_JOBS` in the environment does), and
+// the cargo fork shares one deps dir across projects, so two cargo runs at once
+// append to gpui-fast-windows' generated shaders twice and the workspace dies
+// with E0428 (`UNDERLINE_VERTEX_BYTES` redefined). `exclusive` is hk's own answer
+// for commands that touch a shared resource.
 local gate = new Mapping<String, Step> {
   ["test"] {
     // Includes Engine protocol and cross-process persistence checks.
+    exclusive = true
     check = "cargo nextest run --workspace --all-features --no-tests=pass"
   }
-  ["cargo-shear"] { check = "cargo shear" }
+  ["cargo-shear"] {
+    exclusive = true
+    check = "cargo shear"
+  }
   ["clippy"] {
+    exclusive = true
     check = "cargo clippy --workspace --all-targets --all-features -- -D warnings"
   }
-  ["cargo-deny"] { check = "cargo deny check advisories bans sources" }
-  ["rustfmt"] { check = "cargo fmt --check" }
+  ["cargo-deny"] {
+    exclusive = true
+    check = "cargo deny check advisories bans sources"
+  }
+  ["rustfmt"] {
+    exclusive = true
+    check = "cargo fmt --check"
+  }
   ["ui-fmt"] { check = fmt }
   // A script, not a `cargo run --bin`: a Rust build would compile the whole
   // dependency graph before reading a single file.
