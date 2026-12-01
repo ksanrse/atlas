@@ -2,11 +2,12 @@ name: Release
 
 # Two channels, one workflow.
 #
-# A nightly is a trial build: the schedule numbers it beside the crate's version
-# (`v0.0.4-nightly.1`), publishes it as a prerelease and never as the latest
-# release, and leaves the version on the branch alone. The release people
-# download on purpose is a manual run on the stable channel, which is the only
-# thing that carries `--latest` and the only thing that bumps `Cargo.toml`.
+# A nightly is a trial build: the schedule numbers it on the next patch after
+# the latest published stable (`v0.0.5-nightly.1` after `v0.0.4`), publishes it
+# as a prerelease and never as the latest release, and leaves the version on
+# the branch alone. The release people download on purpose is a manual run on
+# the stable channel, which is the only thing that carries `--latest` and the
+# only thing that bumps `Cargo.toml`.
 
 on:
   schedule:
