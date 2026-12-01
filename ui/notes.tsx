@@ -1,7 +1,5 @@
 import {
   Clipboard,
-  createMotion,
-  Easing,
   effect,
   keymap,
   List,
@@ -2025,18 +2023,26 @@ export function requestNoteTitleFocus() {
   tryFocus(8);
 }
 
+/// Deletes one note by id: a card's menu deletes a note that is not open, so
+/// the editor's own state is touched only when the note leaving is the open one.
+function deleteNote(note: Note) {
+  const id = text(note.id);
+  if (selectedId() === id) {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    dirty.set(false);
+    closeNote();
+  }
+  notes.set(notes().filter((item) => text(item.id) !== id));
+  forgetRecent("note", id);
+  commands.remove(id);
+}
+
 function removeNote() {
   const note = selected();
-  if (!note) return;
-  if (saveTimer) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-  }
-  dirty.set(false);
-  notes.set(notes().filter((item) => text(item.id) !== text(note.id)));
-  forgetRecent("note", text(note.id));
-  closeNote();
-  commands.remove(text(note.id));
+  if (note) deleteNote(note);
 }
 
 /// The notes screen has two faces: the library of cards, and the note itself.
@@ -2462,19 +2468,26 @@ function NoteCard(props: {
   const title = noteLabel(props.note.title);
   const height = Math.round(props.width * CARD_RATIO);
   const blocks = previewOf(props.note.doc);
-  const lift = createMotion();
-  const rise = (on: boolean) => {
-    void lift.play({
-      keyframes: [{ translateY: on ? 0 : -3 }, { translateY: on ? -3 : 0 }],
-      duration: 150,
-      easing: Easing.bezier(0.16, 1, 0.3, 1),
-    });
+  // The card's own menu: rename or delete the note without opening it first.
+  const openNoteMenu = (event: { pagePosition: { x: number; y: number } }) => {
+    void Menu.popup(
+      [
+        {
+          label: "Переименовать",
+          onSelect: () => {
+            select(props.note);
+            requestNoteTitleFocus();
+          },
+        },
+        { label: "Удалить", onSelect: () => deleteNote(props.note) },
+      ],
+      event.pagePosition,
+    );
   };
   return (
     <View
       onPress={() => select(props.note)}
-      onMouseEnter={() => rise(true)}
-      onMouseLeave={() => rise(false)}
+      onContextMenu={openNoteMenu}
       role="button"
       accessibilityLabel={title}
       hoverStyle={{ backgroundColor: surfaceWash(props.dark, 0.07) }}
@@ -2493,7 +2506,6 @@ function NoteCard(props: {
         transitionProperty: "width, height",
         transitionDuration: "200ms",
         transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
-        ...lift.style,
       }}
     >
       <View

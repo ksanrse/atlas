@@ -1,5 +1,5 @@
 import { append, bindProp, component, each, element, font, insert, list, prop, setup, text } from "nsh:rt";
-import { Animated, Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createAnimatedValue, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
+import { Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, windows } from "nsh/desktop";
 import { platform } from "os";
 import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
@@ -406,9 +406,6 @@ function setReadingSize(kind, px) {
 //#region chrome.tsx
 const TITLEBAR_HEIGHT = 48;
 const CARD_GAP$1 = 8;
-function slideDirection(from, to) {
-	return to > from ? 1 : -1;
-}
 const SIDEBAR_WIDTH = 240;
 const ROW_HEIGHT = 32;
 const NAV_ROW_HEIGHT = 40;
@@ -4503,18 +4500,23 @@ function requestNoteTitleFocus() {
 	};
 	tryFocus(8);
 }
+function deleteNote(note) {
+	const id = text$1(note.id);
+	if (selectedId() === id) {
+		if (saveTimer) {
+			clearTimeout(saveTimer);
+			saveTimer = null;
+		}
+		dirty.set(false);
+		closeNote();
+	}
+	notes.set(notes().filter((item) => text$1(item.id) !== id));
+	forgetRecent("note", id);
+	commands.remove(id);
+}
 function removeNote() {
 	const note = selected();
-	if (!note) return;
-	if (saveTimer) {
-		clearTimeout(saveTimer);
-		saveTimer = null;
-	}
-	dirty.set(false);
-	notes.set(notes().filter((item) => text$1(item.id) !== text$1(note.id)));
-	forgetRecent("note", text$1(note.id));
-	closeNote();
-	commands.remove(text$1(note.id));
+	if (note) deleteNote(note);
 }
 function NotesPage(props) {
 	if (!asked) {
@@ -4862,19 +4864,22 @@ function NoteCard(props) {
 	const title = noteLabel(props.note.title);
 	const height = Math.round(props.width * CARD_RATIO);
 	const blocks = previewOf(props.note.doc);
-	const lift = createMotion();
-	const rise = (on) => {
-		lift.play({
-			keyframes: [{ translateY: on ? 0 : -3 }, { translateY: on ? -3 : 0 }],
-			duration: 150,
-			easing: Easing.bezier(.16, 1, .3, 1)
-		});
+	const openNoteMenu = (event) => {
+		Menu.popup([{
+			label: "Переименовать",
+			onSelect: () => {
+				select(props.note);
+				requestNoteTitleFocus();
+			}
+		}, {
+			label: "Удалить",
+			onSelect: () => deleteNote(props.note)
+		}], event.pagePosition);
 	};
 	return (() => {
 		const __nsh_hv23 = element("view");
 		prop(__nsh_hv23, "onPress", () => select(props.note));
-		prop(__nsh_hv23, "onMouseEnter", () => rise(true));
-		prop(__nsh_hv23, "onMouseLeave", () => rise(false));
+		prop(__nsh_hv23, "onContextMenu", openNoteMenu);
 		prop(__nsh_hv23, "role", "button");
 		prop(__nsh_hv23, "accessibilityLabel", title);
 		bindProp(__nsh_hv23, "hoverStyle", () => ({ backgroundColor: surfaceWash(props.dark, .07) }));
@@ -4890,8 +4895,7 @@ function NoteCard(props) {
 			boxShadow: cardShadow(props.dark),
 			transitionProperty: "width, height",
 			transitionDuration: "200ms",
-			transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
-			...lift.style
+			transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)"
 		}));
 		const __nsh_hv24 = element("view");
 		prop(__nsh_hv24, "class", "overflow-hidden");
@@ -8910,7 +8914,7 @@ const supported = [
 	{
 		title: "Задачи",
 		icon: "check",
-		status: "В разработке",
+		status: "Готово",
 		operation: "objects.list",
 		params: { typeId: "core.task" },
 		example: [{
@@ -8920,12 +8924,16 @@ const supported = [
 		}]
 	},
 	{
-		title: "Игры",
-		icon: "gamepad",
-		status: "В разработке",
-		operation: "canonical.game.list",
-		params: {},
-		example: []
+		title: "Проекты",
+		icon: "folder",
+		status: "Готово",
+		operation: "objects.list",
+		params: { typeId: "core.project" },
+		example: [{
+			id: "example",
+			typeId: "core.project",
+			title: "Проект"
+		}]
 	}
 ];
 function typeCode(item) {
@@ -9978,21 +9986,6 @@ function App() {
 	const pageWidth = signal(0);
 	const shell = snapshot().chrome === "tsx";
 	const dark = () => (localAppearance().settings.mode === "system" ? colorScheme() : localAppearance().settings.mode) === "dark";
-	const pageSlideX = createAnimatedValue(0);
-	const pageSlideY = createAnimatedValue(0);
-	const sliding = signal(false);
-	let slidFromSidebar = false;
-	const slidePage = (dir, axis = "x") => {
-		const vertical = axis === "y";
-		pageSlideX.set(vertical ? 0 : dir * 34);
-		pageSlideY.set(vertical ? dir * 34 : 0);
-		sliding.set(true);
-		Animated.timing(vertical ? pageSlideY : pageSlideX, {
-			toValue: 0,
-			duration: 200,
-			easing: Easing.out(Easing.cubic)
-		}).start().then(() => sliding.set(false));
-	};
 	const pageTab = (target) => ({
 		key: `page:${target}`,
 		route: target
@@ -10064,10 +10057,6 @@ function App() {
 		const to = list.findIndex((item) => item.key === key);
 		if (to < 0) return;
 		const tab = list[to];
-		const from = list.findIndex((item) => item.key === activeTabKey());
-		const slidByRow = slidFromSidebar;
-		slidFromSidebar = false;
-		if (from >= 0 && from !== to && !slidByRow) slidePage(slideDirection(from, to));
 		activeTabKey.set(key);
 		if (tab.route !== route()) route.set(tab.route);
 		if (openNoteId() === (tab.noteId ?? null)) return;
@@ -10180,13 +10169,6 @@ function App() {
 		openPageTab(target);
 	};
 	const selectSidebarPage = (target) => {
-		const rows = navigation_default.map((item) => item.id);
-		const fromRow = rows.indexOf(route());
-		const toRow = rows.indexOf(target);
-		if (fromRow >= 0 && toRow >= 0 && fromRow !== toRow) {
-			slidFromSidebar = true;
-			slidePage(slideDirection(fromRow, toRow), "y");
-		}
 		if (target === "notes") {
 			if (hasOpenNote()) closeOpenNote();
 			openPageTab("notes");
@@ -10208,7 +10190,6 @@ function App() {
 	};
 	const runLocalBenchmark = (onProgress) => runBenchmark({
 		visit: (target) => {
-			if (route() !== target) slidePage(1);
 			route.set(target);
 		},
 		frames: (runId) => askEngine("benchmark.frames", { runId }),
@@ -10279,10 +10260,7 @@ function App() {
 		} : {} }));
 		const __nsh_hv23 = element("view");
 		prop(__nsh_hv23, "class", "min-h-0 min-w-0 flex-col");
-		bindProp(__nsh_hv23, "style", () => ({
-			flex: 1,
-			transform: sliding() ? [{ translateX: pageSlideX }, { translateY: pageSlideY }] : void 0
-		}));
+		prop(__nsh_hv23, "style", { flex: 1 });
 		insert(__nsh_hv23, [
 			() => benchPanel() && component(BenchmarkPanel, {
 				get colors() {

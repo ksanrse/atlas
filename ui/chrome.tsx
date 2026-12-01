@@ -15,16 +15,6 @@ export const TITLEBAR_HEIGHT = 48;
 /// a gap to the window's edges, a radius of its own, a hairline border.
 export const CARD_GAP = 8;
 export const CARD_RADIUS = 14;
-/// A page lands the way the tabs move: it starts this far to the side it comes
-/// from and takes this long to settle.
-export const PAGE_SLIDE = 34;
-
-/// Which side the page comes in from: +1 for a tab to the right of the one
-/// being read, -1 for one to its left.
-export function slideDirection(from: number, to: number) {
-  return to > from ? 1 : -1;
-}
-export const PAGE_SLIDE_MS = 200;
 /// How far the bar's controls sit below its top edge. Zero centres a control
 /// of any height in the bar; a positive pad pushed everything down by half of it.
 export const TITLEBAR_TOP_PAD = 0;

@@ -29,18 +29,18 @@ const supported = [
   {
     title: "Задачи",
     icon: "check",
-    status: "В разработке",
+    status: "Готово",
     operation: "objects.list",
     params: { typeId: "core.task" },
     example: [{ id: "example", typeId: "core.task", title: "Задача" }],
   },
   {
-    title: "Игры",
-    icon: "gamepad",
-    status: "В разработке",
-    operation: "canonical.game.list",
-    params: {},
-    example: [],
+    title: "Проекты",
+    icon: "folder",
+    status: "Готово",
+    operation: "objects.list",
+    params: { typeId: "core.project" },
+    example: [{ id: "example", typeId: "core.project", title: "Проект" }],
   },
 ] as const;
 
