@@ -85,6 +85,17 @@ def next_version(current, previous, changed):
     return f"{major}.{minor}.{patch + 1}"
 
 
+def nightly_base(current, previous):
+    """The version a nightly numbers itself beside.
+
+    That is the next patch after the latest published stable (`0.0.4` →
+    `0.0.5-nightly.N`), or the crate version when it is already ahead, or
+    when nothing has been published yet. A nightly of the published version
+    itself would sort below that release.
+    """
+    return next_version(current, previous, True)
+
+
 def app_version_code(version):
     """The Android build number: it only ever grows, and 0.0.1 shipped as 3, so
     the offset keeps every later build above what a phone already has."""
@@ -194,12 +205,20 @@ def plan(channel="stable"):
     current = tomllib.loads(Path("Cargo.toml").read_text("utf-8"))["package"]["version"]
     sha = run("git", "rev-parse", "HEAD")
     if channel == "nightly":
-        # A nightly never touches the version on the branch: it numbers itself
-        # beside the crate's version and restarts at 1 when that version moves.
+        # A nightly never writes the version on the branch. It numbers itself
+        # on the next patch after the latest published stable so the trial
+        # sorts above what people already have, and restarts at 1 when that
+        # base moves. Existing tags are left alone.
         previous_tag = last_nightly()
-        changed = changes_since(previous_tag)
-        version, prerelease = current, True
-        number = parse_nightly(previous_tag)[1] + 1 if previous_tag and parse_nightly(previous_tag)[0] == version_tuple(current) else 1
+        published = published_stable_tag()
+        changed = changes_since(previous_tag or published)
+        version = nightly_base(current, published[1:] if published else None)
+        prerelease = True
+        number = (
+            parse_nightly(previous_tag)[1] + 1
+            if previous_tag and parse_nightly(previous_tag)[0] == version_tuple(version)
+            else 1
+        )
         tag = nightly_tag(version, number) if changed else ""
     else:
         previous_tag = published_stable_tag()

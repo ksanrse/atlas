@@ -14,7 +14,7 @@ import zipfile
 
 import release
 from release import (
-    next_version, nightly_tag, numeric_version, parse_nightly, set_version, version_code, version_tuple,
+    next_version, nightly_base, nightly_tag, numeric_version, parse_nightly, set_version, version_code, version_tuple,
 )
 
 
@@ -41,8 +41,13 @@ def test_release():
     else:
         raise AssertionError("Accepted a version downgrade")
 
-    # A nightly carries the crate's version plus its own number; anything that
-    # wants plain numbers (installer, phone) strips the suffix.
+    # A nightly numbers itself on the next patch after the latest published
+    # stable, so it sorts above that release. Anything that wants plain numbers
+    # (installer, phone) strips the suffix.
+    assert nightly_base("0.0.4", "0.0.4") == "0.0.5"
+    assert nightly_base("0.0.5", "0.0.4") == "0.0.5"
+    assert nightly_base("0.0.4", None) == "0.0.4"
+    assert nightly_tag("0.0.5", 1) == "v0.0.5-nightly.1"
     assert numeric_version("0.1.4-nightly.2") == "0.1.4"
     assert numeric_version("0.1.4") == "0.1.4"
     assert nightly_tag("0.1.4", 2) == "v0.1.4-nightly.2"
@@ -201,8 +206,9 @@ def test_release():
             assert planned(["v0.1.0"])["version"] == "1.0.0"
             assert planned(["v0.1.0", "v1.0.0"])["release"] == "false"
 
-            # A nightly numbers itself beside the crate's version, from the last
-            # nightly tag, and never moves the version on the branch.
+            # A nightly numbers itself on the next patch after the published
+            # stable, from the last nightly tag, and never moves the version
+            # on the branch. Older 1.0.0-nightly tags are left alone.
             git("tag", "v1.0.0-nightly.1")
             assert planned(["v0.1.0", "v1.0.0"])["release"] == "false"
             result = planned(["v0.1.0", "v1.0.0"], "nightly")
@@ -211,12 +217,13 @@ def test_release():
             git("add", ".")
             git("commit", "-m", "nightly work")
             result = planned(["v0.1.0", "v1.0.0"], "nightly")
-            assert result["tag"] == "v1.0.0-nightly.2", result
-            assert result["version"] == "1.0.0"
+            assert result["tag"] == "v1.0.1-nightly.1", result
+            assert result["version"] == "1.0.1"
             assert result["previous_tag"] == "v1.0.0-nightly.1"
             assert result["prerelease"] == "true"
             assert tomllib.loads(Path("Cargo.toml").read_text("utf-8"))["package"]["version"] == "1.0.0"
-            # A new crate version starts the numbering over.
+            # A crate version already ahead of that patch is kept; numbering
+            # restarts because the base moved.
             set_version("1.1.0")
             git("add", ".")
             git("commit", "-m", "crate version 1.1.0")

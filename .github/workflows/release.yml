@@ -2,11 +2,12 @@ name: Release
 
 # Two channels, one workflow.
 #
-# A nightly is a trial build: the schedule numbers it beside the crate's version
-# (`v0.0.4-nightly.1`), publishes it as a prerelease and never as the latest
-# release, and leaves the version on the branch alone. The release people
-# download on purpose is a manual run on the stable channel, which is the only
-# thing that carries `--latest` and the only thing that bumps `Cargo.toml`.
+# A nightly is a trial build: the schedule numbers it on the next patch after
+# the latest published stable (`v0.0.5-nightly.1` after `v0.0.4`), publishes it
+# as a prerelease and never as the latest release, and leaves the version on
+# the branch alone. The release people download on purpose is a manual run on
+# the stable channel, which is the only thing that carries `--latest` and the
+# only thing that bumps `Cargo.toml`.
 
 on:
   schedule:
@@ -238,12 +239,27 @@ jobs:
         run: |
           set -euo pipefail
           tag="v${{ steps.nsh.outputs.version }}"
-          if [ ! -d /opt/nsh/.git ]; then
-            git clone --quiet https://github.com/longbridge/nsh.git /opt/nsh
+          nsh=/opt/nsh
+          # The /opt/nsh/target cache can restore a non-empty directory without
+          # .git, so cloning straight into /opt/nsh fails. Clone aside, keep
+          # any cached target, then check out the pinned tag.
+          if [ -d "$nsh/.git" ]; then
+            current=$(git -C "$nsh" describe --tags --exact-match 2>/dev/null || true)
+            if [ "$current" != "$tag" ]; then
+              git -C "$nsh" fetch --quiet --tags origin "+refs/tags/$tag:refs/tags/$tag"
+              git -C "$nsh" checkout --quiet "$tag"
+            fi
+          else
+            src=$(mktemp -d)
+            git clone --quiet --branch "$tag" --depth 1 https://github.com/longbridge/nsh.git "$src"
+            if [ -d "$nsh/target" ]; then
+              rm -rf "$src/target"
+              mv "$nsh/target" "$src/target"
+            fi
+            rm -rf "$nsh"
+            mv "$src" "$nsh"
           fi
-          git -C /opt/nsh fetch --quiet --tags origin "+refs/tags/$tag:refs/tags/$tag"
-          git -C /opt/nsh checkout --quiet "$tag"
-          cd /opt/nsh
+          cd "$nsh"
           cargo xtask android --release --abi arm64-v8a --abi armeabi-v7a --abi x86_64
           mkdir -p /opt/nsh-runtime/android
           ln -sfn /opt/nsh/target/android/release /opt/nsh-runtime/android/release
