@@ -12,7 +12,32 @@ use std::env;
 use std::path::PathBuf;
 use std::process::Command;
 
+/// The build records the commit it came from, and when that commit was made:
+/// the settings screen prints both beside the version, so two builds of one
+/// version are told apart. A missing `git` is not an error — the stamp then
+/// says `unknown`, and the build still knows what it does not know.
+fn stamp_commit() {
+    println!("cargo:rerun-if-changed=.git/HEAD");
+    let ask = |args: &[&str]| -> Option<String> {
+        let output = Command::new("git").args(args).output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let text = String::from_utf8(output.stdout).ok()?.trim().to_string();
+        Some(text)
+    };
+    let commit = ask(&["rev-parse", "--short=7", "HEAD"])
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "unknown".into());
+    let time = ask(&["log", "-1", "--format=%cd", "--date=format:%d.%m.%Y %H:%M"])
+        .filter(|value| !value.is_empty())
+        .unwrap_or_default();
+    println!("cargo:rustc-env=ATLAS_COMMIT={commit}");
+    println!("cargo:rustc-env=ATLAS_COMMIT_TIME={time}");
+}
+
 fn main() {
+    stamp_commit();
     let target = env::var("TARGET").unwrap_or_default();
     if !target.contains("windows") {
         return;

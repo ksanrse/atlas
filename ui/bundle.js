@@ -6705,10 +6705,13 @@ function channelArguments(channel) {
 function canCheck(version) {
 	return typeof version === "string" && version.length > 0;
 }
-function versionLine(version, build) {
+function versionLine(version, build, commit, commitTime) {
 	if (!canCheck(version)) return "Версия не указана";
-	if (typeof build !== "number" || build <= 0) return `Версия ${version}`;
-	return `Версия ${version}, сборка ${build}`;
+	return `${typeof build !== "number" || build <= 0 ? `Версия ${version}` : `Версия ${version}, сборка ${build}`}${commitLine(commit, commitTime)}`;
+}
+function commitLine(commit, commitTime) {
+	if (!commit) return "";
+	return `, коммит ${commit}${commitTime ? ` · ${commitTime}` : ""}`;
 }
 function round1(value) {
 	return value.toFixed(1).replace(".", ",");
@@ -6854,7 +6857,7 @@ function UpdatesSection(props) {
 							const __nsh_hv0 = element("text");
 							prop(__nsh_hv0, "class", "text-[12px]");
 							bindProp(__nsh_hv0, "style", () => ({ color: colors().muted }));
-							insert(__nsh_hv0, () => versionLine(ports.version(), ports.build()));
+							insert(__nsh_hv0, () => versionLine(ports.version(), ports.build(), ports.commit?.(), ports.commitTime?.()));
 							return __nsh_hv0;
 						})();
 					}
@@ -6970,10 +6973,12 @@ function UpdatesSection(props) {
 
 //#endregion
 //#region update-nsh.ts
-function nshUpdatePorts(command) {
+function nshUpdatePorts(command, source) {
 	return {
 		version: () => shellInfo().version ?? null,
 		build: () => shellInfo().build ?? null,
+		commit: source?.commit ?? (() => null),
+		commitTime: source?.commitTime ?? (() => null),
 		check: async (channel) => {
 			const update = channel === "beta" ? await checkForUpdate(channelArguments(channel)) : await checkForUpdate();
 			if (!update) return null;
@@ -9964,7 +9969,10 @@ function SettingsPage() {
 						return snapshot().colors;
 					},
 					get ports() {
-						return nshUpdatePorts(askEngine);
+						return nshUpdatePorts(askEngine, {
+							commit: () => snapshot().commit ?? null,
+							commitTime: () => snapshot().commitTime ?? null
+						});
 					}
 				})
 			];

@@ -661,7 +661,10 @@ function SettingsPage() {
       />
       <UpdatesSection
         colors={snapshot().colors}
-        ports={nshUpdatePorts(askEngine)}
+        ports={nshUpdatePorts(askEngine, {
+          commit: () => snapshot().commit ?? null,
+          commitTime: () => snapshot().commitTime ?? null,
+        })}
       />
     </SettingsPageScroll>
   );
