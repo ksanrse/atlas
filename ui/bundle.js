@@ -72,19 +72,22 @@ var navigation_default = [
 		"id": "tasks",
 		"label": "Задачи",
 		"icon": "checklist",
-		"footer": false
+		"footer": false,
+		"devOnly": true
 	},
 	{
 		"id": "games",
 		"label": "Игры",
 		"icon": "folder",
-		"footer": false
+		"footer": false,
+		"devOnly": true
 	},
 	{
 		"id": "developers",
 		"label": "Для разработчиков",
 		"icon": "gearshape",
-		"footer": true
+		"footer": true,
+		"devOnly": true
 	},
 	{
 		"id": "settings",
@@ -239,6 +242,7 @@ const fallback = {
 	todos: [],
 	journalEntries: [],
 	version: "",
+	devPages: true,
 	appearance: {
 		settings: {
 			mode: "dark",
@@ -9651,7 +9655,10 @@ function retryEngine() {
 	notesError.set(null);
 	askEngine("reload");
 }
-const pageNavigation = navigation_default.filter((item) => !item.footer);
+function visibleNavigation(footer) {
+	const dev = snapshot().devPages !== false;
+	return navigation_default.filter((item) => item.footer === footer && (dev || !item.devOnly));
+}
 loadRecent();
 if (!hosted) loadPreview().then((saved) => {
 	if (!saved) return;
@@ -9985,7 +9992,6 @@ function App() {
 		style: "hidden",
 		height: 48
 	} }));
-	const footerNavigation = navigation_default.filter((item) => item.footer);
 	const openNewTask = () => {
 		newTaskTitle.set("");
 		addTaskOpen.set(true);
@@ -10528,7 +10534,7 @@ function App() {
 				gap: 1,
 				pointerEvents: "box-none"
 			});
-			insert(__nsh_hv16, () => pageNavigation.map((item) => component(SidebarRow, {
+			insert(__nsh_hv16, () => visibleNavigation(false).map((item) => component(SidebarRow, {
 				compact: true,
 				get label() {
 					return item.label;
@@ -10553,7 +10559,7 @@ function App() {
 				gap: 1,
 				pointerEvents: "box-none"
 			});
-			insert(__nsh_hv21, () => footerNavigation.map((item) => component(SidebarRow, {
+			insert(__nsh_hv21, () => visibleNavigation(true).map((item) => component(SidebarRow, {
 				compact: true,
 				get label() {
 					return item.label;

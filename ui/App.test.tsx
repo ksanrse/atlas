@@ -41,6 +41,23 @@ test("shows the shared Atlas navigation and journal composer", async () => {
   expect(app.texts()).not.toContain("Быстрый поиск");
 });
 
+test("a shipped app keeps the screens it is not ready to ship out of the sidebar", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 800,
+    // The Rust side answers `devPages: false` for a release build without
+    // ATLAS_DEV_PAGES=1: tasks, games and the developers' page are not shipped.
+    host: { params: { atlas: { ...fallback, devPages: false } } },
+  });
+  expect(app.texts()).toContain("Дневник");
+  expect(app.texts()).toContain("Заметки");
+  expect(app.texts()).toContain("Настройки");
+  expect(app.texts()).not.toContain("Задачи");
+  expect(app.texts()).not.toContain("Игры");
+  expect(app.texts()).not.toContain("Для разработчиков");
+});
+
 test("groups journal bubbles by date and omits the current year", () => {
   const entry = (id: string, createdAt: string) => ({
     id,

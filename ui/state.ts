@@ -75,6 +75,9 @@ export type Snapshot = {
   /// stamps both; older builds say nothing at all.
   commit?: string;
   commitTime?: string;
+  /// Whether screens marked `devOnly` may be opened. Absent means yes: the
+  /// preview and the screens' tests keep them, and a shipped app says no.
+  devPages?: boolean;
   appearance?: Appearance;
   appearanceEditable: boolean;
   themes: AtlasTheme[];
@@ -102,6 +105,7 @@ export const fallback: Snapshot = {
   todos: [],
   journalEntries: [],
   version: "",
+  devPages: true,
   appearance: {
     settings: {
       mode: "dark",
