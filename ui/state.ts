@@ -71,6 +71,10 @@ export type Snapshot = {
   todos: Todo[];
   journalEntries: JournalEntry[];
   version: string;
+  /// The commit this build came from, and when that commit was made. The build
+  /// stamps both; older builds say nothing at all.
+  commit?: string;
+  commitTime?: string;
   appearance?: Appearance;
   appearanceEditable: boolean;
   themes: AtlasTheme[];

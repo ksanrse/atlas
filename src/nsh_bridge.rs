@@ -168,6 +168,10 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
         "journalEntries": [],
         "storage": storage_state(agenda.demo, agenda.storage_ready, agenda.storage_error.as_deref()),
         "version": env!("CARGO_PKG_VERSION"),
+        // The commit this build came from, and when that commit was made: the
+        // settings screen prints both beside the version.
+        "commit": env!("ATLAS_COMMIT"),
+        "commitTime": env!("ATLAS_COMMIT_TIME"),
         "appearance": agenda.appearance,
         "appearanceEditable": agenda.appearance_editable(),
         "themes": crate::palettes::choices_json(),

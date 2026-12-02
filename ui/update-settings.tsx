@@ -30,6 +30,10 @@ export interface FoundUpdate {
 export interface UpdatePorts {
   version: () => string | null;
   build: () => number | null;
+  /// The commit this build came from, and when it was made: printed beside the
+  /// version, so a locally built app is not taken for a release.
+  commit?: () => string | null;
+  commitTime?: () => string | null;
   check: (channel: UpdateChannel) => Promise<FoundUpdate | null>;
   download: (
     onProgress: (received: number, total: number | null) => void,
@@ -161,7 +165,12 @@ export function UpdatesSection(props: {
         first
       >
         <Text class="text-[12px]" style={{ color: colors().muted }}>
-          {versionLine(ports.version(), ports.build())}
+          {versionLine(
+            ports.version(),
+            ports.build(),
+            ports.commit?.(),
+            ports.commitTime?.(),
+          )}
         </Text>
       </SettingsRow>
       <SettingsRow

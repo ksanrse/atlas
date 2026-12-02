@@ -34,6 +34,19 @@ test("the version line names the build only when there is one", () => {
   expect(canCheck(null)).toBe(false);
 });
 
+test("the version line names the commit the build came from", () => {
+  expect(versionLine("0.0.4", 1, "d5bcfca", "01.12.2026 21:21")).toBe(
+    "Версия 0.0.4, сборка 1, коммит d5bcfca · 01.12.2026 21:21",
+  );
+  // No time is still a commit; no commit is a line without one.
+  expect(versionLine("0.0.4", null, "d5bcfca", null)).toBe(
+    "Версия 0.0.4, коммит d5bcfca",
+  );
+  expect(versionLine("0.0.4", null, null, "01.12.2026 21:21")).toBe(
+    "Версия 0.0.4",
+  );
+});
+
 test("sizes read in the units a person expects", () => {
   expect(formatBytes(0)).toBe("0 Б");
   expect(formatBytes(512)).toBe("512 Б");

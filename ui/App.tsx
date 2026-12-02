@@ -1,11 +1,8 @@
 import {
-  Animated,
   Storage,
   colorScheme,
   setColorScheme,
   batch,
-  Easing,
-  createAnimatedValue,
   effect,
   host,
   mount,
@@ -93,10 +90,7 @@ import type { ProgramUsage } from "./games";
 import {
   CARD_GAP,
   CARD_RADIUS,
-  PAGE_SLIDE,
-  PAGE_SLIDE_MS,
   SIDEBAR_WIDTH,
-  slideDirection,
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
   animateSidebar,
@@ -667,7 +661,10 @@ function SettingsPage() {
       />
       <UpdatesSection
         colors={snapshot().colors}
-        ports={nshUpdatePorts(askEngine)}
+        ports={nshUpdatePorts(askEngine, {
+          commit: () => snapshot().commit ?? null,
+          commitTime: () => snapshot().commitTime ?? null,
+        })}
       />
     </SettingsPageScroll>
   );
@@ -701,38 +698,6 @@ function App() {
     (localAppearance().settings.mode === "system"
       ? colorScheme()
       : localAppearance().settings.mode) === "dark";
-  // The page arrives the way the row of tabs moves: from the right when the
-  // tab picked is to the right of the one being read, from the left when it is
-  // to the left. A shift of a third of a finger's width, short enough to read as
-  // the same gesture as the press.
-  // Only the position moves: a fade would put the page on a layer of its own,
-  // and the note's editors — native components — do not survive that, they
-  // blink and land in the wrong place. Tabs travel sideways, sidebar rows up
-  // and down: the page moves the way the list it was picked from does.
-  const pageSlideX = createAnimatedValue(0);
-  const pageSlideY = createAnimatedValue(0);
-  // The shift lives for the length of the motion and not a frame longer: a
-  // transform in the style is a layer over the page for as long as it is there,
-  // and the note's native editors are placed by their own frames — an idle
-  // layer over them put the note's first line over the title and clipped it.
-  const sliding = signal(false);
-  // The sidebar picks a row and then hands over to the tab code, which knows
-  // nothing of rows: the axis is chosen here once, and the tab's own sideways
-  // slide steps aside for it.
-  let slidFromSidebar = false;
-  const slidePage = (dir: number, axis: "x" | "y" = "x") => {
-    const vertical = axis === "y";
-    pageSlideX.set(vertical ? 0 : dir * PAGE_SLIDE);
-    pageSlideY.set(vertical ? dir * PAGE_SLIDE : 0);
-    sliding.set(true);
-    void Animated.timing(vertical ? pageSlideY : pageSlideX, {
-      toValue: 0,
-      duration: PAGE_SLIDE_MS,
-      easing: Easing.out(Easing.cubic),
-    })
-      .start()
-      .then(() => sliding.set(false));
-  };
 
   /// What the bar holds: a tab a page, a tab a note opened from the list. They
   /// live for the session only — a start opens the page the host asked for.
@@ -815,11 +780,6 @@ function App() {
       const to = list.findIndex((item) => item.key === key);
       if (to < 0) return;
       const tab = list[to];
-      const from = list.findIndex((item) => item.key === activeTabKey());
-      const slidByRow = slidFromSidebar;
-      slidFromSidebar = false;
-      if (from >= 0 && from !== to && !slidByRow)
-        slidePage(slideDirection(from, to));
       activeTabKey.set(key);
       if (tab.route !== route()) route.set(tab.route as Route);
       if (openNoteId() === (tab.noteId ?? null)) return;
@@ -967,15 +927,6 @@ function App() {
     openPageTab(target);
   };
   const selectSidebarPage = (target: string) => {
-    // The rows run down the sidebar: the page comes in from below when the row
-    // picked is below the one being read, from above when it is above it.
-    const rows = navigation.map((item) => item.id);
-    const fromRow = rows.indexOf(route());
-    const toRow = rows.indexOf(target);
-    if (fromRow >= 0 && toRow >= 0 && fromRow !== toRow) {
-      slidFromSidebar = true;
-      slidePage(slideDirection(fromRow, toRow), "y");
-    }
     // "Заметки" is the library, not the note last read: a note left open on the
     // way out is put away, so the page always lands on all of them.
     if (target === "notes") {
@@ -1010,7 +961,6 @@ function App() {
   const runLocalBenchmark = (onProgress?: (progress: BenchProgress) => void) =>
     runBenchmark({
       visit: (target) => {
-        if (route() !== target) slidePage(1);
         route.set(target);
       },
       frames: (runId) => askEngine("benchmark.frames", { runId }),
@@ -1330,17 +1280,7 @@ function App() {
               : {}),
           }}
         >
-          {/* The swipe is the page's, not the sheet's: the card keeps its own
-            ground, so nothing of the window's background flashes through. */}
-          <View
-            class="min-h-0 min-w-0 flex-col"
-            style={{
-              flex: 1,
-              transform: sliding()
-                ? [{ translateX: pageSlideX }, { translateY: pageSlideY }]
-                : undefined,
-            }}
-          >
+          <View class="min-h-0 min-w-0 flex-col" style={{ flex: 1 }}>
             {benchPanel() && (
               <BenchmarkPanel
                 colors={snapshot().colors}

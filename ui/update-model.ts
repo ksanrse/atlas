@@ -36,10 +36,25 @@ export function canCheck(version: string | null | undefined): boolean {
 export function versionLine(
   version: string | null | undefined,
   build: number | null | undefined,
+  commit?: string | null,
+  commitTime?: string | null,
 ): string {
   if (!canCheck(version)) return "Версия не указана";
-  if (typeof build !== "number" || build <= 0) return `Версия ${version}`;
-  return `Версия ${version}, сборка ${build}`;
+  const named =
+    typeof build !== "number" || build <= 0
+      ? `Версия ${version}`
+      : `Версия ${version}, сборка ${build}`;
+  return `${named}${commitLine(commit, commitTime)}`;
+}
+
+/// The commit a build came from, and when that commit was made: two builds that
+/// carry one version number are told apart by it.
+function commitLine(
+  commit: string | null | undefined,
+  commitTime: string | null | undefined,
+): string {
+  if (!commit) return "";
+  return `, коммит ${commit}${commitTime ? ` · ${commitTime}` : ""}`;
 }
 
 function round1(value: number): string {

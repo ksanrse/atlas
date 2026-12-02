@@ -13,10 +13,13 @@ import type { UpdatePorts } from "./update-settings";
 /// which the release lays beside the executable.
 export function nshUpdatePorts(
   command: (name: string, args?: unknown) => void,
+  source?: { commit: () => string | null; commitTime: () => string | null },
 ): UpdatePorts {
   return {
     version: () => shellInfo().version ?? null,
     build: () => shellInfo().build ?? null,
+    commit: source?.commit ?? (() => null),
+    commitTime: source?.commitTime ?? (() => null),
     check: async (channel) => {
       // The default source takes no options at all: an options object without a
       // channel reaches the module as a channel named nothing.

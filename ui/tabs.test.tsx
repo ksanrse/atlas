@@ -1,6 +1,5 @@
 import { expect, open, test } from "nsh/test";
 import {
-  slideDirection,
   tabChipWidth,
   tabTileColor,
   tabTileGradient,
@@ -240,14 +239,6 @@ test("a switch between tabs lands in the next frame", async () => {
   // whose editor is built takes no more than a frame either, in this renderer.
   expect(light).toBeLessThanOrEqual(1);
   expect(heavy).toBeLessThanOrEqual(2);
-});
-
-// The page comes in from the side the tab sits on: to the right of the one
-// being read is from the right, to its left is from the left.
-test("a page comes in from the side its tab sits on", () => {
-  expect(slideDirection(0, 2)).toEqual(1);
-  expect(slideDirection(2, 0)).toEqual(-1);
-  expect(slideDirection(1, 0)).toEqual(-1);
 });
 
 // The strip is one width for all of its chips: the full 300 while they fit,
