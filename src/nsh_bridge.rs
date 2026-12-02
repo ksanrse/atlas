@@ -127,6 +127,17 @@ fn start_route() -> String {
     }
 }
 
+/// Screens Atlas is not ready to ship — tasks, games, the developers' page —
+/// stay out of the sidebar unless the build asks for them. A debug build always
+/// asks; a release build asks with `ATLAS_DEV_PAGES=1`.
+fn dev_pages() -> bool {
+    cfg!(debug_assertions)
+        || matches!(
+            std::env::var("ATLAS_DEV_PAGES").ok().as_deref(),
+            Some("1") | Some("true") | Some("yes")
+        )
+}
+
 fn snapshot(agenda: &Atlas, route: &str) -> Value {
     let todos: Vec<&Todo> = if route == "tasks" {
         agenda.todos.iter().collect()
@@ -172,6 +183,7 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
         // settings screen prints both beside the version.
         "commit": env!("ATLAS_COMMIT"),
         "commitTime": env!("ATLAS_COMMIT_TIME"),
+        "devPages": dev_pages(),
         "appearance": agenda.appearance,
         "appearanceEditable": agenda.appearance_editable(),
         "themes": crate::palettes::choices_json(),

@@ -268,7 +268,16 @@ function retryEngine() {
 }
 /// The sidebar's page list. A component body runs once, so the list a
 /// setting hides lives in a signal the effect below keeps current.
-const pageNavigation = navigation.filter((item) => !item.footer);
+/// The pages a person can open. A screen the list marks `devOnly` is one Atlas
+/// is not ready to ship: it stays out of the sidebar unless the build asked for
+/// it, and the Rust side is what knows (`ATLAS_DEV_PAGES=1`, or a debug build).
+/// A snapshot that says nothing keeps them, which is the preview and the tests.
+function visibleNavigation(footer: boolean) {
+  const dev = snapshot().devPages !== false;
+  return navigation.filter(
+    (item) => item.footer === footer && (dev || !item.devOnly),
+  );
+}
 loadRecent();
 if (!hosted) {
   void loadPreview().then((saved) => {
@@ -683,7 +692,6 @@ function App() {
     }),
   );
   // The sidebar lists the widgets that are on, in their order.
-  const footerNavigation = navigation.filter((item) => item.footer);
   const openNewTask = () => {
     newTaskTitle.set("");
     addTaskOpen.set(true);
@@ -1192,7 +1200,7 @@ function App() {
               />
               {/* The notes' trail moved to the bar, on the toggle's line. */}
               <View style={{ gap: 1, pointerEvents: "box-none" }}>
-                {pageNavigation.map((item) => (
+                {visibleNavigation(false).map((item) => (
                   <SidebarRow
                     compact
                     label={item.label}
@@ -1236,7 +1244,7 @@ function App() {
                 class="mt-auto"
                 style={{ gap: 1, pointerEvents: "box-none" }}
               >
-                {footerNavigation.map((item) => (
+                {visibleNavigation(true).map((item) => (
                   <SidebarRow
                     compact
                     label={item.label}

@@ -6,13 +6,26 @@
     "footer": false
   },
   { "id": "notes", "label": "Заметки", "icon": "note.text", "footer": false },
-  { "id": "tasks", "label": "Задачи", "icon": "checklist", "footer": false },
-  { "id": "games", "label": "Игры", "icon": "folder", "footer": false },
+  {
+    "id": "tasks",
+    "label": "Задачи",
+    "icon": "checklist",
+    "footer": false,
+    "devOnly": true
+  },
+  {
+    "id": "games",
+    "label": "Игры",
+    "icon": "folder",
+    "footer": false,
+    "devOnly": true
+  },
   {
     "id": "developers",
     "label": "Для разработчиков",
     "icon": "gearshape",
-    "footer": true
+    "footer": true,
+    "devOnly": true
   },
   {
     "id": "settings",
