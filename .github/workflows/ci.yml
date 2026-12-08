@@ -99,7 +99,10 @@ jobs:
           - os: windows-2022
             target: x86_64-pc-windows-msvc
           # SDK 26+ enables Tahoe's native window controls, matching Cortex.
-          - os: macos-26
+          # `macos-latest` is that same macOS 26 arm64 image today, while the
+          # versioned label never got a runner on push runs (cancelled at 15
+          # minutes, four runs in a row); the SDK gate below still enforces 26.
+          - os: macos-latest
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
