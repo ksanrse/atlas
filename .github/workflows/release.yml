@@ -79,6 +79,12 @@ jobs:
           - os: macos-26
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
+    # Shares CI's `macos-hosted` group: the hosted macOS arm64 pool starves when
+    # one account asks for several runners at once, and a nightly must not cost
+    # the check its runner (or the other way round). Queued, never cancelled.
+    concurrency:
+      group: ${{ startsWith(matrix.os, 'macos') && 'macos-hosted' || format('not-macos-{0}', github.run_id) }}
+      cancel-in-progress: false
     timeout-minutes: 90
     defaults:
       run:
