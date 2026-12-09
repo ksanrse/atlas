@@ -99,12 +99,26 @@ jobs:
           - os: windows-2022
             target: x86_64-pc-windows-msvc
           # SDK 26+ enables Tahoe's native window controls, matching Cortex.
-          # `macos-latest` is that same macOS 26 arm64 image today, while the
-          # versioned label never got a runner on push runs (cancelled at 15
-          # minutes, four runs in a row); the SDK gate below still enforces 26.
+          # `macos-latest` IS that image: a probe job logged `Image:
+          # macos-26-arm64`, macOS 26.7.2, SDK 26.5. The label is therefore not
+          # what decides whether this job starts — GitHub's macOS arm64 pool is
+          # thin, and a job it has not handed a runner to within ~15 minutes is
+          # cancelled with no runner and no step run ("The job was not acquired
+          # by Runner of type hosted even after multiple attempts"). Both
+          # `macos-latest` and `macos-26` strand that way depending on the hour,
+          # and pinning the version changed nothing, so the floating label
+          # stays: the SDK gate below then turns a future image demotion into a
+          # red check instead of a silent regression.
+          # requeue-stranded-jobs.yml re-runs a job stranded this way.
           - os: macos-latest
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
+    # One hosted macOS request at a time for this account: the arm64 pool is the
+    # contended part, and asking twice at once lowers the odds for both. Windows
+    # takes a group of its own per run, so it never queues behind macOS.
+    concurrency:
+      group: ${{ startsWith(matrix.os, 'macos') && 'macos-hosted' || format('not-macos-{0}', github.run_id) }}
+      cancel-in-progress: false
     timeout-minutes: 60
     defaults:
       run:
