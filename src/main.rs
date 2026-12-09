@@ -139,96 +139,111 @@ fn atlas_window_options(cx: &mut App) -> WindowOptions {
     }
 }
 
-fn open_atlas_window(cx: &mut App) -> (gpui::AnyWindowHandle, gpui::Entity<Atlas>) {
+/// Opens the Atlas window, then runs `opened` with its handle and the agenda
+/// entity. 0.9 builds the window on a later turn of the foreground executor and
+/// hands it back through a task, so what the window holds arrives there rather
+/// than on the way out: blocking on that task would wait on work this thread is
+/// the one to run.
+fn open_atlas_window(
+    cx: &mut App,
+    opened: impl FnOnce(&mut App, gpui::AnyWindowHandle, gpui::Entity<Atlas>) + 'static,
+) {
     let created = std::rc::Rc::new(std::cell::RefCell::new(None));
     let slot = created.clone();
     let options = atlas_window_options(cx);
-    let window = cx
-        .open_window(options, |window, cx| {
-            // The platform window is already ordered in when this closure runs,
-            // so set_title only renames the entry AppKit added itself.
-            window.set_window_title(window_title());
-            let agenda = cx.new(Atlas::new);
-            *slot.borrow_mut() = Some(agenda.clone());
-            // Shell keeps the FPS meter outside Atlas's subtree; the
-            // sidebar and content own their independent caches.
-            let nsh = cx.new(|cx| {
-                let initial = nsh_bridge::initial_snapshot(agenda.read(cx));
-                let demo = agenda.read(cx).demo;
-                // NSH 0.7 mounts a plain JS root by default in a *desktop
-                // window of its own*; Atlas draws the app inside the host
-                // window it made (its own custom title bar, sidebar and all),
-                // so the root goes inline. Without this, the app opens a
-                // second OS window with the system's title bar and the host
-                // window stays empty.
-                let options = nsh_platform_gpui::AppOptions {
-                    inline_root: true,
-                    ..Default::default()
-                };
-                let view = nsh_platform_gpui::AppView::new(options, window, cx);
-                view.register_component(
-                    "atlas.bridge",
-                    std::rc::Rc::new({
-                        let agenda = agenda.clone();
-                        move |context| {
-                            Box::new(nsh_bridge::AtlasBridge::new(context, agenda.clone(), demo))
-                        }
-                    }),
-                );
-                view.register_component(
-                    "atlas.toggle",
-                    std::rc::Rc::new(|context| {
-                        Box::new(nsh_bridge::toggle::ToggleSwitch::new(context))
-                    }),
-                );
-                view.on_error(|message| eprintln!("Atlas nsh: {message}"));
-                // Dev server: the UI comes from `nsh dev` and hot reloads; the
-                // initial snapshot still rides in as a host param. The client
-                // lives behind nsh's `dev` feature, which only the demo turns
-                // on, so a release binary has no hot reload to connect to and
-                // loads the bundle it was built with.
-                #[cfg(feature = "dev")]
-                if let Ok(url) = std::env::var("ATLAS_NSH_DEV_SERVER") {
-                    let mut params = serde_json::Map::new();
-                    params.insert("atlas".into(), initial.clone());
-                    view.host().set_params(params);
-                    view.connect_dev_server(url, cx);
-                    return view;
-                }
-                let initial =
-                    serde_json::to_string(&initial).expect("serialize initial Atlas state");
-                let source = format!(
-                    "globalThis.__MUNDUS_ATLAS_INITIAL__={initial};\n{}",
-                    include_str!("../ui/bundle.js")
-                );
-                // The update file the release lays beside the executable: the
-                // engine reads it for `nsh/updater`, and the installer compares
-                // the very bytes it has with the ones on disk before it swaps
-                // the app. A development run has none, and then the screen shows
-                // no update check at all.
-                let mut bundle = Bundle::source(source);
-                bundle.updater_config = update::config().map(Into::into);
-                view.load(NshApp::Js(bundle));
-                view
-            });
-            let view = cx.new(|_| nsh_host::AtlasShell {
-                agenda,
-                nsh,
-                close_handler_installed: false,
-            });
-            // gpui-component widgets (Input, menus) require a ui::Root window layer.
-            let root = cx.new(|cx| gpui_component::Root::new(view, window, cx));
-            // Root paints an opaque theme background over the whole window;
-            // Atlas's own root owns the window background so the sidebar
-            // acrylic/mica material can show through.
-            root.update(cx, |root, _| {
-                root.style().background = Some(gpui::transparent_black().into());
-            });
-            root
-        })
-        .unwrap();
-    let agenda = created.borrow_mut().take().expect("window builder ran");
-    (window.into(), agenda)
+    let opening = cx.open_window(options, move |window, cx| {
+        // The platform window is already ordered in when this closure runs,
+        // so set_title only renames the entry AppKit added itself.
+        window.set_window_title(window_title());
+        let agenda = cx.new(Atlas::new);
+        *slot.borrow_mut() = Some(agenda.clone());
+        // Shell keeps the FPS meter outside Atlas's subtree; the
+        // sidebar and content own their independent caches.
+        let nsh = cx.new(|cx| {
+            let initial = nsh_bridge::initial_snapshot(agenda.read(cx));
+            let demo = agenda.read(cx).demo;
+            // NSH 0.7 mounts a plain JS root by default in a *desktop
+            // window of its own*; Atlas draws the app inside the host
+            // window it made (its own custom title bar, sidebar and all),
+            // so the root goes inline. Without this, the app opens a
+            // second OS window with the system's title bar and the host
+            // window stays empty.
+            let options = nsh_platform_gpui::AppOptions {
+                inline_root: true,
+                ..Default::default()
+            };
+            let view = nsh_platform_gpui::AppView::new(options, window, cx);
+            view.register_component(
+                "atlas.bridge",
+                std::rc::Rc::new({
+                    let agenda = agenda.clone();
+                    move |context| {
+                        Box::new(nsh_bridge::AtlasBridge::new(context, agenda.clone(), demo))
+                    }
+                }),
+            );
+            view.register_component(
+                "atlas.toggle",
+                std::rc::Rc::new(|context| {
+                    Box::new(nsh_bridge::toggle::ToggleSwitch::new(context))
+                }),
+            );
+            view.on_error(|message| eprintln!("Atlas nsh: {message}"));
+            // Dev server: the UI comes from `nsh dev` and hot reloads; the
+            // initial snapshot still rides in as a host param. The client
+            // lives behind nsh's `dev` feature, which only the demo turns
+            // on, so a release binary has no hot reload to connect to and
+            // loads the bundle it was built with.
+            #[cfg(feature = "dev")]
+            if let Ok(url) = std::env::var("ATLAS_NSH_DEV_SERVER") {
+                let mut params = serde_json::Map::new();
+                params.insert("atlas".into(), initial.clone());
+                view.host().set_params(params);
+                view.connect_dev_server(url, cx);
+                return view;
+            }
+            let initial = serde_json::to_string(&initial).expect("serialize initial Atlas state");
+            let source = format!(
+                "globalThis.__MUNDUS_ATLAS_INITIAL__={initial};\n{}",
+                include_str!("../ui/bundle.js")
+            );
+            // The update file the release lays beside the executable: the
+            // engine reads it for `nsh/updater`, and the installer compares
+            // the very bytes it has with the ones on disk before it swaps
+            // the app. A development run has none, and then the screen shows
+            // no update check at all.
+            let mut bundle = Bundle::source(source);
+            bundle.updater_config = update::config().map(Into::into);
+            view.load(NshApp::Js(bundle));
+            view
+        });
+        let view = cx.new(|_| nsh_host::AtlasShell {
+            agenda,
+            nsh,
+            close_handler_installed: false,
+        });
+        // gpui-component widgets (Input, menus) require a ui::Root window layer.
+        let root = cx.new(|cx| gpui_component::Root::new(view, window, cx));
+        // Root paints an opaque theme background over the whole window;
+        // Atlas's own root owns the window background so the sidebar
+        // acrylic/mica material can show through.
+        root.update(cx, |root, _| {
+            root.style().background = Some(gpui::transparent_black().into());
+        });
+        root
+    });
+    cx.spawn(async move |cx| {
+        let window = match opening.await {
+            Ok(window) => window,
+            Err(error) => {
+                eprintln!("Atlas window: {error}");
+                return;
+            }
+        };
+        let agenda = created.borrow_mut().take().expect("window builder ran");
+        cx.update(|cx| opened(cx, window.into(), agenda));
+    })
+    .detach();
 }
 
 fn window_title() -> &'static str {
@@ -260,7 +275,7 @@ fn main() {
     let app = gpui::application();
     app.on_reopen(|cx: &mut App| {
         if cx.windows().is_empty() {
-            let _ = open_atlas_window(cx);
+            open_atlas_window(cx, |_, _, _| {});
         }
         cx.activate(true);
     });
@@ -278,20 +293,23 @@ fn main() {
             .expect("failed to load embedded fonts");
 
         install_window_keys(cx);
-        let (window, agenda) = open_atlas_window(cx);
-        // After the window exists: AppKit draws the menu bar for the app, and
-        // the items it carries (⌘Q, ⌘W, ⌘H) are the system's own.
-        #[cfg(target_os = "macos")]
-        macos_menu::install();
-        #[cfg(feature = "e2e")]
-        if e2e::requested() {
-            e2e::run(window, agenda, cx);
-        }
-        #[cfg(not(feature = "e2e"))]
-        let _ = (window, agenda);
-        if !offscreen() && std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_none() {
-            cx.activate(true);
-        }
+        let offscreen = offscreen();
+        let no_focus = std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_some();
+        open_atlas_window(cx, move |cx, window, agenda| {
+            // After the window exists: AppKit draws the menu bar for the app, and
+            // the items it carries (⌘Q, ⌘W, ⌘H) are the system's own.
+            #[cfg(target_os = "macos")]
+            macos_menu::install();
+            #[cfg(feature = "e2e")]
+            if e2e::requested() {
+                e2e::run(window, agenda, cx);
+            }
+            #[cfg(not(feature = "e2e"))]
+            let _ = (window, agenda);
+            if !offscreen && !no_focus {
+                cx.activate(true);
+            }
+        });
     });
     // What an update prepared lands here for the platforms whose `run` returns;
     // on macOS the quit callback below has already done it.

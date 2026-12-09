@@ -115,8 +115,10 @@ test("closes the add dialog from the backdrop and stays open on presses inside",
   expect(app.texts()).toContain("Найти автоматически");
   // The dimmed page around the card is the way out, and a press on the
   // backdrop while the card shows its own progress is not: that step covers
-  // the backdrop's middle, so it is pressed here, before a scan starts.
-  await app.press("Закрыть окно >> nth=0");
+  // the backdrop's middle, so it is pressed here, before a scan starts — and
+  // on a part of it no card covers, which is what a finger there would reach
+  // (0.9 tells a press the card takes from one the backdrop takes).
+  await app.press("Закрыть окно >> nth=0", { position: { x: 20, y: 20 } });
   expect(app.texts()).not.toContain("Найти автоматически");
   // A press on a control inside the card leaves it open.
   await app.press("Добавить игру");

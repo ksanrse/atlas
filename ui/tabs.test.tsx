@@ -208,6 +208,11 @@ test("a tab's menu renames its note and deletes it", async () => {
 test("a switch between tabs lands in the next frame", async () => {
   const app = await open("./tabs-fixture.tsx", {
     platform: "windows",
+    // The window's own captions sit at its right edge; in a window as narrow
+    // as the default they reach the tab strip, and a press on a tab there
+    // lands on a caption instead (0.9 fails such a press, as the user would).
+    width: 1200,
+    height: 800,
     clock: { time: new Date(2026, 10, 25) },
     storage: {
       "mundus.atlas.recent.v1": JSON.stringify([

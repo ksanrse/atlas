@@ -8,17 +8,17 @@ publish = false
 default-run = "atlas"
 
 [dependencies]
-# gpui-kit 0.11 routes windows and rendering through gpui-fast 0.1.19.
-gpui = { package = "gpui-kit", version = "=0.11.0", features = ["gpui-fast"] }
-gpui-component = { version = "=0.11.0", features = ["gpui-fast"] }
+# gpui-kit 0.13 routes windows and rendering through gpui-fast 0.1.22.
+gpui = { package = "gpui-kit", version = "=0.13.0", features = ["gpui-fast"] }
+gpui-component = { version = "=0.13.0", features = ["gpui-fast"] }
 # The full `nsh/base` UI set the screens expect (`nsh_base::registry()`).
-nsh-base = "=0.7.2"
+nsh-base = "=0.9.0"
 # NSH screens run in the same GPUI Fast renderer as the host app.
 # The list is nsh-platform-gpui's own `dev` feature without its two dev-only
 # dependencies: `dev` there is this UI set plus the dev-server client
 # (`nsh-dev`) and the test runner (`nsh-testing`), and a shipped Atlas must
 # carry neither. The `dev` feature below adds the client back for the demo.
-nsh-platform-gpui = { version = "=0.7.2", default-features = false, features = [
+nsh-platform-gpui = { version = "=0.9.0", default-features = false, features = [
   "js",
   "shader",
   "editor",
@@ -39,7 +39,7 @@ nsh-platform-gpui = { version = "=0.7.2", default-features = false, features = [
 # update moves into place when this run ends, and the next run waits for this
 # one before it takes the single-instance lock. The version is
 # nsh-platform-gpui's own; `updater` is the feature that links `nsh-updater`.
-nsh-core = { version = "=0.7.2", features = ["updater"] }
+nsh-core = { version = "=0.9.0", features = ["updater"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -111,7 +111,7 @@ objc2-foundation = "=0.3.2"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSHapticFeedback", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-gpui-fast-backend = { package = "gpui-fast", version = "=0.1.19", features = ["windows-manifest-provided-by-host", "profiler"] }
+gpui-fast-backend = { package = "gpui-fast", version = "=0.1.22", features = ["windows-manifest-provided-by-host", "profiler"] }
 raw-window-handle = "0.6"
 
 
