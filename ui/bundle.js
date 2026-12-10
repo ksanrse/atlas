@@ -9180,18 +9180,36 @@ function ReportIssueSection(props) {
 		title: "Обратная связь",
 		note: "Отчёт уходит в Linear: то, что вы напишете, и журнал приложения за выбранный промежуток. Домашние пути и адреса из журнала вырезаны.",
 		get children() {
-			return [component(SettingsRow, {
-				colors,
-				first: true,
-				title: "Сообщить об ошибке",
-				description: "Что-то не работает.",
-				onPress: () => composing.set("bug")
-			}), component(SettingsRow, {
-				colors,
-				title: "Предложить идею",
-				description: "Чего не хватает в Atlas.",
-				onPress: () => composing.set("feature")
-			})];
+			return [
+				component(SettingsRow, {
+					colors,
+					first: true,
+					title: "Сообщить об ошибке",
+					description: "Что-то не работает.",
+					onPress: () => composing.set("bug")
+				}),
+				component(SettingsRow, {
+					colors,
+					title: "Предложить идею",
+					description: "Чего не хватает в Atlas.",
+					onPress: () => composing.set("feature")
+				}),
+				component(SettingsRow, {
+					colors,
+					title: "Автоматически отправлять отчёты о сбоях",
+					description: "Если Atlas закрылся с ошибкой при запуске: заголовок сбоя и журнал за последний час уходят сами. Пути и адреса вырезаны, как и в ручном отчёте.",
+					get children() {
+						return component(Toggle, {
+							colors,
+							label: "Автоматически отправлять отчёты о сбоях",
+							get on() {
+								return props.ports.crashReports();
+							},
+							onPress: () => props.ports.setCrashReports(!props.ports.crashReports())
+						});
+					}
+				})
+			];
 		}
 	});
 }
@@ -9344,15 +9362,27 @@ function ReportDialog(props) {
 
 //#endregion
 //#region report-nsh.ts
-function atlasReportPorts(command, result) {
+function atlasReportPorts(command, result, crashReports, onCrashReports) {
 	return {
 		logFile: () => process.logFile,
 		submit: (request) => command("report.submit", request),
 		result,
 		open: (url) => {
 			openUrl(url);
-		}
+		},
+		crashReports,
+		setCrashReports: (on) => onCrashReports(on)
 	};
+}
+function atlasCrashCheck(command) {
+	command("report.check", { logFile: logPath() });
+}
+function logPath() {
+	try {
+		return typeof process === "undefined" ? null : process.logFile;
+	} catch {
+		return null;
+	}
 }
 
 //#endregion
@@ -10049,7 +10079,14 @@ function askEngine(name, args) {
 		commandRef?.(name, args);
 	} catch {}
 }
-const reportPorts = atlasReportPorts(askEngine, reportResult);
+const crashReports = signal(null);
+function crashReportsOn() {
+	return crashReports() ?? snapshot().report?.crashReports !== false;
+}
+const reportPorts = atlasReportPorts(askEngine, reportResult, crashReportsOn, (on) => {
+	crashReports.set(on);
+	askEngine("report.auto", { enabled: on });
+});
 function createJournal(text, id) {
 	if (hosted) {
 		askEngine("journal.create", {
@@ -10874,6 +10911,7 @@ function App() {
 				commandRef = (name, args) => node.command(name, args);
 				requestAppearanceImport();
 				askEngine("appearance.set", localAppearance().settings);
+				atlasCrashCheck(askEngine);
 				gameLibrary.bindCommand((name, args) => node.command(name, args));
 				bindNoteCommands({
 					create: (title, doc) => node.command("notes.create", {

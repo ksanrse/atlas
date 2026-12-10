@@ -1,6 +1,6 @@
-//! What a report says about itself: the four fields of `meta`, the words, the
-//! log window with the paths and addresses taken out, and how the endpoint's
-//! answer reads back to the screen. The request itself is not made here.
+//! What a report says about itself: the fields of `meta`, the words, the log
+//! window with the paths and addresses taken out, and how the endpoint's answer
+//! reads back to the screen. The request itself is not made here.
 
 use std::{path::PathBuf, time::Duration};
 
@@ -21,7 +21,7 @@ fn report(log_file: Option<PathBuf>) -> Report {
 
 #[test]
 fn the_body_names_the_app_the_kind_and_the_build() {
-    let value = body(&report(None));
+    let value = body(&report(None), None);
     assert_eq!(value["app"], json!("atlas"));
     assert_eq!(value["kind"], json!("bug"));
     assert_eq!(value["title"], json!("окно не открывается"));
@@ -54,7 +54,7 @@ fn the_logs_go_out_with_the_home_directory_and_the_addresses_cut_out() {
     )
     .unwrap();
 
-    let value = body(&report(Some(log)));
+    let value = body(&report(Some(log)), None);
     let logs = value["logs"].as_str().expect("the window is attached");
     assert!(logs.contains("engine.lock.json failed"), "{logs}");
     assert!(!logs.contains(home.as_str()), "{logs}");
@@ -68,7 +68,7 @@ fn a_path_pasted_into_the_description_is_cut_out_too() {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/home/jack".to_owned());
     let mut report = report(None);
     report.description = format!("падает на {home}/Mundus/app.log");
-    let value = body(&report);
+    let value = body(&report, None);
     assert_eq!(value["description"], json!("падает на ~/Mundus/app.log"));
 }
 

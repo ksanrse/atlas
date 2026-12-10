@@ -29,6 +29,10 @@ const ROLLED: u32 = 3;
 /// nobody, so the newest part of the window is what goes.
 pub(super) const MAX_BYTES: usize = 128 * 1024;
 
+/// How much of the end of the log a crash heuristic reads: a start's own first
+/// lines sit after the crash, and nothing else does.
+const NEWEST_BYTES: usize = 8 * 1024;
+
 /// The lines the rolling log at `log_file` (and the files it rolled into) holds
 /// for `span` before `now`, formatted for a report body.
 pub(super) fn window(log_file: &Path, span: Duration, now: DateTime<Utc>) -> String {
@@ -59,6 +63,20 @@ pub(super) fn window(log_file: &Path, span: Duration, now: DateTime<Utc>) -> Str
         }
     }
     tail(&kept).to_owned()
+}
+
+/// The end of the rolling log, the newest file that holds anything, as much of it
+/// as [`NEWEST_BYTES`].
+pub(super) fn newest(log_file: &Path) -> String {
+    for file in files(log_file).into_iter().rev() {
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            continue;
+        };
+        if !text.trim().is_empty() {
+            return tail_of(&text, NEWEST_BYTES).to_owned();
+        }
+    }
+    String::new()
 }
 
 /// The record's own time: the first token of a line, when it is an RFC 3339
@@ -94,10 +112,15 @@ fn files(log_file: &Path) -> Vec<PathBuf> {
 /// The newest [`MAX_BYTES`] of `text`, cut at a line start so a record arrives
 /// whole.
 fn tail(text: &str) -> &str {
-    if text.len() <= MAX_BYTES {
+    tail_of(text, MAX_BYTES)
+}
+
+/// The newest `limit` bytes of `text`, cut at a line start.
+fn tail_of(text: &str, limit: usize) -> &str {
+    if text.len() <= limit {
         return text;
     }
-    let mut start = text.len() - MAX_BYTES;
+    let mut start = text.len() - limit;
     while start < text.len() && !text.is_char_boundary(start) {
         start += 1;
     }

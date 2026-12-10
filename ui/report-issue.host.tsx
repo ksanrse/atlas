@@ -14,6 +14,7 @@ import { previewThemes } from "./themes";
 const actions = signal<string[]>([]);
 const failing = signal(false);
 const answer = signal<ReportResult | null>(null);
+const crashReports = signal(true);
 
 const ports: ReportPorts = {
   logFile: () => "/tmp/atlas/logs/app.log",
@@ -42,6 +43,11 @@ const ports: ReportPorts = {
   },
   result: () => answer(),
   open: (url) => actions.set([...actions(), `open:${url}`]),
+  crashReports: () => crashReports(),
+  setCrashReports: (on) => {
+    crashReports.set(on);
+    actions.set([...actions(), `auto:${on}`]);
+  },
 };
 
 mount(() => {
@@ -60,6 +66,7 @@ mount(() => {
       {reportComposing() && (
         <ReportDialog colors={colors} ports={ports} kind={reportComposing()!} />
       )}
+      <Text>Сбои: {crashReports() ? "вкл" : "выкл"}</Text>
       <Text>Actions: {actions().join("|")}</Text>
     </View>
   );

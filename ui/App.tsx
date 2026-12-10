@@ -74,7 +74,7 @@ import {
   reportComposing,
 } from "./report-issue";
 import type { ReportResult } from "./report-issue";
-import { atlasReportPorts } from "./report-nsh";
+import { atlasCrashCheck, atlasReportPorts } from "./report-nsh";
 import {
   runBenchmark,
   benchmarkHardware,
@@ -511,9 +511,26 @@ function askEngine(name: string, args?: unknown) {
   }
 }
 
+/// «Автоматически отправлять отчёты о сбоях»: the switch flips at once, and the
+/// host keeps the value (`report.auto`) for the next start. Before the first
+/// press the host's own answer is what the row draws, on when it says nothing.
+const crashReports = signal<boolean | null>(null);
+
+function crashReportsOn(): boolean {
+  return crashReports() ?? snapshot().report?.crashReports !== false;
+}
+
 /// The report dialog's door to Rust: the log path the host keeps, the bridge
 /// command, and the answer the bridge sends back as `report`.
-const reportPorts = atlasReportPorts(askEngine, reportResult);
+const reportPorts = atlasReportPorts(
+  askEngine,
+  reportResult,
+  crashReportsOn,
+  (on) => {
+    crashReports.set(on);
+    askEngine("report.auto", { enabled: on });
+  },
+);
 
 function createJournal(text: string, id: string) {
   // In the window the bridge answers `journalCreated`: no entry is added here,
@@ -1060,6 +1077,9 @@ function App() {
           commandRef = (name, args) => node.command(name, args);
           requestAppearanceImport();
           askEngine("appearance.set", localAppearance().settings);
+          // A crash the run before left behind: the host reads its own marker
+          // and the log path the screen hands it, and answers by itself.
+          atlasCrashCheck(askEngine);
           gameLibrary.bindCommand((name, args) => node.command(name, args));
           bindNoteCommands({
             create: (title, doc) =>

@@ -27,6 +27,9 @@ mod restart_tests;
 #[cfg(test)]
 mod tests;
 mod transport;
+/// The per-OS config dir the Engine's data dir sits in: the app's own files
+/// (the crash report's, `src/nsh_bridge/report_crash.rs`) live beside it.
+pub(crate) use transport::config_base;
 #[cfg(test)]
 mod transport_tests;
 mod types;
