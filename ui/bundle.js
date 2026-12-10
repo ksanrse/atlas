@@ -7484,6 +7484,30 @@ function ModalGhost(props) {
 		}
 	});
 }
+function ModalPrimary(props) {
+	return component(Button, {
+		get label() {
+			return props.label;
+		},
+		get colors() {
+			return props.colors;
+		},
+		get onPress() {
+			return props.onPress;
+		},
+		selected: true,
+		className: "h-9 items-center justify-center px-3 py-0",
+		get style() {
+			return {
+				backgroundColor: props.colors.accent,
+				borderColor: "transparent"
+			};
+		},
+		get textColor() {
+			return props.colors.background;
+		}
+	});
+}
 
 //#endregion
 //#region games-add.tsx
@@ -9126,6 +9150,212 @@ function DevelopersPage(props) {
 }
 
 //#endregion
+//#region report-issue.tsx
+const windows$1 = [
+	{
+		value: "1h",
+		label: "1 час"
+	},
+	{
+		value: "3h",
+		label: "3 часа"
+	},
+	{
+		value: "24h",
+		label: "24 часа"
+	}
+];
+const composing = signal(null);
+let nextReport = 0;
+function reportComposing() {
+	return composing();
+}
+function closeReport() {
+	composing.set(null);
+}
+function ReportIssueSection(props) {
+	const colors = props.colors;
+	return component(SettingsSection, {
+		colors,
+		title: "Обратная связь",
+		note: "Отчёт уходит в Linear: то, что вы напишете, и журнал приложения за выбранный промежуток. Домашние пути и адреса из журнала вырезаны.",
+		get children() {
+			return [component(SettingsRow, {
+				colors,
+				first: true,
+				title: "Сообщить об ошибке",
+				description: "Что-то не работает.",
+				onPress: () => composing.set("bug")
+			}), component(SettingsRow, {
+				colors,
+				title: "Предложить идею",
+				description: "Чего не хватает в Atlas.",
+				onPress: () => composing.set("feature")
+			})];
+		}
+	});
+}
+function ReportDialog(props) {
+	const colors = props.colors;
+	const ports = props.ports;
+	const kind = props.kind;
+	const title = signal("");
+	const description = signal("");
+	const span = signal("1h");
+	const sent = signal(false);
+	const requestId = signal(null);
+	const answer = () => {
+		const value = ports.result();
+		return value && value.requestId === requestId() ? value : null;
+	};
+	const send = () => {
+		if (sent() || title().trim().length === 0) return;
+		const id = `report-${nextReport++}`;
+		requestId.set(id);
+		sent.set(true);
+		ports.submit({
+			requestId: id,
+			kind,
+			title: title().trim(),
+			description: description().trim(),
+			window: span(),
+			logFile: ports.logFile()
+		});
+	};
+	const openTicket = () => {
+		const url = answer()?.url;
+		composing.set(null);
+		if (url) ports.open(url);
+	};
+	return component(Modal, {
+		title: kind === "bug" ? "Сообщить об ошибке" : "Предложить идею",
+		colors,
+		onDismiss: closeReport,
+		width: 460,
+		get footer() {
+			return (() => {
+				const __nsh_hv0 = element("view");
+				prop(__nsh_hv0, "class", "flex-row items-center justify-between");
+				prop(__nsh_hv0, "style", { gap: 8 });
+				insert(__nsh_hv0, [component(ModalGhost, {
+					label: "Закрыть",
+					colors,
+					onPress: closeReport
+				}), () => answer() ? answer().ok ? component(ModalPrimary, {
+					label: "Открыть тикет",
+					colors,
+					onPress: openTicket
+				}) : component(ModalPrimary, {
+					label: "Повторить",
+					colors,
+					onPress: () => {
+						sent.set(false);
+						send();
+					}
+				}) : component(ModalPrimary, {
+					get label() {
+						return sent() ? "Отправляем…" : "Отправить";
+					},
+					colors,
+					onPress: send
+				})]);
+				return __nsh_hv0;
+			})();
+		},
+		get children() {
+			return answer() ? (() => {
+				const __nsh_hv1 = element("view");
+				const __nsh_hv2 = element("text");
+				prop(__nsh_hv2, "class", "text-[13px] leading-[19px]");
+				bindProp(__nsh_hv2, "style", () => ({ color: colors.foreground }));
+				insert(__nsh_hv2, () => answer().ok ? answer().deduplicated ? `Этот отчёт уже отправляли: тикет ${answer().identifier}.` : `Готово: тикет ${answer().identifier}.` : answer().error);
+				append(__nsh_hv1, __nsh_hv2);
+				insert(__nsh_hv1, () => answer().ok && answer().url ? (() => {
+					const __nsh_hv3 = element("text");
+					prop(__nsh_hv3, "class", "mt-2 text-[12px]");
+					bindProp(__nsh_hv3, "style", () => ({ color: colors.muted }));
+					insert(__nsh_hv3, () => answer().url);
+					return __nsh_hv3;
+				})() : null);
+				return __nsh_hv1;
+			})() : (() => {
+				const __nsh_hv4 = element("view");
+				const __nsh_hv5 = element("input");
+				bindProp(__nsh_hv5, "value", () => title());
+				prop(__nsh_hv5, "onChange", (event) => title.set(event.value));
+				prop(__nsh_hv5, "placeholder", "Заголовок");
+				prop(__nsh_hv5, "accessibilityLabel", "Заголовок");
+				prop(__nsh_hv5, "class", "mb-2 h-10 rounded-[10px] px-3 text-[13px]");
+				bindProp(__nsh_hv5, "style", () => ({
+					backgroundColor: colors.background,
+					color: colors.foreground
+				}));
+				const __nsh_hv6 = element("input");
+				prop(__nsh_hv6, "multiline", true);
+				bindProp(__nsh_hv6, "value", () => description());
+				prop(__nsh_hv6, "onChange", (event) => description.set(event.value));
+				prop(__nsh_hv6, "placeholder", kind === "bug" ? "Что случилось и что вы делали перед этим" : "Чего не хватает и как это должно работать");
+				prop(__nsh_hv6, "accessibilityLabel", "Описание");
+				prop(__nsh_hv6, "class", "mb-3 min-h-[92px] rounded-[10px] px-3 py-2 text-[13px]");
+				bindProp(__nsh_hv6, "style", () => ({
+					backgroundColor: colors.background,
+					color: colors.foreground
+				}));
+				const __nsh_hv7 = element("text");
+				prop(__nsh_hv7, "class", "mb-2 text-[12px]");
+				bindProp(__nsh_hv7, "style", () => ({ color: colors.muted }));
+				const __nsh_hv8 = text("Журнал приложения за");
+				append(__nsh_hv7, __nsh_hv8);
+				const __nsh_hv9 = element("view");
+				prop(__nsh_hv9, "class", "flex-row");
+				prop(__nsh_hv9, "style", { gap: 6 });
+				insert(__nsh_hv9, () => windows$1.map((option) => component(Button, {
+					get label() {
+						return option.label;
+					},
+					colors,
+					get selected() {
+						return span() === option.value;
+					},
+					onPress: () => span.set(option.value)
+				})));
+				const __nsh_hv10 = element("text");
+				prop(__nsh_hv10, "class", "mt-3 text-[12px]");
+				bindProp(__nsh_hv10, "style", () => ({ color: colors.muted }));
+				insert(__nsh_hv10, () => ports.logFile() ? "Журнал приложится к отчёту." : "Журнала на этой сборке нет: уйдёт только текст.");
+				append(__nsh_hv4, __nsh_hv5);
+				append(__nsh_hv4, __nsh_hv6);
+				append(__nsh_hv4, __nsh_hv7);
+				append(__nsh_hv4, __nsh_hv9);
+				append(__nsh_hv4, __nsh_hv10);
+				insert(__nsh_hv4, () => sent() ? (() => {
+					const __nsh_hv11 = element("text");
+					prop(__nsh_hv11, "class", "mt-2 text-[12px]");
+					bindProp(__nsh_hv11, "style", () => ({ color: colors.muted }));
+					const __nsh_hv12 = text("Отправляем отчёт…");
+					append(__nsh_hv11, __nsh_hv12);
+					return __nsh_hv11;
+				})() : null);
+				return __nsh_hv4;
+			})();
+		}
+	});
+}
+
+//#endregion
+//#region report-nsh.ts
+function atlasReportPorts(command, result) {
+	return {
+		logFile: () => process.logFile,
+		submit: (request) => command("report.submit", request),
+		result,
+		open: (url) => {
+			openUrl(url);
+		}
+	};
+}
+
+//#endregion
 //#region benchmark-dock.tsx
 const benchPanel = signal(false);
 const benchStatus = signal(null);
@@ -9651,6 +9881,7 @@ const pickedExes = signal([]);
 const pickSource = signal("manual");
 const journalError = signal(null);
 const notesError = signal(null);
+const reportResult = signal(null);
 function retryEngine() {
 	journalError.set(null);
 	notesError.set(null);
@@ -9703,7 +9934,8 @@ const Bridge = nativeComponent("atlas.bridge", {
 		"benchmarkReady",
 		"benchmarkDock",
 		"benchmarkStatus",
-		"appearanceImported"
+		"appearanceImported",
+		"report"
 	]
 });
 function iconForNavigation(id) {
@@ -9817,6 +10049,7 @@ function askEngine(name, args) {
 		commandRef?.(name, args);
 	} catch {}
 }
+const reportPorts = atlasReportPorts(askEngine, reportResult);
 function createJournal(text, id) {
 	if (hosted) {
 		askEngine("journal.create", {
@@ -9982,6 +10215,12 @@ function SettingsPage() {
 							commitTime: () => snapshot().commitTime ?? null
 						});
 					}
+				}),
+				component(ReportIssueSection, {
+					get colors() {
+						return snapshot().colors;
+					},
+					ports: reportPorts
 				})
 			];
 		}
@@ -10423,90 +10662,102 @@ function App() {
 			})
 		]);
 		append(__nsh_hv22, __nsh_hv23);
-		insert(__nsh_hv22, [() => searchOpen() && component(QuickSearch, {
-			get colors() {
-				return snapshot().colors;
-			},
-			get notes() {
-				return notes();
-			},
-			get journal() {
-				return snapshot().journalEntries;
-			},
-			onDismiss: () => searchOpen.set(false),
-			onNote: (id) => {
-				searchOpen.set(false);
-				openRecentEntry({
-					kind: "note",
-					id,
-					title: ""
-				});
-			},
-			onJournal: () => {
-				searchOpen.set(false);
-				openPageTab("journal");
-			}
-		}), () => addTaskOpen() && component(Modal, {
-			title: "Новая задача",
-			get colors() {
-				return snapshot().colors;
-			},
-			onDismiss: () => addTaskOpen.set(false),
-			get footer() {
-				return (() => {
-					const __nsh_hv28 = element("view");
-					prop(__nsh_hv28, "class", "flex-row items-center justify-end");
-					prop(__nsh_hv28, "style", { gap: 8 });
-					insert(__nsh_hv28, [component(ModalGhost, {
-						label: "Отмена",
-						get colors() {
-							return snapshot().colors;
-						},
-						onPress: () => addTaskOpen.set(false)
-					}), component(Button, {
-						label: "Добавить",
-						get colors() {
-							return snapshot().colors;
-						},
-						onPress: () => {
-							createTodo(newTaskTitle());
-							addTaskOpen.set(false);
-						},
-						selected: true,
-						className: "h-9 items-center justify-center px-3 py-0",
-						get style() {
-							return {
-								backgroundColor: snapshot().colors.accent,
-								borderColor: "transparent"
-							};
-						},
-						get textColor() {
-							return snapshot().colors.background;
-						}
-					})]);
-					return __nsh_hv28;
-				})();
-			},
-			get children() {
-				return (() => {
-					const __nsh_hv29 = element("input");
-					bindProp(__nsh_hv29, "value", () => newTaskTitle());
-					prop(__nsh_hv29, "onChange", (e) => newTaskTitle.set(e.value));
-					prop(__nsh_hv29, "onSubmit", (event) => {
-						createTodo(event.text);
-						addTaskOpen.set(false);
+		insert(__nsh_hv22, [
+			() => searchOpen() && component(QuickSearch, {
+				get colors() {
+					return snapshot().colors;
+				},
+				get notes() {
+					return notes();
+				},
+				get journal() {
+					return snapshot().journalEntries;
+				},
+				onDismiss: () => searchOpen.set(false),
+				onNote: (id) => {
+					searchOpen.set(false);
+					openRecentEntry({
+						kind: "note",
+						id,
+						title: ""
 					});
-					prop(__nsh_hv29, "placeholder", "Название задачи");
-					prop(__nsh_hv29, "accessibilityLabel", "Название задачи");
-					prop(__nsh_hv29, "class", "h-10 rounded-lg px-3 text-[13px]");
-					bindProp(__nsh_hv29, "style", () => ({
-						backgroundColor: snapshot().colors.background,
-						color: snapshot().colors.foreground
-					}));
-					return __nsh_hv29;
-				})();
-			}
-		})]);
+				},
+				onJournal: () => {
+					searchOpen.set(false);
+					openPageTab("journal");
+				}
+			}),
+			() => addTaskOpen() && component(Modal, {
+				title: "Новая задача",
+				get colors() {
+					return snapshot().colors;
+				},
+				onDismiss: () => addTaskOpen.set(false),
+				get footer() {
+					return (() => {
+						const __nsh_hv28 = element("view");
+						prop(__nsh_hv28, "class", "flex-row items-center justify-end");
+						prop(__nsh_hv28, "style", { gap: 8 });
+						insert(__nsh_hv28, [component(ModalGhost, {
+							label: "Отмена",
+							get colors() {
+								return snapshot().colors;
+							},
+							onPress: () => addTaskOpen.set(false)
+						}), component(Button, {
+							label: "Добавить",
+							get colors() {
+								return snapshot().colors;
+							},
+							onPress: () => {
+								createTodo(newTaskTitle());
+								addTaskOpen.set(false);
+							},
+							selected: true,
+							className: "h-9 items-center justify-center px-3 py-0",
+							get style() {
+								return {
+									backgroundColor: snapshot().colors.accent,
+									borderColor: "transparent"
+								};
+							},
+							get textColor() {
+								return snapshot().colors.background;
+							}
+						})]);
+						return __nsh_hv28;
+					})();
+				},
+				get children() {
+					return (() => {
+						const __nsh_hv29 = element("input");
+						bindProp(__nsh_hv29, "value", () => newTaskTitle());
+						prop(__nsh_hv29, "onChange", (e) => newTaskTitle.set(e.value));
+						prop(__nsh_hv29, "onSubmit", (event) => {
+							createTodo(event.text);
+							addTaskOpen.set(false);
+						});
+						prop(__nsh_hv29, "placeholder", "Название задачи");
+						prop(__nsh_hv29, "accessibilityLabel", "Название задачи");
+						prop(__nsh_hv29, "class", "h-10 rounded-lg px-3 text-[13px]");
+						bindProp(__nsh_hv29, "style", () => ({
+							backgroundColor: snapshot().colors.background,
+							color: snapshot().colors.foreground
+						}));
+						return __nsh_hv29;
+					})();
+				}
+			}),
+			() => reportComposing() && component(ReportDialog, {
+				get colors() {
+					return snapshot().colors;
+				},
+				ports: reportPorts,
+				get kind() {
+					return reportComposing();
+				}
+			})
+		]);
 		append(__nsh_hv12, __nsh_hv22);
 		insert(__nsh_hv12, () => shell && !benchPanel() && sidebarInset() > 0 && (() => {
 			const __nsh_hv13 = element("view");
@@ -10737,7 +10988,8 @@ function App() {
 				}
 			},
 			onBenchmarkStatus: applyStatus,
-			onAppearanceImported: (appearance) => finishAppearanceImport(appearance ?? void 0)
+			onAppearanceImported: (appearance) => finishAppearanceImport(appearance ?? void 0),
+			onReport: (value) => reportResult.set(value)
 		}), __nsh_hv12);
 		insert(__nsh_hv11, () => shell && component(TitlebarOverlay, {
 			get colors() {

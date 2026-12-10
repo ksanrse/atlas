@@ -15,7 +15,9 @@ Releases этого репо.
   `appearance.rs` (тема), `engine_tests.rs` (единственные тесты
   `#[gpui::test]`).
 - `src/nsh_bridge.rs`, `src/nsh_bridge/` — команды от экранов к Rust и события
-  обратно: `games*` — игры, `benchmark*` — замеры, `toggle*` — переключатель.
+  обратно: `games*` — игры, `benchmark*` — замеры, `toggle*` — переключатель,
+  `report.submit` — отчёт об ошибке или идее (`report.rs`, `report_logs.rs`:
+  окно журнала приложения и вырезание путей и адресов перед отправкой).
 - `src/nsh_host.rs`, `src/e2e/` — хост NSH и сценарии e2e (только с фичей
   `e2e`).
 - `src/model.rs`, `src/model/` — модель задач и проектов (`Todo`, `Project`),
@@ -35,7 +37,8 @@ Releases этого репо.
 - `ui/*.tsx` — экраны: `App.tsx` (оболочка), `JournalPage.tsx`, `notes.tsx`,
   `games.tsx` с `games-add.tsx`, `game-confirm.tsx`, `game-details.tsx`,
   `settings.tsx` с разделами (`developer-page.tsx`, `dev-settings.tsx`,
-  `AtlasAppearanceSettings.tsx`, `update-settings.tsx`). Общий каркас —
+  `AtlasAppearanceSettings.tsx`, `update-settings.tsx`, `report-issue.tsx` с
+  `report-nsh.ts`). Общий каркас —
   `chrome.tsx`, `kit.tsx`, `modal.tsx`, `glyph.tsx`, `quick-search.tsx`,
   `Mobile.tsx`. Тесты экранов — `ui/*.test.tsx` (`nsh test`).
 - `scripts/` — `check-source-size.mjs` (гейт размера), `demo-dev.mjs`,
