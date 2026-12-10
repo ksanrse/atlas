@@ -1,28 +1,14 @@
 [advisories]
 version = 2
-# Transitive, unmaintained-only advisories pinned by gpui-kit 0.6.2 /
-# gpui-pre 0.3.5. No safe upgrade exists in the current upstream line;
-# re-evaluate when gpui-kit is bumped.
+# Only entries that still match a crate in `Cargo.lock` belong here: cargo-deny
+# reports one it cannot match as an unused ignore, so a bumped dependency leaves
+# a line that no longer describes anything. Prune the line with the upgrade and
+# keep the reason beside the entry that stays.
 ignore = [
-    "RUSTSEC-2024-0384", # instant
-    "RUSTSEC-2024-0436", # paste
-    "RUSTSEC-2025-0134", # rustls-pemfile
-    "RUSTSEC-2026-0192", # ttf-parser
-    "RUSTSEC-2026-0206", # rustybuzz
-    # Present on origin/main too: gpui-kit's pinned Linux/AT-SPI dependency graph
-    # brings zbus 5.x; these crates were merged into zbus 6 and have no safe
-    # standalone upgrade. Recheck by 2027-04-23 or when the pinned GPUI/Imago stack moves to zbus 6.
-    "RUSTSEC-2026-0370", # zvariant
-    "RUSTSEC-2026-0371", # zbus_names
-    "RUSTSEC-2026-0372", # zvariant_derive
     # nsh-js enables crypto in quickjs-jit-stdlib; Atlas embeds only its trusted TSX bundle and never performs RSA operations.
     "RUSTSEC-2023-0071", # rsa / Marvin timing attack
-    # nsh-base enables syntax highlighting; Atlas does not render code blocks or parse untrusted source with syntect.
-    "RUSTSEC-2025-0141", # bincode used by syntect
-    # Unmaintained, with no version to move to: both sit under the pinned GPUI
-    # stack. audiopus_sys reaches us through gpui's audio (audiopus 0.2); chrono's
-    # maintainers stepped back and no successor is in the graph.
-    "RUSTSEC-2026-0150", # audiopus_sys
+    # chrono's maintainers stepped back and no successor is in the graph; the
+    # crate sits under the pinned GPUI stack.
     "RUSTSEC-2026-0543", # chrono
     # curve25519-dalek 4.1.3 via ed25519-dalek (nsh-updater/nsh-package). Bug only in the AVX-512 backend, which 4.x enables only on nightly; Atlas builds on stable. Fix is >=5.1.0; recheck when nsh moves to ed25519-dalek 3 / curve25519-dalek 5.
     "RUSTSEC-2026-0620",
