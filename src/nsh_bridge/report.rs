@@ -6,12 +6,15 @@
 //! ingest endpoint. The answer is the created Linear ticket (or the server's
 //! reason) and goes back to the screen as the `report` event.
 //!
-//! Nothing about the person leaves the machine: `meta` is the four fields
-//! below, and the text and the log arrive with the home directory and the
-//! addresses taken out (`report_logs::redact`).
+//! Nothing about the person leaves the machine: `meta` is the build, the platform
+//! and an id made once for this installation (`report_crash.rs`), and the text
+//! and the log arrive with the home directory and the addresses taken out
+//! (`report_logs::redact`).
 //!
 //! The request runs on its own thread: a slow network is not a frozen window.
 
+#[path = "report_crash.rs"]
+mod crash;
 #[path = "report_logs.rs"]
 mod logs;
 #[cfg(test)]
@@ -52,6 +55,8 @@ impl Report {
         let kind = match args.get("kind").and_then(Value::as_str)? {
             "bug" => "bug",
             "feature" => "feature",
+            // The automatic report of a crash at start (`report_crash.rs`).
+            "crash" => "crash",
             _ => return None,
         };
         let title = args.get("title").and_then(Value::as_str)?.trim();
@@ -71,9 +76,10 @@ impl Report {
             kind,
             title: title.to_owned(),
             description: description.to_owned(),
+            // A crash has no window of its own: it is the end of the log.
             span: match args.get("window").and_then(Value::as_str) {
-                Some("3h") => Duration::from_secs(3 * 60 * 60),
-                Some("24h") => Duration::from_secs(24 * 60 * 60),
+                Some("3h") if kind != "crash" => Duration::from_secs(3 * 60 * 60),
+                Some("24h") if kind != "crash" => Duration::from_secs(24 * 60 * 60),
                 _ => Duration::from_secs(60 * 60),
             },
             log_file: args
@@ -97,9 +103,38 @@ pub(super) fn submit(context: ComponentContext, args: &Value) {
     });
 }
 
+/// The switch of the automatic crash reports, as the settings screen draws it.
+pub(super) fn crash_settings() -> Value {
+    crash::settings()
+}
+
+/// The switch's new value; the manual report of the dialog is not affected by
+/// it.
+pub(super) fn set_crash_reports(enabled: bool) {
+    crash::set_enabled(enabled);
+}
+
+/// A start's own look at the crash the previous one left behind: `args` carries
+/// the log path the screen knows (`process.logFile`), `null` on a build that
+/// keeps no log. The send happens in the background.
+pub(super) fn check_crash(args: &Value) {
+    crash::check(
+        args.get("logFile")
+            .and_then(Value::as_str)
+            .filter(|path| !path.is_empty())
+            .map(PathBuf::from),
+    );
+}
+
+/// The panic the app just hit, kept for the report the next start sends.
+pub(crate) fn note_panic(message: &str) {
+    crash::note(message);
+}
+
 /// Sends the report, and answers the screen with what came of it.
 fn answer(report: &Report) -> Value {
-    match post(&body(report)) {
+    let device_key = crash::device_key();
+    match post(&body(report, device_key.as_deref())) {
         Ok(value) => filed(&value, report.request_id.as_deref()),
         Err(error) => json!({
             "requestId": report.request_id,
@@ -109,9 +144,9 @@ fn answer(report: &Report) -> Value {
     }
 }
 
-/// The body the endpoint takes: the words, the log window, and the four fields
-/// of `meta`. Nothing that names the person, and no `logs` when there are none.
-fn body(report: &Report) -> Value {
+/// The body the endpoint takes: the words, the log window, and the fields of
+/// `meta`. Nothing that names the person, and no `logs` when there are none.
+fn body(report: &Report, device_key: Option<&str>) -> Value {
     let mut body = json!({
         "app": "atlas",
         "kind": report.kind,
@@ -119,7 +154,7 @@ fn body(report: &Report) -> Value {
         // address is the same path or address.
         "title": logs::redact(&report.title),
         "description": logs::redact(&report.description),
-        "meta": meta(),
+        "meta": meta(device_key),
     });
     if let Some(text) = attached(report) {
         body["logs"] = json!(text);
@@ -151,16 +186,21 @@ fn attached(report: &Report) -> Option<String> {
     }
 }
 
-/// The four fields a report says about the build it came from.
-fn meta() -> Value {
-    json!({
+/// The fields a report says about the build it came from, and the id of the
+/// installation when there is one to say.
+fn meta(device_key: Option<&str>) -> Value {
+    let mut meta = json!({
         "version": env!("CARGO_PKG_VERSION"),
         // A trial build is named `X.Y.Z-nightly.N` and everything else is a
         // stable one (`scripts/release.py`).
         "channel": channel(),
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
-    })
+    });
+    if let Some(key) = device_key.filter(|key| !key.is_empty()) {
+        meta["deviceKey"] = json!(key);
+    }
+    meta
 }
 
 fn channel() -> &'static str {

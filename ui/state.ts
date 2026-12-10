@@ -93,6 +93,9 @@ export type Snapshot = {
     state: "ok" | "loading" | "error";
     message: string | null;
   };
+  /// «Автоматически отправлять отчёты о сбоях»: the host keeps the switch
+  /// (`src/nsh_bridge/report_crash.rs`), and a host that says nothing means on.
+  report?: { crashReports: boolean };
   chrome: "native" | "tsx";
   demo?: boolean;
   /// Set on the guest window that runs the benchmark away from the user's data.

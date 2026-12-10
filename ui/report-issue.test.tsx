@@ -53,6 +53,18 @@ test("a refusal is shown in the server's words and the report can be sent again"
   await app.waitUntil(() => submissions() === 2, { timeout: 5000 });
 });
 
+test("the crash reports are offered on by default, beside the manual ones", async () => {
+  const app = await open("./report-issue.host.tsx", {
+    width: 900,
+    height: 700,
+  });
+  const shown = app.texts().join("\n");
+  expect(shown).toContain("Автоматически отправлять отчёты о сбоях");
+  // The switch draws what the host keeps, and the host keeps on until the person
+  // turns it off (`src/nsh_bridge/report_crash.rs`).
+  expect(shown).toContain("Сбои: вкл");
+});
+
 test("the settings page offers both reports and opens the dialog", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 900 });
   await app.press("Настройки");
@@ -60,6 +72,7 @@ test("the settings page offers both reports and opens the dialog", async () => {
   expect(shown).toContain("Обратная связь");
   expect(shown).toContain("Сообщить об ошибке");
   expect(shown).toContain("Предложить идею");
+  expect(shown).toContain("Автоматически отправлять отчёты о сбоях");
   await app.press("Сообщить об ошибке");
   await app.waitFor("label:Заголовок", { timeout: 5000 });
   expect(app.texts().join("\n")).toContain("Журнал приложения за");

@@ -30,6 +30,12 @@ use crate::{
     store::{Engine, JournalEntry, Note},
 };
 
+/// What the panic hook leaves for the next start: the crash the reports send
+/// about by themselves (`report_crash.rs`).
+pub(crate) fn note_crash(message: &str) {
+    report::note_panic(message);
+}
+
 pub(crate) struct AtlasBridge {
     context: ComponentContext,
     agenda: Entity<Atlas>,
@@ -198,6 +204,9 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
             "card": color(palette.card),
         },
         "sidebarVisible": agenda.sidebar_visible,
+        // «Автоматически отправлять отчёты о сбоях»: the switch the settings
+        // screen draws, kept by the reports themselves (`report_crash.rs`).
+        "report": report::crash_settings(),
         "chrome": "tsx",
         "demo": agenda.demo
     });
@@ -1273,6 +1282,15 @@ impl NativeComponent for AtlasBridge {
             // «Сообщить об ошибке» and «Предложить идею»: the report, its log
             // window and the endpoint's answer on the `report` event.
             "report.submit" => report::submit(self.context.clone(), args),
+            // A start's own look at the crash the previous one left behind, and
+            // the switch that lets those reports go at all.
+            "report.check" => report::check_crash(args),
+            "report.auto" => {
+                report::set_crash_reports(
+                    args.get("enabled").and_then(Value::as_bool).unwrap_or(true),
+                );
+                self.publish(cx);
+            }
             "window.drag" => crate::win_chrome::drag(window),
             "window.titlebar-double-click" => crate::win_chrome::titlebar_double_click(window),
             // A new version is in place and waits for this run to end: the app

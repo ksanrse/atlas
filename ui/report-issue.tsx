@@ -2,7 +2,7 @@ import { Text, View, signal } from "nsh";
 import { Input } from "nsh/base";
 import { Button } from "./kit";
 import { Modal, ModalGhost, ModalPrimary } from "./modal";
-import { SettingsRow, SettingsSection } from "./settings";
+import { SettingsRow, SettingsSection, Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
 
 /// «Сообщить об ошибке» and «Предложить идею»: two rows of the settings page,
@@ -46,6 +46,10 @@ export interface ReportPorts {
   /// The last answer of the host, `null` before the first report.
   result: () => ReportResult | null;
   open: (url: string) => void;
+  /// «Автоматически отправлять отчёты о сбоях»: the host keeps the switch and
+  /// reads it at the start, the screen only draws it and says what was pressed.
+  crashReports: () => boolean;
+  setCrashReports: (on: boolean) => void;
 }
 
 const windows: { value: ReportWindow; label: string }[] = [
@@ -95,6 +99,20 @@ export function ReportIssueSection(props: {
         description="Чего не хватает в Atlas."
         onPress={() => composing.set("feature")}
       />
+      <SettingsRow
+        colors={colors}
+        title="Автоматически отправлять отчёты о сбоях"
+        description="Если Atlas закрылся с ошибкой при запуске: заголовок сбоя и журнал за последний час уходят сами. Пути и адреса вырезаны, как и в ручном отчёте."
+      >
+        <Toggle
+          colors={colors}
+          label="Автоматически отправлять отчёты о сбоях"
+          on={props.ports.crashReports()}
+          onPress={() =>
+            props.ports.setCrashReports(!props.ports.crashReports())
+          }
+        />
+      </SettingsRow>
     </SettingsSection>
   );
 }

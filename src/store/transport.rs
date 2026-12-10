@@ -154,15 +154,15 @@ impl Engine {
 /// Per-OS config dir: `%APPDATA%` (Windows), `~/Library/Application Support`
 /// (macOS), `$XDG_CONFIG_HOME` / `~/.config` (Linux).
 #[cfg(target_os = "windows")]
-fn config_base(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+pub(crate) fn config_base(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
     get("APPDATA")
 }
 #[cfg(target_os = "macos")]
-fn config_base(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+pub(crate) fn config_base(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
     get("HOME").map(|v| v.join("Library/Application Support"))
 }
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-fn config_base(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+pub(crate) fn config_base(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
     get("XDG_CONFIG_HOME").or_else(|| get("HOME").map(|v| v.join(".config")))
 }
 

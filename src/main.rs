@@ -259,6 +259,9 @@ fn main() {
         std::process::exit(code);
     }
     std::panic::set_hook(Box::new(|info| {
+        // The marker the next start reads: a run that ends on a panic is a crash
+        // the reports send about by themselves (`src/nsh_bridge/report_crash.rs`).
+        nsh_bridge::note_crash(&format!("panic {info}"));
         win_chrome::trace(&format!("panic {info}"));
     }));
     win_chrome::trace("start");
