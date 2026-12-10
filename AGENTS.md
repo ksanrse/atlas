@@ -33,6 +33,10 @@ Releases этого репо.
   голоса.
 - `src/brand.rs` — имя продукта и папки данных; `src/update.rs` —
   автообновление; `src/assets.rs` — шрифты; `src/bench_cli.rs` — CLI замеров.
+- `src/logging.rs` — файловый лог nsh (`app.log` и `app.1.log`… в папке
+  приложения): его путь экраны читают как `process.logFile`, а отчёты
+  прикладывают (`src/nsh_bridge/report_logs.rs`). Ставит его только хост:
+  десктопные раннеры nsh делают это сами, Atlas — здесь.
 - `src/palettes.rs`, `src/palettes/shared.rs`, `src/appearance.rs` — палитры и
   тема приложения; экраны берут те же значения из `ui/themes.ts` и
   `ui/shell-theme.ts`.
