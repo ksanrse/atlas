@@ -69,6 +69,13 @@ import { GamesLibrary, livePrograms } from "./games";
 import { SettingsPage as SettingsPageScroll } from "./settings";
 import { DevelopersPage } from "./developer-page";
 import {
+  ReportDialog,
+  ReportIssueSection,
+  reportComposing,
+} from "./report-issue";
+import type { ReportResult } from "./report-issue";
+import { atlasReportPorts } from "./report-nsh";
+import {
   runBenchmark,
   benchmarkHardware,
   benchmarkFrames,
@@ -258,6 +265,9 @@ const pickSource = signal("manual");
 /// reads its own from the snapshot (`storage`), which the app shell owns.
 const journalError = signal<string | null>(null);
 const notesError = signal<string | null>(null);
+/// The ingest's answer to the last report, as the host relays it: the dialog in
+/// the settings page shows it and nothing else reads it.
+const reportResult = signal<ReportResult | null>(null);
 
 /// Every banner's retry: the same command reloads the tasks, the journal and
 /// the notes, each from its own Engine client.
@@ -325,6 +335,7 @@ const Bridge = nativeComponent<
     benchmarkDock: { ok?: boolean; error?: string };
     benchmarkStatus: import("./benchmark-plan").BenchStatus;
     appearanceImported: Appearance | null;
+    report: ReportResult;
   }
 >("atlas.bridge", {
   props: ["route"],
@@ -354,6 +365,7 @@ const Bridge = nativeComponent<
     "benchmarkDock",
     "benchmarkStatus",
     "appearanceImported",
+    "report",
   ],
 });
 
@@ -498,6 +510,10 @@ function askEngine(name: string, args?: unknown) {
     /* Preview host has no atlas.bridge. */
   }
 }
+
+/// The report dialog's door to Rust: the log path the host keeps, the bridge
+/// command, and the answer the bridge sends back as `report`.
+const reportPorts = atlasReportPorts(askEngine, reportResult);
 
 function createJournal(text: string, id: string) {
   // In the window the bridge answers `journalCreated`: no entry is added here,
@@ -675,6 +691,7 @@ function SettingsPage() {
           commitTime: () => snapshot().commitTime ?? null,
         })}
       />
+      <ReportIssueSection colors={snapshot().colors} ports={reportPorts} />
     </SettingsPageScroll>
   );
 }
@@ -1162,6 +1179,7 @@ function App() {
         onAppearanceImported={(appearance) =>
           finishAppearanceImport(appearance ?? undefined)
         }
+        onReport={(value) => reportResult.set(value)}
       />
       <View class="relative h-full w-full flex-row">
         {shell && !benchPanel() && sidebarInset() > 0 && (
@@ -1469,6 +1487,13 @@ function App() {
                 }}
               />
             </Modal>
+          )}
+          {reportComposing() && (
+            <ReportDialog
+              colors={snapshot().colors}
+              ports={reportPorts}
+              kind={reportComposing()!}
+            />
           )}
         </View>
       </View>

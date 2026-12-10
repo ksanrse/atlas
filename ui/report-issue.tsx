@@ -1,0 +1,253 @@
+import { Text, View, signal } from "nsh";
+import { Input } from "nsh/base";
+import { Button } from "./kit";
+import { Modal, ModalGhost, ModalPrimary } from "./modal";
+import { SettingsRow, SettingsSection } from "./settings";
+import type { ThemeColors } from "./themes";
+
+/// «Сообщить об ошибке» and «Предложить идею»: two rows of the settings page,
+/// one dialog, and the answer the host brings back as a Linear ticket. The
+/// dialog is mounted where the app draws its other modals (App.tsx), not inside
+/// the settings card, so the dimmed page covers the whole window.
+
+export type ReportKind = "bug" | "feature";
+export type ReportWindow = "1h" | "3h" | "24h";
+
+/// What a report carries, exactly as the bridge's `report.submit` takes it.
+/// `requestId` comes back with the answer, so the dialog ignores one meant for
+/// an earlier attempt.
+export interface ReportRequest {
+  requestId: string;
+  kind: ReportKind;
+  title: string;
+  description: string;
+  window: ReportWindow;
+  logFile: string | null;
+}
+
+/// The ingest's answer as the host relays it: the ticket it filed, or why there
+/// is none.
+export interface ReportResult {
+  requestId: string | null;
+  ok: boolean;
+  deduplicated?: boolean;
+  identifier?: string;
+  url?: string;
+  error?: string;
+}
+
+/// Everything the dialog does outside itself. The shipped app fills these from
+/// the bridge; a test fills them with whatever it needs to see.
+export interface ReportPorts {
+  /// The file the app's log lines go to (`process.logFile`), `null` when the
+  /// host keeps them nowhere: the report then goes without logs.
+  logFile: () => string | null;
+  submit: (request: ReportRequest) => void;
+  /// The last answer of the host, `null` before the first report.
+  result: () => ReportResult | null;
+  open: (url: string) => void;
+}
+
+const windows: { value: ReportWindow; label: string }[] = [
+  { value: "1h", label: "1 час" },
+  { value: "3h", label: "3 часа" },
+  { value: "24h", label: "24 часа" },
+];
+
+/// Which dialog is open: the rows below set it, and App.tsx draws the dialog
+/// while it names one. It lives here, beside the rows that open it, the way the
+/// settings page keeps its own open drop-down.
+const composing = signal<ReportKind | null>(null);
+
+/// A dialog's attempt gets an id of its own: an answer to a previous report
+/// must not read as this one's.
+let nextReport = 0;
+
+export function reportComposing() {
+  return composing();
+}
+
+export function closeReport() {
+  composing.set(null);
+}
+
+export function ReportIssueSection(props: {
+  colors: ThemeColors;
+  ports: ReportPorts;
+}) {
+  const colors = props.colors;
+  return (
+    <SettingsSection
+      colors={colors}
+      title="Обратная связь"
+      note="Отчёт уходит в Linear: то, что вы напишете, и журнал приложения за выбранный промежуток. Домашние пути и адреса из журнала вырезаны."
+    >
+      <SettingsRow
+        colors={colors}
+        first
+        title="Сообщить об ошибке"
+        description="Что-то не работает."
+        onPress={() => composing.set("bug")}
+      />
+      <SettingsRow
+        colors={colors}
+        title="Предложить идею"
+        description="Чего не хватает в Atlas."
+        onPress={() => composing.set("feature")}
+      />
+    </SettingsSection>
+  );
+}
+
+export function ReportDialog(props: {
+  colors: ThemeColors;
+  ports: ReportPorts;
+  kind: ReportKind;
+}) {
+  const colors = props.colors;
+  const ports = props.ports;
+  const kind = props.kind;
+  const title = signal("");
+  const description = signal("");
+  const span = signal<ReportWindow>("1h");
+  const sent = signal(false);
+  const requestId = signal<string | null>(null);
+
+  /// The answer to this dialog's own attempt, not one left over from before.
+  const answer = () => {
+    const value = ports.result();
+    return value && value.requestId === requestId() ? value : null;
+  };
+
+  const send = () => {
+    if (sent() || title().trim().length === 0) return;
+    const id = `report-${nextReport++}`;
+    requestId.set(id);
+    sent.set(true);
+    ports.submit({
+      requestId: id,
+      kind,
+      title: title().trim(),
+      description: description().trim(),
+      window: span(),
+      logFile: ports.logFile(),
+    });
+  };
+
+  const openTicket = () => {
+    const url = answer()?.url;
+    composing.set(null);
+    if (url) ports.open(url);
+  };
+
+  return (
+    <Modal
+      title={kind === "bug" ? "Сообщить об ошибке" : "Предложить идею"}
+      colors={colors}
+      onDismiss={closeReport}
+      width={460}
+      footer={
+        <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+          <ModalGhost label="Закрыть" colors={colors} onPress={closeReport} />
+          {answer() ? (
+            answer()!.ok ? (
+              <ModalPrimary
+                label="Открыть тикет"
+                colors={colors}
+                onPress={openTicket}
+              />
+            ) : (
+              <ModalPrimary
+                label="Повторить"
+                colors={colors}
+                onPress={() => {
+                  sent.set(false);
+                  send();
+                }}
+              />
+            )
+          ) : (
+            <ModalPrimary
+              label={sent() ? "Отправляем…" : "Отправить"}
+              colors={colors}
+              onPress={send}
+            />
+          )}
+        </View>
+      }
+    >
+      {answer() ? (
+        <View>
+          <Text
+            class="text-[13px] leading-[19px]"
+            style={{ color: colors.foreground }}
+          >
+            {answer()!.ok
+              ? answer()!.deduplicated
+                ? `Этот отчёт уже отправляли: тикет ${answer()!.identifier}.`
+                : `Готово: тикет ${answer()!.identifier}.`
+              : answer()!.error}
+          </Text>
+          {answer()!.ok && answer()!.url ? (
+            <Text class="mt-2 text-[12px]" style={{ color: colors.muted }}>
+              {answer()!.url}
+            </Text>
+          ) : null}
+        </View>
+      ) : (
+        <View>
+          <Input
+            value={title()}
+            onChange={(event) => title.set(event.value)}
+            placeholder="Заголовок"
+            accessibilityLabel="Заголовок"
+            class="mb-2 h-10 rounded-[10px] px-3 text-[13px]"
+            style={{
+              backgroundColor: colors.background,
+              color: colors.foreground,
+            }}
+          />
+          <Input
+            multiline
+            value={description()}
+            onChange={(event) => description.set(event.value)}
+            placeholder={
+              kind === "bug"
+                ? "Что случилось и что вы делали перед этим"
+                : "Чего не хватает и как это должно работать"
+            }
+            accessibilityLabel="Описание"
+            class="mb-3 min-h-[92px] rounded-[10px] px-3 py-2 text-[13px]"
+            style={{
+              backgroundColor: colors.background,
+              color: colors.foreground,
+            }}
+          />
+          <Text class="mb-2 text-[12px]" style={{ color: colors.muted }}>
+            Журнал приложения за
+          </Text>
+          <View class="flex-row" style={{ gap: 6 }}>
+            {windows.map((option) => (
+              <Button
+                label={option.label}
+                colors={colors}
+                selected={span() === option.value}
+                onPress={() => span.set(option.value)}
+              />
+            ))}
+          </View>
+          <Text class="mt-3 text-[12px]" style={{ color: colors.muted }}>
+            {ports.logFile()
+              ? "Журнал приложится к отчёту."
+              : "Журнала на этой сборке нет: уйдёт только текст."}
+          </Text>
+          {sent() ? (
+            <Text class="mt-2 text-[12px]" style={{ color: colors.muted }}>
+              Отправляем отчёт…
+            </Text>
+          ) : null}
+        </View>
+      )}
+    </Modal>
+  );
+}

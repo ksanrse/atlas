@@ -1,0 +1,66 @@
+import { expect, open, test } from "nsh/test";
+
+/// The report rows and the dialog, with the ingest's answers on rails: what is
+/// sent, what the filed ticket reads as, and what a refusal says.
+test("a bug report goes out with the window the person chose and shows the ticket", async () => {
+  const app = await open("./report-issue.host.tsx", {
+    width: 900,
+    height: 700,
+  });
+  await app.press("Сообщить об ошибке");
+  await app.waitFor("label:Заголовок");
+  await app.type("label:Заголовок", "окно не открывается");
+  await app.type("label:Описание", "после обновления");
+  // The log window starts at an hour and is the person's to widen.
+  await app.press("3 часа");
+  await app.press("Отправить");
+  await app.waitFor("text:Готово: тикет ATL-42.", { timeout: 5000 });
+
+  const shown = app.texts().join("\n");
+  expect(shown).toContain("https://linear.app/mundus/issue/ATL-42");
+  expect(shown).toContain("submit:bug:3h:окно не открывается:после обновления");
+  expect(shown).toContain("log:/tmp/atlas/logs/app.log");
+
+  await app.press("Открыть тикет");
+  await app.waitUntil(
+    () => app.texts().join("\n").includes("open:https://linear.app/mundus/"),
+    { timeout: 5000 },
+  );
+});
+
+test("a refusal is shown in the server's words and the report can be sent again", async () => {
+  const app = await open("./report-issue.host.tsx", {
+    width: 900,
+    height: 700,
+  });
+  await app.press("Режим: сбой");
+  await app.press("Предложить идею");
+  await app.waitFor("label:Заголовок");
+  await app.type("label:Заголовок", "горячая клавиша для заметки");
+  await app.press("Отправить");
+  await app.waitFor(
+    "text:сервер ответил 429: слишком много отчётов, попробуйте через час",
+    { timeout: 5000 },
+  );
+  // The words are still there: a retry sends the same report again.
+  const submissions = () =>
+    app
+      .texts()
+      .join("\n")
+      .match(/submit:feature:1h/g)?.length ?? 0;
+  expect(submissions()).toBe(1);
+  await app.press("Повторить");
+  await app.waitUntil(() => submissions() === 2, { timeout: 5000 });
+});
+
+test("the settings page offers both reports and opens the dialog", async () => {
+  const app = await open("./App.tsx", { width: 1200, height: 900 });
+  await app.press("Настройки");
+  const shown = app.texts().join("\n");
+  expect(shown).toContain("Обратная связь");
+  expect(shown).toContain("Сообщить об ошибке");
+  expect(shown).toContain("Предложить идею");
+  await app.press("Сообщить об ошибке");
+  await app.waitFor("label:Заголовок", { timeout: 5000 });
+  expect(app.texts().join("\n")).toContain("Журнал приложения за");
+});

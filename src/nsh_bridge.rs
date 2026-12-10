@@ -1,6 +1,7 @@
 mod benchmark;
 mod benchmark_session;
 mod games;
+mod report;
 pub(crate) mod toggle;
 mod toggle_widget;
 
@@ -1269,6 +1270,9 @@ impl NativeComponent for AtlasBridge {
                 }
                 let _ = self.notes_commands.send(NotesRequest::Reload);
             }
+            // «Сообщить об ошибке» and «Предложить идею»: the report, its log
+            // window and the endpoint's answer on the `report` event.
+            "report.submit" => report::submit(self.context.clone(), args),
             "window.drag" => crate::win_chrome::drag(window),
             "window.titlebar-double-click" => crate::win_chrome::titlebar_double_click(window),
             // A new version is in place and waits for this run to end: the app
