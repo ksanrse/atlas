@@ -246,6 +246,14 @@ effect(() => {
   return () => clearInterval(timer);
 });
 const route = signal<Route>(initial.route);
+/// A page this build does not offer must not stay open either: `ATLAS_ROUTE`
+/// can name a dev screen, and a snapshot that says `devPages: false` hides it
+/// from the sidebar. The journal is what such a build does offer.
+const offersRoute = (target: string) => {
+  const page = navigation.find((item) => item.id === target);
+  return page !== undefined && (snapshot().devPages !== false || !page.devOnly);
+};
+if (!offersRoute(route())) route.set("journal");
 /// The note a demo run was asked to open, done once, after the first list.
 let startNoteOpened = false;
 /// The host's first snapshot carries the route the window opens on; after it

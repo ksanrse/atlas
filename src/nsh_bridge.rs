@@ -128,9 +128,6 @@ pub(crate) fn initial_snapshot(agenda: &Atlas) -> Value {
     snapshot(agenda, &start_route())
 }
 
-/// The page the window opens on: `ATLAS_ROUTE` for a demo run that has to start
-/// somewhere else (the demo screen cannot be clicked from a script), the home
-/// screen — «Сегодня» — otherwise.
 /// The note a demo run opens on: `ATLAS_NOTE` names it, so a screenshot can be
 /// taken of one page without a click the script cannot make.
 fn start_note() -> Option<String> {
@@ -141,9 +138,34 @@ fn start_note() -> Option<String> {
 }
 
 fn start_route() -> String {
-    match std::env::var("ATLAS_ROUTE") {
-        Ok(route) if !route.trim().is_empty() => route,
-        _ => "home".into(),
+    start_route_from(std::env::var("ATLAS_ROUTE").ok(), dev_pages())
+}
+
+/// The page the window opens on: `ATLAS_ROUTE` for a demo run that has to start
+/// somewhere else (the demo screen cannot be clicked from a script), «Сегодня»
+/// for a build that offers the dev screens, and the journal for one that does
+/// not — a shipped build must not open on a page its own sidebar hides.
+fn start_route_from(route: Option<String>, dev: bool) -> String {
+    match route {
+        Some(route) if !route.trim().is_empty() => route,
+        _ if dev => "home".into(),
+        _ => "journal".into(),
+    }
+}
+
+#[cfg(test)]
+mod start_route_tests {
+    use super::start_route_from;
+
+    #[test]
+    fn a_build_opens_on_a_page_it_offers() {
+        // A nightly without `ATLAS_DEV_PAGES=1` hides «Сегодня», so it must not
+        // land on it: the journal is the page that build does show.
+        assert_eq!(start_route_from(None, false), "journal");
+        assert_eq!(start_route_from(None, true), "home");
+        // A demo run still starts where it asked, dev screens or not.
+        assert_eq!(start_route_from(Some("notes".into()), false), "notes");
+        assert_eq!(start_route_from(Some("  ".into()), false), "journal");
     }
 }
 
