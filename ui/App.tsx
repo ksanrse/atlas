@@ -62,6 +62,9 @@ import {
   setNotes,
 } from "./notes";
 import { EngineBanner } from "./engine-banner";
+import { HomePage } from "./HomePage";
+import { HomeNameSection } from "./home-name";
+import type { ActivityDay } from "./home-model";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
 import { UpdatesSection } from "./update-settings";
 import { nshUpdatePorts } from "./update-nsh";
@@ -265,6 +268,12 @@ const pickSource = signal("manual");
 /// reads its own from the snapshot (`storage`), which the app shell owns.
 const journalError = signal<string | null>(null);
 const notesError = signal<string | null>(null);
+/// The heatmap «Сегодня» draws, and the Engine failure behind it.
+const homeActivity = signal<ActivityDay[]>([]);
+const homeError = signal<string | null>(null);
+/// Journal entries the host confirmed: the home screen's line clears when one
+/// lands, so a write that failed keeps the words where they were typed.
+const journalSaved = signal(0);
 /// The ingest's answer to the last report, as the host relays it: the dialog in
 /// the settings page shows it and nothing else reads it.
 const reportResult = signal<ReportResult | null>(null);
@@ -274,7 +283,9 @@ const reportResult = signal<ReportResult | null>(null);
 function retryEngine() {
   journalError.set(null);
   notesError.set(null);
+  homeError.set(null);
   askEngine("reload");
+  askEngine("home.load");
 }
 /// The sidebar's page list. A component body runs once, so the list a
 /// setting hides lives in a signal the effect below keeps current.
@@ -336,6 +347,7 @@ const Bridge = nativeComponent<
     benchmarkStatus: import("./benchmark-plan").BenchStatus;
     appearanceImported: Appearance | null;
     report: ReportResult;
+    home: ActivityDay[];
   }
 >("atlas.bridge", {
   props: ["route"],
@@ -366,11 +378,14 @@ const Bridge = nativeComponent<
     "benchmarkStatus",
     "appearanceImported",
     "report",
+    "home",
   ],
 });
 
 function iconForNavigation(id: string): GlyphName {
   switch (id) {
+    case "home":
+      return "week";
     case "journal":
       return "journal";
     case "notes":
@@ -693,6 +708,7 @@ function SettingsPage() {
       >
         Настройки
       </Text>
+      <HomeNameSection colors={snapshot().colors} />
       <AtlasAppearanceSettings
         appearance={() => snapshot().appearance}
         editable={() => snapshot().appearanceEditable}
@@ -1080,6 +1096,9 @@ function App() {
           // A crash the run before left behind: the host reads its own marker
           // and the log path the screen hands it, and answers by itself.
           atlasCrashCheck(askEngine);
+          // «Сегодня» counts the whole account: one read at start, and again on
+          // a retry or after a journal entry lands.
+          askEngine("home.load");
           gameLibrary.bindCommand((name, args) => node.command(name, args));
           bindNoteCommands({
             create: (title, doc) =>
@@ -1119,6 +1138,9 @@ function App() {
           // The entry the Engine stored, and the confirmation the composer
           // waits for before it lets the text go.
           confirmJournalCreate(event.requestId, event.entry.id);
+          journalSaved.set(journalSaved() + 1);
+          // A new entry is a new day of work: the heatmap re-reads it.
+          askEngine("home.load");
           const entries = snapshot().journalEntries.filter(
             (entry) => entry.id !== event.entry.id,
           );
@@ -1131,6 +1153,8 @@ function App() {
           if (event.scope === "journal") {
             journalError.set(event.message);
             if (event.message) failJournalCreate();
+          } else if (event.scope === "home") {
+            homeError.set(event.message);
           } else if (event.scope === "notes") {
             notesError.set(event.message);
             // A save that did not reach the Engine must stay unsaved, so the
@@ -1138,6 +1162,7 @@ function App() {
             if (event.message) failNoteSave(null);
           }
         }}
+        onHome={(days) => homeActivity.set(days)}
         onNoteSaved={(event) => confirmNoteSave(event.id)}
         onNotes={(next) => {
           setNotes(next);
@@ -1332,6 +1357,19 @@ function App() {
                 colors={snapshot().colors}
                 ask={(name) => askEngine(name)}
                 onDismiss={dismissBench}
+              />
+            )}
+            {!benchPanel() && route() === "home" && (
+              <HomePage
+                colors={snapshot().colors}
+                today={() => snapshot().home?.today ?? 0}
+                activity={homeActivity}
+                saved={journalSaved}
+                // One banner for both: the heatmap's own failure, or the
+                // journal's — a failed write is the day's failure too.
+                error={() => homeError() ?? journalError()}
+                onRetry={retryEngine}
+                onCreate={(text) => askEngine("journal.create", { text })}
               />
             )}
             {!benchPanel() && route() === "journal" && (
