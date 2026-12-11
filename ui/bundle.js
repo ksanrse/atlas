@@ -440,6 +440,7 @@ const CLUSTER_START = 8;
 const TRAILING_INSET = 8;
 const CAPTION_BUTTON_WIDTH = 30;
 const CAPTION_BUTTON_HEIGHT = 24;
+const SIDEBAR_COLLAPSE_BELOW = 150;
 const HAIR = 2;
 const FOOT_BUTTON_SIZE = 40;
 const FOOT_GLYPH_SIZE = 20;
@@ -568,6 +569,7 @@ function sidebarInset() {
 */
 function SidebarEdge(props) {
 	let grabbed = 0;
+	let closed = false;
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "role", "adjustable");
@@ -581,11 +583,25 @@ function SidebarEdge(props) {
 		}));
 		prop(__nsh_hv0, "onStartShouldSetResponder", (event) => {
 			grabbed = sidebarRestingWidth() - event.pageX;
+			closed = false;
 			return true;
 		});
-		prop(__nsh_hv0, "onResponderMove", (event) => resizeSidebar(event.pageX + grabbed));
-		prop(__nsh_hv0, "onResponderRelease", () => saveSidebarWidth());
-		prop(__nsh_hv0, "onResponderTerminate", () => saveSidebarWidth());
+		prop(__nsh_hv0, "onResponderMove", (event) => {
+			if (closed) return;
+			const width = event.pageX + grabbed;
+			if (width < SIDEBAR_COLLAPSE_BELOW) {
+				closed = true;
+				props.onCollapse();
+				return;
+			}
+			resizeSidebar(width);
+		});
+		prop(__nsh_hv0, "onResponderRelease", () => {
+			if (!closed) saveSidebarWidth();
+		});
+		prop(__nsh_hv0, "onResponderTerminate", () => {
+			if (!closed) saveSidebarWidth();
+		});
 		return __nsh_hv0;
 	})();
 }
@@ -1185,6 +1201,7 @@ function SidebarRow(props) {
 			cursor: "pointer"
 		}));
 		const __nsh_hv24 = element("text");
+		prop(__nsh_hv24, "class", "min-w-0 flex-1 truncate");
 		bindProp(__nsh_hv24, "style", () => ({
 			color: navInk(props.selected, false, props.colors),
 			fontSize: navSize(),
@@ -1276,7 +1293,7 @@ function RecentRow(props) {
 			cursor: "pointer"
 		}));
 		const __nsh_hv29 = element("text");
-		prop(__nsh_hv29, "class", "truncate");
+		prop(__nsh_hv29, "class", "min-w-0 flex-1 truncate");
 		bindProp(__nsh_hv29, "style", () => ({
 			color: navInk(Boolean(props.selected), false, props.colors),
 			fontSize: navSize(),
@@ -10539,6 +10556,9 @@ function toggleSidebar() {
 	animateSidebar(open);
 	askEngine("toggle-sidebar");
 }
+function collapseSidebar() {
+	if (sidebarVisible()) toggleSidebar();
+}
 function dialogOpen() {
 	return searchOpen() || addTaskOpen() || gameLibrary.addOpen() || pickedExes().length > 1 || reportComposing() || updatePrompt();
 }
@@ -11534,7 +11554,10 @@ function App() {
 			onAppearanceImported: (appearance) => finishAppearanceImport(appearance ?? void 0),
 			onReport: (value) => reportResult.set(value)
 		}), __nsh_hv12);
-		insert(__nsh_hv11, [() => shell && component(SidebarEdge, { dimmed: dialogOpen }), () => shell && component(TitlebarOverlay, {
+		insert(__nsh_hv11, [() => shell && component(SidebarEdge, {
+			dimmed: dialogOpen,
+			onCollapse: collapseSidebar
+		}), () => shell && component(TitlebarOverlay, {
 			get colors() {
 				return snapshot().colors;
 			},

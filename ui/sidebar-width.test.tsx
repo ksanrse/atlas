@@ -19,8 +19,9 @@ test("drags the bar's edge to a width of its own", async () => {
     () => app.storage()["mundus.atlas.sidebar-width.v1"] === "300",
   );
   expect(edge().x - before.x).toEqual(60);
-  // It stops at the narrowest the rows and the page's own names still fit in.
-  await app.drag("label:Ширина боковой панели", { x: -400 });
+  // It stops at the narrowest the rows and the page's own names still fit in:
+  // a hundred points back, and no further.
+  await app.drag("label:Ширина боковой панели", { x: -100 });
   await app.waitUntil(
     () => app.storage()["mundus.atlas.sidebar-width.v1"] === "200",
   );
@@ -42,4 +43,22 @@ test("the seam reaches past the page's own left border", async () => {
   // The bar opens at 240 and the page's border stands 8 past it.
   expect(edge.x).toEqual(240 - 2);
   expect(edge.x + edge.width).toBeGreaterThan(240 + 8 + 1);
+});
+
+// The seam stops at the narrowest width for a hand that only meant to narrow
+// the bar, and hides it for a hand that keeps pulling: the same end the toggle
+// reaches, and the width it opens at next is the one before the pull.
+test("pulling the seam past the narrowest hides the bar", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+  });
+  // The bar's own row and the page's tab both carry the name.
+  const rows = () => app.texts().filter((text) => text === "Сегодня").length;
+  expect(rows()).toEqual(2);
+  await app.drag("label:Ширина боковой панели", { x: -120 });
+  await app.waitUntil(() => rows() === 1);
+  // Hiding it keeps no width: the bar opens at the one it had before the pull.
+  expect(app.storage()["mundus.atlas.sidebar-width.v1"]).toBeUndefined();
 });

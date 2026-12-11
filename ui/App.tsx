@@ -537,6 +537,12 @@ function toggleSidebar() {
   askEngine("toggle-sidebar");
 }
 
+/// The seam dragged past the narrowest width: the bar hides the way the toggle
+/// hides it, and the width it opens at next is the one before the pull.
+function collapseSidebar() {
+  if (sidebarVisible()) toggleSidebar();
+}
+
 /// A dialog holding the window: the seam between the bar and the page lies over
 /// the page's own border, so under a dim it would take a drag meant for nothing.
 function dialogOpen() {
@@ -1615,7 +1621,9 @@ function App() {
       {/* Beside the bar and over the page it borders: the bar's box is rebuilt
           as its width changes, so a drag inside it would hold a view that is
           gone, and a seam under the page would lose every press to its border. */}
-      {shell && <SidebarEdge dimmed={dialogOpen} />}
+      {shell && (
+        <SidebarEdge dimmed={dialogOpen} onCollapse={collapseSidebar} />
+      )}
       {shell && (
         <TitlebarOverlay
           colors={snapshot().colors}

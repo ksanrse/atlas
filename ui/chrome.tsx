@@ -42,6 +42,11 @@ const CAPTION_BUTTON_HEIGHT = 24;
 /// The foot of the bar: the glyph sits a step above the row icons beside it, and
 /// the plate around it is a target a hand finds without aiming — it shows only
 /// on hover and when the screen it names is the one open.
+/// How far past the narrowest width a hand must pull before the bar gives up and
+/// hides, the way the toggle hides it: the width stops at its floor for a hand
+/// that only meant to narrow it, and a hand that keeps pulling means to close it.
+const SIDEBAR_COLLAPSE_BELOW = SIDEBAR_MIN_WIDTH - 50;
+
 /// How far the bar's seam reaches into the bar: two points, so the edge a hand
 /// aims at is not a hairline it can miss. `REACH` is how far past the page's own
 /// left border it goes — the border is what a hand grabs, and a seam that stops
@@ -229,8 +234,13 @@ export function sidebarInset() {
  * the hand holding a view that is gone. Nothing of its own changes with the
  * width but the `left` it keeps to.
  */
-export function SidebarEdge(props: { dimmed: () => boolean }) {
+export function SidebarEdge(props: {
+  dimmed: () => boolean;
+  onCollapse: () => void;
+}) {
   let grabbed = 0;
+  // A drag that closed the bar: what is left of it is the hand still moving.
+  let closed = false;
   return (
     <View
       role="adjustable"
@@ -244,11 +254,25 @@ export function SidebarEdge(props: { dimmed: () => boolean }) {
       }}
       onStartShouldSetResponder={(event) => {
         grabbed = sidebarRestingWidth() - event.pageX;
+        closed = false;
         return true;
       }}
-      onResponderMove={(event) => resizeSidebar(event.pageX + grabbed)}
-      onResponderRelease={() => saveSidebarWidth()}
-      onResponderTerminate={() => saveSidebarWidth()}
+      onResponderMove={(event) => {
+        if (closed) return;
+        const width = event.pageX + grabbed;
+        if (width < SIDEBAR_COLLAPSE_BELOW) {
+          closed = true;
+          props.onCollapse();
+          return;
+        }
+        resizeSidebar(width);
+      }}
+      onResponderRelease={() => {
+        if (!closed) saveSidebarWidth();
+      }}
+      onResponderTerminate={() => {
+        if (!closed) saveSidebarWidth();
+      }}
     />
   );
 }
@@ -1004,6 +1028,7 @@ export function SidebarRow(props: {
         color={navInk(props.selected, false, props.colors)}
       />
       <Text
+        class="min-w-0 flex-1 truncate"
         style={{
           color: navInk(props.selected, false, props.colors),
           fontSize: navSize(),
@@ -1111,7 +1136,7 @@ export function RecentRow(props: {
         color={navInk(Boolean(props.selected), false, props.colors)}
       />
       <Text
-        class="truncate"
+        class="min-w-0 flex-1 truncate"
         style={{
           color: navInk(Boolean(props.selected), false, props.colors),
           fontSize: navSize(),
