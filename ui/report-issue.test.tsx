@@ -8,7 +8,7 @@ test("a bug report goes out with the window the person chose and shows the ticke
     width: 900,
     height: 700,
   });
-  await app.press("Сообщить об ошибке");
+  await app.press("Сообщить об ошибке или предложить идею");
   await app.waitFor("label:Описание");
   // One field: the ticket's title is the first line of what the person wrote.
   await app.type("label:Описание", "окно не открывается");
@@ -19,7 +19,9 @@ test("a bug report goes out with the window the person chose and shows the ticke
 
   const shown = app.texts().join("\n");
   expect(shown).toContain("https://linear.app/mundus/issue/ATL-42");
-  expect(shown).toContain("submit:bug:3h:окно не открывается:окно не открывается");
+  expect(shown).toContain(
+    "submit:bug:3h:окно не открывается:окно не открывается",
+  );
   expect(shown).toContain("log:/tmp/atlas/logs/app.log");
 
   await app.press("Открыть тикет");
@@ -35,7 +37,7 @@ test("a refusal is shown in the server's words and the report can be sent again"
     height: 700,
   });
   await app.press("Режим: сбой");
-  await app.press("Предложить идею");
+  await app.press("Сообщить об ошибке или предложить идею");
   await app.waitFor("label:Описание");
   await app.type("label:Описание", "горячая клавиша для заметки");
   await app.press("Отправить");
@@ -48,7 +50,7 @@ test("a refusal is shown in the server's words and the report can be sent again"
     app
       .texts()
       .join("\n")
-      .match(/submit:feature:1h/g)?.length ?? 0;
+      .match(/submit:bug:1h/g)?.length ?? 0;
   expect(submissions()).toBe(1);
   await app.press("Повторить");
   await app.waitUntil(() => submissions() === 2, { timeout: 5000 });
@@ -66,17 +68,26 @@ test("the crash reports are offered on by default, beside the manual ones", asyn
   expect(shown).toContain("Сбои: вкл");
 });
 
-test("the settings page offers both reports and opens the dialog", async () => {
+test("the settings page offers the one report and opens the dialog", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 900 });
   await app.press("Настройки");
   const shown = app.texts().join("\n");
   expect(shown).toContain("Обратная связь");
-  expect(shown).toContain("Сообщить об ошибке");
-  expect(shown).toContain("Предложить идею");
+  expect(shown).toContain("Сообщить об ошибке или предложить идею");
+  expect(shown).not.toContain("Чего не хватает в Atlas.");
   expect(shown).toContain("Автоматически отправлять отчёты о сбоях");
-  await app.press("Сообщить об ошибке");
+  await app.press("Сообщить об ошибке или предложить идею");
   await app.waitFor("label:Описание", { timeout: 5000 });
   expect(app.texts().join("\n")).toContain("В течение какого времени был баг");
+});
+
+// The bar's bug icon is the second way into the same dialog: the settings row is
+// for a person already there, the icon for one who is working.
+test("the bar's bug icon opens the same dialog", async () => {
+  const app = await open("./App.tsx", { width: 1200, height: 900 });
+  await app.press("label:Сообщить об ошибке");
+  await app.waitFor("label:Описание", { timeout: 5000 });
+  expect(app.texts().join("\n")).toContain("Сообщить об ошибке");
 });
 
 // One field, two facts for the tracker: the title comes from the first line the

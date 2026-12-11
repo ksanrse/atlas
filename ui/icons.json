@@ -24,6 +24,7 @@
     "week": "week.svg",
     "windowMin": "window-min.svg",
     "windowMax": "window-max.svg",
-    "windowClose": "window-close.svg"
+    "windowClose": "window-close.svg",
+    "bug": "bug.svg"
   }
 }

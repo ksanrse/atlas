@@ -6,12 +6,13 @@ import { interfaceSize } from "./reading-size";
 import { SettingsRow, SettingsSection, Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
 
-/// «Сообщить об ошибке» and «Предложить идею»: two rows of the settings page,
-/// one dialog, and the answer the host brings back as a Linear ticket. The
-/// dialog is mounted where the app draws its other modals (App.tsx), not inside
-/// the settings card, so the dimmed page covers the whole window.
+/// «Сообщить об ошибке»: one row of the settings page, the bug icon at the foot
+/// of the bar, one dialog, and the answer the host brings back as a Linear
+/// ticket. A bug and an idea are the same door: the person writes what happened,
+/// the tracker files it, and nothing asks them to label it first. The dialog is
+/// mounted where the app draws its other modals (App.tsx), not inside the
+/// settings card, so the dimmed page covers the whole window.
 
-export type ReportKind = "bug" | "feature";
 export type ReportWindow = "1h" | "3h" | "24h";
 
 /// What a report carries, exactly as the bridge's `report.submit` takes it.
@@ -19,7 +20,9 @@ export type ReportWindow = "1h" | "3h" | "24h";
 /// an earlier attempt.
 export interface ReportRequest {
   requestId: string;
-  kind: ReportKind;
+  /// The one kind the screen files: a bug and an idea took the same door, and
+  /// the door wears a bug.
+  kind: "bug";
   title: string;
   description: string;
   window: ReportWindow;
@@ -71,10 +74,10 @@ export function issueTitle(text: string) {
   return line.length > 80 ? `${line.slice(0, 79)}…` : line;
 }
 
-/// Which dialog is open: the rows below set it, and App.tsx draws the dialog
-/// while it names one. It lives here, beside the rows that open it, the way the
-/// settings page keeps its own open drop-down.
-const composing = signal<ReportKind | null>(null);
+/// Whether the dialog is open: the row below and the bar's bug icon open it,
+/// and App.tsx draws the dialog while it is open. It lives here, beside the two
+/// ways in, the way the settings page keeps its own open drop-down.
+const composing = signal(false);
 
 /// A dialog's attempt gets an id of its own: an answer to a previous report
 /// must not read as this one's.
@@ -84,8 +87,12 @@ export function reportComposing() {
   return composing();
 }
 
+export function openReport() {
+  composing.set(true);
+}
+
 export function closeReport() {
-  composing.set(null);
+  composing.set(false);
 }
 
 export function ReportIssueSection(props: {
@@ -102,15 +109,9 @@ export function ReportIssueSection(props: {
       <SettingsRow
         colors={colors}
         first
-        title="Сообщить об ошибке"
-        description="Что-то не работает."
-        onPress={() => composing.set("bug")}
-      />
-      <SettingsRow
-        colors={colors}
-        title="Предложить идею"
-        description="Чего не хватает в Atlas."
-        onPress={() => composing.set("feature")}
+        title="Сообщить об ошибке или предложить идею"
+        description="Что-то не работает или чего-то не хватает."
+        onPress={openReport}
       />
       <SettingsRow
         colors={colors}
@@ -133,11 +134,9 @@ export function ReportIssueSection(props: {
 export function ReportDialog(props: {
   colors: ThemeColors;
   ports: ReportPorts;
-  kind: ReportKind;
 }) {
   const colors = props.colors;
   const ports = props.ports;
-  const kind = props.kind;
   const description = signal("");
   const span = signal<ReportWindow>("1h");
   const sent = signal(false);
@@ -156,7 +155,7 @@ export function ReportDialog(props: {
     sent.set(true);
     ports.submit({
       requestId: id,
-      kind,
+      kind: "bug",
       title: issueTitle(description()),
       description: description().trim(),
       window: span(),
@@ -166,13 +165,13 @@ export function ReportDialog(props: {
 
   const openTicket = () => {
     const url = answer()?.url;
-    composing.set(null);
+    closeReport();
     if (url) ports.open(url);
   };
 
   return (
     <Modal
-      title={kind === "bug" ? "Сообщить об ошибке" : "Предложить идею"}
+      title="Сообщить об ошибке"
       colors={colors}
       onDismiss={closeReport}
       width={460}
@@ -247,11 +246,7 @@ export function ReportDialog(props: {
             multiline
             value={description()}
             onChange={(event) => description.set(event.value)}
-            placeholder={
-              kind === "bug"
-                ? "Что случилось и что вы делали перед этим"
-                : "Чего не хватает и как это должно работать"
-            }
+            placeholder="Что случилось и что вы делали перед этим"
             accessibilityLabel="Описание"
             class="mb-3 min-h-[92px] rounded-[10px] px-3 py-2"
             style={{

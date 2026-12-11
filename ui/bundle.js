@@ -404,7 +404,8 @@ const glyphs = {
 	week: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M16%202V6M8%202V6%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M13%204H11C7.22876%204%205.34315%204%204.17157%205.17157C3%206.34315%203%208.22876%203%2012V14C3%2017.7712%203%2019.6569%204.17157%2020.8284C5.34315%2022%207.22876%2022%2011%2022H13C16.7712%2022%2018.6569%2022%2019.8284%2020.8284C21%2019.6569%2021%2017.7712%2021%2014V12C21%208.22876%2021%206.34315%2019.8284%205.17157C18.6569%204%2016.7712%204%2013%204Z%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M3%2010H21%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M10%2018.5002L9.99999%2013.8474C9.99999%2013.6557%209.86325%2013.5002%209.69458%2013.5002H9M14%2018.4983L15.4855%2013.8923C15.4951%2013.8626%2015.5%2013.8315%2015.5%2013.8002C15.5%2013.6346%2015.3657%2013.5002%2015.2%2013.5002L13%2013.5%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E%0A",
 	windowMin: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M6%2012h12%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	windowMax: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Crect%20x%3D%226.5%22%20y%3D%226.5%22%20width%3D%2211%22%20height%3D%2211%22%20rx%3D%221.5%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E%0A",
-	windowClose: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22m6%206%2012%2012M18%206%206%2018%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E%0A"
+	windowClose: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22m6%206%2012%2012M18%206%206%2018%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E%0A",
+	bug: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Crect%20x%3D%227.5%22%20y%3D%228%22%20width%3D%229%22%20height%3D%2212%22%20rx%3D%224.5%22%20stroke%3D%22currentColor%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M12%208v12M7.5%2011.5H4M7.5%2014.5H3.5M7.5%2017.5H4.2M16.5%2011.5H20M16.5%2014.5H20.5M16.5%2017.5H19.8%22%20stroke%3D%22currentColor%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22m9%208-1.8-2.6M15%208l1.8-2.6%22%20stroke%3D%22currentColor%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0D%0A"
 };
 
 //#endregion
@@ -1202,18 +1203,68 @@ function SidebarRow(props) {
 		return __nsh_hv23;
 	})();
 }
-function RecentRow(props) {
-	const wash = hoverWash(props.dark);
+/**
+* The foot of the bar: the screens opened rarely and the door to the tracker,
+* as icons in a row. A name would be three names wide and the bar is not; it
+* stays in the accessibility tree and comes back as a tooltip under the
+* pointer, so a person who does not know the glyph still reads the word.
+*/
+function SidebarFootButton(props) {
+	const ink = navInk(!!props.selected, false, props.colors);
 	return (() => {
 		const __nsh_hv25 = element("view");
 		bindProp(__nsh_hv25, "onPress", () => props.onPress);
 		prop(__nsh_hv25, "role", "button");
-		bindProp(__nsh_hv25, "accessibilityLabel", () => props.entry.title);
-		bindProp(__nsh_hv25, "accessibilityState", () => ({ selected: Boolean(props.selected) }));
+		bindProp(__nsh_hv25, "accessibilityLabel", () => props.label);
+		bindProp(__nsh_hv25, "accessibilityState", () => ({ selected: !!props.selected }));
 		prop(__nsh_hv25, "desktop", { windowDrag: false });
-		prop(__nsh_hv25, "class", "flex-row items-center");
-		prop(__nsh_hv25, "hoverStyle", { backgroundColor: wash });
+		prop(__nsh_hv25, "class", "items-center justify-center");
+		bindProp(__nsh_hv25, "hoverStyle", () => ({ backgroundColor: hoverWash(props.dark) }));
+		bindProp(__nsh_hv25, "tooltip", () => (() => {
+			const __nsh_hv26 = element("view");
+			prop(__nsh_hv26, "class", "rounded-md border px-2 py-1");
+			bindProp(__nsh_hv26, "style", () => ({
+				backgroundColor: props.colors.card,
+				borderColor: props.colors.border
+			}));
+			const __nsh_hv27 = element("text");
+			bindProp(__nsh_hv27, "style", () => ({
+				color: props.colors.foreground,
+				fontSize: interfaceSize() - 1
+			}));
+			insert(__nsh_hv27, () => props.label);
+			append(__nsh_hv26, __nsh_hv27);
+			return __nsh_hv26;
+		})());
 		bindProp(__nsh_hv25, "style", () => ({
+			width: 30,
+			height: 30,
+			borderRadius: 9,
+			backgroundColor: props.selected ? raisedFill(props.colors, props.dark) : "transparent",
+			cursor: "pointer"
+		}));
+		insert(__nsh_hv25, component(Glyph, {
+			get name() {
+				return props.icon;
+			},
+			size: 16,
+			color: ink
+		}));
+		return __nsh_hv25;
+	})();
+}
+function RecentRow(props) {
+	const wash = hoverWash(props.dark);
+	return (() => {
+		const __nsh_hv28 = element("view");
+		bindProp(__nsh_hv28, "onPress", () => props.onPress);
+		prop(__nsh_hv28, "role", "button");
+		bindProp(__nsh_hv28, "accessibilityLabel", () => props.entry.title);
+		bindProp(__nsh_hv28, "accessibilityState", () => ({ selected: Boolean(props.selected) }));
+		prop(__nsh_hv28, "desktop", { windowDrag: false });
+		prop(__nsh_hv28, "class", "flex-row items-center");
+		prop(__nsh_hv28, "hoverStyle", { backgroundColor: wash });
+		bindProp(__nsh_hv28, "style", () => ({
 			height: 34,
 			gap: 10,
 			paddingLeft: 10,
@@ -1222,17 +1273,17 @@ function RecentRow(props) {
 			backgroundColor: props.selected ? raisedFill(props.colors, props.dark) : "transparent",
 			cursor: "pointer"
 		}));
-		const __nsh_hv26 = element("text");
-		prop(__nsh_hv26, "class", "truncate");
-		bindProp(__nsh_hv26, "style", () => ({
+		const __nsh_hv29 = element("text");
+		prop(__nsh_hv29, "class", "truncate");
+		bindProp(__nsh_hv29, "style", () => ({
 			color: navInk(Boolean(props.selected), false, props.colors),
 			fontSize: navSize(),
 			fontWeight: 500,
 			lineHeight: navLine()
 		}));
-		insert(__nsh_hv26, () => props.entry.title);
-		append(__nsh_hv25, __nsh_hv26);
-		insert(__nsh_hv25, component(Glyph, {
+		insert(__nsh_hv29, () => props.entry.title);
+		append(__nsh_hv28, __nsh_hv29);
+		insert(__nsh_hv28, component(Glyph, {
 			get name() {
 				return recentIcon(props.entry.kind);
 			},
@@ -1240,42 +1291,42 @@ function RecentRow(props) {
 			get color() {
 				return navInk(Boolean(props.selected), false, props.colors);
 			}
-		}), __nsh_hv26);
-		return __nsh_hv25;
+		}), __nsh_hv29);
+		return __nsh_hv28;
 	})();
 }
 function GhostButton(props) {
 	return (() => {
-		const __nsh_hv27 = element("view");
-		bindProp(__nsh_hv27, "onPress", () => props.onPress);
-		prop(__nsh_hv27, "role", "button");
-		bindProp(__nsh_hv27, "accessibilityLabel", () => props.label);
-		prop(__nsh_hv27, "class", "items-center justify-center");
-		bindProp(__nsh_hv27, "hoverStyle", () => ({ backgroundColor: props.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }));
-		prop(__nsh_hv27, "style", {
+		const __nsh_hv30 = element("view");
+		bindProp(__nsh_hv30, "onPress", () => props.onPress);
+		prop(__nsh_hv30, "role", "button");
+		bindProp(__nsh_hv30, "accessibilityLabel", () => props.label);
+		prop(__nsh_hv30, "class", "items-center justify-center");
+		bindProp(__nsh_hv30, "hoverStyle", () => ({ backgroundColor: props.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }));
+		prop(__nsh_hv30, "style", {
 			height: 32,
 			paddingLeft: 12,
 			paddingRight: 12,
 			borderRadius: ROW_RADIUS,
 			cursor: "pointer"
 		});
-		const __nsh_hv28 = element("text");
-		bindProp(__nsh_hv28, "class", () => `text-[13px] hover:text-[${props.colors.foreground}]`);
-		bindProp(__nsh_hv28, "style", () => ({ color: props.colors.muted }));
-		insert(__nsh_hv28, () => props.label);
-		append(__nsh_hv27, __nsh_hv28);
-		return __nsh_hv27;
+		const __nsh_hv31 = element("text");
+		bindProp(__nsh_hv31, "class", () => `text-[13px] hover:text-[${props.colors.foreground}]`);
+		bindProp(__nsh_hv31, "style", () => ({ color: props.colors.muted }));
+		insert(__nsh_hv31, () => props.label);
+		append(__nsh_hv30, __nsh_hv31);
+		return __nsh_hv30;
 	})();
 }
 function SolidButton(props) {
 	return (() => {
-		const __nsh_hv29 = element("view");
-		bindProp(__nsh_hv29, "onPress", () => props.onPress);
-		prop(__nsh_hv29, "role", "button");
-		bindProp(__nsh_hv29, "accessibilityLabel", () => props.label);
-		prop(__nsh_hv29, "class", "items-center justify-center");
-		prop(__nsh_hv29, "hoverStyle", { opacity: .9 });
-		bindProp(__nsh_hv29, "style", () => ({
+		const __nsh_hv32 = element("view");
+		bindProp(__nsh_hv32, "onPress", () => props.onPress);
+		prop(__nsh_hv32, "role", "button");
+		bindProp(__nsh_hv32, "accessibilityLabel", () => props.label);
+		prop(__nsh_hv32, "class", "items-center justify-center");
+		prop(__nsh_hv32, "hoverStyle", { opacity: .9 });
+		bindProp(__nsh_hv32, "style", () => ({
 			height: 32,
 			paddingLeft: 12,
 			paddingRight: 12,
@@ -1283,12 +1334,12 @@ function SolidButton(props) {
 			backgroundColor: props.background,
 			cursor: "pointer"
 		}));
-		const __nsh_hv30 = element("text");
-		prop(__nsh_hv30, "class", "text-[13px] font-medium");
-		bindProp(__nsh_hv30, "style", () => ({ color: props.foreground }));
-		insert(__nsh_hv30, () => props.label);
-		append(__nsh_hv29, __nsh_hv30);
-		return __nsh_hv29;
+		const __nsh_hv33 = element("text");
+		prop(__nsh_hv33, "class", "text-[13px] font-medium");
+		bindProp(__nsh_hv33, "style", () => ({ color: props.foreground }));
+		insert(__nsh_hv33, () => props.label);
+		append(__nsh_hv32, __nsh_hv33);
+		return __nsh_hv32;
 	})();
 }
 
@@ -9560,13 +9611,16 @@ function issueTitle(text) {
 	const line = text.split("\n").map((part) => part.trim()).find((part) => part.length > 0) ?? "";
 	return line.length > 80 ? `${line.slice(0, 79)}…` : line;
 }
-const composing = signal(null);
+const composing = signal(false);
 let nextReport = 0;
 function reportComposing() {
 	return composing();
 }
+function openReport() {
+	composing.set(true);
+}
 function closeReport() {
-	composing.set(null);
+	composing.set(false);
 }
 function ReportIssueSection(props) {
 	const colors = props.colors;
@@ -9575,43 +9629,33 @@ function ReportIssueSection(props) {
 		title: "Обратная связь",
 		note: "Отчёт уходит в Linear: то, что вы напишете, и журнал приложения за выбранный промежуток. Домашние пути и адреса из журнала вырезаны.",
 		get children() {
-			return [
-				component(SettingsRow, {
-					colors,
-					first: true,
-					title: "Сообщить об ошибке",
-					description: "Что-то не работает.",
-					onPress: () => composing.set("bug")
-				}),
-				component(SettingsRow, {
-					colors,
-					title: "Предложить идею",
-					description: "Чего не хватает в Atlas.",
-					onPress: () => composing.set("feature")
-				}),
-				component(SettingsRow, {
-					colors,
-					title: "Автоматически отправлять отчёты о сбоях",
-					description: "Если Atlas закрылся с ошибкой при запуске: заголовок сбоя и журнал за последний час уходят сами. Пути и адреса вырезаны, как и в ручном отчёте.",
-					get children() {
-						return component(Toggle, {
-							colors,
-							label: "Автоматически отправлять отчёты о сбоях",
-							get on() {
-								return props.ports.crashReports();
-							},
-							onPress: () => props.ports.setCrashReports(!props.ports.crashReports())
-						});
-					}
-				})
-			];
+			return [component(SettingsRow, {
+				colors,
+				first: true,
+				title: "Сообщить об ошибке или предложить идею",
+				description: "Что-то не работает или чего-то не хватает.",
+				onPress: openReport
+			}), component(SettingsRow, {
+				colors,
+				title: "Автоматически отправлять отчёты о сбоях",
+				description: "Если Atlas закрылся с ошибкой при запуске: заголовок сбоя и журнал за последний час уходят сами. Пути и адреса вырезаны, как и в ручном отчёте.",
+				get children() {
+					return component(Toggle, {
+						colors,
+						label: "Автоматически отправлять отчёты о сбоях",
+						get on() {
+							return props.ports.crashReports();
+						},
+						onPress: () => props.ports.setCrashReports(!props.ports.crashReports())
+					});
+				}
+			})];
 		}
 	});
 }
 function ReportDialog(props) {
 	const colors = props.colors;
 	const ports = props.ports;
-	const kind = props.kind;
 	const description = signal("");
 	const span = signal("1h");
 	const sent = signal(false);
@@ -9627,7 +9671,7 @@ function ReportDialog(props) {
 		sent.set(true);
 		ports.submit({
 			requestId: id,
-			kind,
+			kind: "bug",
 			title: issueTitle(description()),
 			description: description().trim(),
 			window: span(),
@@ -9636,11 +9680,11 @@ function ReportDialog(props) {
 	};
 	const openTicket = () => {
 		const url = answer()?.url;
-		composing.set(null);
+		closeReport();
 		if (url) ports.open(url);
 	};
 	return component(Modal, {
-		title: kind === "bug" ? "Сообщить об ошибке" : "Предложить идею",
+		title: "Сообщить об ошибке",
 		colors,
 		onDismiss: closeReport,
 		width: 460,
@@ -9706,7 +9750,7 @@ function ReportDialog(props) {
 				prop(__nsh_hv5, "multiline", true);
 				bindProp(__nsh_hv5, "value", () => description());
 				prop(__nsh_hv5, "onChange", (event) => description.set(event.value));
-				prop(__nsh_hv5, "placeholder", kind === "bug" ? "Что случилось и что вы делали перед этим" : "Чего не хватает и как это должно работать");
+				prop(__nsh_hv5, "placeholder", "Что случилось и что вы делали перед этим");
 				prop(__nsh_hv5, "accessibilityLabel", "Описание");
 				prop(__nsh_hv5, "class", "mb-3 min-h-[92px] rounded-[10px] px-3 py-2");
 				bindProp(__nsh_hv5, "style", () => ({
@@ -10392,6 +10436,7 @@ function iconForNavigation(id) {
 		case "notes": return "note";
 		case "tasks": return "check";
 		case "games": return "gamepad";
+		case "developers": return "more";
 		default: return "settings";
 	}
 }
@@ -11224,10 +11269,7 @@ function App() {
 				get colors() {
 					return snapshot().colors;
 				},
-				ports: reportPorts,
-				get kind() {
-					return reportComposing();
-				}
+				ports: reportPorts
 			}),
 			() => updatePrompt() && component(UpdatePromptDialog, {
 				get colors() {
@@ -11284,13 +11326,13 @@ function App() {
 				onPress: () => selectSidebarPage(item.id)
 			})));
 			const __nsh_hv21 = element("view");
-			prop(__nsh_hv21, "class", "mt-auto");
+			prop(__nsh_hv21, "class", "mt-auto flex-row items-center");
 			prop(__nsh_hv21, "style", {
-				gap: 1,
+				gap: 2,
+				paddingLeft: 2,
 				pointerEvents: "box-none"
 			});
-			insert(__nsh_hv21, () => visibleNavigation(true).map((item) => component(SidebarRow, {
-				compact: true,
+			insert(__nsh_hv21, [() => visibleNavigation(true).map((item) => component(SidebarFootButton, {
 				get label() {
 					return item.label;
 				},
@@ -11307,7 +11349,17 @@ function App() {
 					return snapshot().colors;
 				},
 				onPress: () => selectSidebarPage(item.id)
-			})));
+			})), component(SidebarFootButton, {
+				label: "Сообщить об ошибке",
+				icon: "bug",
+				get dark() {
+					return dark();
+				},
+				get colors() {
+					return snapshot().colors;
+				},
+				onPress: openReport
+			})]);
 			append(__nsh_hv14, __nsh_hv15);
 			append(__nsh_hv14, __nsh_hv16);
 			append(__nsh_hv14, __nsh_hv21);

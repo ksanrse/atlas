@@ -95,7 +95,10 @@ let sidebarScheduled = false;
 
 function clampedSidebarWidth(px: number) {
   if (!Number.isFinite(px)) return SIDEBAR_WIDTH;
-  return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(px)));
+  return Math.min(
+    SIDEBAR_MAX_WIDTH,
+    Math.max(SIDEBAR_MIN_WIDTH, Math.round(px)),
+  );
 }
 
 /// The width the bar takes while it shows, and the edge it is drawn at.
@@ -1000,6 +1003,63 @@ export function SidebarRow(props: {
       >
         {props.label}
       </Text>
+    </View>
+  );
+}
+
+/**
+ * The foot of the bar: the screens opened rarely and the door to the tracker,
+ * as icons in a row. A name would be three names wide and the bar is not; it
+ * stays in the accessibility tree and comes back as a tooltip under the
+ * pointer, so a person who does not know the glyph still reads the word.
+ */
+export function SidebarFootButton(props: {
+  label: string;
+  icon: GlyphName;
+  colors: ThemeColors;
+  dark: boolean;
+  selected?: boolean;
+  onPress: () => void;
+}) {
+  const ink = navInk(!!props.selected, false, props.colors);
+  return (
+    <View
+      onPress={props.onPress}
+      role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ selected: !!props.selected }}
+      desktop={{ windowDrag: false }}
+      class="items-center justify-center"
+      hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
+      tooltip={
+        <View
+          class="rounded-md border px-2 py-1"
+          style={{
+            backgroundColor: props.colors.card,
+            borderColor: props.colors.border,
+          }}
+        >
+          <Text
+            style={{
+              color: props.colors.foreground,
+              fontSize: interfaceSize() - 1,
+            }}
+          >
+            {props.label}
+          </Text>
+        </View>
+      }
+      style={{
+        width: 30,
+        height: 30,
+        borderRadius: NAV_ROW_RADIUS - 1,
+        backgroundColor: props.selected
+          ? raisedFill(props.colors, props.dark)
+          : "transparent",
+        cursor: "pointer",
+      }}
+    >
+      <Glyph name={props.icon} size={16} color={ink} />
     </View>
   );
 }

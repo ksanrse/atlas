@@ -44,8 +44,20 @@ test("shows the shared Atlas navigation and the day's own screen", async () => {
   expect(app.texts()).toContain("Заметки");
   expect(app.texts()).toContain("Задачи");
   expect(app.texts()).toContain("Игры");
-  expect(app.texts()).toContain("Для разработчиков");
-  expect(app.texts()).toContain("Настройки");
+  // The foot of the bar is icons only: the screens there answer to their names
+  // in the accessibility tree, and the words stay out of the row.
+  expect(app.texts()).not.toContain("Для разработчиков");
+  expect(app.texts()).not.toContain("Настройки");
+  expect(app.count("label:Настройки")).toEqual(1);
+  expect(app.count("label:Для разработчиков")).toEqual(1);
+  expect(app.count("label:Сообщить об ошибке")).toEqual(1);
+  // One after another in a row, the settings before the tracker's door.
+  const foot = ["Для разработчиков", "Настройки", "Сообщить об ошибке"].map(
+    (label) => app.layout(`label:${label}`)!,
+  );
+  expect(foot.every((box) => box.y === foot[0].y)).toEqual(true);
+  expect(foot[1].x).toBeGreaterThan(foot[0].x);
+  expect(foot[2].x).toBeGreaterThan(foot[1].x);
   expect(app.texts()).not.toContain("О приложении");
   // The landing screen: a greeting, the day's tasks and the line that writes.
   expect(app.texts()).toContain("Доброе утро");
@@ -68,11 +80,11 @@ test("a shipped app keeps the screens it is not ready to ship out of the sidebar
   });
   expect(app.texts()).toContain("Дневник");
   expect(app.texts()).toContain("Заметки");
-  expect(app.texts()).toContain("Настройки");
+  expect(app.count("label:Настройки")).toEqual(1);
   expect(app.texts()).not.toContain("Сегодня");
   expect(app.texts()).not.toContain("Задачи");
   expect(app.texts()).not.toContain("Игры");
-  expect(app.texts()).not.toContain("Для разработчиков");
+  expect(app.count("label:Для разработчиков")).toEqual(0);
 });
 
 test("groups journal bubbles by date and omits the current year", () => {

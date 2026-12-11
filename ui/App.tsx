@@ -78,6 +78,7 @@ import { DevelopersPage } from "./developer-page";
 import {
   ReportDialog,
   ReportIssueSection,
+  openReport,
   reportComposing,
 } from "./report-issue";
 import type { ReportResult } from "./report-issue";
@@ -113,6 +114,7 @@ import {
   shellFill,
   RecentRow,
   SidebarEdge,
+  SidebarFootButton,
   SidebarRow,
 } from "./chrome";
 import type { TabView } from "./chrome";
@@ -407,6 +409,10 @@ function iconForNavigation(id: string): GlyphName {
       return "check";
     case "games":
       return "gamepad";
+    // The developer pages are not the settings: an icon of their own, or the
+    // foot of the bar would show the same gear twice.
+    case "developers":
+      return "more";
     default:
       return "settings";
   }
@@ -1326,13 +1332,14 @@ function App() {
                   </View>
                 </View>
               )}
+              {/* The foot of the bar: a row of icons, the door to the tracker
+                  last, right beside the settings it belongs with. */}
               <View
-                class="mt-auto"
-                style={{ gap: 1, pointerEvents: "box-none" }}
+                class="mt-auto flex-row items-center"
+                style={{ gap: 2, paddingLeft: 2, pointerEvents: "box-none" }}
               >
                 {visibleNavigation(true).map((item) => (
-                  <SidebarRow
-                    compact
+                  <SidebarFootButton
                     label={item.label}
                     icon={iconForNavigation(item.id)}
                     selected={route() === item.id}
@@ -1341,6 +1348,13 @@ function App() {
                     onPress={() => selectSidebarPage(item.id)}
                   />
                 ))}
+                <SidebarFootButton
+                  label="Сообщить об ошибке"
+                  icon="bug"
+                  dark={dark()}
+                  colors={snapshot().colors}
+                  onPress={openReport}
+                />
               </View>
             </View>
           </View>
@@ -1573,11 +1587,7 @@ function App() {
             </Modal>
           )}
           {reportComposing() && (
-            <ReportDialog
-              colors={snapshot().colors}
-              ports={reportPorts}
-              kind={reportComposing()!}
-            />
+            <ReportDialog colors={snapshot().colors} ports={reportPorts} />
           )}
           {updatePrompt() && (
             <UpdatePromptDialog
