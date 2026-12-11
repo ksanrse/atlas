@@ -566,7 +566,7 @@ function sidebarInset() {
 * the hand holding a view that is gone. Nothing of its own changes with the
 * width but the `left` it keeps to.
 */
-function SidebarEdge() {
+function SidebarEdge(props) {
 	let grabbed = 0;
 	return (() => {
 		const __nsh_hv0 = element("view");
@@ -575,9 +575,9 @@ function SidebarEdge() {
 		prop(__nsh_hv0, "class", "absolute top-0 bottom-0");
 		bindProp(__nsh_hv0, "style", () => ({
 			left: sidebarInset() - HAIR,
-			width: 10,
+			width: 13,
 			cursor: "col-resize",
-			pointerEvents: sidebarInset() > 0 ? "auto" : "none"
+			pointerEvents: sidebarInset() > 0 && !props.dimmed() ? "auto" : "none"
 		}));
 		prop(__nsh_hv0, "onStartShouldSetResponder", (event) => {
 			grabbed = sidebarRestingWidth() - event.pageX;
@@ -10539,6 +10539,9 @@ function toggleSidebar() {
 	animateSidebar(open);
 	askEngine("toggle-sidebar");
 }
+function dialogOpen() {
+	return searchOpen() || addTaskOpen() || gameLibrary.addOpen() || pickedExes().length > 1 || reportComposing() || updatePrompt();
+}
 function askEngine(name, args) {
 	try {
 		commandRef?.(name, args);
@@ -11281,7 +11284,7 @@ function App() {
 			})
 		]);
 		append(__nsh_hv12, __nsh_hv22);
-		insert(__nsh_hv12, [() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
+		insert(__nsh_hv12, () => shell && !benchPanel() && sidebarInset() > 0 && (() => {
 			const __nsh_hv13 = element("view");
 			prop(__nsh_hv13, "class", "absolute top-0 bottom-0 left-0 overflow-hidden");
 			bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
@@ -11399,7 +11402,7 @@ function App() {
 			})(), __nsh_hv21);
 			append(__nsh_hv13, __nsh_hv14);
 			return __nsh_hv13;
-		})(), () => shell && component(SidebarEdge, {})], __nsh_hv22);
+		})(), __nsh_hv22);
 		append(__nsh_hv11, __nsh_hv12);
 		insert(__nsh_hv11, component(Bridge, {
 			class: "absolute left-0 top-0 h-px w-px",
@@ -11531,7 +11534,7 @@ function App() {
 			onAppearanceImported: (appearance) => finishAppearanceImport(appearance ?? void 0),
 			onReport: (value) => reportResult.set(value)
 		}), __nsh_hv12);
-		insert(__nsh_hv11, () => shell && component(TitlebarOverlay, {
+		insert(__nsh_hv11, [() => shell && component(SidebarEdge, { dimmed: dialogOpen }), () => shell && component(TitlebarOverlay, {
 			get colors() {
 				return snapshot().colors;
 			},
@@ -11569,7 +11572,7 @@ function App() {
 			get bare() {
 				return benchPanel();
 			}
-		}));
+		})]);
 		return __nsh_hv11;
 	})();
 }

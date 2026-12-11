@@ -537,6 +537,19 @@ function toggleSidebar() {
   askEngine("toggle-sidebar");
 }
 
+/// A dialog holding the window: the seam between the bar and the page lies over
+/// the page's own border, so under a dim it would take a drag meant for nothing.
+function dialogOpen() {
+  return (
+    searchOpen() ||
+    addTaskOpen() ||
+    gameLibrary.addOpen() ||
+    pickedExes().length > 1 ||
+    reportComposing() ||
+    updatePrompt()
+  );
+}
+
 function askEngine(name: string, args?: unknown) {
   try {
     commandRef?.(name, args);
@@ -1364,9 +1377,6 @@ function App() {
             </View>
           </View>
         )}
-        {/* Beside the bar, not in it: the bar's box is rebuilt as its width
-            changes, and a drag must not be holding a view that went with it. */}
-        {shell && <SidebarEdge />}
         <View
           class="relative min-h-0 min-w-0 flex-1"
           // Where the page actually starts, measured rather than computed: the
@@ -1602,6 +1612,10 @@ function App() {
           )}
         </View>
       </View>
+      {/* Beside the bar and over the page it borders: the bar's box is rebuilt
+          as its width changes, so a drag inside it would hold a view that is
+          gone, and a seam under the page would lose every press to its border. */}
+      {shell && <SidebarEdge dimmed={dialogOpen} />}
       {shell && (
         <TitlebarOverlay
           colors={snapshot().colors}

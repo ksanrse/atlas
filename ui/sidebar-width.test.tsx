@@ -24,8 +24,22 @@ test("drags the bar's edge to a width of its own", async () => {
   await app.waitUntil(
     () => app.storage()["mundus.atlas.sidebar-width.v1"] === "200",
   );
-  // Its left edge, two points into the bar: the seam covers the gap the page
-  // keeps from the bar, so it ends where the content block begins.
+  // Its left edge is two points inside the bar, and it runs past the page's own
+  // left border: the border is what a hand grabs, and the seam is what takes it.
   expect(edge().x).toEqual(200 - 2);
-  expect(edge().width).toEqual(8 + 2);
+  expect(edge().width).toEqual(8 + 2 + 3);
+});
+
+// The page's own left border stands `CARD_GAP` past the bar, and it is the part
+// a hand reaches for: the seam runs past it, over the page drawn there.
+test("the seam reaches past the page's own left border", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+  });
+  const edge = app.layout("label:Ширина боковой панели")!;
+  // The bar opens at 240 and the page's border stands 8 past it.
+  expect(edge.x).toEqual(240 - 2);
+  expect(edge.x + edge.width).toBeGreaterThan(240 + 8 + 1);
 });
