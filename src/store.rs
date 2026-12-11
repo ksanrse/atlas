@@ -1,6 +1,9 @@
 //! Engine is the only owner of task persistence. No database or local task mirror.
 #[cfg(test)]
 mod engine_e2e_tests;
+mod home;
+#[cfg(test)]
+mod home_tests;
 mod journal;
 pub(crate) mod live;
 pub mod mapping;
@@ -15,6 +18,7 @@ mod notes_tests;
 mod ops;
 #[cfg(test)]
 mod payload_fixtures;
+pub use home::{activity_days, ActivityDay};
 pub use journal::{now_iso, JournalEntry};
 pub use notes::Note;
 #[cfg(test)]
