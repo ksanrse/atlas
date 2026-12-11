@@ -26,8 +26,9 @@ use serde_json::{json, Value};
 
 use super::{body, logs, post, Report};
 
-/// The app's own folder beside the Engine's data dir.
-const FOLDER: &str = "Atlas";
+/// The app's own folder beside the Engine's data dir (`crate::brand::FOLDER`):
+/// the same one the rolling log sits in (`crate::logging`).
+const FOLDER: &str = crate::brand::FOLDER;
 /// The id of this installation, the switch and the crash last reported.
 const STATE: &str = "report.json";
 /// What the panic hook leaves for the next start.
