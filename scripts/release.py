@@ -334,6 +334,10 @@ def package(target):
                 "CFBundleIconFile": "atlas",
                 "CFBundleShortVersionString": version, "CFBundleVersion": version,
                 "NSHighResolutionCapable": True,
+                # macOS asks for the microphone only when the bundle says why
+                # it wants it: without the key the journal's recorder is
+                # refused and no voice note can be made.
+                "NSMicrophoneUsageDescription": "Atlas записывает голосовые заметки в дневник.",
             }, plist)
         subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
         with tarfile.open(dist / f"{name}.tar.gz", "w:gz") as archive:
