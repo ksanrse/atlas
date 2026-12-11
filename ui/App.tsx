@@ -104,14 +104,15 @@ import type { ProgramUsage } from "./games";
 import {
   CARD_GAP,
   CARD_RADIUS,
-  SIDEBAR_WIDTH,
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
   animateSidebar,
   animateTabs,
   sidebarInset,
+  sidebarRestingWidth,
   shellFill,
   RecentRow,
+  SidebarEdge,
   SidebarRow,
 } from "./chrome";
 import type { TabView } from "./chrome";
@@ -1258,14 +1259,14 @@ function App() {
             class="absolute top-0 bottom-0 left-0 overflow-hidden"
             accessibilityElementsHidden={!sidebarVisible()}
             style={{
-              width: SIDEBAR_WIDTH,
+              width: sidebarRestingWidth(),
               pointerEvents: sidebarVisible() ? "auto" : "none",
             }}
           >
             <View
               class="relative box-border h-full"
               style={{
-                width: SIDEBAR_WIDTH,
+                width: sidebarRestingWidth(),
                 paddingTop: TITLEBAR_HEIGHT + 8,
                 // The card's own gap and no more: the last rows of the list
                 // end on the page's bottom edge, not above it.
@@ -1344,6 +1345,9 @@ function App() {
             </View>
           </View>
         )}
+        {/* Beside the bar, not in it: the bar's box is rebuilt as its width
+            changes, and a drag must not be holding a view that went with it. */}
+        {shell && <SidebarEdge dark={dark()} />}
         <View
           class="relative min-h-0 min-w-0 flex-1"
           // Where the page actually starts, measured rather than computed: the

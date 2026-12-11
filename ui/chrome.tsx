@@ -1,4 +1,4 @@
-import { LayoutAnimation, Text, View, signal } from "nsh";
+import { LayoutAnimation, Storage, Text, View, signal } from "nsh";
 import type { Point } from "nsh";
 import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
@@ -18,9 +18,15 @@ export const CARD_RADIUS = 14;
 /// How far the bar's controls sit below its top edge. Zero centres a control
 /// of any height in the bar; a positive pad pushed everything down by half of it.
 export const TITLEBAR_TOP_PAD = 0;
-/// The bar keeps this width whether it shows or not: hiding slides the page
-/// over it, so nothing squeezes and the rows stay where the eye left them.
+/// The bar's width until a person drags its edge: what a window opens with.
+/// The bar keeps its width whether it shows or not — hiding slides the page
+/// over it — so nothing squeezes and the rows stay where the eye left them.
 export const SIDEBAR_WIDTH = 240;
+/// The edge a person drags moves the bar between these, and no further: below
+/// the narrower one the page's names stop fitting, above the wider one the page
+/// is left too little.
+export const SIDEBAR_MIN_WIDTH = 200;
+export const SIDEBAR_MAX_WIDTH = 420;
 export const ROW_HEIGHT = 32;
 // Sidebar rows follow the reference layout: 40pt tall, 10pt radius.
 export const NAV_ROW_HEIGHT = 40;
@@ -72,6 +78,13 @@ export function sidebarMotionMs(open: boolean) {
 }
 
 const sidebarWidth = signal(SIDEBAR_WIDTH);
+/// The width the bar takes when it shows: the person's own, dragged by its
+/// edge. The width above is the page's inset, which the toggle animates; this
+/// one is where the bar rests, so a resize survives a hide and a show.
+const sidebarRest = signal(SIDEBAR_WIDTH);
+/// Where the person's width is kept: the app's own storage, as the reading
+/// sizes are, so it outlasts a restart without an Engine write.
+const SIDEBAR_WIDTH_KEY = "mundus.atlas.sidebar-width.v1";
 let sidebarTween: {
   from: number;
   to: number;
@@ -79,6 +92,43 @@ let sidebarTween: {
   duration: number;
 } | null = null;
 let sidebarScheduled = false;
+
+function clampedSidebarWidth(px: number) {
+  if (!Number.isFinite(px)) return SIDEBAR_WIDTH;
+  return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(px)));
+}
+
+/// The width the bar takes while it shows, and the edge it is drawn at.
+export function sidebarRestingWidth() {
+  return sidebarRest();
+}
+
+/// Follows the pointer on the edge: the bar's width and the page's inset move
+/// together, and the tween a toggle may be running gives up to the hand.
+export function resizeSidebar(px: number) {
+  // A hide in flight keeps the page sliding over a bar that is leaving: a hand
+  // on the edge then would pin the page inset behind a bar nobody can press.
+  if (sidebarTween && sidebarTween.to === 0) return;
+  const width = clampedSidebarWidth(px);
+  sidebarTween = null;
+  sidebarRest.set(width);
+  sidebarWidth.set(width);
+}
+
+/// What the drag left: the setting, read again on the next start.
+export function saveSidebarWidth() {
+  void Storage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarRest()));
+}
+
+void Storage.getItem(SIDEBAR_WIDTH_KEY).then((value) => {
+  const px = Number(value);
+  if (!value || !Number.isFinite(px)) return;
+  const width = clampedSidebarWidth(px);
+  sidebarRest.set(width);
+  // The bar opens showing, so the page begins where the hand left it; a
+  // toggle running meanwhile owns the inset, and keeps it.
+  if (!sidebarTween) sidebarWidth.set(width);
+});
 
 function easeOut(t: number) {
   const x2 = 0.58;
@@ -132,7 +182,7 @@ function scheduleSidebar() {
 }
 
 export function animateSidebar(open: boolean, now?: number) {
-  const to = open ? SIDEBAR_WIDTH : 0;
+  const to = open ? sidebarRest() : 0;
   const from = sidebarWidth();
   if (from === to) {
     sidebarTween = null;
@@ -151,6 +201,43 @@ export function animateSidebar(open: boolean, now?: number) {
 /// it shows, nothing while the page covers it.
 export function sidebarInset() {
   return sidebarWidth();
+}
+
+/**
+ * The bar's right edge, six points of it: a drag there sets the width and the
+ * page follows it, the way a pane's divider does. It sits on the bar's own
+ * edge, where the pointer already reads `col-resize`, and it keeps nothing of
+ * its own: the press remembers where on the edge it landed, so the bar does not
+ * jump by the few points between the pointer and the line.
+ *
+ * It belongs beside the bar, not inside it: a drag is the view it started on,
+ * and the bar's box is rebuilt whenever its width changes, which would leave
+ * the hand holding a view that is gone. Nothing of its own changes with the
+ * width but the `left` it keeps to.
+ */
+export function SidebarEdge(props: { dark: boolean }) {
+  let grabbed = 0;
+  return (
+    <View
+      role="adjustable"
+      accessibilityLabel="Ширина боковой панели"
+      class="absolute top-0 bottom-0"
+      hoverStyle={{ backgroundColor: surfaceWash(props.dark, 0.09) }}
+      style={{
+        left: sidebarInset() - 6,
+        width: 6,
+        cursor: "col-resize",
+        pointerEvents: sidebarInset() > 0 ? "auto" : "none",
+      }}
+      onStartShouldSetResponder={(event) => {
+        grabbed = sidebarRestingWidth() - event.pageX;
+        return true;
+      }}
+      onResponderMove={(event) => resizeSidebar(event.pageX + grabbed)}
+      onResponderRelease={() => saveSidebarWidth()}
+      onResponderTerminate={() => saveSidebarWidth()}
+    />
+  );
 }
 
 export function surfaceWash(dark: boolean, alpha = 0.05) {
