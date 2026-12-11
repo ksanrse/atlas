@@ -39,10 +39,11 @@ const TRAILING_INSET = 8;
 /// MonoCode's caption buttons: 30 wide, 24 tall, glyph 14, in a 106 cluster.
 const CAPTION_BUTTON_WIDTH = 30;
 const CAPTION_BUTTON_HEIGHT = 24;
-/// The foot of the bar: icons a hand can find without aiming, so both the plate
-/// and the glyph are the size of a control, not of a word in a row.
-const FOOT_BUTTON_SIZE = 44;
-const FOOT_GLYPH_SIZE = 24;
+/// The foot of the bar: the glyph sits a step above the row icons beside it, and
+/// the plate around it is a target a hand finds without aiming — it shows only
+/// on hover and when the screen it names is the one open.
+const FOOT_BUTTON_SIZE = 40;
+const FOOT_GLYPH_SIZE = 20;
 const TOGGLE_SIZE = 24;
 /// The two trail arrows and the gap between them.
 const TRAIL_WIDTH = 24 + 2 + 24;
