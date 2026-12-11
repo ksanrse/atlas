@@ -401,6 +401,8 @@ function Glyph(props) {
 const textSize = signal(16);
 const codeSize = signal(14);
 const interfaceSize = signal(13);
+const navSize = () => interfaceSize() + 1;
+const navLine = () => interfaceSize() + 7;
 for (const [key, size] of [["text", textSize], ["code", codeSize]]) {
 	const storageKey = `mundus.atlas.font.${key}`;
 	Storage.getItem(storageKey).then((value) => {
@@ -1110,11 +1112,11 @@ function SidebarRow(props) {
 			cursor: "pointer"
 		}));
 		const __nsh_hv23 = element("text");
-		prop(__nsh_hv23, "class", "text-[14px]");
 		bindProp(__nsh_hv23, "style", () => ({
 			color: navInk(props.selected, false, props.colors),
+			fontSize: navSize(),
 			fontWeight: 500,
-			lineHeight: 20
+			lineHeight: navLine()
 		}));
 		insert(__nsh_hv23, () => props.label);
 		append(__nsh_hv22, __nsh_hv23);
@@ -1151,11 +1153,12 @@ function RecentRow(props) {
 			cursor: "pointer"
 		}));
 		const __nsh_hv25 = element("text");
-		prop(__nsh_hv25, "class", "text-[14px] truncate");
+		prop(__nsh_hv25, "class", "truncate");
 		bindProp(__nsh_hv25, "style", () => ({
 			color: navInk(Boolean(props.selected), false, props.colors),
+			fontSize: navSize(),
 			fontWeight: 500,
-			lineHeight: 20
+			lineHeight: navLine()
 		}));
 		insert(__nsh_hv25, () => props.entry.title);
 		append(__nsh_hv24, __nsh_hv25);
