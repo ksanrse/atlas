@@ -150,7 +150,7 @@ jobs:
           $version = $env:RELEASE_TAG.Substring(1)
           $numeric = $env:RELEASE_VERSION
           $exe = Join-Path $PWD "target\$env:BUILD_TARGET\release\atlas.exe"
-          $out = Join-Path $PWD "dist\Atlas-Setup.exe"
+          $out = Join-Path $PWD "dist\Atlas-Setup-$version.exe"
           if (-not (Test-Path $exe)) { throw "no binary at $exe" }
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" `
             /DVERSION="$version" `
@@ -159,7 +159,7 @@ jobs:
             /DOUT="$out" `
             /DPAYLOAD="$(Join-Path $PWD 'dist\Atlas')" `
             (Join-Path $PWD "scripts\atlas.nsi")
-          if (-not (Test-Path dist\Atlas-Setup.exe)) { throw "NSIS produced no installer" }
+          if (-not (Test-Path $out)) { throw "NSIS produced no installer" }
       - uses: actions/upload-artifact@v7
         with:
           name: atlas-${{ matrix.target }}

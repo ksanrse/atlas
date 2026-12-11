@@ -62,7 +62,8 @@ var navigation_default = [
 		"id": "home",
 		"label": "Сегодня",
 		"icon": "week",
-		"footer": false
+		"footer": false,
+		"devOnly": true
 	},
 	{
 		"id": "journal",
@@ -10304,6 +10305,11 @@ effect(() => {
 	return () => clearInterval(timer);
 });
 const route = signal(initial.route);
+const offersRoute = (target) => {
+	const page = navigation_default.find((item) => item.id === target);
+	return page !== void 0 && (snapshot().devPages !== false || !page.devOnly);
+};
+if (!offersRoute(route())) route.set("journal");
 let startNoteOpened = false;
 let routeReady = false;
 const addTaskOpen = signal(false);

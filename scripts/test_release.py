@@ -313,6 +313,12 @@ def test_release():
                             # The disk image stages the bundle beside an
                             # /Applications shortcut, then takes the stage away.
                             assert not (Path("dist") / "Atlas-image").exists()
+                            # Its name is read by a person, not by
+                            # `nsh update-manifest`: `Atlas-<version>.dmg`.
+                            assert any(
+                                str(Path("dist") / "Atlas-1.0.2.dmg") in call.args[0]
+                                for call in signer.call_args_list
+                            ), signer.call_args_list
                 assert any(release.UPDATE_ARCHIVE.fullmatch(path.name) for path in Path("dist").iterdir())
 
             # The manifest names every archive, and the key goes to a file only
@@ -353,6 +359,13 @@ def test_release():
                 assert release.UPDATE_ARCHIVE.fullmatch(archive.name)
                 crate_named = Path("dist") / f"atlas-1.0.2-{platform}{'.zip' if 'windows' in target else '.tar.gz'}"
                 assert not crate_named.exists(), crate_named
+                if "apple" in target:
+                    # The version on the disk image is the bundle's, nightly
+                    # suffix included, so two downloads never share a name.
+                    assert any(
+                        str(Path("dist") / "Atlas-1.0.2-nightly.1.dmg") in call.args[0]
+                        for call in signer.call_args_list
+                    ), signer.call_args_list
         finally:
             os.chdir(previous_cwd)
     print("Release version checks passed")

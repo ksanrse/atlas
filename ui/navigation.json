@@ -3,7 +3,8 @@
     "id": "home",
     "label": "Сегодня",
     "icon": "week",
-    "footer": false
+    "footer": false,
+    "devOnly": true
   },
   {
     "id": "journal",
