@@ -6,7 +6,7 @@ import { platform } from "os";
 import type { ThemeColors } from "./themes";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
-import { interfaceSize } from "./reading-size";
+import { interfaceSize, navLine, navSize } from "./reading-size";
 
 /// The window bar is 48. The tab plate inside it is 32 tall; the icon tile is
 /// 28 wide and 22 tall, so five pixels of the plate show above and below it.
@@ -904,11 +904,11 @@ export function SidebarRow(props: {
         color={navInk(props.selected, false, props.colors)}
       />
       <Text
-        class="text-[14px]"
         style={{
           color: navInk(props.selected, false, props.colors),
+          fontSize: navSize(),
           fontWeight: 500,
-          lineHeight: 20,
+          lineHeight: navLine(),
         }}
       >
         {props.label}
@@ -954,11 +954,12 @@ export function RecentRow(props: {
         color={navInk(Boolean(props.selected), false, props.colors)}
       />
       <Text
-        class="text-[14px] truncate"
+        class="truncate"
         style={{
           color: navInk(Boolean(props.selected), false, props.colors),
+          fontSize: navSize(),
           fontWeight: 500,
-          lineHeight: 20,
+          lineHeight: navLine(),
         }}
       >
         {props.entry.title}
