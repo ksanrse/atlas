@@ -25,10 +25,10 @@ Atlas is a client app. It keeps no database of its own. It reads and writes all 
 
 Every build is on [GitHub Releases](https://github.com/ksanrse/atlas/releases):
 
-- **Windows x86_64:** `Atlas-Setup.exe` (an installer) and the same program as a
-  ZIP holding `atlas.exe`.
-- **macOS Apple Silicon:** a `.dmg` with `Atlas.app` to drag into Applications,
-  and the same bundle in a `.tar.gz`.
+- **Windows x86_64:** `Atlas-Setup-<version>.exe` (an installer) and the same
+  program as a ZIP holding `atlas.exe`.
+- **macOS Apple Silicon:** `Atlas-<version>.dmg` with `Atlas.app` to drag into
+  Applications, and the same bundle in a `.tar.gz`.
 - **Android:** an APK.
 
 There are two channels. **Nightly builds** (`vX.Y.Z-nightly.N`) are trial builds:
@@ -56,7 +56,7 @@ compare it with `shasum -a 256 <file>` on macOS or
 
 ### Windows
 
-1. Download `Atlas-Setup.exe` and run it.
+1. Download `Atlas-Setup-<version>.exe` and run it.
 2. Windows shows a blue **Windows protected your PC** box. Click **More info**,
    then **Run anyway**.
 3. The installer needs no administrator rights: it writes to
@@ -76,8 +76,8 @@ offers the download page instead.
 The bundle is ad-hoc signed — signed by the build itself rather than by an Apple
 Developer identity — and not notarized, so Gatekeeper stops the first launch.
 
-1. Download the `.dmg`, open it, and drag **Atlas** onto the **Applications**
-   folder in the window that opens.
+1. Download `Atlas-<version>.dmg`, open it, and drag **Atlas** onto the
+   **Applications** folder in the window that opens.
 2. Open **Applications**, right-click **Atlas**, choose **Open**, then **Open**
    again in the dialog. macOS remembers the answer.
 3. If the dialog has no **Open** button, go to **System Settings → Privacy &
