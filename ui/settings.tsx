@@ -95,23 +95,34 @@ export function SettingsRow(props: {
       class="flex-row items-center"
       style={{
         gap: 16,
-        paddingLeft: 14,
-        paddingRight: 14,
-        paddingTop: 11,
-        paddingBottom: 11,
+        paddingLeft: 16,
+        paddingRight: 16,
+        paddingTop: 13,
+        paddingBottom: 13,
         borderTopWidth: props.first ? 0 : 1,
         borderColor: colors.border,
       }}
     >
       {props.leading}
       <View class="min-w-0 flex-1">
-        <Text style={{ color: colors.foreground, fontSize: interfaceSize() }}>
+        <Text
+          style={{
+            color: colors.foreground,
+            fontSize: interfaceSize(),
+            fontWeight: 500,
+            lineHeight: interfaceSize() + 7,
+          }}
+        >
           {props.title}
         </Text>
         {props.description ? (
           <Text
-            class="text-[12px]"
-            style={{ color: colors.muted, marginTop: 2 }}
+            style={{
+              color: colors.muted,
+              fontSize: interfaceSize() - 1,
+              lineHeight: interfaceSize() + 4,
+              marginTop: 3,
+            }}
           >
             {props.description}
           </Text>

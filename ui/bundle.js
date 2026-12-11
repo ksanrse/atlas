@@ -40,7 +40,10 @@ function SectionTitle(props) {
 	return (() => {
 		const __nsh_hv5 = element("text");
 		prop(__nsh_hv5, "class", "mb-3 text-[13px]");
-		bindProp(__nsh_hv5, "style", () => ({ color: props.colors.muted }));
+		bindProp(__nsh_hv5, "style", () => ({
+			color: props.colors.foreground,
+			fontWeight: 600
+		}));
 		insert(__nsh_hv5, () => props.children);
 		return __nsh_hv5;
 	})();
@@ -6306,10 +6309,10 @@ function SettingsRow(props) {
 		prop(__nsh_hv4, "class", "flex-row items-center");
 		bindProp(__nsh_hv4, "style", () => ({
 			gap: 16,
-			paddingLeft: 14,
-			paddingRight: 14,
-			paddingTop: 11,
-			paddingBottom: 11,
+			paddingLeft: 16,
+			paddingRight: 16,
+			paddingTop: 13,
+			paddingBottom: 13,
 			borderTopWidth: props.first ? 0 : 1,
 			borderColor: colors.border
 		}));
@@ -6318,16 +6321,19 @@ function SettingsRow(props) {
 		const __nsh_hv6 = element("text");
 		bindProp(__nsh_hv6, "style", () => ({
 			color: colors.foreground,
-			fontSize: interfaceSize()
+			fontSize: interfaceSize(),
+			fontWeight: 500,
+			lineHeight: interfaceSize() + 7
 		}));
 		insert(__nsh_hv6, () => props.title);
 		append(__nsh_hv5, __nsh_hv6);
 		insert(__nsh_hv5, () => props.description ? (() => {
 			const __nsh_hv7 = element("text");
-			prop(__nsh_hv7, "class", "text-[12px]");
 			bindProp(__nsh_hv7, "style", () => ({
 				color: colors.muted,
-				marginTop: 2
+				fontSize: interfaceSize() - 1,
+				lineHeight: interfaceSize() + 4,
+				marginTop: 3
 			}));
 			insert(__nsh_hv7, () => props.description);
 			return __nsh_hv7;
@@ -6536,6 +6542,7 @@ function HomeNameSection(props) {
 			return component(SettingsRow, {
 				colors,
 				title: "Как к тебе обращаться",
+				description: "Подставляется в приветствии на главной",
 				first: true,
 				get children() {
 					return (() => {
@@ -6808,6 +6815,7 @@ function AtlasAppearanceSettings(props) {
 							return colors();
 						},
 						title: "Интерфейс",
+						description: "Размер подписей, кнопок и боковой панели",
 						first: true,
 						get children() {
 							return SettingsSelect({
@@ -6827,16 +6835,19 @@ function AtlasAppearanceSettings(props) {
 					}), () => [[
 						"text",
 						"Текст заметок и дневника",
+						"Размер того, что вы читаете и пишете",
 						textSize
 					], [
 						"code",
 						"Код в заметках",
+						"Размер текста в блоках кода",
 						codeSize
-					]].map(([kind, label, size]) => component(SettingsRow, {
+					]].map(([kind, label, description, size]) => component(SettingsRow, {
 						get colors() {
 							return colors();
 						},
 						title: label,
+						description,
 						get children() {
 							return SettingsSelect({
 								id: `reading-${kind}`,
@@ -6875,6 +6886,7 @@ function AtlasAppearanceSettings(props) {
 								return colors();
 							},
 							title: "Боковая панель — открыть/скрыть",
+							description: "Показывает и убирает список страниц",
 							first: true,
 							get children() {
 								return component(KeyChip, {
@@ -6894,6 +6906,7 @@ function AtlasAppearanceSettings(props) {
 								return colors();
 							},
 							title: "Новая задача — панель справа",
+							description: "Открывает панель с полем новой задачи",
 							get children() {
 								return component(KeyChip, {
 									get colors() {
@@ -6912,6 +6925,7 @@ function AtlasAppearanceSettings(props) {
 								return colors();
 							},
 							title: "Быстрый поиск",
+							description: "Ищет по заметкам и страницам",
 							get children() {
 								return component(KeyChip, {
 									get colors() {
@@ -6930,6 +6944,7 @@ function AtlasAppearanceSettings(props) {
 								return colors();
 							},
 							title: "Новая заметка",
+							description: "Создаёт заметку в текущем разделе",
 							get children() {
 								return component(KeyChip, {
 									get colors() {
@@ -6947,6 +6962,7 @@ function AtlasAppearanceSettings(props) {
 								return colors();
 							},
 							title: "Следующая вкладка",
+							description: "Переключает на следующую открытую вкладку",
 							get children() {
 								return component(KeyChip, {
 									get colors() {
@@ -6964,6 +6980,7 @@ function AtlasAppearanceSettings(props) {
 								return colors();
 							},
 							title: "Закрыть вкладку",
+							description: "Закрывает вкладку, которую вы читаете",
 							get children() {
 								return component(KeyChip, {
 									get colors() {
@@ -6981,6 +6998,7 @@ function AtlasAppearanceSettings(props) {
 								return colors();
 							},
 							title: "Закрыть поиск",
+							description: "Выходит из поля поиска",
 							get children() {
 								return component(KeyChip, {
 									get colors() {

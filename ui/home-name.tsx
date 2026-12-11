@@ -29,7 +29,12 @@ export function HomeNameSection(props: { colors: ThemeColors }) {
       title="Имя"
       note="Так главная страница здоровается с тобой."
     >
-      <SettingsRow colors={colors} title="Как к тебе обращаться" first>
+      <SettingsRow
+        colors={colors}
+        title="Как к тебе обращаться"
+        description="Подставляется в приветствии на главной"
+        first
+      >
         <View class="flex-row items-center" style={{ gap: 8 }}>
           <View style={{ width: 180 }}>
             <Input

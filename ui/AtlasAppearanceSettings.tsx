@@ -221,7 +221,12 @@ export function AtlasAppearanceSettings(props: {
       </SettingsSection>
 
       <SettingsSection colors={colors()} title="Размер текста">
-        <SettingsRow colors={colors()} title="Интерфейс" first>
+        <SettingsRow
+          colors={colors()}
+          title="Интерфейс"
+          description="Размер подписей, кнопок и боковой панели"
+          first
+        >
           {SettingsSelect({
             id: "font-size",
             colors: colors(),
@@ -237,11 +242,16 @@ export function AtlasAppearanceSettings(props: {
         </SettingsRow>
         {(
           [
-            ["text", "Текст заметок и дневника", textSize],
-            ["code", "Код в заметках", codeSize],
+            [
+              "text",
+              "Текст заметок и дневника",
+              "Размер того, что вы читаете и пишете",
+              textSize,
+            ],
+            ["code", "Код в заметках", "Размер текста в блоках кода", codeSize],
           ] as const
-        ).map(([kind, label, size]) => (
-          <SettingsRow colors={colors()} title={label}>
+        ).map(([kind, label, description, size]) => (
+          <SettingsRow colors={colors()} title={label} description={description}>
             {SettingsSelect({
               id: `reading-${kind}`,
               colors: colors(),
@@ -266,6 +276,7 @@ export function AtlasAppearanceSettings(props: {
         <SettingsRow
           colors={colors()}
           title="Боковая панель — открыть/скрыть"
+          description="Показывает и убирает список страниц"
           first
         >
           <KeyChip
@@ -275,7 +286,11 @@ export function AtlasAppearanceSettings(props: {
             onPress={() => props.onChangeShortcut("sidebar")}
           />
         </SettingsRow>
-        <SettingsRow colors={colors()} title="Новая задача — панель справа">
+        <SettingsRow
+          colors={colors()}
+          title="Новая задача — панель справа"
+          description="Открывает панель с полем новой задачи"
+        >
           <KeyChip
             colors={colors()}
             label={keymap.label(props.shortcuts.create)}
@@ -283,7 +298,11 @@ export function AtlasAppearanceSettings(props: {
             onPress={() => props.onChangeShortcut("create")}
           />
         </SettingsRow>
-        <SettingsRow colors={colors()} title="Быстрый поиск">
+        <SettingsRow
+          colors={colors()}
+          title="Быстрый поиск"
+          description="Ищет по заметкам и страницам"
+        >
           <KeyChip
             colors={colors()}
             label={keymap.label(props.shortcuts.search)}
@@ -291,16 +310,32 @@ export function AtlasAppearanceSettings(props: {
             onPress={() => props.onChangeShortcut("search")}
           />
         </SettingsRow>
-        <SettingsRow colors={colors()} title="Новая заметка">
+        <SettingsRow
+          colors={colors()}
+          title="Новая заметка"
+          description="Создаёт заметку в текущем разделе"
+        >
           <KeyChip colors={colors()} label={keymap.label("mod+t")} muted />
         </SettingsRow>
-        <SettingsRow colors={colors()} title="Следующая вкладка">
+        <SettingsRow
+          colors={colors()}
+          title="Следующая вкладка"
+          description="Переключает на следующую открытую вкладку"
+        >
           <KeyChip colors={colors()} label={keymap.label("ctrl+tab")} muted />
         </SettingsRow>
-        <SettingsRow colors={colors()} title="Закрыть вкладку">
+        <SettingsRow
+          colors={colors()}
+          title="Закрыть вкладку"
+          description="Закрывает вкладку, которую вы читаете"
+        >
           <KeyChip colors={colors()} label={keymap.label("mod+w")} muted />
         </SettingsRow>
-        <SettingsRow colors={colors()} title="Закрыть поиск">
+        <SettingsRow
+          colors={colors()}
+          title="Закрыть поиск"
+          description="Выходит из поля поиска"
+        >
           <KeyChip colors={colors()} label="Esc" muted />
         </SettingsRow>
       </SettingsSection>

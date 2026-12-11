@@ -81,7 +81,10 @@ export function Dialog(props: {
 /// The quiet line that names a group of rows.
 export function SectionTitle(props: { children: string; colors: ThemeColors }) {
   return (
-    <Text class="mb-3 text-[13px]" style={{ color: props.colors.muted }}>
+    <Text
+      class="mb-3 text-[13px]"
+      style={{ color: props.colors.foreground, fontWeight: 600 }}
+    >
       {props.children}
     </Text>
   );
