@@ -303,6 +303,9 @@ def test_release():
                         if "apple" in target:
                             plist = plistlib.load(archive.extractfile("Atlas.app/Contents/Info.plist"))
                             assert plist["CFBundleShortVersionString"] == "1.0.2"
+                            # The key is what makes macOS ask for the
+                            # microphone: its absence refuses every recording.
+                            assert plist["NSMicrophoneUsageDescription"]
                             config = json.loads(archive.extractfile(
                                 "Atlas.app/Contents/Resources/nsh/assets/nsh-updater.json"
                             ).read())

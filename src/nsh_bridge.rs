@@ -9,6 +9,9 @@ mod toggle_widget;
 #[cfg(test)]
 mod storage_tests;
 
+#[cfg(test)]
+mod voice_tests;
+
 use std::{
     cell::RefCell,
     rc::Rc,
@@ -76,6 +79,15 @@ impl Voice {
         if let Some(player) = self.player.take() {
             player.stop();
         }
+    }
+}
+
+impl Drop for Voice {
+    /// A window that closes mid-recording takes the bridge with it and no
+    /// `voice.stop` ever arrives: the drop ends the recording, so the level
+    /// thread stops and the microphone is released.
+    fn drop(&mut self) {
+        let _ = self.take_recorder();
     }
 }
 
