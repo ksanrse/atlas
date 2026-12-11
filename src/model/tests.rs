@@ -200,3 +200,30 @@ fn week_list_has_no_duplicate_tasks() {
     seen.dedup();
     assert_eq!(seen.len(), listed, "Week list repeats a task");
 }
+
+/// The home screen's «today» count: the flag, or today's date, and an open task
+/// either way. A finished or deleted task is not part of the day's work.
+#[test]
+fn today_counts_the_flag_and_the_date_but_not_closed_tasks() {
+    let today = day_key(0);
+    let mut flagged = todo("flag", "flagged for today");
+    flagged.is_today = true;
+    let mut dated = todo("date", "scheduled for today");
+    dated.scheduled_date = Some(today.clone());
+    let mut tomorrow = todo("tomorrow", "scheduled for tomorrow");
+    tomorrow.scheduled_date = Some(day_key(1));
+    let mut done = todo("done", "flagged and finished");
+    done.is_today = true;
+    done.is_completed = true;
+    let mut trashed = todo("trashed", "scheduled and deleted");
+    trashed.scheduled_date = Some(today.clone());
+    trashed.is_trashed = true;
+
+    let tasks = [flagged, dated, tomorrow, done, trashed];
+    let counted: Vec<&str> = tasks
+        .iter()
+        .filter(|task| is_today_open(task, &today))
+        .map(|task| task.id.as_str())
+        .collect();
+    assert_eq!(counted, ["flag", "date"]);
+}

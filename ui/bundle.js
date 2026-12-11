@@ -59,6 +59,12 @@ function PageScroll(props) {
 //#region navigation.json
 var navigation_default = [
 	{
+		"id": "home",
+		"label": "Сегодня",
+		"icon": "week",
+		"footer": false
+	},
+	{
 		"id": "journal",
 		"label": "Дневник",
 		"icon": "book.closed",
@@ -239,8 +245,8 @@ function noteLabel(title) {
 	return String(title ?? "").trim() || "Без названия";
 }
 const fallback = {
-	route: "journal",
-	title: "Дневник",
+	route: "home",
+	title: "Сегодня",
 	todos: [],
 	journalEntries: [],
 	version: "",
@@ -292,7 +298,7 @@ function isSnapshot(value) {
 	return "version" in value && typeof value.version === "string" && "appearanceEditable" in value && typeof value.appearanceEditable === "boolean" && "themes" in value && Array.isArray(value.themes) && "colors" in value && isColors(value.colors) && "sidebarVisible" in value && typeof value.sidebarVisible === "boolean" && "chrome" in value && (value.chrome === "native" || value.chrome === "tsx");
 }
 function isRoute(value) {
-	return value === "journal" || value === "notes" || value === "tasks" || value === "games" || value === "settings" || value === "developers";
+	return value === "home" || value === "journal" || value === "notes" || value === "tasks" || value === "games" || value === "settings" || value === "developers";
 }
 function isTodo$1(value) {
 	return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string" && "title" in value && typeof value.title === "string" && "is_completed" in value && typeof value.is_completed === "boolean";
@@ -5982,6 +5988,244 @@ function stamp(value) {
 }
 
 //#endregion
+//#region home-model.ts
+const HOME_NAME_KEY = "mundus.atlas.name.v1";
+function greetingWord(hour) {
+	if (hour >= 5 && hour < 12) return "Доброе утро";
+	if (hour >= 12 && hour < 18) return "Добрый день";
+	if (hour >= 18 && hour < 23) return "Добрый вечер";
+	return "Доброй ночи";
+}
+function greetingLine(hour, name) {
+	const word = greetingWord(hour);
+	const trimmed = name.trim();
+	return trimmed ? `${word}, ${trimmed}` : word;
+}
+function activityLevel(count, max) {
+	if (count <= 0) return 0;
+	if (max <= 1) return 1;
+	const share = count / max;
+	if (share <= .25) return 1;
+	if (share <= .5) return 2;
+	if (share <= .75) return 3;
+	return 4;
+}
+function activityWeeks(days, today, weeks) {
+	const counts = new Map(days.map((day) => [day.date, day.count]));
+	const max = days.reduce((top, day) => Math.max(top, day.count), 0);
+	const saturday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+	saturday.setDate(saturday.getDate() - saturday.getDay() + 6);
+	const start = new Date(saturday);
+	start.setDate(saturday.getDate() - (weeks * 7 - 1));
+	const columns = [];
+	for (let week = 0; week < weeks; week += 1) {
+		const column = [];
+		for (let weekday = 0; weekday < 7; weekday += 1) {
+			const date = new Date(start);
+			date.setDate(start.getDate() + week * 7 + weekday);
+			const key = localDayKey(date);
+			const count = counts.get(key) ?? 0;
+			column.push({
+				date: key,
+				count,
+				level: activityLevel(count, max)
+			});
+		}
+		columns.push(column);
+	}
+	return columns;
+}
+function tasksTodayLabel(count) {
+	if (count <= 0) return "На сегодня задач нет";
+	const tail = count % 100;
+	const last = count % 10;
+	return `На сегодня ${count} ${tail >= 11 && tail <= 14 ? "задач" : last === 1 ? "задача" : last >= 2 && last <= 4 ? "задачи" : "задач"}`;
+}
+
+//#endregion
+//#region HomePage.tsx
+const CELL = 11;
+const CELL_GAP = 3;
+const WEEKS = 26;
+const PAGE_WIDTH = 660;
+const CARD = {
+	borderWidth: 1,
+	borderRadius: 14,
+	padding: 16,
+	gap: 10
+};
+function HomePage(props) {
+	const colors = props.colors;
+	const draft = signal("");
+	const name = signal("");
+	let sent = "";
+	let seen = props.saved();
+	Storage.getItem(HOME_NAME_KEY).then((value) => name.set(value ?? ""));
+	const today = /* @__PURE__ */ new Date();
+	const hour = today.getHours();
+	const grid = () => activityWeeks(props.activity(), today, WEEKS);
+	const shade = (level) => level === 0 ? colorAlpha(colors.muted, .18) : colorAlpha(colors.accent, [
+		0,
+		.3,
+		.5,
+		.72,
+		1
+	][level]);
+	const send = () => {
+		const text = draft().trim();
+		if (!text) return;
+		sent = text;
+		props.onCreate(text);
+	};
+	effect(() => {
+		const confirmed = props.saved();
+		if (confirmed === seen) return;
+		seen = confirmed;
+		if (!sent || draft() !== sent) return;
+		draft.set("");
+		sent = "";
+	});
+	return (() => {
+		const __nsh_hv0 = element("scroll");
+		prop(__nsh_hv0, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
+		bindProp(__nsh_hv0, "style", () => ({ backgroundColor: colors.background }));
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "class", "mx-auto w-full");
+		prop(__nsh_hv1, "style", {
+			maxWidth: PAGE_WIDTH,
+			gap: 18
+		});
+		const __nsh_hv2 = element("view");
+		prop(__nsh_hv2, "style", { gap: 4 });
+		const __nsh_hv3 = element("text");
+		prop(__nsh_hv3, "class", "text-[26px] font-semibold");
+		bindProp(__nsh_hv3, "style", () => ({ color: colors.foreground }));
+		insert(__nsh_hv3, () => greetingLine(hour, name()));
+		const __nsh_hv4 = element("text");
+		prop(__nsh_hv4, "class", "text-[13px]");
+		bindProp(__nsh_hv4, "style", () => ({ color: colors.muted }));
+		insert(__nsh_hv4, () => tasksTodayLabel(props.today()));
+		append(__nsh_hv2, __nsh_hv3);
+		append(__nsh_hv2, __nsh_hv4);
+		const __nsh_hv5 = element("view");
+		prop(__nsh_hv5, "class", "flex-row items-center");
+		bindProp(__nsh_hv5, "style", () => ({
+			...CARD,
+			gap: 8,
+			borderColor: colors.border,
+			backgroundColor: colors.card
+		}));
+		const __nsh_hv6 = element("input");
+		bindProp(__nsh_hv6, "value", () => draft());
+		prop(__nsh_hv6, "placeholder", "Записать что угодно…");
+		prop(__nsh_hv6, "accessibilityLabel", "Запись в дневник с главной");
+		prop(__nsh_hv6, "onChange", (event) => draft.set(event.value));
+		prop(__nsh_hv6, "onSubmit", send);
+		prop(__nsh_hv6, "submitBehavior", "submit");
+		prop(__nsh_hv6, "class", "min-w-0 flex-1 text-[14px]");
+		bindProp(__nsh_hv6, "style", () => ({
+			color: colors.foreground,
+			placeholderColor: colors.muted
+		}));
+		append(__nsh_hv5, __nsh_hv6);
+		insert(__nsh_hv5, component(SolidButton, {
+			label: "Записать",
+			get background() {
+				return colors.accent;
+			},
+			get foreground() {
+				return colors.background;
+			},
+			onPress: send
+		}));
+		const __nsh_hv7 = element("view");
+		bindProp(__nsh_hv7, "style", () => ({
+			...CARD,
+			borderColor: colors.border,
+			backgroundColor: colors.card
+		}));
+		const __nsh_hv8 = element("text");
+		prop(__nsh_hv8, "class", "text-[13px]");
+		bindProp(__nsh_hv8, "style", () => ({
+			color: colors.muted,
+			lineHeight: 19
+		}));
+		const __nsh_hv9 = text("Встречи на сегодня появятся здесь, когда Engine получит доступ к Google Календарю. Atlas спрашивает календарь только у Engine и сам в Google не ходит.");
+		append(__nsh_hv8, __nsh_hv9);
+		append(__nsh_hv7, __nsh_hv8);
+		insert(__nsh_hv7, component(SectionTitle, {
+			colors,
+			get children() {
+				return "Google Календарь";
+			}
+		}), __nsh_hv8);
+		const __nsh_hv10 = element("view");
+		bindProp(__nsh_hv10, "style", () => ({
+			...CARD,
+			borderColor: colors.border,
+			backgroundColor: colors.card
+		}));
+		const __nsh_hv11 = element("text");
+		prop(__nsh_hv11, "class", "text-[12px]");
+		bindProp(__nsh_hv11, "style", () => ({ color: colors.muted }));
+		const __nsh_hv12 = text("Записи дневника, заметки и задачи: каждый день, когда в Atlas что-то появлялось.");
+		append(__nsh_hv11, __nsh_hv12);
+		const __nsh_hv13 = element("view");
+		prop(__nsh_hv13, "accessibilityLabel", "Активность по дням");
+		prop(__nsh_hv13, "class", "flex-row");
+		prop(__nsh_hv13, "style", { gap: CELL_GAP });
+		insert(__nsh_hv13, () => grid().map((week) => (() => {
+			const __nsh_hv14 = element("view");
+			prop(__nsh_hv14, "style", { gap: CELL_GAP });
+			insert(__nsh_hv14, () => week.map((cell) => (() => {
+				const __nsh_hv15 = element("view");
+				bindProp(__nsh_hv15, "testID", () => `home-activity-${cell.level}`);
+				bindProp(__nsh_hv15, "style", () => ({
+					width: CELL,
+					height: CELL,
+					borderRadius: 3,
+					backgroundColor: shade(cell.level)
+				}));
+				return __nsh_hv15;
+			})()));
+			return __nsh_hv14;
+		})()));
+		append(__nsh_hv10, __nsh_hv11);
+		append(__nsh_hv10, __nsh_hv13);
+		insert(__nsh_hv10, component(SectionTitle, {
+			colors,
+			get children() {
+				return "Активность";
+			}
+		}), __nsh_hv11);
+		insert(__nsh_hv10, () => props.activity().length === 0 && (() => {
+			const __nsh_hv16 = element("text");
+			prop(__nsh_hv16, "class", "text-[12px]");
+			bindProp(__nsh_hv16, "style", () => ({ color: colors.muted }));
+			const __nsh_hv17 = text("Пока пусто.");
+			append(__nsh_hv16, __nsh_hv17);
+			return __nsh_hv16;
+		})());
+		append(__nsh_hv1, __nsh_hv2);
+		append(__nsh_hv1, __nsh_hv5);
+		append(__nsh_hv1, __nsh_hv7);
+		append(__nsh_hv1, __nsh_hv10);
+		append(__nsh_hv0, __nsh_hv1);
+		insert(__nsh_hv0, component(EngineBanner, {
+			get message() {
+				return props.error;
+			},
+			get onRetry() {
+				return props.onRetry;
+			},
+			colors,
+			retryLabel: "Повторить загрузку активности"
+		}), __nsh_hv1);
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region settings.tsx
 const openSelect = signal(null);
 const NativeToggle = nativeComponent("atlas.toggle", {
@@ -6263,6 +6507,61 @@ function KeyChip(props) {
 		append(__nsh_hv20, __nsh_hv21);
 		return __nsh_hv20;
 	})();
+}
+
+//#endregion
+//#region home-name.tsx
+function HomeNameSection(props) {
+	const colors = props.colors;
+	const draft = signal("");
+	let loaded = false;
+	Storage.getItem(HOME_NAME_KEY).then((value) => {
+		if (loaded) return;
+		loaded = true;
+		draft.set(value ?? "");
+	});
+	const save = () => {
+		loaded = true;
+		Storage.setItem(HOME_NAME_KEY, draft().trim());
+	};
+	return component(SettingsSection, {
+		colors,
+		title: "Имя",
+		note: "Так главная страница здоровается с тобой.",
+		get children() {
+			return component(SettingsRow, {
+				colors,
+				title: "Как к тебе обращаться",
+				first: true,
+				get children() {
+					return (() => {
+						const __nsh_hv0 = element("view");
+						prop(__nsh_hv0, "class", "flex-row items-center");
+						prop(__nsh_hv0, "style", { gap: 8 });
+						const __nsh_hv1 = element("view");
+						prop(__nsh_hv1, "style", { width: 180 });
+						const __nsh_hv2 = element("input");
+						bindProp(__nsh_hv2, "value", () => draft());
+						prop(__nsh_hv2, "accessibilityLabel", "Имя для приветствия");
+						prop(__nsh_hv2, "placeholder", "Имя");
+						prop(__nsh_hv2, "onChange", (event) => draft.set(event.value));
+						prop(__nsh_hv2, "onSubmit", save);
+						append(__nsh_hv1, __nsh_hv2);
+						append(__nsh_hv0, __nsh_hv1);
+						insert(__nsh_hv0, component(GhostButton, {
+							label: "Сохранить",
+							colors,
+							get dark() {
+								return darkColors(colors);
+							},
+							onPress: save
+						}));
+						return __nsh_hv0;
+					})();
+				}
+			});
+		}
+	});
 }
 
 //#endregion
@@ -9911,11 +10210,16 @@ const pickedExes = signal([]);
 const pickSource = signal("manual");
 const journalError = signal(null);
 const notesError = signal(null);
+const homeActivity = signal([]);
+const homeError = signal(null);
+const journalSaved = signal(0);
 const reportResult = signal(null);
 function retryEngine() {
 	journalError.set(null);
 	notesError.set(null);
+	homeError.set(null);
 	askEngine("reload");
+	askEngine("home.load");
 }
 function visibleNavigation(footer) {
 	const dev = snapshot().devPages !== false;
@@ -9965,11 +10269,13 @@ const Bridge = nativeComponent("atlas.bridge", {
 		"benchmarkDock",
 		"benchmarkStatus",
 		"appearanceImported",
-		"report"
+		"report",
+		"home"
 	]
 });
 function iconForNavigation(id) {
 	switch (id) {
+		case "home": return "week";
 		case "journal": return "journal";
 		case "notes": return "note";
 		case "tasks": return "check";
@@ -10232,6 +10538,9 @@ function SettingsPage() {
 					append(__nsh_hv9, __nsh_hv10);
 					return __nsh_hv9;
 				})(),
+				component(HomeNameSection, { get colors() {
+					return snapshot().colors;
+				} }),
 				component(AtlasAppearanceSettings, {
 					appearance: () => snapshot().appearance,
 					editable: () => snapshot().appearanceEditable,
@@ -10559,6 +10868,17 @@ function App() {
 				},
 				ask: (name) => askEngine(name),
 				onDismiss: dismissBench
+			}),
+			() => !benchPanel() && route() === "home" && component(HomePage, {
+				get colors() {
+					return snapshot().colors;
+				},
+				today: () => snapshot().home?.today ?? 0,
+				activity: homeActivity,
+				saved: journalSaved,
+				error: () => homeError() ?? journalError(),
+				onRetry: retryEngine,
+				onCreate: (text) => askEngine("journal.create", { text })
 			}),
 			() => !benchPanel() && route() === "journal" && component(JournalPage, {
 				entries: () => snapshot().journalEntries,
@@ -10912,6 +11232,7 @@ function App() {
 				requestAppearanceImport();
 				askEngine("appearance.set", localAppearance().settings);
 				atlasCrashCheck(askEngine);
+				askEngine("home.load");
 				gameLibrary.bindCommand((name, args) => node.command(name, args));
 				bindNoteCommands({
 					create: (title, doc) => node.command("notes.create", {
@@ -10958,6 +11279,8 @@ function App() {
 			}),
 			onJournalCreated: (event) => {
 				confirmJournalCreate(event.requestId, event.entry.id);
+				journalSaved.set(journalSaved() + 1);
+				askEngine("home.load");
 				const entries = snapshot().journalEntries.filter((entry) => entry.id !== event.entry.id);
 				snapshot.set({
 					...snapshot(),
@@ -10968,11 +11291,13 @@ function App() {
 				if (event.scope === "journal") {
 					journalError.set(event.message);
 					if (event.message) failJournalCreate();
-				} else if (event.scope === "notes") {
+				} else if (event.scope === "home") homeError.set(event.message);
+				else if (event.scope === "notes") {
 					notesError.set(event.message);
 					if (event.message) failNoteSave(null);
 				}
 			},
+			onHome: (days) => homeActivity.set(days),
 			onNoteSaved: (event) => confirmNoteSave(event.id),
 			onNotes: (next) => {
 				setNotes(next);

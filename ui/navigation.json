@@ -1,5 +1,11 @@
 [
   {
+    "id": "home",
+    "label": "Сегодня",
+    "icon": "week",
+    "footer": false
+  },
+  {
     "id": "journal",
     "label": "Дневник",
     "icon": "book.closed",
