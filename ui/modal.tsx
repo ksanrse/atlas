@@ -94,13 +94,15 @@ export function ModalGhost(props: {
   label: string;
   colors: ThemeColors;
   onPress: () => void;
+  /// A footer that spreads its buttons gives each one a share of the row.
+  className?: string;
 }) {
   return (
     <Button
       label={props.label}
       colors={props.colors}
       onPress={props.onPress}
-      className="border-0 px-0 py-0"
+      className={`border-0 px-0 py-0 ${props.className ?? ""}`}
       style={{ backgroundColor: "transparent", borderColor: "transparent" }}
     />
   );
@@ -110,6 +112,8 @@ export function ModalPrimary(props: {
   label: string;
   colors: ThemeColors;
   onPress: () => void;
+  /// A footer that spreads its buttons gives each one a share of the row.
+  className?: string;
 }) {
   return (
     <Button
@@ -117,7 +121,7 @@ export function ModalPrimary(props: {
       colors={props.colors}
       onPress={props.onPress}
       selected
-      className="h-9 items-center justify-center px-3 py-0"
+      className={`h-9 items-center justify-center px-3 py-0 ${props.className ?? ""}`}
       style={{
         backgroundColor: props.colors.accent,
         borderColor: "transparent",
