@@ -1336,7 +1336,12 @@ function App() {
                   last, right beside the settings it belongs with. */}
               <View
                 class="mt-auto flex-row items-center"
-                style={{ gap: 2, paddingLeft: 2, pointerEvents: "box-none" }}
+                style={{
+                  gap: 4,
+                  paddingLeft: 2,
+                  paddingBottom: 2,
+                  pointerEvents: "box-none",
+                }}
               >
                 {visibleNavigation(true).map((item) => (
                   <SidebarFootButton

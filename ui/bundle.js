@@ -440,6 +440,8 @@ const CLUSTER_START = 8;
 const TRAILING_INSET = 8;
 const CAPTION_BUTTON_WIDTH = 30;
 const CAPTION_BUTTON_HEIGHT = 24;
+const FOOT_BUTTON_SIZE = 44;
+const FOOT_GLYPH_SIZE = 24;
 const TOGGLE_SIZE = 24;
 const TRAIL_WIDTH = 50;
 const closeHovered = signal(false);
@@ -1237,9 +1239,9 @@ function SidebarFootButton(props) {
 			return __nsh_hv26;
 		})());
 		bindProp(__nsh_hv25, "style", () => ({
-			width: 30,
-			height: 30,
-			borderRadius: 9,
+			width: FOOT_BUTTON_SIZE,
+			height: FOOT_BUTTON_SIZE,
+			borderRadius: NAV_ROW_RADIUS,
 			backgroundColor: props.selected ? raisedFill(props.colors, props.dark) : "transparent",
 			cursor: "pointer"
 		}));
@@ -1247,7 +1249,7 @@ function SidebarFootButton(props) {
 			get name() {
 				return props.icon;
 			},
-			size: 16,
+			size: FOOT_GLYPH_SIZE,
 			color: ink
 		}));
 		return __nsh_hv25;
@@ -11328,8 +11330,9 @@ function App() {
 			const __nsh_hv21 = element("view");
 			prop(__nsh_hv21, "class", "mt-auto flex-row items-center");
 			prop(__nsh_hv21, "style", {
-				gap: 2,
+				gap: 4,
 				paddingLeft: 2,
+				paddingBottom: 2,
 				pointerEvents: "box-none"
 			});
 			insert(__nsh_hv21, [() => visibleNavigation(true).map((item) => component(SidebarFootButton, {

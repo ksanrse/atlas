@@ -39,6 +39,10 @@ const TRAILING_INSET = 8;
 /// MonoCode's caption buttons: 30 wide, 24 tall, glyph 14, in a 106 cluster.
 const CAPTION_BUTTON_WIDTH = 30;
 const CAPTION_BUTTON_HEIGHT = 24;
+/// The foot of the bar: icons a hand can find without aiming, so both the plate
+/// and the glyph are the size of a control, not of a word in a row.
+const FOOT_BUTTON_SIZE = 44;
+const FOOT_GLYPH_SIZE = 24;
 const TOGGLE_SIZE = 24;
 /// The two trail arrows and the gap between them.
 const TRAIL_WIDTH = 24 + 2 + 24;
@@ -1050,16 +1054,16 @@ export function SidebarFootButton(props: {
         </View>
       }
       style={{
-        width: 30,
-        height: 30,
-        borderRadius: NAV_ROW_RADIUS - 1,
+        width: FOOT_BUTTON_SIZE,
+        height: FOOT_BUTTON_SIZE,
+        borderRadius: NAV_ROW_RADIUS,
         backgroundColor: props.selected
           ? raisedFill(props.colors, props.dark)
           : "transparent",
         cursor: "pointer",
       }}
     >
-      <Glyph name={props.icon} size={16} color={ink} />
+      <Glyph name={props.icon} size={FOOT_GLYPH_SIZE} color={ink} />
     </View>
   );
 }
