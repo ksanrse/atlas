@@ -68,6 +68,11 @@ import type { ActivityDay } from "./home-model";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
 import { UpdatesSection } from "./update-settings";
 import { nshUpdatePorts } from "./update-nsh";
+import {
+  UpdatePromptDialog,
+  offerLaunchUpdate,
+  updatePrompt,
+} from "./update-prompt";
 import { GamesLibrary, livePrograms } from "./games";
 import { SettingsPage as SettingsPageScroll } from "./settings";
 import { DevelopersPage } from "./developer-page";
@@ -752,6 +757,9 @@ function App() {
   const pageLeft = signal(0);
   const pageWidth = signal(0);
   const shell = snapshot().chrome === "tsx";
+  // The start's check and the dialog it opens ask through one set of ports:
+  // both speak to `nsh/updater` the way the settings section does.
+  const updatePorts = nshUpdatePorts(askEngine);
   const dark = () =>
     (localAppearance().settings.mode === "system"
       ? colorScheme()
@@ -1096,6 +1104,9 @@ function App() {
           // A crash the run before left behind: the host reads its own marker
           // and the log path the screen hands it, and answers by itself.
           atlasCrashCheck(askEngine);
+          // «Доступна версия X»: one check as the window opens, on the channel
+          // the settings keep, and nothing installs unless it is answered.
+          offerLaunchUpdate(updatePorts);
           // «Сегодня» counts the whole account: one read at start, and again on
           // a retry or after a journal entry lands.
           askEngine("home.load");
@@ -1551,6 +1562,12 @@ function App() {
               colors={snapshot().colors}
               ports={reportPorts}
               kind={reportComposing()!}
+            />
+          )}
+          {updatePrompt() && (
+            <UpdatePromptDialog
+              colors={snapshot().colors}
+              ports={updatePorts}
             />
           )}
         </View>

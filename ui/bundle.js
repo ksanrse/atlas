@@ -7304,6 +7304,234 @@ function nshUpdatePorts(command, source) {
 }
 
 //#endregion
+//#region modal.tsx
+function Modal(props) {
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "absolute inset-0 items-center justify-center px-6");
+		const __nsh_hv1 = element("view");
+		bindProp(__nsh_hv1, "onPress", () => props.onDismiss);
+		prop(__nsh_hv1, "accessibilityLabel", "Закрыть окно");
+		prop(__nsh_hv1, "role", "button");
+		prop(__nsh_hv1, "class", "absolute inset-0");
+		prop(__nsh_hv1, "style", { backgroundColor: "#00000059" });
+		const __nsh_hv2 = element("view");
+		prop(__nsh_hv2, "class", "z-10 flex-col rounded-[16px] border");
+		bindProp(__nsh_hv2, "style", () => ({
+			width: props.width ?? 420,
+			borderColor: props.colors.border,
+			backgroundColor: props.colors.card
+		}));
+		prop(__nsh_hv2, "role", "none");
+		const __nsh_hv3 = element("view");
+		prop(__nsh_hv3, "class", "w-full flex-row items-center px-5 pb-3 pt-5");
+		prop(__nsh_hv3, "style", { gap: 6 });
+		const __nsh_hv7 = element("text");
+		prop(__nsh_hv7, "class", "flex-1 text-[15px] font-semibold");
+		bindProp(__nsh_hv7, "style", () => ({ color: props.colors.foreground }));
+		insert(__nsh_hv7, () => props.title);
+		const __nsh_hv8 = element("view");
+		bindProp(__nsh_hv8, "onPress", () => props.onDismiss);
+		prop(__nsh_hv8, "role", "button");
+		prop(__nsh_hv8, "accessibilityLabel", "Закрыть карточку");
+		prop(__nsh_hv8, "class", "h-6 w-6 items-center justify-center rounded-md");
+		bindProp(__nsh_hv8, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
+		const __nsh_hv9 = element("text");
+		prop(__nsh_hv9, "class", "text-[13px]");
+		bindProp(__nsh_hv9, "style", () => ({ color: props.colors.muted }));
+		const __nsh_hv10 = text("✕");
+		append(__nsh_hv9, __nsh_hv10);
+		append(__nsh_hv8, __nsh_hv9);
+		append(__nsh_hv3, __nsh_hv7);
+		append(__nsh_hv3, __nsh_hv8);
+		insert(__nsh_hv3, () => props.onBack && (() => {
+			const __nsh_hv4 = element("view");
+			bindProp(__nsh_hv4, "onPress", () => props.onBack);
+			prop(__nsh_hv4, "role", "button");
+			prop(__nsh_hv4, "accessibilityLabel", "Шаг назад");
+			prop(__nsh_hv4, "class", "h-6 w-6 items-center justify-center rounded-md");
+			bindProp(__nsh_hv4, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
+			const __nsh_hv5 = element("text");
+			prop(__nsh_hv5, "class", "text-[14px]");
+			bindProp(__nsh_hv5, "style", () => ({ color: props.colors.muted }));
+			const __nsh_hv6 = text("←");
+			append(__nsh_hv5, __nsh_hv6);
+			append(__nsh_hv4, __nsh_hv5);
+			return __nsh_hv4;
+		})(), __nsh_hv7);
+		const __nsh_hv11 = element("view");
+		prop(__nsh_hv11, "class", "w-full px-5 pb-5");
+		insert(__nsh_hv11, () => props.children);
+		append(__nsh_hv2, __nsh_hv3);
+		append(__nsh_hv2, __nsh_hv11);
+		insert(__nsh_hv2, () => props.footer && (() => {
+			const __nsh_hv12 = element("view");
+			prop(__nsh_hv12, "class", "flex-row items-center justify-between border-t px-5 py-3");
+			bindProp(__nsh_hv12, "style", () => ({
+				borderColor: props.colors.border,
+				gap: 12
+			}));
+			insert(__nsh_hv12, () => props.footer);
+			return __nsh_hv12;
+		})());
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv2);
+		return __nsh_hv0;
+	})();
+}
+function ModalGhost(props) {
+	return component(Button, {
+		get label() {
+			return props.label;
+		},
+		get colors() {
+			return props.colors;
+		},
+		get onPress() {
+			return props.onPress;
+		},
+		className: "border-0 px-0 py-0",
+		style: {
+			backgroundColor: "transparent",
+			borderColor: "transparent"
+		}
+	});
+}
+function ModalPrimary(props) {
+	return component(Button, {
+		get label() {
+			return props.label;
+		},
+		get colors() {
+			return props.colors;
+		},
+		get onPress() {
+			return props.onPress;
+		},
+		selected: true,
+		className: "h-9 items-center justify-center px-3 py-0",
+		get style() {
+			return {
+				backgroundColor: props.colors.accent,
+				borderColor: "transparent"
+			};
+		},
+		get textColor() {
+			return props.colors.background;
+		}
+	});
+}
+
+//#endregion
+//#region update-prompt.tsx
+const offered = signal(null);
+function updatePrompt() {
+	return offered();
+}
+function offerLaunchUpdate(ports) {
+	if (!canCheck(ports.version())) return;
+	Storage.getItem(UPDATE_CHANNEL_KEY).then((value) => ports.check(channelFromStored(value))).then((update) => {
+		if (update) offered.set(update);
+	}).catch(() => {});
+}
+function UpdatePromptDialog(props) {
+	const colors = () => props.colors;
+	const ports = props.ports;
+	const phase = signal({ kind: "asking" });
+	const close = () => offered.set(null);
+	const defer = () => {
+		if (phase().kind === "downloading") return;
+		close();
+		ports.download(() => {}).then(() => ports.installOnQuit()).catch(() => {});
+	};
+	const install = () => {
+		if (phase().kind === "downloading") return;
+		phase.set({
+			kind: "downloading",
+			received: 0,
+			total: null
+		});
+		ports.download((received, total) => {
+			phase.set({
+				kind: "downloading",
+				received,
+				total
+			});
+		}).then(() => ports.installOnQuit()).then(() => ports.quit(true)).catch((error) => {
+			phase.set({
+				kind: "failed",
+				message: failureText(error)
+			});
+		});
+	};
+	const line = () => {
+		const state = phase();
+		if (state.kind === "failed") return state.message;
+		if (state.kind === "downloading") {
+			const percent = downloadPercent(state.received, state.total);
+			return percent === null ? "Скачиваем обновление…" : `Скачиваем обновление… ${percent}%`;
+		}
+		return offered()?.canInstall ? "Atlas скачает её, проверит подпись и перезапустится." : "Эту версию можно скачать только с сайта.";
+	};
+	return component(Modal, {
+		get title() {
+			return `Доступна версия ${offered()?.version ?? ""}`;
+		},
+		get colors() {
+			return colors();
+		},
+		onDismiss: defer,
+		width: 460,
+		get footer() {
+			return (() => {
+				const __nsh_hv0 = element("view");
+				prop(__nsh_hv0, "class", "flex-row items-center justify-between");
+				prop(__nsh_hv0, "style", { gap: 8 });
+				insert(__nsh_hv0, [component(ModalGhost, {
+					label: "Пропустить",
+					get colors() {
+						return colors();
+					},
+					onPress: defer
+				}), () => offered()?.canInstall ? component(ModalPrimary, {
+					get label() {
+						return phase().kind === "downloading" ? "Скачиваем…" : "Обновить сейчас";
+					},
+					get colors() {
+						return colors();
+					},
+					onPress: install
+				}) : component(ModalPrimary, {
+					label: "Открыть страницу",
+					get colors() {
+						return colors();
+					},
+					onPress: () => ports.open(offered().url)
+				})]);
+				return __nsh_hv0;
+			})();
+		},
+		get children() {
+			return (() => {
+				const __nsh_hv1 = element("view");
+				prop(__nsh_hv1, "style", { gap: 8 });
+				const __nsh_hv2 = element("text");
+				prop(__nsh_hv2, "class", "text-[13px] leading-[19px]");
+				bindProp(__nsh_hv2, "style", () => ({ color: colors().foreground }));
+				insert(__nsh_hv2, () => line());
+				const __nsh_hv3 = element("text");
+				prop(__nsh_hv3, "class", "text-[12px] leading-[18px]");
+				bindProp(__nsh_hv3, "style", () => ({ color: colors().muted }));
+				insert(__nsh_hv3, () => notesText(offered()?.notes));
+				append(__nsh_hv1, __nsh_hv2);
+				append(__nsh_hv1, __nsh_hv3);
+				return __nsh_hv1;
+			})();
+		}
+	});
+}
+
+//#endregion
 //#region game-library-utils.ts
 function visibleGameCards(cards, query) {
 	const search = query.trim().toLocaleLowerCase();
@@ -7688,125 +7916,6 @@ const gameLibrary = {
 	receiveDiscovery,
 	receiveImport
 };
-
-//#endregion
-//#region modal.tsx
-function Modal(props) {
-	return (() => {
-		const __nsh_hv0 = element("view");
-		prop(__nsh_hv0, "class", "absolute inset-0 items-center justify-center px-6");
-		const __nsh_hv1 = element("view");
-		bindProp(__nsh_hv1, "onPress", () => props.onDismiss);
-		prop(__nsh_hv1, "accessibilityLabel", "Закрыть окно");
-		prop(__nsh_hv1, "role", "button");
-		prop(__nsh_hv1, "class", "absolute inset-0");
-		prop(__nsh_hv1, "style", { backgroundColor: "#00000059" });
-		const __nsh_hv2 = element("view");
-		prop(__nsh_hv2, "class", "z-10 flex-col rounded-[16px] border");
-		bindProp(__nsh_hv2, "style", () => ({
-			width: props.width ?? 420,
-			borderColor: props.colors.border,
-			backgroundColor: props.colors.card
-		}));
-		prop(__nsh_hv2, "role", "none");
-		const __nsh_hv3 = element("view");
-		prop(__nsh_hv3, "class", "w-full flex-row items-center px-5 pb-3 pt-5");
-		prop(__nsh_hv3, "style", { gap: 6 });
-		const __nsh_hv7 = element("text");
-		prop(__nsh_hv7, "class", "flex-1 text-[15px] font-semibold");
-		bindProp(__nsh_hv7, "style", () => ({ color: props.colors.foreground }));
-		insert(__nsh_hv7, () => props.title);
-		const __nsh_hv8 = element("view");
-		bindProp(__nsh_hv8, "onPress", () => props.onDismiss);
-		prop(__nsh_hv8, "role", "button");
-		prop(__nsh_hv8, "accessibilityLabel", "Закрыть карточку");
-		prop(__nsh_hv8, "class", "h-6 w-6 items-center justify-center rounded-md");
-		bindProp(__nsh_hv8, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
-		const __nsh_hv9 = element("text");
-		prop(__nsh_hv9, "class", "text-[13px]");
-		bindProp(__nsh_hv9, "style", () => ({ color: props.colors.muted }));
-		const __nsh_hv10 = text("✕");
-		append(__nsh_hv9, __nsh_hv10);
-		append(__nsh_hv8, __nsh_hv9);
-		append(__nsh_hv3, __nsh_hv7);
-		append(__nsh_hv3, __nsh_hv8);
-		insert(__nsh_hv3, () => props.onBack && (() => {
-			const __nsh_hv4 = element("view");
-			bindProp(__nsh_hv4, "onPress", () => props.onBack);
-			prop(__nsh_hv4, "role", "button");
-			prop(__nsh_hv4, "accessibilityLabel", "Шаг назад");
-			prop(__nsh_hv4, "class", "h-6 w-6 items-center justify-center rounded-md");
-			bindProp(__nsh_hv4, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
-			const __nsh_hv5 = element("text");
-			prop(__nsh_hv5, "class", "text-[14px]");
-			bindProp(__nsh_hv5, "style", () => ({ color: props.colors.muted }));
-			const __nsh_hv6 = text("←");
-			append(__nsh_hv5, __nsh_hv6);
-			append(__nsh_hv4, __nsh_hv5);
-			return __nsh_hv4;
-		})(), __nsh_hv7);
-		const __nsh_hv11 = element("view");
-		prop(__nsh_hv11, "class", "w-full px-5 pb-5");
-		insert(__nsh_hv11, () => props.children);
-		append(__nsh_hv2, __nsh_hv3);
-		append(__nsh_hv2, __nsh_hv11);
-		insert(__nsh_hv2, () => props.footer && (() => {
-			const __nsh_hv12 = element("view");
-			prop(__nsh_hv12, "class", "flex-row items-center justify-between border-t px-5 py-3");
-			bindProp(__nsh_hv12, "style", () => ({
-				borderColor: props.colors.border,
-				gap: 12
-			}));
-			insert(__nsh_hv12, () => props.footer);
-			return __nsh_hv12;
-		})());
-		append(__nsh_hv0, __nsh_hv1);
-		append(__nsh_hv0, __nsh_hv2);
-		return __nsh_hv0;
-	})();
-}
-function ModalGhost(props) {
-	return component(Button, {
-		get label() {
-			return props.label;
-		},
-		get colors() {
-			return props.colors;
-		},
-		get onPress() {
-			return props.onPress;
-		},
-		className: "border-0 px-0 py-0",
-		style: {
-			backgroundColor: "transparent",
-			borderColor: "transparent"
-		}
-	});
-}
-function ModalPrimary(props) {
-	return component(Button, {
-		get label() {
-			return props.label;
-		},
-		get colors() {
-			return props.colors;
-		},
-		get onPress() {
-			return props.onPress;
-		},
-		selected: true,
-		className: "h-9 items-center justify-center px-3 py-0",
-		get style() {
-			return {
-				backgroundColor: props.colors.accent,
-				borderColor: "transparent"
-			};
-		},
-		get textColor() {
-			return props.colors.background;
-		}
-	});
-}
 
 //#endregion
 //#region games-add.tsx
@@ -10585,6 +10694,7 @@ function App() {
 	const pageLeft = signal(0);
 	const pageWidth = signal(0);
 	const shell = snapshot().chrome === "tsx";
+	const updatePorts = nshUpdatePorts(askEngine);
 	const dark = () => (localAppearance().settings.mode === "system" ? colorScheme() : localAppearance().settings.mode) === "dark";
 	const pageTab = (target) => ({
 		key: `page:${target}`,
@@ -11113,6 +11223,12 @@ function App() {
 				get kind() {
 					return reportComposing();
 				}
+			}),
+			() => updatePrompt() && component(UpdatePromptDialog, {
+				get colors() {
+					return snapshot().colors;
+				},
+				ports: updatePorts
 			})
 		]);
 		append(__nsh_hv12, __nsh_hv22);
@@ -11232,6 +11348,7 @@ function App() {
 				requestAppearanceImport();
 				askEngine("appearance.set", localAppearance().settings);
 				atlasCrashCheck(askEngine);
+				offerLaunchUpdate(updatePorts);
 				askEngine("home.load");
 				gameLibrary.bindCommand((name, args) => node.command(name, args));
 				bindNoteCommands({
