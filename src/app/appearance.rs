@@ -1,11 +1,23 @@
+use std::thread;
+
 use gpui::Context;
 use serde_json::{json, Value};
 
 use super::Atlas;
-use crate::appearance::{Mode, Response};
+use crate::appearance::{self, Mode, Response};
 
 impl Atlas {
-    fn receive_appearance(&mut self, response: Response) {
+    /// The appearance the window opens with: what Engine stored, so the mode and
+    /// the size chosen last time are the ones it starts on. The demo holds
+    /// nothing, and an Engine that cannot answer leaves the defaults.
+    pub(crate) fn start_appearance(demo: bool) -> Response {
+        if demo {
+            return Self::default_appearance();
+        }
+        appearance::load().unwrap_or_else(Self::default_appearance)
+    }
+
+    pub(crate) fn receive_appearance(&mut self, response: Response) {
         self.theme_sel = match response.settings.mode {
             Mode::Light => 0,
             Mode::Dark => 1,
@@ -24,6 +36,7 @@ impl Atlas {
         if !self.appearance_editable() {
             return;
         }
+        let before = self.appearance.clone();
         if let Some(mut value) = self
             .appearance
             .as_ref()
@@ -41,7 +54,32 @@ impl Atlas {
                 self.receive_appearance(response);
             }
         }
+        // The screens send the whole settings object, so a patch that changes
+        // nothing is not a write: Engine counts every accepted one in `revision`.
+        if self.appearance != before {
+            self.persist_appearance();
+        }
         cx.notify();
+    }
+
+    /// Hands the change to Engine on a thread of its own: the reply is only the
+    /// log's, since the screen already draws what was asked for.
+    fn persist_appearance(&self) {
+        if self.demo {
+            return;
+        }
+        let Some(settings) = self
+            .appearance
+            .as_ref()
+            .map(|response| response.settings.clone())
+        else {
+            return;
+        };
+        thread::spawn(move || {
+            if let Err(error) = appearance::save(&settings) {
+                eprintln!("[appearance] engine kept the old appearance: {error}");
+            }
+        });
     }
 
     pub(crate) fn default_appearance() -> Response {
@@ -49,8 +87,8 @@ impl Atlas {
             "settings": {
                 "schema_version": 1,
                 "mode": "dark",
-                "light_theme": "cobalt-foundry",
-                "dark_theme": "cobalt-foundry",
+                "light_theme": appearance::PALETTE,
+                "dark_theme": appearance::PALETTE,
                 "accent_source": "theme",
                 "accent_color": null,
                 "material": "default",

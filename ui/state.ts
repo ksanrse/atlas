@@ -139,8 +139,13 @@ export function resolveAppearanceColors(
 ): ThemeColors {
   const settings = appearance.settings;
   const dark = settings.mode !== "light";
+  // The palette the settings name, when the app ships it: Atlas has one, so a
+  // name from elsewhere falls back to it instead of painting nothing.
   const theme =
-    themes.find((item) => item.key === "cobalt-foundry") ?? themes[0];
+    themes.find(
+      (item) =>
+        item.key === (dark ? settings.dark_theme : settings.light_theme),
+    ) ?? themes[0];
   const themeColors = theme?.[dark ? "dark" : "light"] ?? fallbackColors;
   if (settings.accent_source === "wallpaper")
     return { ...themeColors, accent: fallbackColors.accent };
