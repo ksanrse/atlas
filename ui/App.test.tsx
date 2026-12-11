@@ -62,12 +62,14 @@ test("a shipped app keeps the screens it is not ready to ship out of the sidebar
     width: 1100,
     height: 800,
     // The Rust side answers `devPages: false` for a release build without
-    // ATLAS_DEV_PAGES=1: tasks, games and the developers' page are not shipped.
+    // ATLAS_DEV_PAGES=1: «Сегодня», tasks, games and the developers' page are
+    // not shipped, and the window lands on the journal instead of «Сегодня».
     host: { params: { atlas: { ...fallback, devPages: false } } },
   });
   expect(app.texts()).toContain("Дневник");
   expect(app.texts()).toContain("Заметки");
   expect(app.texts()).toContain("Настройки");
+  expect(app.texts()).not.toContain("Сегодня");
   expect(app.texts()).not.toContain("Задачи");
   expect(app.texts()).not.toContain("Игры");
   expect(app.texts()).not.toContain("Для разработчиков");
