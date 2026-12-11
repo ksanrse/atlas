@@ -8,25 +8,13 @@ export type ActivityDay = { date: string; count: number };
 /// takes.
 export type ActivityCell = { date: string; count: number; level: number };
 
-/// Where «Сегодня» keeps the name it greets by: the app's own storage, so it
-/// outlasts a restart and costs the Engine no write.
-export const HOME_NAME_KEY = "mundus.atlas.name.v1";
-
-/// The greeting's first words, by the hour of the day. Night runs past midnight
+/// The greeting's words, by the hour of the day. Night runs past midnight
 /// and into the small hours, so «Доброй ночи» covers 23:00-04:59.
 export function greetingWord(hour: number): string {
   if (hour >= 5 && hour < 12) return "Доброе утро";
   if (hour >= 12 && hour < 18) return "Добрый день";
   if (hour >= 18 && hour < 23) return "Добрый вечер";
   return "Доброй ночи";
-}
-
-/// The whole greeting. A name that was never set leaves the words alone: a
-/// screen that says «Доброе утро, » reads as a bug, not as an empty setting.
-export function greetingLine(hour: number, name: string): string {
-  const word = greetingWord(hour);
-  const trimmed = name.trim();
-  return trimmed ? `${word}, ${trimmed}` : word;
 }
 
 /// GitHub's five shades: no work, then four sizes of the same accent, against

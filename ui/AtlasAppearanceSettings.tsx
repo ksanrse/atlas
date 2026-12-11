@@ -1,21 +1,16 @@
-import { Text, View, colorScheme, keymap } from "nsh";
+import { Text, View, keymap } from "nsh";
 import type { Appearance } from "./state";
 import { SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
+import { interfaceSize } from "./reading-size";
 import { codeSize, textSize, setReadingSize } from "./reading-size";
 import {
   KeyChip,
+  SelectRow,
   SettingsRow,
   SettingsSection,
-  SettingsSelect,
-  Toggle,
 } from "./settings";
-import {
-  accentMark,
-  previewThemes,
-  systemAccent,
-  systemAccents,
-} from "./themes";
+import { previewThemes } from "./themes";
 
 type ShortcutName = "sidebar" | "create" | "search" | "reload";
 
@@ -46,7 +41,7 @@ export function AtlasAppearanceSettings(props: {
   if (!settings() || !appearance())
     return (
       <View class="px-7 pt-4">
-        <Text class="text-[13px]" style={{ color: colors().muted }}>
+        <Text style={{ color: colors().muted, fontSize: interfaceSize() }}>
           Загружаем настройки внешнего вида…
         </Text>
       </View>
@@ -55,14 +50,8 @@ export function AtlasAppearanceSettings(props: {
 
   const modePalette = (mode: Appearance["settings"]["mode"]) => {
     if (mode === "system") return colors();
-    const darkMode = mode === "dark";
     const theme = previewThemes[0];
-    const base = darkMode ? theme.dark : theme.light;
-    const custom =
-      current().accent_source === "custom"
-        ? systemAccent(current().accent_color, darkMode)
-        : undefined;
-    return { ...base, accent: custom ?? base.accent };
+    return mode === "dark" ? theme.dark : theme.light;
   };
   const modeCard = (mode: {
     value: Appearance["settings"]["mode"];
@@ -132,51 +121,14 @@ export function AtlasAppearanceSettings(props: {
           </View>
         </View>
         <Text
-          class="mt-1.5 text-center text-[12px]"
-          style={{ color: selected ? colors().accent : colors().muted }}
+          class="mt-1.5 text-center"
+          style={{
+            color: selected ? colors().accent : colors().muted,
+            fontSize: interfaceSize() - 1,
+          }}
         >
           {mode.label}
         </Text>
-      </View>
-    );
-  };
-
-  const swatch = (accent: (typeof systemAccents)[number]) => {
-    const shown = () => (colorScheme() === "dark" ? accent.dark : accent.light);
-    const selected = () => {
-      const stored = current().accent_color?.toLowerCase();
-      return current().accent_source === "custom"
-        ? stored === accent.light ||
-            stored === accent.dark ||
-            accent.legacy.includes(stored ?? "")
-        : current().accent_source !== "wallpaper" && accent.key === "blue";
-    };
-    const label = () =>
-      colorScheme() === "dark" && accent.darkName
-        ? accent.darkName
-        : accent.name;
-    return (
-      <View
-        onPress={() =>
-          patch({ accent_source: "custom", accent_color: accent.light })
-        }
-        role="button"
-        accessibilityLabel={`Акцент ${label()}`}
-        accessibilityState={{ selected: selected(), disabled: !canEdit() }}
-        class="h-6 w-6 shrink-0 items-center justify-center rounded-full border"
-        hoverStyle={{ opacity: 0.85 }}
-        style={{
-          backgroundColor: shown(),
-          borderColor: selected() ? accentMark(shown()) : "transparent",
-          opacity: canEdit() ? 1 : 0.6,
-          cursor: canEdit() ? "pointer" : "default",
-        }}
-      >
-        {selected() ? (
-          <Text class="text-[11px]" style={{ color: accentMark(shown()) }}>
-            ✓
-          </Text>
-        ) : null}
       </View>
     );
   };
@@ -186,60 +138,22 @@ export function AtlasAppearanceSettings(props: {
       <SectionTitle colors={colors()}>Тема</SectionTitle>
       <View class="mb-5 flex-row gap-3">{modePreviews.map(modeCard)}</View>
 
-      <SettingsSection colors={colors()} title="Акцент">
-        <SettingsRow
-          colors={colors()}
-          title="Цвет акцента"
-          description="Палитра Atlas"
-          first
-        >
-          <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
-            {systemAccents.map(swatch)}
-          </View>
-        </SettingsRow>
-        {appearance()?.capabilities.wallpaper_accent ? (
-          <SettingsRow
-            colors={colors()}
-            title="Акцент с обоев"
-            description="Цвет берётся с фона рабочего стола"
-          >
-            <Toggle
-              colors={colors()}
-              label="Акцент с обоев"
-              on={current().accent_source === "wallpaper"}
-              disabled={!canEdit()}
-              onPress={() =>
-                patch(
-                  current().accent_source === "wallpaper"
-                    ? { accent_source: "system" }
-                    : { accent_source: "wallpaper" },
-                )
-              }
-            />
-          </SettingsRow>
-        ) : null}
-      </SettingsSection>
-
       <SettingsSection colors={colors()} title="Размер текста">
-        <SettingsRow
-          colors={colors()}
-          title="Интерфейс"
-          description="Размер подписей, кнопок и боковой панели"
-          first
-        >
-          {SettingsSelect({
-            id: "font-size",
-            colors: colors(),
-            label: "Выбрать размер текста",
-            disabled: !canEdit(),
-            width: 120,
-            value: String(current().font_size),
-            options: [...new Set([...fontSizes, current().font_size])]
-              .sort((a, b) => a - b)
-              .map((size) => ({ value: String(size), label: `${size} px` })),
-            onSelect: (value) => patch({ font_size: Number(value) }),
-          })}
-        </SettingsRow>
+        {SelectRow({
+          id: "font-size",
+          colors: colors(),
+          title: "Интерфейс",
+          description: "Размер подписей, кнопок и боковой панели",
+          first: true,
+          label: "Выбрать размер текста",
+          disabled: !canEdit(),
+          width: 120,
+          value: String(current().font_size),
+          options: [...new Set([...fontSizes, current().font_size])]
+            .sort((a, b) => a - b)
+            .map((size) => ({ value: String(size), label: `${size} px` })),
+          onSelect: (value) => patch({ font_size: Number(value) }),
+        })}
         {(
           [
             [
@@ -250,22 +164,22 @@ export function AtlasAppearanceSettings(props: {
             ],
             ["code", "Код в заметках", "Размер текста в блоках кода", codeSize],
           ] as const
-        ).map(([kind, label, description, size]) => (
-          <SettingsRow colors={colors()} title={label} description={description}>
-            {SettingsSelect({
-              id: `reading-${kind}`,
-              colors: colors(),
-              label,
-              width: 120,
-              value: String(size()),
-              options: [12, 14, 16, 18, 20, 22, 24].map((px) => ({
-                value: String(px),
-                label: `${px} px`,
-              })),
-              onSelect: (value) => setReadingSize(kind, Number(value)),
-            })}
-          </SettingsRow>
-        ))}
+        ).map(([kind, label, description, size]) =>
+          SelectRow({
+            id: `reading-${kind}`,
+            colors: colors(),
+            title: label,
+            description,
+            label,
+            width: 120,
+            value: String(size()),
+            options: [12, 14, 16, 18, 20, 22, 24].map((px) => ({
+              value: String(px),
+              label: `${px} px`,
+            })),
+            onSelect: (value) => setReadingSize(kind, Number(value)),
+          }),
+        )}
       </SettingsSection>
 
       <SettingsSection

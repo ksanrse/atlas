@@ -2,12 +2,9 @@ import { expect, open, test } from "nsh/test";
 import {
   activityLevel,
   activityWeeks,
-  greetingLine,
   greetingWord,
   tasksTodayLabel,
 } from "./home-model";
-
-const NAME_KEY = "mundus.atlas.name.v1";
 
 /// The screen twice an hour: the manual clock decides which greeting it shows.
 function home(storage: Record<string, string> = {}, hour = 9, height = 900) {
@@ -19,16 +16,13 @@ function home(storage: Record<string, string> = {}, hour = 9, height = 900) {
   });
 }
 
-test("greets by the hour, and by name once there is one", () => {
+test("greets by the hour", () => {
   expect(greetingWord(5)).toEqual("Доброе утро");
   expect(greetingWord(11)).toEqual("Доброе утро");
   expect(greetingWord(12)).toEqual("Добрый день");
   expect(greetingWord(18)).toEqual("Добрый вечер");
   expect(greetingWord(23)).toEqual("Доброй ночи");
   expect(greetingWord(3)).toEqual("Доброй ночи");
-  expect(greetingLine(9, "Джек")).toEqual("Доброе утро, Джек");
-  // A name that was never set leaves the words alone: no trailing comma.
-  expect(greetingLine(9, "  ")).toEqual("Доброе утро");
 });
 
 test("counts today's tasks the way Russian counts them", () => {
@@ -75,9 +69,9 @@ test("lays the days out in 26 weeks of seven, ending with today's", () => {
   expect(weeks[0][0].count).toEqual(0);
 });
 
-test("says hello by name and keeps what is typed for you", async () => {
-  const app = await home({ [NAME_KEY]: "Джек", "home-fixture.today": "3" });
-  await app.waitFor("text:Доброе утро, Джек");
+test("says hello and keeps what is typed for you", async () => {
+  const app = await home({ "home-fixture.today": "3" });
+  await app.waitFor("text:Доброе утро");
   expect(app.texts()).toContain("На сегодня 3 задачи");
   await app.type("label:Запись в дневник с главной", "первая мысль");
   await app.press("label:Записать");
@@ -132,19 +126,4 @@ test("says so when there is nothing to draw", async () => {
   const app = await home();
   await app.waitFor("text:Пока пусто.");
   expect(app.count("id:home-activity-0")).toEqual(182);
-});
-
-test("keeps the name the settings page saves", async () => {
-  const app = await open("./home-name-fixture.tsx", {
-    width: 800,
-    height: 400,
-    storage: { [NAME_KEY]: "Джек" },
-  });
-  await app.waitFor("label:Имя для приветствия");
-  expect(app.value("label:Имя для приветствия")).toEqual("Джек");
-  await app.clear("label:Имя для приветствия");
-  await app.type("label:Имя для приветствия", "Джек Воробей");
-  await app.press("label:Сохранить");
-  // The name is a setting of the app itself: it is read again on the next start.
-  expect(app.storage()[NAME_KEY]).toEqual("Джек Воробей");
 });

@@ -2,6 +2,7 @@ import { Text, View, signal } from "nsh";
 import { Input } from "nsh/base";
 import { Button } from "./kit";
 import { Modal, ModalGhost, ModalPrimary } from "./modal";
+import { interfaceSize } from "./reading-size";
 import { SettingsRow, SettingsSection, Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
 
@@ -216,8 +217,11 @@ export function ReportDialog(props: {
       {answer() ? (
         <View>
           <Text
-            class="text-[13px] leading-[19px]"
-            style={{ color: colors.foreground }}
+            style={{
+              color: colors.foreground,
+              fontSize: interfaceSize(),
+              lineHeight: interfaceSize() + 6,
+            }}
           >
             {answer()!.ok
               ? answer()!.deduplicated
@@ -226,7 +230,13 @@ export function ReportDialog(props: {
               : answer()!.error}
           </Text>
           {answer()!.ok && answer()!.url ? (
-            <Text class="mt-2 text-[12px]" style={{ color: colors.muted }}>
+            <Text
+              style={{
+                marginTop: 8,
+                color: colors.muted,
+                fontSize: interfaceSize() - 1,
+              }}
+            >
               {answer()!.url}
             </Text>
           ) : null}
@@ -243,13 +253,20 @@ export function ReportDialog(props: {
                 : "Чего не хватает и как это должно работать"
             }
             accessibilityLabel="Описание"
-            class="mb-3 min-h-[92px] rounded-[10px] px-3 py-2 text-[13px]"
+            class="mb-3 min-h-[92px] rounded-[10px] px-3 py-2"
             style={{
               backgroundColor: colors.background,
               color: colors.foreground,
+              fontSize: interfaceSize(),
             }}
           />
-          <Text class="mb-2 text-[12px]" style={{ color: colors.muted }}>
+          <Text
+            style={{
+              marginBottom: 8,
+              color: colors.muted,
+              fontSize: interfaceSize() - 1,
+            }}
+          >
             В течение какого времени был баг
           </Text>
           <View class="flex-row" style={{ gap: 6 }}>
@@ -264,12 +281,24 @@ export function ReportDialog(props: {
             ))}
           </View>
           {ports.logFile() ? null : (
-            <Text class="mt-3 text-[12px]" style={{ color: colors.muted }}>
+            <Text
+              style={{
+                marginTop: 12,
+                color: colors.muted,
+                fontSize: interfaceSize() - 1,
+              }}
+            >
               Журнала на этой сборке нет: уйдёт только текст.
             </Text>
           )}
           {sent() ? (
-            <Text class="mt-2 text-[12px]" style={{ color: colors.muted }}>
+            <Text
+              style={{
+                marginTop: 8,
+                color: colors.muted,
+                fontSize: interfaceSize() - 1,
+              }}
+            >
               Отправляем отчёт…
             </Text>
           ) : null}

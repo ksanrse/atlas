@@ -294,42 +294,6 @@ test("routes to the all-tasks screen", async () => {
   expect(app.texts()).toContain("Задач пока нет");
 });
 
-test("keeps appearance settings and configurable keyboard shortcuts", async () => {
-  const app = await open("./App.tsx", {
-    platform: "macos",
-    width: 1200,
-    height: 800,
-  });
-  await app.press("Настройки");
-  expect(app.texts()).toContain("Размер текста");
-  expect(app.texts()).not.toContain("Светлая тема");
-  expect(app.texts()).toContain("Акцент");
-  expect(app.texts()).not.toContain("Материал окна");
-  expect(app.texts()).not.toContain("Виджеты");
-  await app.press("Акцент Красный");
-  await app.press("Светлая");
-  await app.waitUntil(
-    () =>
-      app
-        .storage()
-        ["mundus.atlas.appearance.v1"]?.includes('"mode":"light"') === true,
-  );
-  const step = async () =>
-    app.press("Изменить сочетание: Боковая панель — открыть/скрыть");
-  await step();
-  await app.waitUntil(
-    () =>
-      app.storage()["mundus.atlas.shortcuts.v1"]?.includes("mod+alt+b") ===
-      true,
-  );
-  await step();
-  await app.waitUntil(
-    () =>
-      app.storage()["mundus.atlas.shortcuts.v1"]?.includes("mod+shift+b") ===
-      true,
-  );
-});
-
 test("keeps every sidebar row on the same ink", () => {
   const colors = { foreground: "#e7e5ea", muted: "#8d8a94" };
   expect(navInk(true, false, colors)).toEqual("#b1aeb6");

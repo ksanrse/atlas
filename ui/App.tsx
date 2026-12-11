@@ -63,7 +63,6 @@ import {
 } from "./notes";
 import { EngineBanner } from "./engine-banner";
 import { HomePage } from "./HomePage";
-import { HomeNameSection } from "./home-name";
 import type { ActivityDay } from "./home-model";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
 import { UpdatesSection } from "./update-settings";
@@ -716,12 +715,16 @@ function SettingsPage() {
   return (
     <SettingsPageScroll colors={snapshot().colors}>
       <Text
-        class="mb-6 text-[22px] font-semibold"
-        style={{ color: snapshot().colors.foreground }}
+        style={{
+          marginBottom: 24,
+          color: snapshot().colors.foreground,
+          fontSize: interfaceSize() + 9,
+          fontWeight: 600,
+          lineHeight: interfaceSize() + 15,
+        }}
       >
         Настройки
       </Text>
-      <HomeNameSection colors={snapshot().colors} />
       <AtlasAppearanceSettings
         appearance={() => snapshot().appearance}
         editable={() => snapshot().appearanceEditable}

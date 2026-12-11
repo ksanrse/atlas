@@ -1,5 +1,6 @@
 import { Scroll, Text, View } from "nsh";
 import type { ThemeColors } from "./themes";
+import { interfaceSize } from "./reading-size";
 
 /// The parts every screen draws the same way. They came from the shared
 /// `imago-nsh` kit Atlas used to build on; the app keeps them here so the look
@@ -82,8 +83,13 @@ export function Dialog(props: {
 export function SectionTitle(props: { children: string; colors: ThemeColors }) {
   return (
     <Text
-      class="mb-3 text-[13px]"
-      style={{ color: props.colors.foreground, fontWeight: 600 }}
+      style={{
+        marginBottom: 12,
+        color: props.colors.foreground,
+        fontSize: interfaceSize() - 1,
+        fontWeight: 600,
+        lineHeight: interfaceSize() + 6,
+      }}
     >
       {props.children}
     </Text>

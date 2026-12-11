@@ -1,5 +1,6 @@
 import { Text, View, signal, Storage } from "nsh";
 import { Button } from "./kit";
+import { interfaceSize } from "./reading-size";
 import { SettingsRow, SettingsSection, Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
 import {
@@ -164,7 +165,7 @@ export function UpdatesSection(props: {
         description={ports.version() ? undefined : "Демо или сборка без пакета"}
         first
       >
-        <Text class="text-[12px]" style={{ color: colors().muted }}>
+        <Text style={{ color: colors().muted, fontSize: interfaceSize() - 1 }}>
           {versionLine(
             ports.version(),
             ports.build(),
@@ -242,12 +243,22 @@ export function UpdatesSection(props: {
           }}
         >
           <Text
-            class="mb-1 text-[12px] font-semibold"
-            style={{ color: colors().foreground }}
+            style={{
+              marginBottom: 4,
+              color: colors().foreground,
+              fontSize: interfaceSize() - 1,
+              fontWeight: 600,
+            }}
           >
             Что нового в версии {found()!.version}
           </Text>
-          <Text class="text-[12px]" style={{ color: colors().muted }}>
+          <Text
+            style={{
+              color: colors().muted,
+              fontSize: interfaceSize() - 1,
+              lineHeight: interfaceSize() + 4,
+            }}
+          >
             {notesText(found()!.notes)}
           </Text>
         </View>

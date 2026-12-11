@@ -58,7 +58,14 @@ export function SettingsSection(props: {
     <View style={{ marginBottom: 22 }}>
       <SectionTitle colors={props.colors}>{props.title}</SectionTitle>
       {props.note ? (
-        <Text class="mb-2 text-[12px]" style={{ color: props.colors.muted }}>
+        <Text
+          style={{
+            marginBottom: 8,
+            color: props.colors.muted,
+            fontSize: interfaceSize() - 1,
+            lineHeight: interfaceSize() + 4,
+          }}
+        >
           {props.note}
         </Text>
       ) : null}
@@ -195,10 +202,11 @@ export function SettingsSelect(props: {
       role="button"
       accessibilityLabel={props.label}
       accessibilityState={{ expanded, disabled: !!props.disabled }}
-      class="h-8 flex-row items-center justify-between rounded-lg border"
+      class="flex-row items-center justify-between rounded-lg border"
       hoverStyle={{ backgroundColor: hoverWash(darkColors(colors)) }}
       style={{
         width,
+        height: interfaceSize() + 19,
         paddingLeft: 10,
         paddingRight: 9,
         backgroundColor: colors.background,
@@ -207,7 +215,7 @@ export function SettingsSelect(props: {
         cursor: props.disabled ? "default" : "pointer",
       }}
     >
-      <Text class="text-[12px]" style={{ color: colors.foreground }}>
+      <Text style={{ color: colors.foreground, fontSize: interfaceSize() }}>
         {props.options.find((option) => option.value === props.value)?.label ??
           props.value}
       </Text>
@@ -236,7 +244,12 @@ export function SettingsSelect(props: {
       >
         <Scroll
           accessibilityLabel="Варианты выбора"
-          style={{ height: Math.min(props.options.length * 30, 240) }}
+          style={{
+            height: Math.min(
+              props.options.length * (interfaceSize() + 19),
+              interfaceSize() + 19 + 240,
+            ),
+          }}
         >
           {props.options.map((option) => (
             <View
@@ -246,18 +259,18 @@ export function SettingsSelect(props: {
               }}
               role="option"
               accessibilityState={{ selected: option.value === props.value }}
-              class="h-8 flex-row items-center gap-2 rounded-lg px-2"
+              class="flex-row items-center gap-2 rounded-lg px-2"
               hoverStyle={{ backgroundColor: hoverWash(darkColors(colors)) }}
-              style={{ cursor: "pointer" }}
+              style={{ height: interfaceSize() + 19, cursor: "pointer" }}
             >
               <Text
-                class="flex-1 text-[12px]"
-                style={{ color: colors.foreground }}
+                class="flex-1"
+                style={{ color: colors.foreground, fontSize: interfaceSize() }}
               >
                 {option.label}
               </Text>
               {option.value === props.value ? (
-                <Text class="text-[12px]" style={{ color: colors.accent }}>
+                <Text style={{ color: colors.accent, fontSize: interfaceSize() }}>
                   ✓
                 </Text>
               ) : null}
@@ -269,8 +282,42 @@ export function SettingsSelect(props: {
   );
 }
 
-/** A key binding, drawn as the chip a user presses to rebind it. */
-export function KeyChip(props: {
+/**
+ * A row that carries a drop-down. The whole row is the way in: a press on the
+ * title or the description opens the same list the control on the right does,
+ * so nothing depends on hitting a 32-point box.
+ */
+export function SelectRow(props: {
+  id: string;
+  colors: ThemeColors;
+  title: string;
+  description?: string;
+  first?: boolean;
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onSelect: (value: string) => void;
+  width?: number;
+  disabled?: boolean;
+}) {
+  const open = () => {
+    if (props.disabled) return;
+    openSelect.set(openSelect() === props.id ? null : props.id);
+  };
+  return (
+    <SettingsRow
+      colors={props.colors}
+      title={props.title}
+      description={props.description}
+      first={props.first}
+      onPress={open}
+    >
+      {SettingsSelect(props)}
+    </SettingsRow>
+  );
+}
+
+/** A key binding, drawn as the chip a user presses to rebind it. */export function KeyChip(props: {
   colors: ThemeColors;
   label: string;
   accessibilityLabel?: string;
@@ -284,13 +331,14 @@ export function KeyChip(props: {
       onPress={pressable ? props.onPress : undefined}
       role={pressable ? "button" : undefined}
       accessibilityLabel={pressable ? props.accessibilityLabel : undefined}
-      class="h-7 shrink-0 flex-row items-center justify-center rounded-md border"
+      class="shrink-0 flex-row items-center justify-center rounded-md border"
       hoverStyle={
         pressable
           ? { backgroundColor: hoverWash(darkColors(colors)) }
           : undefined
       }
       style={{
+        height: interfaceSize() + 15,
         paddingLeft: 9,
         paddingRight: 9,
         backgroundColor: colors.background,
@@ -299,8 +347,10 @@ export function KeyChip(props: {
       }}
     >
       <Text
-        class="text-[12px]"
-        style={{ color: props.muted ? colors.muted : colors.accent }}
+        style={{
+          color: props.muted ? colors.muted : colors.accent,
+          fontSize: interfaceSize() - 1,
+        }}
       >
         {props.label}
       </Text>
