@@ -345,14 +345,17 @@ def package(target):
         # The disk image is what a person downloads and drags to Applications:
         # a tarball of a bundle hides that the bundle is the app. The image
         # holds the app beside a shortcut to /Applications, so the drag has an
-        # obvious place to go and the install is one gesture.
+        # obvious place to go and the install is one gesture. Its name says
+        # what it is and which version it carries, while the `.tar.gz` beside
+        # it keeps the `<name>-<version>-<os>-<arch>` form that
+        # `nsh update-manifest` reads.
         image = dist / "Atlas-image"
         shutil.rmtree(image, ignore_errors=True)
         shutil.copytree(app, image / app.name, symlinks=True)
         (image / "Applications").symlink_to("/Applications")
         subprocess.run(
             ["hdiutil", "create", "-volname", "Atlas", "-srcfolder", str(image),
-             "-ov", "-format", "UDZO", str(dist / f"{name}.dmg")],
+             "-ov", "-format", "UDZO", str(dist / f"Atlas-{archive_version}.dmg")],
             check=True, capture_output=True,
         )
         shutil.rmtree(image)
