@@ -53,3 +53,40 @@ fn default_material_is_opaque_and_wallpaper_accent_arrives_later() {
     assert_ne!(pending, sampled);
     assert_eq!(sampled.accent(), Some(0xdead00));
 }
+
+#[test]
+fn the_stored_patch_carries_the_fields_the_screens_change() {
+    let settings = Response::parse(&sample()).unwrap().settings;
+    let patch = settings.patch();
+    let mut keys: Vec<&str> = patch
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "accent_color",
+            "accent_source",
+            "font_family",
+            "font_size",
+            "material",
+            "mode"
+        ]
+    );
+    assert_eq!(patch["mode"], json!("system"));
+    assert_eq!(patch["font_size"], json!(13.0));
+}
+
+#[test]
+fn engine_theme_ids_do_not_repaint_the_app() {
+    let stored = Response::parse(&sample()).unwrap().in_local_palette();
+    assert_eq!(stored.settings.light_theme, PALETTE);
+    assert_eq!(stored.settings.dark_theme, PALETTE);
+    assert_eq!(
+        crate::palettes::THEMES[stored.theme_index(true)].key,
+        PALETTE
+    );
+}

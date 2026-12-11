@@ -280,7 +280,7 @@ const fallback = {
 function resolveAppearanceColors(appearance, themes, fallbackColors) {
 	const settings = appearance.settings;
 	const dark = settings.mode !== "light";
-	const themeColors = (themes.find((item) => item.key === "cobalt-foundry") ?? themes[0])?.[dark ? "dark" : "light"] ?? fallbackColors;
+	const themeColors = (themes.find((item) => item.key === (dark ? settings.dark_theme : settings.light_theme)) ?? themes[0])?.[dark ? "dark" : "light"] ?? fallbackColors;
 	if (settings.accent_source === "wallpaper") return {
 		...themeColors,
 		accent: fallbackColors.accent

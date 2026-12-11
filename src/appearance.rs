@@ -10,6 +10,12 @@ use crate::store::Engine;
 
 pub const APP_ID: &str = "atlas-gpui";
 
+/// The palette Atlas paints with. The app ships one, and it is not in Engine's
+/// theme table: the theme ids travel through the contract, while a scoped read
+/// falls back to the global settings' ids, which would repaint the app in
+/// colours it does not have.
+pub const PALETTE: &str = "cobalt-foundry";
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
@@ -103,6 +109,22 @@ fn hex_color(value: &str) -> Option<u32> {
         .flatten()
 }
 
+impl Settings {
+    /// What Engine is asked to store: the fields the settings screen changes.
+    /// The theme ids stay out — Atlas's palette is not in Engine's table, and a
+    /// patch naming it is refused whole.
+    pub fn patch(&self) -> Value {
+        json!({
+            "mode": self.mode,
+            "accent_source": self.accent_source,
+            "accent_color": self.accent_color,
+            "material": self.material,
+            "font_family": self.font_family,
+            "font_size": self.font_size,
+        })
+    }
+}
+
 impl Response {
     pub fn parse(value: &serde_json::Value) -> Result<Self, String> {
         let response: Self = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
@@ -154,14 +176,40 @@ impl Response {
             AccentSource::Wallpaper => None,
         }
     }
+
+    /// The app's own palette, whatever theme ids Engine answered with.
+    fn in_local_palette(mut self) -> Self {
+        self.settings.light_theme = PALETTE.to_owned();
+        self.settings.dark_theme = PALETTE.to_owned();
+        self
+    }
+}
+
+/// The appearance Engine holds for Atlas: `None` when it cannot answer, and the
+/// caller keeps the defaults.
+pub fn load() -> Option<Response> {
+    Engine::with_timeout(Duration::from_millis(700))
+        .rpc("appearance.get", json!({"app_id": APP_ID}))
+        .ok()
+        .and_then(|value| Response::parse(&value).ok())
+        .map(Response::in_local_palette)
+}
+
+/// Writes the app's appearance to Engine, which keeps it for the next start. A
+/// refused write leaves the screen as it is; the log carries the reason.
+pub fn save(settings: &Settings) -> Result<(), String> {
+    Engine::with_timeout(Duration::from_millis(700))
+        .rpc(
+            "appearance.set",
+            json!({"app_id": APP_ID, "patch": settings.patch()}),
+        )
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 /// One-time import for installations that used Engine appearance.
 pub fn import_legacy() -> Option<Value> {
-    Engine::with_timeout(Duration::from_millis(700))
-        .rpc("appearance.get", json!({"app_id": APP_ID}))
-        .ok()
-        .filter(|value| Response::parse(value).is_ok())
+    load().and_then(|response| serde_json::to_value(response).ok())
 }
 
 #[cfg(test)]
