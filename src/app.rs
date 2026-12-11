@@ -35,7 +35,7 @@ impl Atlas {
                 .and_then(|value| value.parse::<usize>().ok())
                 .is_some()
             || cfg!(test);
-        let appearance = Some(Self::default_appearance());
+        let appearance = Self::start_appearance(demo);
         let mut agenda = Self {
             demo,
             storage: None,
@@ -51,10 +51,11 @@ impl Atlas {
             },
             current_route: "journal".into(),
             sidebar_visible: true,
-            appearance,
-            theme_sel: 1,
+            appearance: None,
+            theme_sel: 0,
             theme_idx: 0,
         };
+        agenda.receive_appearance(appearance);
         agenda.start_storage(cx);
         agenda
     }
