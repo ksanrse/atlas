@@ -1351,13 +1351,13 @@ function App() {
                   </View>
                 </View>
               )}
-              {/* The foot of the bar: icons in a row along its bottom edge, spread
-                  the width of the bar, the door to the tracker last. */}
+              {/* The foot of the bar: icons in a row along its bottom edge,
+                  held to its left edge, the door to the tracker last. */}
               <View
-                class="mt-auto flex-row items-center justify-between"
+                class="mt-auto flex-row items-center"
                 style={{
+                  gap: 4,
                   paddingLeft: 10,
-                  paddingRight: 10,
                   paddingBottom: 2,
                   pointerEvents: "box-none",
                 }}

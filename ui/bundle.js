@@ -11351,10 +11351,10 @@ function App() {
 				onPress: () => selectSidebarPage(item.id)
 			})));
 			const __nsh_hv21 = element("view");
-			prop(__nsh_hv21, "class", "mt-auto flex-row items-center justify-between");
+			prop(__nsh_hv21, "class", "mt-auto flex-row items-center");
 			prop(__nsh_hv21, "style", {
+				gap: 4,
 				paddingLeft: 10,
-				paddingRight: 10,
 				paddingBottom: 2,
 				pointerEvents: "box-none"
 			});

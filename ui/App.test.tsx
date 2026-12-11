@@ -51,13 +51,14 @@ test("shows the shared Atlas navigation and the day's own screen", async () => {
   expect(app.count("label:Настройки")).toEqual(1);
   expect(app.count("label:Для разработчиков")).toEqual(1);
   expect(app.count("label:Сообщить об ошибке")).toEqual(1);
-  // One after another in a row, the settings before the tracker's door.
+  // One after another in a row, held to the bar's left edge, the settings
+  // before the tracker's door.
   const foot = ["Для разработчиков", "Настройки", "Сообщить об ошибке"].map(
     (label) => app.layout(`label:${label}`)!,
   );
   expect(foot.every((box) => box.y === foot[0].y)).toEqual(true);
-  expect(foot[1].x).toBeGreaterThan(foot[0].x);
-  expect(foot[2].x).toBeGreaterThan(foot[1].x);
+  expect(foot[0].x).toEqual(18);
+  expect(foot[1].x - foot[0].x).toEqual(foot[2].x - foot[1].x);
   expect(app.texts()).not.toContain("О приложении");
   // The landing screen: a greeting, the day's tasks and the line that writes.
   expect(app.texts()).toContain("Доброе утро");
