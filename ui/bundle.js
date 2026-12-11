@@ -7394,7 +7394,9 @@ function ModalGhost(props) {
 		get onPress() {
 			return props.onPress;
 		},
-		className: "border-0 px-0 py-0",
+		get className() {
+			return `border-0 px-0 py-0 ${props.className ?? ""}`;
+		},
 		style: {
 			backgroundColor: "transparent",
 			borderColor: "transparent"
@@ -7413,7 +7415,9 @@ function ModalPrimary(props) {
 			return props.onPress;
 		},
 		selected: true,
-		className: "h-9 items-center justify-center px-3 py-0",
+		get className() {
+			return `h-9 items-center justify-center px-3 py-0 ${props.className ?? ""}`;
+		},
 		get style() {
 			return {
 				backgroundColor: props.colors.accent,
@@ -9577,6 +9581,10 @@ const windows$1 = [
 		label: "24 часа"
 	}
 ];
+function issueTitle(text) {
+	const line = text.split("\n").map((part) => part.trim()).find((part) => part.length > 0) ?? "";
+	return line.length > 80 ? `${line.slice(0, 79)}…` : line;
+}
 const composing = signal(null);
 let nextReport = 0;
 function reportComposing() {
@@ -9629,7 +9637,6 @@ function ReportDialog(props) {
 	const colors = props.colors;
 	const ports = props.ports;
 	const kind = props.kind;
-	const title = signal("");
 	const description = signal("");
 	const span = signal("1h");
 	const sent = signal(false);
@@ -9639,14 +9646,14 @@ function ReportDialog(props) {
 		return value && value.requestId === requestId() ? value : null;
 	};
 	const send = () => {
-		if (sent() || title().trim().length === 0) return;
+		if (sent() || description().trim().length === 0) return;
 		const id = `report-${nextReport++}`;
 		requestId.set(id);
 		sent.set(true);
 		ports.submit({
 			requestId: id,
 			kind,
-			title: title().trim(),
+			title: issueTitle(description()),
 			description: description().trim(),
 			window: span(),
 			logFile: ports.logFile()
@@ -9665,19 +9672,22 @@ function ReportDialog(props) {
 		get footer() {
 			return (() => {
 				const __nsh_hv0 = element("view");
-				prop(__nsh_hv0, "class", "flex-row items-center justify-between");
+				prop(__nsh_hv0, "class", "flex-row items-center");
 				prop(__nsh_hv0, "style", { gap: 8 });
 				insert(__nsh_hv0, [component(ModalGhost, {
 					label: "Закрыть",
 					colors,
+					className: "flex-1 items-center justify-center",
 					onPress: closeReport
 				}), () => answer() ? answer().ok ? component(ModalPrimary, {
 					label: "Открыть тикет",
 					colors,
+					className: "flex-1",
 					onPress: openTicket
 				}) : component(ModalPrimary, {
 					label: "Повторить",
 					colors,
+					className: "flex-1",
 					onPress: () => {
 						sent.set(false);
 						send();
@@ -9687,6 +9697,7 @@ function ReportDialog(props) {
 						return sent() ? "Отправляем…" : "Отправить";
 					},
 					colors,
+					className: "flex-1",
 					onPress: send
 				})]);
 				return __nsh_hv0;
@@ -9711,35 +9722,25 @@ function ReportDialog(props) {
 			})() : (() => {
 				const __nsh_hv4 = element("view");
 				const __nsh_hv5 = element("input");
-				bindProp(__nsh_hv5, "value", () => title());
-				prop(__nsh_hv5, "onChange", (event) => title.set(event.value));
-				prop(__nsh_hv5, "placeholder", "Заголовок");
-				prop(__nsh_hv5, "accessibilityLabel", "Заголовок");
-				prop(__nsh_hv5, "class", "mb-2 h-10 rounded-[10px] px-3 text-[13px]");
+				prop(__nsh_hv5, "multiline", true);
+				bindProp(__nsh_hv5, "value", () => description());
+				prop(__nsh_hv5, "onChange", (event) => description.set(event.value));
+				prop(__nsh_hv5, "placeholder", kind === "bug" ? "Что случилось и что вы делали перед этим" : "Чего не хватает и как это должно работать");
+				prop(__nsh_hv5, "accessibilityLabel", "Описание");
+				prop(__nsh_hv5, "class", "mb-3 min-h-[92px] rounded-[10px] px-3 py-2 text-[13px]");
 				bindProp(__nsh_hv5, "style", () => ({
 					backgroundColor: colors.background,
 					color: colors.foreground
 				}));
-				const __nsh_hv6 = element("input");
-				prop(__nsh_hv6, "multiline", true);
-				bindProp(__nsh_hv6, "value", () => description());
-				prop(__nsh_hv6, "onChange", (event) => description.set(event.value));
-				prop(__nsh_hv6, "placeholder", kind === "bug" ? "Что случилось и что вы делали перед этим" : "Чего не хватает и как это должно работать");
-				prop(__nsh_hv6, "accessibilityLabel", "Описание");
-				prop(__nsh_hv6, "class", "mb-3 min-h-[92px] rounded-[10px] px-3 py-2 text-[13px]");
-				bindProp(__nsh_hv6, "style", () => ({
-					backgroundColor: colors.background,
-					color: colors.foreground
-				}));
-				const __nsh_hv7 = element("text");
-				prop(__nsh_hv7, "class", "mb-2 text-[12px]");
-				bindProp(__nsh_hv7, "style", () => ({ color: colors.muted }));
-				const __nsh_hv8 = text("Журнал приложения за");
-				append(__nsh_hv7, __nsh_hv8);
-				const __nsh_hv9 = element("view");
-				prop(__nsh_hv9, "class", "flex-row");
-				prop(__nsh_hv9, "style", { gap: 6 });
-				insert(__nsh_hv9, () => windows$1.map((option) => component(Button, {
+				const __nsh_hv6 = element("text");
+				prop(__nsh_hv6, "class", "mb-2 text-[12px]");
+				bindProp(__nsh_hv6, "style", () => ({ color: colors.muted }));
+				const __nsh_hv7 = text("В течение какого времени был баг");
+				append(__nsh_hv6, __nsh_hv7);
+				const __nsh_hv8 = element("view");
+				prop(__nsh_hv8, "class", "flex-row");
+				prop(__nsh_hv8, "style", { gap: 6 });
+				insert(__nsh_hv8, () => windows$1.map((option) => component(Button, {
 					get label() {
 						return option.label;
 					},
@@ -9747,25 +9748,27 @@ function ReportDialog(props) {
 					get selected() {
 						return span() === option.value;
 					},
+					className: "flex-1 items-center",
 					onPress: () => span.set(option.value)
 				})));
-				const __nsh_hv10 = element("text");
-				prop(__nsh_hv10, "class", "mt-3 text-[12px]");
-				bindProp(__nsh_hv10, "style", () => ({ color: colors.muted }));
-				insert(__nsh_hv10, () => ports.logFile() ? "Журнал приложится к отчёту." : "Журнала на этой сборке нет: уйдёт только текст.");
 				append(__nsh_hv4, __nsh_hv5);
 				append(__nsh_hv4, __nsh_hv6);
-				append(__nsh_hv4, __nsh_hv7);
-				append(__nsh_hv4, __nsh_hv9);
-				append(__nsh_hv4, __nsh_hv10);
-				insert(__nsh_hv4, () => sent() ? (() => {
+				append(__nsh_hv4, __nsh_hv8);
+				insert(__nsh_hv4, [() => ports.logFile() ? null : (() => {
+					const __nsh_hv9 = element("text");
+					prop(__nsh_hv9, "class", "mt-3 text-[12px]");
+					bindProp(__nsh_hv9, "style", () => ({ color: colors.muted }));
+					const __nsh_hv10 = text("Журнала на этой сборке нет: уйдёт только текст.");
+					append(__nsh_hv9, __nsh_hv10);
+					return __nsh_hv9;
+				})(), () => sent() ? (() => {
 					const __nsh_hv11 = element("text");
 					prop(__nsh_hv11, "class", "mt-2 text-[12px]");
 					bindProp(__nsh_hv11, "style", () => ({ color: colors.muted }));
 					const __nsh_hv12 = text("Отправляем отчёт…");
 					append(__nsh_hv11, __nsh_hv12);
 					return __nsh_hv11;
-				})() : null);
+				})() : null]);
 				return __nsh_hv4;
 			})();
 		}

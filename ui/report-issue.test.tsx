@@ -1,4 +1,5 @@
 import { expect, open, test } from "nsh/test";
+import { issueTitle } from "./report-issue";
 
 /// The report rows and the dialog, with the ingest's answers on rails: what is
 /// sent, what the filed ticket reads as, and what a refusal says.
@@ -8,9 +9,9 @@ test("a bug report goes out with the window the person chose and shows the ticke
     height: 700,
   });
   await app.press("Сообщить об ошибке");
-  await app.waitFor("label:Заголовок");
-  await app.type("label:Заголовок", "окно не открывается");
-  await app.type("label:Описание", "после обновления");
+  await app.waitFor("label:Описание");
+  // One field: the ticket's title is the first line of what the person wrote.
+  await app.type("label:Описание", "окно не открывается");
   // The log window starts at an hour and is the person's to widen.
   await app.press("3 часа");
   await app.press("Отправить");
@@ -18,7 +19,7 @@ test("a bug report goes out with the window the person chose and shows the ticke
 
   const shown = app.texts().join("\n");
   expect(shown).toContain("https://linear.app/mundus/issue/ATL-42");
-  expect(shown).toContain("submit:bug:3h:окно не открывается:после обновления");
+  expect(shown).toContain("submit:bug:3h:окно не открывается:окно не открывается");
   expect(shown).toContain("log:/tmp/atlas/logs/app.log");
 
   await app.press("Открыть тикет");
@@ -35,8 +36,8 @@ test("a refusal is shown in the server's words and the report can be sent again"
   });
   await app.press("Режим: сбой");
   await app.press("Предложить идею");
-  await app.waitFor("label:Заголовок");
-  await app.type("label:Заголовок", "горячая клавиша для заметки");
+  await app.waitFor("label:Описание");
+  await app.type("label:Описание", "горячая клавиша для заметки");
   await app.press("Отправить");
   await app.waitFor(
     "text:сервер ответил 429: слишком много отчётов, попробуйте через час",
@@ -74,6 +75,18 @@ test("the settings page offers both reports and opens the dialog", async () => {
   expect(shown).toContain("Предложить идею");
   expect(shown).toContain("Автоматически отправлять отчёты о сбоях");
   await app.press("Сообщить об ошибке");
-  await app.waitFor("label:Заголовок", { timeout: 5000 });
-  expect(app.texts().join("\n")).toContain("Журнал приложения за");
+  await app.waitFor("label:Описание", { timeout: 5000 });
+  expect(app.texts().join("\n")).toContain("В течение какого времени был баг");
+});
+
+// One field, two facts for the tracker: the title comes from the first line the
+// person wrote, and a long line is cut where a ticket list stops reading.
+test("the ticket's title is the first line of the report", () => {
+  expect(issueTitle("  окно не открывается  \nпосле обновления")).toBe(
+    "окно не открывается",
+  );
+  const long = "я".repeat(200);
+  expect(issueTitle(long).length).toBe(80);
+  expect(issueTitle(long).endsWith("…")).toBe(true);
+  expect(issueTitle("\n\n")).toBe("");
 });

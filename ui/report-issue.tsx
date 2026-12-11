@@ -58,6 +58,18 @@ const windows: { value: ReportWindow; label: string }[] = [
   { value: "24h", label: "24 часа" },
 ];
 
+/// The ticket's title, since the person is asked one question and not two: the
+/// first line of what they wrote stands in for it, cut where a ticket list
+/// stops being readable.
+export function issueTitle(text: string) {
+  const line =
+    text
+      .split("\n")
+      .map((part) => part.trim())
+      .find((part) => part.length > 0) ?? "";
+  return line.length > 80 ? `${line.slice(0, 79)}…` : line;
+}
+
 /// Which dialog is open: the rows below set it, and App.tsx draws the dialog
 /// while it names one. It lives here, beside the rows that open it, the way the
 /// settings page keeps its own open drop-down.
@@ -125,7 +137,6 @@ export function ReportDialog(props: {
   const colors = props.colors;
   const ports = props.ports;
   const kind = props.kind;
-  const title = signal("");
   const description = signal("");
   const span = signal<ReportWindow>("1h");
   const sent = signal(false);
@@ -138,14 +149,14 @@ export function ReportDialog(props: {
   };
 
   const send = () => {
-    if (sent() || title().trim().length === 0) return;
+    if (sent() || description().trim().length === 0) return;
     const id = `report-${nextReport++}`;
     requestId.set(id);
     sent.set(true);
     ports.submit({
       requestId: id,
       kind,
-      title: title().trim(),
+      title: issueTitle(description()),
       description: description().trim(),
       window: span(),
       logFile: ports.logFile(),
@@ -165,19 +176,26 @@ export function ReportDialog(props: {
       onDismiss={closeReport}
       width={460}
       footer={
-        <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
-          <ModalGhost label="Закрыть" colors={colors} onPress={closeReport} />
+        <View class="flex-row items-center" style={{ gap: 8 }}>
+          <ModalGhost
+            label="Закрыть"
+            colors={colors}
+            className="flex-1 items-center justify-center"
+            onPress={closeReport}
+          />
           {answer() ? (
             answer()!.ok ? (
               <ModalPrimary
                 label="Открыть тикет"
                 colors={colors}
+                className="flex-1"
                 onPress={openTicket}
               />
             ) : (
               <ModalPrimary
                 label="Повторить"
                 colors={colors}
+                className="flex-1"
                 onPress={() => {
                   sent.set(false);
                   send();
@@ -188,6 +206,7 @@ export function ReportDialog(props: {
             <ModalPrimary
               label={sent() ? "Отправляем…" : "Отправить"}
               colors={colors}
+              className="flex-1"
               onPress={send}
             />
           )}
@@ -215,17 +234,6 @@ export function ReportDialog(props: {
       ) : (
         <View>
           <Input
-            value={title()}
-            onChange={(event) => title.set(event.value)}
-            placeholder="Заголовок"
-            accessibilityLabel="Заголовок"
-            class="mb-2 h-10 rounded-[10px] px-3 text-[13px]"
-            style={{
-              backgroundColor: colors.background,
-              color: colors.foreground,
-            }}
-          />
-          <Input
             multiline
             value={description()}
             onChange={(event) => description.set(event.value)}
@@ -242,7 +250,7 @@ export function ReportDialog(props: {
             }}
           />
           <Text class="mb-2 text-[12px]" style={{ color: colors.muted }}>
-            Журнал приложения за
+            В течение какого времени был баг
           </Text>
           <View class="flex-row" style={{ gap: 6 }}>
             {windows.map((option) => (
@@ -250,15 +258,16 @@ export function ReportDialog(props: {
                 label={option.label}
                 colors={colors}
                 selected={span() === option.value}
+                className="flex-1 items-center"
                 onPress={() => span.set(option.value)}
               />
             ))}
           </View>
-          <Text class="mt-3 text-[12px]" style={{ color: colors.muted }}>
-            {ports.logFile()
-              ? "Журнал приложится к отчёту."
-              : "Журнала на этой сборке нет: уйдёт только текст."}
-          </Text>
+          {ports.logFile() ? null : (
+            <Text class="mt-3 text-[12px]" style={{ color: colors.muted }}>
+              Журнала на этой сборке нет: уйдёт только текст.
+            </Text>
+          )}
           {sent() ? (
             <Text class="mt-2 text-[12px]" style={{ color: colors.muted }}>
               Отправляем отчёт…
