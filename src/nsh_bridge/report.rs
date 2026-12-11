@@ -222,19 +222,41 @@ fn post(body: &Value) -> Result<Value, String> {
             .into_json::<Value>()
             .map_err(|error| format!("ответ сервера не разобран: {error}")),
         // 401, 400, 413, 429 and 502 carry `{ok: false, error}`: that text is
-        // what the screen shows.
+        // what the screen shows. The whole body also goes to the app log —
+        // `detail` there says why the endpoint refused, and without it an
+        // outage is a bare `create_failed` (ATL-29).
         Err(ureq::Error::Status(code, response)) => {
-            let detail = response
-                .into_json::<Value>()
-                .ok()
-                .and_then(|value| value["error"].as_str().map(str::to_owned));
-            Err(match detail {
+            let body = response.into_string().unwrap_or_default();
+            eprintln!("{}", ingest_log_line(code, &body));
+            Err(match refusal_detail(&body) {
                 Some(detail) => format!("сервер ответил {code}: {detail}"),
                 None => format!("сервер ответил {code}"),
             })
         }
         Err(ureq::Error::Transport(error)) => Err(format!("нет связи с сервером отчётов: {error}")),
     }
+}
+
+/// The line the app log gets when the endpoint refuses: the status and the body
+/// as it came, `detail` and all. The screen shows `error` alone, so this is
+/// where the rest of the answer survives.
+fn ingest_log_line(code: u16, body: &str) -> String {
+    let body = body.trim();
+    if body.is_empty() {
+        format!("[atlas-report] ingest failed: {code}")
+    } else {
+        format!("[atlas-report] ingest failed: {code} {body}")
+    }
+}
+
+/// The `error` field of a refusal body, `None` when the body is not the JSON
+/// the endpoint promises.
+fn refusal_detail(body: &str) -> Option<String> {
+    serde_json::from_str::<Value>(body)
+        .ok()?
+        .get("error")?
+        .as_str()
+        .map(str::to_owned)
 }
 
 /// A string field of a JSON pointer, empty when it is not there.

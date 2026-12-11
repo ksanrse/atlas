@@ -6,7 +6,7 @@ use std::{path::PathBuf, time::Duration};
 
 use serde_json::json;
 
-use super::{body, filed, Report};
+use super::{body, filed, ingest_log_line, refusal_detail, Report};
 
 fn report(log_file: Option<PathBuf>) -> Report {
     Report {
@@ -101,6 +101,39 @@ fn a_repeated_report_says_so() {
     assert_eq!(answer["deduplicated"], json!(true));
     assert_eq!(answer["requestId"], json!(null));
     assert_eq!(answer["identifier"], json!(""));
+}
+
+#[test]
+fn a_refusal_reaches_the_app_log_with_its_detail() {
+    // The answer of 11 Dec 2026: the screen showed `create_failed` alone.
+    let body = r#"{"ok":false,"error":"create_failed","detail":"Error: linear: 403"}"#;
+    let line = ingest_log_line(502, body);
+    assert!(line.starts_with("[atlas-report] ingest failed: "), "{line}");
+    assert!(line.contains("502"), "{line}");
+    assert!(line.contains("create_failed"), "{line}");
+    assert!(line.contains("Error: linear: 403"), "{line}");
+    // The screen keeps what it always showed: `error`, and nothing more.
+    assert_eq!(
+        refusal_detail(body).as_deref(),
+        Some("create_failed"),
+        "{line}"
+    );
+}
+
+#[test]
+fn a_refusal_without_a_detail_logs_the_whole_body() {
+    let body = r#"{"ok":false,"error":"rate_limited"}"#;
+    let line = ingest_log_line(429, body);
+    assert!(line.contains("429"), "{line}");
+    assert!(line.contains("rate_limited"), "{line}");
+    assert_eq!(refusal_detail(body).as_deref(), Some("rate_limited"));
+
+    // An empty or unparsable body is a status and nothing else.
+    assert_eq!(
+        ingest_log_line(502, "  \n"),
+        "[atlas-report] ingest failed: 502"
+    );
+    assert_eq!(refusal_detail("502 Bad Gateway"), None);
 }
 
 #[test]
