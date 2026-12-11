@@ -1366,7 +1366,7 @@ function App() {
         )}
         {/* Beside the bar, not in it: the bar's box is rebuilt as its width
             changes, and a drag must not be holding a view that went with it. */}
-        {shell && <SidebarEdge dark={dark()} />}
+        {shell && <SidebarEdge />}
         <View
           class="relative min-h-0 min-w-0 flex-1"
           // Where the page actually starts, measured rather than computed: the

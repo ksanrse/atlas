@@ -42,6 +42,10 @@ const CAPTION_BUTTON_HEIGHT = 24;
 /// The foot of the bar: the glyph sits a step above the row icons beside it, and
 /// the plate around it is a target a hand finds without aiming — it shows only
 /// on hover and when the screen it names is the one open.
+/// How far the bar's seam reaches into the bar: two points, so the edge a hand
+/// aims at is not a hairline it can miss. The gap the page keeps from the bar is
+/// the rest of it, up to the page's own left edge.
+const HAIR = 2;
 const FOOT_BUTTON_SIZE = 40;
 const FOOT_GLYPH_SIZE = 20;
 const TOGGLE_SIZE = 24;
@@ -212,28 +216,27 @@ export function sidebarInset() {
 }
 
 /**
- * The bar's right edge, six points of it: a drag there sets the width and the
- * page follows it, the way a pane's divider does. It sits on the bar's own
- * edge, where the pointer already reads `col-resize`, and it keeps nothing of
- * its own: the press remembers where on the edge it landed, so the bar does not
- * jump by the few points between the pointer and the line.
+ * The seam between the bar and the page: a drag on it sets the bar's width and
+ * the page follows, the way a pane's divider does. It covers the gap the page
+ * keeps from the bar, and a hair on either side of it, so the place a hand
+ * reaches for — the page's own left edge — is the place that answers; it draws
+ * nothing, and the pointer alone says it is there (`col-resize`).
  *
  * It belongs beside the bar, not inside it: a drag is the view it started on,
  * and the bar's box is rebuilt whenever its width changes, which would leave
  * the hand holding a view that is gone. Nothing of its own changes with the
  * width but the `left` it keeps to.
  */
-export function SidebarEdge(props: { dark: boolean }) {
+export function SidebarEdge() {
   let grabbed = 0;
   return (
     <View
       role="adjustable"
       accessibilityLabel="Ширина боковой панели"
       class="absolute top-0 bottom-0"
-      hoverStyle={{ backgroundColor: surfaceWash(props.dark, 0.09) }}
       style={{
-        left: sidebarInset() - 6,
-        width: 6,
+        left: sidebarInset() - HAIR,
+        width: CARD_GAP + HAIR,
         cursor: "col-resize",
         pointerEvents: sidebarInset() > 0 ? "auto" : "none",
       }}
