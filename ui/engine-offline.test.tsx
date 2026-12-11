@@ -36,6 +36,8 @@ test("a window with a failed Engine keeps the journal text in the field", async 
     height: 800,
     host: { params: { atlas: offline() } },
   });
+  // «Сегодня» is the landing screen; the journal's composer is a page away.
+  await app.press("Дневник");
   await app.type("Новая запись в дневник", "вторая мысль");
   await app.press("Отправить запись");
   // The bridge answered nothing: the entry was never stored, so the text is

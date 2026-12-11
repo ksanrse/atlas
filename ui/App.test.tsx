@@ -1,4 +1,5 @@
 import { expect, open, test } from "nsh/test";
+import type { OpenOptions } from "nsh/test";
 import { voiceBarHeight } from "./JournalPage";
 import {
   SIDEBAR_HIDE_MS,
@@ -26,8 +27,19 @@ import {
 import { fallback, resolveAppearanceColors } from "./state";
 import { journalBubble } from "./themes";
 
-test("shows the shared Atlas navigation and journal composer", async () => {
-  const app = await open("./App.tsx");
+/// The window opens on «Сегодня» now, so a test that drives the journal's
+/// composer walks to the page first, as a person does.
+async function openJournal(options?: OpenOptions | null) {
+  const app = await open("./App.tsx", options);
+  await app.press("Дневник");
+  return app;
+}
+
+test("shows the shared Atlas navigation and the day's own screen", async () => {
+  const app = await open("./App.tsx", {
+    clock: { time: new Date(2026, 11, 11, 9) },
+  });
+  expect(app.texts()).toContain("Сегодня");
   expect(app.texts()).toContain("Дневник");
   expect(app.texts()).toContain("Заметки");
   expect(app.texts()).toContain("Задачи");
@@ -35,7 +47,10 @@ test("shows the shared Atlas navigation and journal composer", async () => {
   expect(app.texts()).toContain("Для разработчиков");
   expect(app.texts()).toContain("Настройки");
   expect(app.texts()).not.toContain("О приложении");
-  expect(app.texts()).toContain("Записей пока нет");
+  // The landing screen: a greeting, the day's tasks and the line that writes.
+  expect(app.texts()).toContain("Доброе утро");
+  expect(app.texts()).toContain("На сегодня задач нет");
+  expect(app.texts()).toContain("Активность");
   expect(app.texts()).not.toContain("Входящие");
   expect(app.texts()).not.toContain("Эта неделя");
   expect(app.texts()).not.toContain("Быстрый поиск");
@@ -118,7 +133,7 @@ test("formats a journal stamp and waits only before the first hover", () => {
 });
 
 test("shows the journal date to the left after a hover", async () => {
-  const app = await open("./App.tsx", {
+  const app = await openJournal({
     platform: "macos",
     width: 1100,
     height: 800,
@@ -170,7 +185,9 @@ test("snaps the journal caret to RichEditor's width and glyph height", () => {
 });
 
 test("types into the journal composer from the keyboard", async () => {
-  const app = await open("./App.tsx");
+  // Wide enough for the tab strip to sit clear of the window's own captions:
+  // with three pages open a narrow window puts a chip under a caption button.
+  const app = await openJournal({ width: 1200, height: 800 });
   await app.keyboard.press("a");
   expect(app.value("Новая запись в дневник")).toEqual("a");
   await app.press("Заметки");
@@ -180,7 +197,7 @@ test("types into the journal composer from the keyboard", async () => {
 });
 
 test("leaves the composer while a journal entry is being edited", async () => {
-  const app = await open("./App.tsx", { platform: "macos" });
+  const app = await openJournal({ platform: "macos" });
   await app.type("Новая запись в дневник", "текст");
   await app.press("Отправить запись");
   await app.rightClick("текст");
@@ -194,7 +211,7 @@ test("leaves the composer while a journal entry is being edited", async () => {
 });
 
 test("submits on Enter and accepts multiline text", async () => {
-  const app = await open("./App.tsx");
+  const app = await openJournal();
   await app.type("Новая запись в дневник", "первая строка");
   await app.type("Новая запись в дневник", "\nвторая строка");
   await app.type("Новая запись в дневник", "\nтретья строка");
@@ -207,7 +224,7 @@ test("submits on Enter and accepts multiline text", async () => {
 });
 
 test("edits and deletes a journal entry from its context menu", async () => {
-  const app = await open("./App.tsx", { platform: "macos" });
+  const app = await openJournal({ platform: "macos" });
   await app.type("Новая запись в дневник", "текст меню");
   await app.press("Отправить запись");
   expect(app.texts()).not.toContain("Изменить");
@@ -233,7 +250,7 @@ test("edits and deletes a journal entry from its context menu", async () => {
 });
 
 test("sends a journal entry from the composer button without the engine", async () => {
-  const app = await open("./App.tsx");
+  const app = await openJournal();
   await app.type("Новая запись в дневник", "текст кнопкой");
   await app.press("Отправить запись");
   expect(app.value("Новая запись в дневник")).toEqual("");
@@ -241,7 +258,7 @@ test("sends a journal entry from the composer button without the engine", async 
 });
 
 test("keeps preview journal entries without the engine", async () => {
-  const app = await open("./App.tsx");
+  const app = await openJournal();
   await app.type("Новая запись в дневник", "локальная запись");
   await app.press("Отправить запись");
   await app.waitUntil(
@@ -448,13 +465,13 @@ test("toggles the sidebar from the keyboard without the engine", async () => {
   });
   // The row and the page's tab both carry the name, so hiding the pane takes
   // one away and the tab stays.
-  expect(app.texts().filter((text) => text === "Дневник").length).toEqual(2);
+  expect(app.texts().filter((text) => text === "Сегодня").length).toEqual(2);
   // Shifted: plain mod+b is the note editor's bold, so the sidebar takes the
   // shifted key everywhere.
   await app.keyboard.press("mod+shift+b");
-  expect(app.texts().filter((text) => text === "Дневник").length).toEqual(1);
+  expect(app.texts().filter((text) => text === "Сегодня").length).toEqual(1);
   await app.keyboard.press("mod+shift+b");
-  expect(app.texts().filter((text) => text === "Дневник").length).toEqual(2);
+  expect(app.texts().filter((text) => text === "Сегодня").length).toEqual(2);
 });
 
 test("keeps appearance controls usable in a narrow window", async () => {

@@ -42,13 +42,13 @@ test("window history walks across pages and truncates forward after a new visit"
   });
   expect(app.accessibility("label:Назад")?.disabled).toBe(true);
   expect(app.accessibility("label:Вперёд")?.disabled).toBe(true);
-  expect(app.texts()).toContain("Записей пока нет");
+  expect(app.texts()).toContain("Активность");
   await app.press("text:Заметки");
   await app.press("label:Долгая заметка");
   await app.press("label:Назад");
   expect(app.texts()).toContain("Новая заметка");
   await app.press("label:Назад");
-  expect(app.texts()).toContain("Записей пока нет");
+  expect(app.texts()).toContain("Активность");
   expect(app.accessibility("label:Назад")?.disabled).toBe(true);
   await app.press("label:Вперёд");
   expect(app.texts()).toContain("Новая заметка");
@@ -70,12 +70,12 @@ test("keeps macOS traffic lights and names the open page in its tab", async () =
     width: 1200,
     height: 800,
   });
-  expect(app.texts()).toContain("Дневник");
+  expect(app.texts()).toContain("Сегодня");
   expect(app.texts()).not.toContain("Свернуть окно");
   expect(app.texts()).not.toContain("Развернуть окно");
   expect(app.texts()).not.toContain("Закрыть окно");
   // The page's name comes twice: the sidebar row and the page's own tab.
-  expect(app.texts().filter((text) => text === "Дневник").length).toEqual(2);
+  expect(app.texts().filter((text) => text === "Сегодня").length).toEqual(2);
 });
 
 test("a tab is a chip of one width, whatever it is called", async () => {
@@ -84,8 +84,8 @@ test("a tab is a chip of one width, whatever it is called", async () => {
     width: 1200,
     height: 800,
   });
-  await app.waitFor("label:Дневник");
-  expect(app.layout("label:Дневник")?.width).toEqual(300);
+  await app.waitFor("id:tab-page:home");
+  expect(app.layout("id:tab-page:home")?.width).toEqual(300);
 });
 
 test("tabs follow the sidebar and stay next to the note arrows", async () => {
@@ -95,7 +95,7 @@ test("tabs follow the sidebar and stay next to the note arrows", async () => {
     height: 900,
   });
   await app.press("text:Заметки");
-  const tab = () => app.layout("id:tab-page:journal")!;
+  const tab = () => app.layout("id:tab-page:home")!;
   const forward = () => app.layout("label:Вперёд")!;
   const gap = () => tab().x - (forward().x + forward().width);
   expect(gap()).toEqual(8);
@@ -109,16 +109,16 @@ test("tabs follow the sidebar and stay next to the note arrows", async () => {
 
 test("a page opens as a tab and closes back to the one before", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 800 });
-  // The window opens on the journal, so its tab is the only one there.
-  expect(app.texts()).toContain("Записей пока нет");
+  // The window opens on «Сегодня», so its tab is the only one there.
+  expect(app.texts()).toContain("Активность");
   await app.press("text:Заметки");
-  expect(app.texts()).not.toContain("Записей пока нет");
-  // The tab carries the page's name, and closing it goes back to the journal.
+  expect(app.texts()).not.toContain("Активность");
+  // The tab carries the page's name, and closing it goes back to «Сегодня».
   expect(
     app.texts().filter((text) => text === "Заметки").length,
   ).toBeGreaterThan(1);
   await app.press("label:Закрыть Заметки");
-  expect(app.texts()).toContain("Записей пока нет");
+  expect(app.texts()).toContain("Активность");
 });
 
 test("centers titlebar controls on the same line as the traffic lights", () => {
@@ -148,7 +148,7 @@ test("a recent note opens as the tab being read", async () => {
 });
 
 for (const withLibrary of [false, true]) {
-  test(`journal tab takes over from an open note (library: ${withLibrary})`, async () => {
+  test(`home tab takes over from an open note (library: ${withLibrary})`, async () => {
     const app = await open("./tabs-fixture.tsx", {
       width: 1200,
       height: 800,
@@ -163,8 +163,8 @@ for (const withLibrary of [false, true]) {
     await app.waitFor("id:tab-note:seed:long");
     expect(app.shows("id:tab-page:notes")).toBe(withLibrary);
     for (let attempt = 0; attempt < 2; attempt++) {
-      await app.press("id:tab-page:journal");
-      expect(app.texts()).toContain("Записей пока нет");
+      await app.press("id:tab-page:home");
+      expect(app.texts()).toContain("Активность");
       await app.press("id:tab-note:seed:long");
       expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
     }
@@ -274,6 +274,6 @@ test("mod+w closes the tab being read", async () => {
   await app.keyboard.press("mod+w");
   await app.waitUntil(() => !app.shows("id:tab-note:seed:long"));
   // The tab before it — the page the note was opened over — comes back.
-  expect(app.texts()).toContain("Записей пока нет");
+  expect(app.texts()).toContain("Активность");
   expect(app.texts()).not.toContain("Тело заметки, открытой из недавних.");
 });

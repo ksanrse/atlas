@@ -8,6 +8,7 @@ mod brand;
 #[cfg(feature = "e2e")]
 mod e2e;
 mod games;
+mod logging;
 #[cfg(target_os = "macos")]
 mod macos_menu;
 mod model;
@@ -272,6 +273,11 @@ fn main() {
         win_chrome::trace("start: another Atlas is already running");
         return;
     }
+    // The rolling file the screens read as `process.logFile` and the reports
+    // attach. After the crash marker's hook above: the logger takes the hook in
+    // place as the one it chains to, so a panic writes the file and the marker
+    // both (`src/logging.rs`, `src/nsh_bridge/report_crash.rs`).
+    logging::install();
     // NSH 0.6 defaults to nsh/base's core part only (for Rust-only apps);
     // JS hosts register the full nsh/base set so RichEditor, Popover, etc. load.
     nsh_platform_gpui::set_ui_sets(vec![nsh_base::registry()]);

@@ -114,6 +114,15 @@ pub fn task_date(t: &Todo) -> (Option<String>, bool) {
     (date_only(&t.scheduled_date), false)
 }
 
+/// The one «today» query the home screen counts: a task marked for today
+/// (`planning.kind == "today"`, read as `is_today`) or scheduled for today's
+/// date, and still open. `today` is a local day key (`day_key(0)`).
+pub fn is_today_open(t: &Todo, today: &str) -> bool {
+    !t.is_completed
+        && !t.is_trashed
+        && (t.is_today || date_only(&t.scheduled_date).as_deref() == Some(today))
+}
+
 // ---------------------------------------------------------------------------
 // Status / predicates (taskLifecycle.ts + todoFilterService.ts)
 // ---------------------------------------------------------------------------
