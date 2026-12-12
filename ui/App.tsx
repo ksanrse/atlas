@@ -1508,6 +1508,7 @@ function App() {
           onCloseTab={closeTab}
           onTabMenu={tabMenu}
           onWindowMenu={openWindowMenu}
+          onToggleSidebar={toggleSidebar}
           onAddGame={gameLibrary.openAddDialog}
           onChrome={(command) => askEngine(command)}
           bare={benchPanel()}

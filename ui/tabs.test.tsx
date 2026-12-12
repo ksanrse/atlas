@@ -144,8 +144,7 @@ test("frames the sheet's corner with one margin", async () => {
     height: 900,
     storage: { "mundus.atlas.tabs-shown.v1": "0" },
   });
-  await app.press("label:Меню");
-  await app.chooseMenuItem("Боковая панель");
+  await app.press("label:Боковая панель");
   await app.waitUntil(() => app.layout("id:page")!.x === 8);
   const page = () => app.layout("id:page")!;
   const menu = () => app.layout("label:Меню")!;

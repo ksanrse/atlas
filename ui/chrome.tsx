@@ -722,6 +722,9 @@ export function TitlebarOverlay(props: {
   /// The burger at the bar's left end opens the window's own menu, at the
   /// pointer's place in the window.
   onWindowMenu?: (at: Point) => void;
+  /// The sidebar's own toggle beside the burger; hidden where there is no
+  /// sidebar (the tabs along the top).
+  onToggleSidebar?: () => void;
   onAddGame?: () => void;
   onChrome: (command: string) => void;
 }) {
@@ -839,6 +842,26 @@ export function TitlebarOverlay(props: {
           >
             <Glyph name="menu" size={14} color={props.colors.muted} />
           </View>
+          {!tabsShown() && (
+            <View
+              onPress={props.onToggleSidebar}
+              role="button"
+              accessibilityLabel="Боковая панель"
+              class="absolute items-center justify-center"
+              desktop={{ windowDrag: false }}
+              hoverStyle={{ backgroundColor: wash }}
+              style={{
+                top: titlebarControlTop(TOGGLE_SIZE),
+                left: sidebarLeft + TOGGLE_SIZE + CLUSTER_GAP,
+                width: TOGGLE_SIZE,
+                height: TOGGLE_SIZE,
+                borderRadius: CONTROL_RADIUS,
+                cursor: "pointer",
+              }}
+            >
+              <Glyph name="sidebar" size={14} color={props.colors.muted} />
+            </View>
+          )}
           {props.showAddGame && (
             <View
               onPress={() => props.onAddGame?.()}
