@@ -117,7 +117,7 @@ import {
   sidebarRestingWidth,
   shellFill,
   SidebarEdge,
-  SidebarRow,
+  SidebarFootButton,
 } from "./chrome";
 import type { TabView } from "./chrome";
 import { loadPreview, persistPreview } from "./preview";
@@ -1435,13 +1435,17 @@ function App() {
                 onClose={closeTab}
                 onMenu={tabMenu}
               />
-              {/* The foot of the bar: the same rows the pages are made of,
-                  stacked along the bottom edge — a screen the list names and a
-                  door like the report one look and behave alike. */}
+              {/* The foot of the bar: icons in a row along its bottom edge,
+                  held to its left edge, the door to the tracker last. A page
+                  only a dev build has follows them, still on the left: it is
+                  here for the time of the build, and the right edge of the row
+                  is where the button for a new version goes when there is
+                  one. */}
               <View
-                class="mt-auto"
+                class="mt-auto flex-row items-center"
                 style={{
-                  gap: 1,
+                  gap: 4,
+                  paddingLeft: 10,
                   paddingBottom: 2,
                   pointerEvents: "box-none",
                 }}
@@ -1449,9 +1453,7 @@ function App() {
                 {visibleNavigation(true)
                   .filter((item) => !item.devOnly)
                   .map((item) => (
-                    <SidebarRow
-                      compact
-                      key={"foot:" + item.id}
+                    <SidebarFootButton
                       label={item.label}
                       icon={iconForNavigation(item.id)}
                       selected={route() === item.id}
@@ -1460,12 +1462,9 @@ function App() {
                       onPress={() => selectSidebarPage(item.id)}
                     />
                   ))}
-                <SidebarRow
-                  compact
-                  key="foot:report"
+                <SidebarFootButton
                   label="Сообщить об ошибке"
                   icon="bug"
-                  selected={false}
                   dark={dark()}
                   colors={snapshot().colors}
                   onPress={openReport}
@@ -1473,9 +1472,7 @@ function App() {
                 {visibleNavigation(true)
                   .filter((item) => item.devOnly)
                   .map((item) => (
-                    <SidebarRow
-                      compact
-                      key={"foot:" + item.id}
+                    <SidebarFootButton
                       label={item.label}
                       icon={iconForNavigation(item.id)}
                       selected={route() === item.id}
