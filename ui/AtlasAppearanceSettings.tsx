@@ -9,8 +9,10 @@ import {
   SelectRow,
   SettingsRow,
   SettingsSection,
+  Toggle,
 } from "./settings";
 import { previewThemes } from "./themes";
+import { setTabsShown, tabsShown } from "./tabs-shown";
 
 type ShortcutName = "sidebar" | "create" | "search" | "reload";
 
@@ -137,6 +139,23 @@ export function AtlasAppearanceSettings(props: {
     <View>
       <SectionTitle colors={colors()}>Тема</SectionTitle>
       <View class="mb-5 flex-row gap-3">{modePreviews.map(modeCard)}</View>
+
+      <SettingsSection colors={colors()} title="Окно">
+        <SettingsRow
+          colors={colors()}
+          title="Вкладки сверху"
+          description="Полоса открытых страниц в строке заголовка."
+          first
+          onPress={() => setTabsShown(!tabsShown())}
+        >
+          <Toggle
+            colors={colors()}
+            label="Показывать вкладки сверху"
+            on={tabsShown()}
+            onPress={() => setTabsShown(!tabsShown())}
+          />
+        </SettingsRow>
+      </SettingsSection>
 
       <SettingsSection colors={colors()} title="Размер текста">
         {SelectRow({

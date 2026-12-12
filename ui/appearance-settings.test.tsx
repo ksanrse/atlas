@@ -1,9 +1,9 @@
 import { expect, open, test } from "nsh/test";
 
-/// The appearance screen: the theme, the size of the text, and the key
-/// bindings. The palette is the theme alone — the accent picker and the
-/// name it greets by are gone — and every size the screen draws comes from the
-/// one the settings keep.
+/// The appearance screen: the theme, the window's row of tabs, the size of the
+/// text, and the key bindings. The palette is the theme alone — the accent
+/// picker and the name it greets by are gone — and every size the screen draws
+/// comes from the one the settings keep.
 
 test("keeps appearance settings and configurable keyboard shortcuts", async () => {
   const app = await open("./App.tsx", {
@@ -57,4 +57,28 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
       app.storage()["mundus.atlas.shortcuts.v1"]?.includes("mod+shift+b") ===
       true,
   );
+});
+
+test("takes the row of tabs out of the bar", async () => {
+  const app = await open("./App.tsx", { width: 1200, height: 800 });
+  expect(app.shows("id:tab-page:home")).toBe(true);
+  await app.press("Настройки");
+  await app.waitFor("id:tab-page:settings");
+  await app.press("label:Вкладки сверху");
+  await app.waitUntil(() => !app.shows("id:tab-page:settings"));
+  expect(app.storage()["mundus.atlas.tabs-shown.v1"]).toEqual("0");
+  // The choice is the strip's alone: the tabs stay open behind it.
+  expect(app.texts()).toContain("Размер текста");
+  await app.press("label:Вкладки сверху");
+  await app.waitUntil(() => app.shows("id:tab-page:settings"));
+});
+
+test("opens with no strip when the setting is off", async () => {
+  const app = await open("./App.tsx", {
+    width: 1200,
+    height: 800,
+    storage: { "mundus.atlas.tabs-shown.v1": "0" },
+  });
+  await app.waitUntil(() => !app.shows("id:tab-page:home"));
+  expect(app.texts()).toContain("Активность");
 });

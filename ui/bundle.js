@@ -6698,6 +6698,22 @@ function SelectRow(props) {
 }
 
 //#endregion
+//#region tabs-shown.ts
+const shown = signal(true);
+const TABS_SHOWN_KEY = "mundus.atlas.tabs-shown.v1";
+function tabsShown() {
+	return shown();
+}
+function setTabsShown(on) {
+	shown.set(on);
+	Storage.setItem(TABS_SHOWN_KEY, on ? "1" : "0");
+}
+Storage.getItem(TABS_SHOWN_KEY).then((value) => {
+	if (value === "1") shown.set(true);
+	else if (value === "0") shown.set(false);
+});
+
+//#endregion
 //#region AtlasAppearanceSettings.tsx
 const modePreviews = [
 	{
@@ -6840,199 +6856,231 @@ function AtlasAppearanceSettings(props) {
 				return "Тема";
 			}
 		}), __nsh_hv16);
-		insert(__nsh_hv15, [component(SettingsSection, {
-			get colors() {
-				return colors();
-			},
-			title: "Размер текста",
-			get children() {
-				return [() => SelectRow({
-					id: "font-size",
-					colors: colors(),
-					title: "Интерфейс",
-					description: "Размер подписей, кнопок и боковой панели",
-					first: true,
-					label: "Выбрать размер текста",
-					disabled: !canEdit(),
-					width: 120,
-					value: String(current().font_size),
-					options: [.../* @__PURE__ */ new Set([...fontSizes, current().font_size])].sort((a, b) => a - b).map((size) => ({
-						value: String(size),
-						label: `${size} px`
-					})),
-					onSelect: (value) => patch({ font_size: Number(value) })
-				}), () => [[
-					"text",
-					"Текст заметок и дневника",
-					"Размер того, что вы читаете и пишете",
-					textSize
-				], [
-					"code",
-					"Код в заметках",
-					"Размер текста в блоках кода",
-					codeSize
-				]].map(([kind, label, description, size]) => SelectRow({
-					id: `reading-${kind}`,
-					colors: colors(),
-					title: label,
-					description,
-					label,
-					width: 120,
-					value: String(size()),
-					options: [
-						12,
-						14,
-						16,
-						18,
-						20,
-						22,
-						24
-					].map((px) => ({
-						value: String(px),
-						label: `${px} px`
-					})),
-					onSelect: (value) => setReadingSize(kind, Number(value))
-				}))];
-			}
-		}), component(SettingsSection, {
-			get colors() {
-				return colors();
-			},
-			title: "Горячие клавиши",
-			note: "Нажмите на сочетание, чтобы сменить его.",
-			get children() {
-				return [
-					component(SettingsRow, {
+		insert(__nsh_hv15, [
+			component(SettingsSection, {
+				get colors() {
+					return colors();
+				},
+				title: "Окно",
+				get children() {
+					return component(SettingsRow, {
 						get colors() {
 							return colors();
 						},
-						title: "Боковая панель — открыть/скрыть",
-						description: "Показывает и убирает список страниц",
+						title: "Вкладки сверху",
+						description: "Полоса открытых страниц в строке заголовка.",
 						first: true,
+						onPress: () => setTabsShown(!tabsShown()),
 						get children() {
-							return component(KeyChip, {
+							return component(Toggle, {
 								get colors() {
 									return colors();
 								},
-								get label() {
-									return keymap.label(props.shortcuts.sidebar);
+								label: "Показывать вкладки сверху",
+								get on() {
+									return tabsShown();
 								},
-								accessibilityLabel: "Изменить сочетание: Боковая панель — открыть/скрыть",
-								onPress: () => props.onChangeShortcut("sidebar")
+								onPress: () => setTabsShown(!tabsShown())
 							});
 						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Новая задача — панель справа",
-						description: "Открывает панель с полем новой задачи",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label(props.shortcuts.create);
-								},
-								accessibilityLabel: "Изменить сочетание: Новая задача — панель справа",
-								onPress: () => props.onChangeShortcut("create")
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Быстрый поиск",
-						description: "Ищет по заметкам и страницам",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label(props.shortcuts.search);
-								},
-								accessibilityLabel: "Изменить сочетание: Быстрый поиск",
-								onPress: () => props.onChangeShortcut("search")
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Новая заметка",
-						description: "Создаёт заметку в текущем разделе",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label("mod+t");
-								},
-								muted: true
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Следующая вкладка",
-						description: "Переключает на следующую открытую вкладку",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label("ctrl+tab");
-								},
-								muted: true
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Закрыть вкладку",
-						description: "Закрывает вкладку, которую вы читаете",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label("mod+w");
-								},
-								muted: true
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Закрыть поиск",
-						description: "Выходит из поля поиска",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								label: "Esc",
-								muted: true
-							});
-						}
-					})
-				];
-			}
-		})], __nsh_hv17);
+					});
+				}
+			}),
+			component(SettingsSection, {
+				get colors() {
+					return colors();
+				},
+				title: "Размер текста",
+				get children() {
+					return [() => SelectRow({
+						id: "font-size",
+						colors: colors(),
+						title: "Интерфейс",
+						description: "Размер подписей, кнопок и боковой панели",
+						first: true,
+						label: "Выбрать размер текста",
+						disabled: !canEdit(),
+						width: 120,
+						value: String(current().font_size),
+						options: [.../* @__PURE__ */ new Set([...fontSizes, current().font_size])].sort((a, b) => a - b).map((size) => ({
+							value: String(size),
+							label: `${size} px`
+						})),
+						onSelect: (value) => patch({ font_size: Number(value) })
+					}), () => [[
+						"text",
+						"Текст заметок и дневника",
+						"Размер того, что вы читаете и пишете",
+						textSize
+					], [
+						"code",
+						"Код в заметках",
+						"Размер текста в блоках кода",
+						codeSize
+					]].map(([kind, label, description, size]) => SelectRow({
+						id: `reading-${kind}`,
+						colors: colors(),
+						title: label,
+						description,
+						label,
+						width: 120,
+						value: String(size()),
+						options: [
+							12,
+							14,
+							16,
+							18,
+							20,
+							22,
+							24
+						].map((px) => ({
+							value: String(px),
+							label: `${px} px`
+						})),
+						onSelect: (value) => setReadingSize(kind, Number(value))
+					}))];
+				}
+			}),
+			component(SettingsSection, {
+				get colors() {
+					return colors();
+				},
+				title: "Горячие клавиши",
+				note: "Нажмите на сочетание, чтобы сменить его.",
+				get children() {
+					return [
+						component(SettingsRow, {
+							get colors() {
+								return colors();
+							},
+							title: "Боковая панель — открыть/скрыть",
+							description: "Показывает и убирает список страниц",
+							first: true,
+							get children() {
+								return component(KeyChip, {
+									get colors() {
+										return colors();
+									},
+									get label() {
+										return keymap.label(props.shortcuts.sidebar);
+									},
+									accessibilityLabel: "Изменить сочетание: Боковая панель — открыть/скрыть",
+									onPress: () => props.onChangeShortcut("sidebar")
+								});
+							}
+						}),
+						component(SettingsRow, {
+							get colors() {
+								return colors();
+							},
+							title: "Новая задача — панель справа",
+							description: "Открывает панель с полем новой задачи",
+							get children() {
+								return component(KeyChip, {
+									get colors() {
+										return colors();
+									},
+									get label() {
+										return keymap.label(props.shortcuts.create);
+									},
+									accessibilityLabel: "Изменить сочетание: Новая задача — панель справа",
+									onPress: () => props.onChangeShortcut("create")
+								});
+							}
+						}),
+						component(SettingsRow, {
+							get colors() {
+								return colors();
+							},
+							title: "Быстрый поиск",
+							description: "Ищет по заметкам и страницам",
+							get children() {
+								return component(KeyChip, {
+									get colors() {
+										return colors();
+									},
+									get label() {
+										return keymap.label(props.shortcuts.search);
+									},
+									accessibilityLabel: "Изменить сочетание: Быстрый поиск",
+									onPress: () => props.onChangeShortcut("search")
+								});
+							}
+						}),
+						component(SettingsRow, {
+							get colors() {
+								return colors();
+							},
+							title: "Новая заметка",
+							description: "Создаёт заметку в текущем разделе",
+							get children() {
+								return component(KeyChip, {
+									get colors() {
+										return colors();
+									},
+									get label() {
+										return keymap.label("mod+t");
+									},
+									muted: true
+								});
+							}
+						}),
+						component(SettingsRow, {
+							get colors() {
+								return colors();
+							},
+							title: "Следующая вкладка",
+							description: "Переключает на следующую открытую вкладку",
+							get children() {
+								return component(KeyChip, {
+									get colors() {
+										return colors();
+									},
+									get label() {
+										return keymap.label("ctrl+tab");
+									},
+									muted: true
+								});
+							}
+						}),
+						component(SettingsRow, {
+							get colors() {
+								return colors();
+							},
+							title: "Закрыть вкладку",
+							description: "Закрывает вкладку, которую вы читаете",
+							get children() {
+								return component(KeyChip, {
+									get colors() {
+										return colors();
+									},
+									get label() {
+										return keymap.label("mod+w");
+									},
+									muted: true
+								});
+							}
+						}),
+						component(SettingsRow, {
+							get colors() {
+								return colors();
+							},
+							title: "Закрыть поиск",
+							description: "Выходит из поля поиска",
+							get children() {
+								return component(KeyChip, {
+									get colors() {
+										return colors();
+									},
+									label: "Esc",
+									muted: true
+								});
+							}
+						})
+					];
+				}
+			})
+		], __nsh_hv17);
 		return __nsh_hv15;
 	})();
 }
@@ -11584,7 +11632,7 @@ function App() {
 				return historyTarget(1) >= 0;
 			},
 			get tabs() {
-				return tabViews();
+				return tabsShown() ? tabViews() : [];
 			},
 			onSelectTab: activateTab,
 			onCloseTab: closeTab,

@@ -124,6 +124,7 @@ import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
 import { QuickSearch } from "./quick-search";
 import { interfaceSize } from "./reading-size";
+import { tabsShown } from "./tabs-shown";
 
 const initialValue: unknown =
   Reflect.get(globalThis, "__MUNDUS_ATLAS_INITIAL__") ?? host.params.atlas;
@@ -1638,7 +1639,7 @@ function App() {
           }
           canGoBack={historyTarget(-1) >= 0}
           canGoForward={historyTarget(1) >= 0}
-          tabs={tabViews()}
+          tabs={tabsShown() ? tabViews() : []}
           onSelectTab={activateTab}
           onCloseTab={closeTab}
           onTabMenu={tabMenu}
