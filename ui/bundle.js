@@ -8,7 +8,7 @@ import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/up
 
 //#region \0nsh-app
 (0, rt.target)?.("0.9.0");
-setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#1f6df5\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#a8c5fb\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#1f6df5\",\n      \"selection\": \"#1f6df538\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#2e2618\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#1784fc\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#938b7c\",\n      \"accent\": \"#104888\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#453d2b\",\n      \"input\": \"#453d2b\",\n      \"ring\": \"#1784fc\",\n      \"selection\": \"#1784fc38\",\n      \"sidebar\": \"#1e1c16\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#2c2a20\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
+setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#1f6df5\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#a8c5fb\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#1f6df5\",\n      \"selection\": \"#1f6df538\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#2e2618\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#b4966f\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#938b7c\",\n      \"accent\": \"#4a3c26\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#453d2b\",\n      \"input\": \"#453d2b\",\n      \"ring\": \"#b4966f\",\n      \"selection\": \"#b4966f38\",\n      \"sidebar\": \"#1e1c16\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#2c2a20\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
 
 //#endregion
 //#region reading-size.ts
@@ -73,6 +73,7 @@ function SectionTitle(props) {
 function PageScroll(props) {
 	return (() => {
 		const __nsh_hv6 = element("scroll");
+		prop(__nsh_hv6, "scrollbar", false);
 		prop(__nsh_hv6, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
 		bindProp(__nsh_hv6, "style", () => ({ backgroundColor: props.colors.background }));
 		insert(__nsh_hv6, () => props.children);
@@ -149,7 +150,7 @@ const previewThemes = [{
 	key: "cobalt-foundry",
 	name: "Cobalt Foundry",
 	light: colors("#f7f8fa", "#111820", "#5f6a7a", "#dde2ea", "#1f6df5", "#ffffff"),
-	dark: colors("#2e2618", "#ffffff", "#938b7c", "#453d2b", "#1784fc", "#363226")
+	dark: colors("#2e2618", "#ffffff", "#938b7c", "#453d2b", "#b4966f", "#363226")
 }];
 const systemAccents = [
 	{

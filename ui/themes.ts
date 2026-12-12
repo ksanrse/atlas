@@ -52,7 +52,7 @@ export const previewThemes: PreviewTheme[] = [
       "#ffffff",
       "#938b7c",
       "#453d2b",
-      "#1784fc",
+      "#b4966f",
       "#363226",
     ),
   },

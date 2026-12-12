@@ -96,10 +96,14 @@ export function SectionTitle(props: { children: string; colors: ThemeColors }) {
   );
 }
 
-/// A full-height page that scrolls: the column a settings screen lives in.
+/// A full-height page that scrolls: the column a settings screen lives in. No
+/// scroll bar: a page is read from its own top, and a thumb hanging over the
+/// card's edge is one mark too many. The wheel, the keys and the trackpad
+/// still scroll it.
 export function PageScroll(props: { colors: ThemeColors; children: any }) {
   return (
     <Scroll
+      scrollbar={false}
       class="min-h-0 flex-1 px-7 pt-4 pb-8"
       style={{ backgroundColor: props.colors.background }}
     >
