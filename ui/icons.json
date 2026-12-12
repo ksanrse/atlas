@@ -1,30 +1,33 @@
 {
-  "style": "solid",
-  "dooicons": {
-    "search": "search-default",
-    "folder": "folder-open",
-    "note": "notebook",
-    "journal": "calendar-default",
-    "check": "check-tick-circle",
-    "file": "file-02-default",
-    "gamepad": "gaming-pad",
-    "settings": "settings-01",
-    "plus": "plus-circle",
-    "trash": "delete-dustbin-01",
-    "sidebar": "sidebar-default",
-    "more": "three-dots-menu-horizontal-circle",
-    "mic": "mic-microphone",
-    "copy": "copy-default",
-    "arrowLeft": "chevron-left",
-    "arrowRight": "chevron-right"
+  "kubai": {
+    "package": "kubai-icons-static",
+    "version": "0.23.1",
+    "folder": "svg-line",
+    "names": {
+      "search": "search",
+      "folder": "folder",
+      "note": "notebook",
+      "journal": "calendar",
+      "check": "check",
+      "file": "file",
+      "gamepad": "gamepad",
+      "settings": "settings",
+      "plus": "plus",
+      "trash": "trash",
+      "sidebar": "sidebar",
+      "code": "code",
+      "mic": "mic",
+      "copy": "copy",
+      "arrowLeft": "chevron-left",
+      "arrowRight": "chevron-right",
+      "bug": "bug",
+      "close": "x",
+      "week": "calendar-week"
+    }
   },
   "local": {
-    "close": "window-close.svg",
-    "logbook": "logbook.svg",
-    "week": "week.svg",
     "windowMin": "window-min.svg",
     "windowMax": "window-max.svg",
-    "windowClose": "window-close.svg",
-    "bug": "bug.svg"
+    "windowClose": "window-close.svg"
   }
 }

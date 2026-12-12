@@ -414,7 +414,7 @@ function iconForNavigation(id: string): GlyphName {
     // The developer pages are not the settings: an icon of their own, or the
     // foot of the bar would show the same gear twice.
     case "developers":
-      return "more";
+      return "code";
     default:
       return "settings";
   }
