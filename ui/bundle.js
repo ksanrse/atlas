@@ -8,7 +8,7 @@ import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/up
 
 //#region \0nsh-app
 (0, rt.target)?.("0.9.0");
-setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#1f6df5\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#a8c5fb\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#1f6df5\",\n      \"selection\": \"#1f6df538\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#090c15\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#101318\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#181c25\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#1784fc\",\n      \"primary-foreground\": \"#101318\",\n      \"secondary\": \"#181c25\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#181c25\",\n      \"muted-foreground\": \"#717580\",\n      \"accent\": \"#104888\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#1e222b\",\n      \"input\": \"#1e222b\",\n      \"ring\": \"#1784fc\",\n      \"selection\": \"#1784fc38\",\n      \"sidebar\": \"#0d1019\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#1e222b\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
+setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#1f6df5\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#a8c5fb\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#1f6df5\",\n      \"selection\": \"#1f6df538\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#2e2618\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#1784fc\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#938b7c\",\n      \"accent\": \"#104888\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#453d2b\",\n      \"input\": \"#453d2b\",\n      \"ring\": \"#1784fc\",\n      \"selection\": \"#1784fc38\",\n      \"sidebar\": \"#1e1c16\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#2c2a20\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
 
 //#endregion
 //#region reading-size.ts
@@ -149,7 +149,7 @@ const previewThemes = [{
 	key: "cobalt-foundry",
 	name: "Cobalt Foundry",
 	light: colors("#f7f8fa", "#111820", "#5f6a7a", "#dde2ea", "#1f6df5", "#ffffff"),
-	dark: colors("#090c15", "#ffffff", "#717580", "#1e222b", "#1784fc", "#101318")
+	dark: colors("#2e2618", "#ffffff", "#938b7c", "#453d2b", "#1784fc", "#363226")
 }];
 const systemAccents = [
 	{
@@ -611,9 +611,13 @@ function surfaceWash(dark, alpha = .05) {
 function hoverWash(dark) {
 	return surfaceWash(dark, dark ? .11 : .06);
 }
-/** The window shell: a step away from the page background, the sidebar's fill. */
+/**
+* The window shell: the ground the page lies on, and the sidebar's fill. In
+* light it is a small step below the page. In dark it steps down hard, the way
+* the reference does: the page is the lit sheet, the shell the room around it.
+*/
 function shellFill(colors, dark) {
-	return mixHex(colors.background, dark ? "#ffffff" : "#000000", .03);
+	return mixHex(colors.background, "#000000", dark ? .32 : .03);
 }
 /** A raised surface: the selected sidebar row, a card above the page. */
 function raisedFill(colors, dark) {

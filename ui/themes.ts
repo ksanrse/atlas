@@ -48,12 +48,12 @@ export const previewThemes: PreviewTheme[] = [
       "#ffffff",
     ),
     dark: colors(
-      "#090c15",
+      "#2e2618",
       "#ffffff",
-      "#717580",
-      "#1e222b",
+      "#938b7c",
+      "#453d2b",
       "#1784fc",
-      "#101318",
+      "#363226",
     ),
   },
 ];

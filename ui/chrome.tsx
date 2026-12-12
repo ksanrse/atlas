@@ -285,9 +285,13 @@ export function hoverWash(dark: boolean) {
   return surfaceWash(dark, dark ? 0.11 : 0.06);
 }
 
-/** The window shell: a step away from the page background, the sidebar's fill. */
+/**
+ * The window shell: the ground the page lies on, and the sidebar's fill. In
+ * light it is a small step below the page. In dark it steps down hard, the way
+ * the reference does: the page is the lit sheet, the shell the room around it.
+ */
 export function shellFill(colors: { background: string }, dark: boolean) {
-  return mixHex(colors.background, dark ? "#ffffff" : "#000000", 0.03);
+  return mixHex(colors.background, "#000000", dark ? 0.32 : 0.03);
 }
 
 /** A raised surface: the selected sidebar row, a card above the page. */

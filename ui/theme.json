@@ -31,28 +31,28 @@
       "sidebar-border": "#dde2ea"
     },
     "dark": {
-      "background": "#090c15",
+      "background": "#2e2618",
       "foreground": "#ffffff",
-      "card": "#101318",
+      "card": "#363226",
       "card-foreground": "#ffffff",
-      "popover": "#181c25",
+      "popover": "#3a352c",
       "popover-foreground": "#ffffff",
       "primary": "#1784fc",
-      "primary-foreground": "#101318",
-      "secondary": "#181c25",
+      "primary-foreground": "#1c1a14",
+      "secondary": "#38332a",
       "secondary-foreground": "#ffffff",
-      "muted": "#181c25",
-      "muted-foreground": "#717580",
+      "muted": "#38332a",
+      "muted-foreground": "#938b7c",
       "accent": "#104888",
       "accent-foreground": "#ffffff",
       "destructive": "#e67b71",
-      "border": "#1e222b",
-      "input": "#1e222b",
+      "border": "#453d2b",
+      "input": "#453d2b",
       "ring": "#1784fc",
       "selection": "#1784fc38",
-      "sidebar": "#0d1019",
+      "sidebar": "#1e1c16",
       "sidebar-foreground": "#ffffff",
-      "sidebar-border": "#1e222b"
+      "sidebar-border": "#2c2a20"
     }
   }
 }

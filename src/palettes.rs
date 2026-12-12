@@ -10,8 +10,9 @@ use self::shared::{Palette, ThemeDef, THEMES as SHARED_THEMES};
 use serde_json::{json, Value};
 
 /// Cobalt Foundry: forged steel greys lit by a cobalt arc — the scheme
-/// the shared table ships. That palette carries no `accent_dim`, so the one
-/// here is derived from the accent.
+/// the shared table ships — with a warm brown dark set: the window's ground
+/// darkest, the page a step above it, a card a step above that. That palette
+/// carries no `accent_dim`, so the one here is derived from the accent.
 const COBALT_FOUNDRY: ThemeDef = ThemeDef {
     key: "cobalt-foundry",
     name: "Cobalt Foundry",
@@ -31,18 +32,18 @@ const COBALT_FOUNDRY: ThemeDef = ThemeDef {
         destructive: 0xd5373c,
     },
     dark: Palette {
-        bg: 0x090c15,
+        bg: 0x2e2618,
         fg: 0xffffff,
-        muted_fg: 0x717580,
-        border: 0x1e222b,
+        muted_fg: 0x938b7c,
+        border: 0x453d2b,
         accent: 0x1784fc,
-        accent_fg: 0x101318,
+        accent_fg: 0x1c1a14,
         accent_dim: 0x104888,
-        secondary: 0x181c25,
-        card: 0x101318,
-        popover: 0x181c25,
-        sidebar_bg: 0x0d1019,
-        sidebar_divider: 0x1e222b,
+        secondary: 0x38332a,
+        card: 0x363226,
+        popover: 0x3a352c,
+        sidebar_bg: 0x1e1c16,
+        sidebar_divider: 0x2c2a20,
         destructive: 0xe67b71,
     },
 };
@@ -148,7 +149,9 @@ mod tests {
         assert_eq!(css["dark"]["selection"], "#12345638");
         // Surfaces come from the palette, each appearance its own.
         assert_eq!(css["light"]["background"], "#f7f8fa");
-        assert_eq!(css["dark"]["background"], "#090c15");
+        assert_eq!(css["dark"]["background"], "#2e2618");
+        // The sidebar is the dark set's own ground, a step below the page.
+        assert_eq!(css["dark"]["sidebar"], "#1e1c16");
         // Without an accent of its own, the palette keeps the one it has.
         let own = nsh_theme(&COBALT_FOUNDRY.light, &COBALT_FOUNDRY.dark, None);
         assert_eq!(own["cssVars"]["dark"]["primary"], "#1784fc");

@@ -10,6 +10,7 @@ import {
   drawsCaptionButtons,
   navInk,
   noteBackLeft,
+  shellFill,
   sidebarFrame,
   sidebarWidthAt,
 } from "./chrome";
@@ -314,6 +315,13 @@ test("keeps every sidebar row on the same ink", () => {
   expect(navInk(false, true, colors)).toEqual("#b1aeb6");
 });
 
+test("the shell is a step below the page in both appearances", () => {
+  const page = { background: "#2e2618" };
+  // Dark steps down hard: the page is the lit sheet, the shell the room.
+  expect(shellFill(page, true)).toEqual("#1f1a10");
+  expect(shellFill(page, false)).toEqual("#2d2517");
+});
+
 test("one theme keeps Apple accents saturated in both modes", () => {
   expect(fallback.themes.map((theme) => theme.key).join(",")).toEqual(
     "cobalt-foundry",
@@ -330,7 +338,7 @@ test("one theme keeps Apple accents saturated in both modes", () => {
     fallback.themes,
     fallback.colors,
   );
-  expect(dark.background).toEqual("#090c15");
+  expect(dark.background).toEqual("#2e2618");
   expect(light.background).toEqual("#f7f8fa");
   expect(dark.accent).toEqual("#1784fc");
   expect(light.accent).toEqual("#1f6df5");
