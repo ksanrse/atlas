@@ -69,6 +69,9 @@ test("records a configurable keyboard shortcut and rejects conflicts", async () 
     platform: "linux",
     width: 1200,
     height: 800,
+    // The shortcut hides the bar, and the layout with tabs along the top has
+    // none: the test reads the bar's own rows.
+    storage: { "mundus.atlas.layout.v1": "side" },
   });
   await app.press("Настройки");
   await app.press("label:Горячие клавиши");
@@ -203,9 +206,14 @@ test("layout picker fits a narrow page and side tabs can close", async () => {
 test("settings navigation separates sections and returns to the previous page", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 800 });
   const row = (name: string) => app.layout("label:" + name)!;
-  expect(row("Поиск").y < row("Дневник").y).toBe(true);
-  expect(row("Дневник").y < row("Задачи").y).toBe(true);
+  // The pages stand in one row along the top while the tabs sit there, in the
+  // bar's own order: the search first, the settings last.
+  expect(row("Поиск").x < row("Дневник").x).toBe(true);
+  expect(row("Дневник").x < row("Задачи").x).toBe(true);
+  expect(row("Задачи").x < row("Заметки").x).toBe(true);
   expect(row("Игры").x > row("Заметки").x).toBe(true);
+  expect(row("Настройки").x > row("Игры").x).toBe(true);
+  expect(row("Поиск").y).toEqual(row("Настройки").y);
   await app.press("Дневник");
   await app.press("Настройки");
   expect(row("Предпочтения").x < app.layout("text:Макет интерфейса")!.x).toBe(

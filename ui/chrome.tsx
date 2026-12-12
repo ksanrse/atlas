@@ -66,6 +66,8 @@ const FOOT_GLYPH_SIZE = 20;
 const TOGGLE_SIZE = 24;
 /// The two trail arrows and the gap between them.
 const TRAIL_WIDTH = 24 + 2 + 24;
+/// Between the pages along the top: one cluster, read at a glance.
+const PAGE_GAP = 4;
 
 const closeHovered = signal(false);
 
@@ -225,9 +227,10 @@ export function animateSidebar(open: boolean, now?: number) {
 }
 
 /// How far the page stands from the window's left edge: the bar's width while
-/// it shows, nothing while the page covers it.
+/// it shows, nothing while the page covers it. Tabs along the top replace the
+/// bar outright (as Rune's do), so that layout has none at any width.
 export function sidebarInset() {
-  return sidebarWidth();
+  return tabsShown() ? 0 : sidebarWidth();
 }
 
 /**
@@ -748,6 +751,11 @@ export function TitlebarOverlay(props: {
   pageInset?: number;
   /// The page's own width: the row of tabs fits itself into it.
   pageWidth?: number;
+  /// The pages the strip opens while the bar is gone.
+  pages?: { id: string; label: string; devOnly?: boolean }[];
+  route?: string;
+  icon?: (id: string) => GlyphName;
+  onPage?: (id: string) => void;
   /// The page's tabs: what is open, in the order it was opened.
   tabs?: readonly TabView[];
   onSelectTab?: (key: string) => void;
@@ -793,33 +801,23 @@ export function TitlebarOverlay(props: {
   // The bar's controls keep their places whatever the sidebar and the row of
   // tabs do: the toggle opens the cluster and the trail follows it. A control
   // that read the page's edge would slide every time the bar hid.
+  // The toggle gives its place up to nothing while the tabs are along the top,
+  // but the slot it leaves is kept: the trail beside it holds its line, so a
+  // switch between layouts does not slide the arrows a hand aims at.
   const trailLeft = () => sidebarLeft + TOGGLE_SIZE + CLUSTER_GAP;
-  // The tabs keep to the page's own left edge, and give way to the trail when
-  // the page slides left over the bar.
-  const stripLeft = () =>
-    Math.max(
-      trailLeft() + TRAIL_WIDTH + CARD_GAP,
-      (props.pageInset ?? CARD_GAP) + CARD_GAP,
-    );
-  const controlsRoom = controlsRight + 44;
-  const windowWidth =
-    windows()[0]?.state()?.contentBounds.size.width ??
-    windows()[0]?.state()?.bounds.size.width ??
-    0;
-  const chipWidth = () => {
-    const pageRight =
-      props.pageWidth && props.pageWidth > 0
-        ? (props.pageInset ?? CARD_GAP) + props.pageWidth
-        : windowWidth;
-    return tabChipWidth(
-      Math.max(0, pageRight - stripLeft() - controlsRoom),
-      props.tabs?.length ?? 0,
-    );
-  };
   return (
     <View
-      class="absolute left-0 right-0 top-0 z-20"
-      style={{ height: barHeight }}
+      class="absolute left-0 right-0 top-0"
+      style={{
+        height: barHeight,
+        // The sheet is drawn after the bar, so the bar is under it unless it is
+        // lifted: with tabs along the top it stays down, and the sheet passes
+        // over the strip as layouts switch. There the sheet starts below the
+        // bar, so nothing of it is covered at rest and its controls stay
+        // pressable; with the tabs beside the page the sheet runs to the top
+        // and the bar has to be over it.
+        ...(tabsShown() ? {} : { zIndex: 20 }),
+      }}
       desktop={{ windowDrag: true }}
     >
       <View
@@ -838,24 +836,26 @@ export function TitlebarOverlay(props: {
           class="absolute left-0 right-0 top-0 bottom-0"
           style={{ pointerEvents: "box-none" }}
         >
-          <View
-            onPress={props.onToggleSidebar}
-            role="button"
-            accessibilityLabel="Боковая панель"
-            class="absolute items-center justify-center"
-            desktop={{ windowDrag: false }}
-            hoverStyle={{ backgroundColor: wash }}
-            style={{
-              top: titlebarControlTop(TOGGLE_SIZE),
-              left: sidebarLeft,
-              width: TOGGLE_SIZE,
-              height: TOGGLE_SIZE,
-              borderRadius: CONTROL_RADIUS,
-              cursor: "pointer",
-            }}
-          >
-            <Glyph name="sidebar" size={14} color={props.colors.muted} />
-          </View>
+          {!tabsShown() && (
+            <View
+              onPress={props.onToggleSidebar}
+              role="button"
+              accessibilityLabel="Боковая панель"
+              class="absolute items-center justify-center"
+              desktop={{ windowDrag: false }}
+              hoverStyle={{ backgroundColor: wash }}
+              style={{
+                top: titlebarControlTop(TOGGLE_SIZE),
+                left: sidebarLeft,
+                width: TOGGLE_SIZE,
+                height: TOGGLE_SIZE,
+                borderRadius: CONTROL_RADIUS,
+                cursor: "pointer",
+              }}
+            >
+              <Glyph name="sidebar" size={14} color={props.colors.muted} />
+            </View>
+          )}
           {props.showAddGame && (
             <View
               onPress={() => props.onAddGame?.()}
@@ -903,38 +903,21 @@ export function TitlebarOverlay(props: {
               onPress={props.onGoForward}
             />
           </View>
-          {/* The tabs line up with the page and clear the navigation controls. */}
-          {props.tabs && props.tabs.length > 0 && (
-            <View
-              class="absolute flex-row items-center"
-              desktop={{ windowDrag: false }}
-              style={{
-                left: stripLeft(),
-                right: controlsRoom,
-                top: titlebarControlTop(TAB_HEIGHT),
-                height: TAB_HEIGHT,
-                gap: TAB_GAP,
-                pointerEvents: "box-none",
-              }}
-            >
-              {props.tabs.map((tab) => (
-                <TabChip
-                  key={tab.key}
-                  tab={tab}
-                  colors={props.colors}
-                  dark={props.dark}
-                  // A chip that loses its name does not stay wide: it becomes the
-                  // plate itself, so the row fits more of them.
-                  width={
-                    chipWidth() < TAB_NAME_FITS ? TAB_ICON_ONLY : chipWidth()
-                  }
-                  compact={chipWidth() < TAB_NAME_FITS}
-                  onSelect={() => props.onSelectTab?.(tab.key)}
-                  onClose={() => props.onCloseTab?.(tab.key)}
-                  onMenu={(at) => props.onTabMenu?.(tab.key, at)}
-                />
-              ))}
-            </View>
+          {props.pages && props.pages.length > 0 && (
+            <TitlebarTabs
+              colors={props.colors}
+              dark={props.dark}
+              pages={props.pages}
+              route={props.route ?? ""}
+              icon={props.icon ?? (() => "note")}
+              onPage={(id) => props.onPage?.(id)}
+              pageInset={props.pageInset}
+              pageWidth={props.pageWidth}
+              tabs={props.tabs}
+              onSelectTab={props.onSelectTab}
+              onCloseTab={props.onCloseTab}
+              onTabMenu={props.onTabMenu}
+            />
           )}
         </View>
       )}
@@ -1004,6 +987,147 @@ export function TitlebarOverlay(props: {
               size={14}
             />
           </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/// The row of pages and tabs along the top, in the layout that has no sidebar.
+/// It rides in the bar, and the bar is what the shell draws before the sheet
+/// while the tabs are along the top: so a switch between layouts carries the
+/// chips behind the sheet instead of across it. They come out of the sheet's
+/// edge, never over what a person is reading.
+export function TitlebarTabs(props: {
+  colors: ThemeColors;
+  dark: boolean;
+  /// The pages the strip opens: what the sidebar would have listed.
+  pages: { id: string; label: string; devOnly?: boolean }[];
+  route: string;
+  icon: (id: string) => GlyphName;
+  onPage: (id: string) => void;
+  pageInset?: number;
+  /// The page's own width: the row of tabs fits itself into it.
+  pageWidth?: number;
+  tabs?: readonly TabView[];
+  onSelectTab?: (key: string) => void;
+  onCloseTab?: (key: string) => void;
+  onTabMenu?: (key: string, at: Point) => void;
+}) {
+  const controls: TitleBarArea = windows()[0]?.titleBar() ?? {
+    height: 0,
+    left: 0,
+    right: 0,
+  };
+  const os = hostOs();
+  const macos = os === "macos";
+  const drawCaptions = drawsCaptionButtons(os, controls.right);
+  const captionWidth = drawCaptions ? CAPTION_BUTTON_SIZE * 3 : controls.right;
+  const controlsRoom = captionWidth + TRAILING_INSET + 44;
+  const leadingLeft = macos
+    ? Math.max(controls.left, CLUSTER_START_MACOS)
+    : Math.max(controls.left, CLUSTER_START);
+  const barHeight = controls.height || TITLEBAR_HEIGHT;
+  const wash = hoverWash(props.dark);
+  // The pages stand where the trail of arrows ends, and the chips after them.
+  // The trail keeps the toggle's slot even where there is no toggle.
+  const pagesLeft =
+    leadingLeft + TOGGLE_SIZE + CLUSTER_GAP + TRAIL_WIDTH + CLUSTER_GAP;
+  const pagesWidth =
+    props.pages.length * TOGGLE_SIZE + (props.pages.length - 1) * PAGE_GAP;
+  const stripLeft = () =>
+    Math.max(
+      pagesLeft + pagesWidth + CARD_GAP,
+      (props.pageInset ?? CARD_GAP) + CARD_GAP,
+    );
+  // A chip's room comes from the window's own size, not from a measured box: a
+  // measurement is a frame behind the window.
+  const windowWidth =
+    windows()[0]?.state()?.contentBounds.size.width ??
+    windows()[0]?.state()?.bounds.size.width ??
+    0;
+  const chipWidth = () => {
+    const pageRight =
+      props.pageWidth && props.pageWidth > 0
+        ? (props.pageInset ?? CARD_GAP) + props.pageWidth
+        : windowWidth;
+    return tabChipWidth(
+      Math.max(0, pageRight - stripLeft() - controlsRoom),
+      props.tabs?.length ?? 0,
+    );
+  };
+  return (
+    <View
+      class="absolute left-0 right-0 top-0"
+      style={{ height: barHeight, pointerEvents: "box-none" }}
+    >
+      <View
+        class="absolute flex-row items-center"
+        desktop={{ windowDrag: false }}
+        style={{
+          left: pagesLeft,
+          top: titlebarControlTop(TOGGLE_SIZE),
+          height: TOGGLE_SIZE,
+          gap: PAGE_GAP,
+        }}
+      >
+        {props.pages.map((item) => (
+          <View
+            onPress={() => props.onPage(item.id)}
+            role="button"
+            testID={"strip-page:" + item.id}
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected: props.route === item.id }}
+            class="items-center justify-center"
+            hoverStyle={{ backgroundColor: wash }}
+            style={{
+              width: TOGGLE_SIZE,
+              height: TOGGLE_SIZE,
+              borderRadius: CONTROL_RADIUS,
+              backgroundColor: props.route === item.id ? wash : "transparent",
+              cursor: "pointer",
+            }}
+          >
+            <Glyph
+              name={props.icon(item.id)}
+              size={14}
+              color={
+                props.route === item.id
+                  ? props.colors.foreground
+                  : props.colors.muted
+              }
+            />
+          </View>
+        ))}
+      </View>
+      {props.tabs && props.tabs.length > 0 && (
+        <View
+          class="absolute flex-row items-center"
+          desktop={{ windowDrag: false }}
+          style={{
+            left: stripLeft(),
+            right: controlsRoom,
+            top: titlebarControlTop(TAB_HEIGHT),
+            height: TAB_HEIGHT,
+            gap: TAB_GAP,
+            pointerEvents: "box-none",
+          }}
+        >
+          {props.tabs.map((tab) => (
+            <TabChip
+              key={tab.key}
+              tab={tab}
+              colors={props.colors}
+              dark={props.dark}
+              // A chip that loses its name does not stay wide: it becomes the
+              // plate itself, so the row fits more of them.
+              width={chipWidth() < TAB_NAME_FITS ? TAB_ICON_ONLY : chipWidth()}
+              compact={chipWidth() < TAB_NAME_FITS}
+              onSelect={() => props.onSelectTab?.(tab.key)}
+              onClose={() => props.onCloseTab?.(tab.key)}
+              onMenu={(at) => props.onTabMenu?.(tab.key, at)}
+            />
+          ))}
         </View>
       )}
     </View>

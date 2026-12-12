@@ -9,6 +9,9 @@ test("drags the bar's edge to a width of its own", async () => {
     platform: "macos",
     width: 1200,
     height: 800,
+    // Tabs along the top replace the bar outright: a seam needs a layout with
+    // a bar to drag.
+    storage: { "mundus.atlas.layout.v1": "side" },
   });
   const edge = () => app.layout("label:Ширина боковой панели")!;
   const before = edge();
@@ -38,6 +41,9 @@ test("the seam reaches past the page's own left border", async () => {
     platform: "macos",
     width: 1200,
     height: 800,
+    // Tabs along the top replace the bar outright: a seam needs a layout with
+    // a bar to drag.
+    storage: { "mundus.atlas.layout.v1": "side" },
   });
   const edge = app.layout("label:Ширина боковой панели")!;
   // The bar opens at 240 and the page's border stands 8 past it.
@@ -53,12 +59,16 @@ test("pulling the seam past the narrowest hides the bar", async () => {
     platform: "macos",
     width: 1200,
     height: 800,
+    // Tabs along the top replace the bar outright: a seam needs a layout with
+    // a bar to drag.
+    storage: { "mundus.atlas.layout.v1": "side" },
   });
-  // The bar's own row and the page's tab both carry the name.
+  // The bar's own row and the tab beside it both carry the name, and both leave
+  // with the bar: with the tabs beside the page there is nothing else to hold it.
   const rows = () => app.texts().filter((text) => text === "Сегодня").length;
   expect(rows()).toEqual(2);
   await app.drag("label:Ширина боковой панели", { x: -120 });
-  await app.waitUntil(() => rows() === 1);
+  await app.waitUntil(() => rows() === 0);
   // Hiding it keeps no width: the bar opens at the one it had before the pull.
   expect(app.storage()["mundus.atlas.sidebar-width.v1"]).toBeUndefined();
 });

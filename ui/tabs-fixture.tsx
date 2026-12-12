@@ -3,3 +3,8 @@
 // seed comes first so the notes are there before `App.tsx` mounts.
 import "./tabs-seed";
 import "./App.tsx";
+import { bindLibrary } from "./tabs-seed";
+
+// The app binds the notes page to the host as it mounts; a headless run has no
+// host, so the library takes the binding back and answers for it.
+bindLibrary();

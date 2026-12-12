@@ -109,6 +109,7 @@ import {
   CARD_RADIUS,
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
+  TitlebarTabs,
   animateSidebar,
   animateTabs,
   pageTopInset,
@@ -1034,6 +1035,25 @@ function App() {
     if (!isRoute(target)) return;
     openPageTab(target);
   };
+  /// What the strip along the top offers while the bar is gone: the same pages
+  /// the bar lists, in the same order, with the search where it always is.
+  const stripPages = () => [
+    { id: "search", label: "Поиск" },
+    ...[
+      ...visibleNavigation(false).filter((item) => item.id === "journal"),
+      ...visibleNavigation(false).filter((item) => item.id === "tasks"),
+      ...visibleNavigation(false).filter((item) => item.id === "home"),
+      ...visibleNavigation(false).filter((item) => item.id === "notes"),
+      ...visibleNavigation(false).filter((item) => item.id === "games"),
+    ],
+    ...visibleNavigation(true),
+  ];
+  const stripIcon = (id: string): GlyphName =>
+    id === "search" ? "search" : iconForNavigation(id);
+  const openStripPage = (id: string) => {
+    if (id === "search") searchOpen.set(true);
+    else selectSidebarPage(id);
+  };
   const selectSidebarPage = (target: string) => {
     // "Заметки" is the library, not the note last read: a note left open on the
     // way out is put away, so the page always lands on all of them.
@@ -1384,6 +1404,36 @@ function App() {
             </View>
           </View>
         )}
+        {/* The bar draws before the sheet, so a switch between layouts carries
+            the row of tabs behind it: they leave and arrive at the sheet's edge
+            instead of sliding across what a person is reading. While the tabs
+            sit beside the page the bar lifts over it again (`zIndex` below), so
+            its own controls stay pressable. */}
+      {shell && (
+        <TitlebarOverlay
+          colors={snapshot().colors}
+          dark={dark()}
+          showAddGame={route() === "games"}
+          canGoBack={historyTarget(-1) >= 0}
+          canGoForward={historyTarget(1) >= 0}
+          pageInset={pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP}
+          pages={tabsShown() ? stripPages() : []}
+          route={route()}
+          icon={stripIcon}
+          onPage={openStripPage}
+          pageWidth={pageWidth()}
+          tabs={tabsShown() ? tabViews() : []}
+          onSelectTab={activateTab}
+          onCloseTab={closeTab}
+          onTabMenu={tabMenu}
+          onGoBack={() => walkHistory(-1)}
+          onGoForward={() => walkHistory(1)}
+          onToggleSidebar={toggleSidebar}
+          onAddGame={gameLibrary.openAddDialog}
+          onChrome={(command) => askEngine(command)}
+          bare={benchPanel()}
+        />
+      )}
         <View
           testID="page"
           class="relative min-h-0 min-w-0 flex-1"
@@ -1633,26 +1683,6 @@ function App() {
           gone, and a seam under the page would lose every press to its border. */}
       {shell && (
         <SidebarEdge dimmed={dialogOpen} onCollapse={collapseSidebar} />
-      )}
-      {shell && (
-        <TitlebarOverlay
-          colors={snapshot().colors}
-          dark={dark()}
-          showAddGame={route() === "games"}
-          pageInset={pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP}
-          canGoBack={historyTarget(-1) >= 0}
-          canGoForward={historyTarget(1) >= 0}
-          tabs={tabsShown() ? tabViews() : []}
-          onSelectTab={activateTab}
-          onCloseTab={closeTab}
-          onTabMenu={tabMenu}
-          onGoBack={() => walkHistory(-1)}
-          onGoForward={() => walkHistory(1)}
-          onToggleSidebar={toggleSidebar}
-          onAddGame={gameLibrary.openAddDialog}
-          onChrome={(command) => askEngine(command)}
-          bare={benchPanel()}
-        />
       )}
     </View>
   );

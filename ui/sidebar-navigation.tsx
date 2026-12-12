@@ -1,7 +1,6 @@
 import { signal, Scroll, Text, View, type Point } from "nsh";
 import {
   SidebarRow,
-  RecentRow,
   TabChip,
   sidebarRestingWidth,
   type TabView,
@@ -10,7 +9,6 @@ import { currentLayout } from "./interface-layout";
 import { notes } from "./notes";
 import { gameLibrary, visibleGameCards } from "./game-library";
 import { noteLabel, type Todo } from "./state";
-import { recent } from "./recent";
 import type { ThemeColors } from "./themes";
 import type { GlyphName } from "./icons";
 
@@ -224,24 +222,6 @@ export function SidebarNavigation(props: {
                 Пока ничего нет
               </Text>
             )}
-          </View>
-        )}
-        {currentLayout() === "top" && recent().length > 0 && (
-          <View style={{ gap: 1 }}>
-            {heading("Недавно открытые")}
-            {recent().map((entry) => (
-              <RecentRow
-                entry={entry}
-                selected={
-                  entry.kind === "note" &&
-                  props.route === "notes" &&
-                  props.noteId === entry.id
-                }
-                colors={props.colors}
-                dark={props.dark}
-                onPress={() => props.onRecent(entry)}
-              />
-            ))}
           </View>
         )}
       </View>

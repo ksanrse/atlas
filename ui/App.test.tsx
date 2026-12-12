@@ -39,30 +39,36 @@ test("shows the shared Atlas navigation and the day's own screen", async () => {
   const app = await open("./App.tsx", {
     clock: { time: new Date(2026, 11, 11, 9) },
   });
-  expect(app.texts()).toContain("Сегодня");
-  expect(app.texts()).toContain("Дневник");
-  expect(app.texts()).toContain("Заметки");
-  expect(app.texts()).toContain("Задачи");
-  expect(app.texts()).toContain("Игры");
-  // The foot of the bar is icons only: the screens there answer to their names
-  // in the accessibility tree, and the words stay out of the row.
-  expect(app.texts()).not.toContain("Для разработчиков");
-  expect(app.texts()).not.toContain("Настройки");
-  expect(app.count("label:Настройки")).toEqual(1);
-  expect(app.count("label:Для разработчиков")).toEqual(1);
-  expect(app.count("label:Сообщить об ошибке")).toEqual(1);
-  // The screens a person keeps at hand sit in one row along the bar's left
-  // edge, the settings before the tracker's door. The developers' page is
-  // temporary and keeps that row: it stands last of the left-hand icons, while
-  // the right edge of the row is left for the button a new version brings.
-  const settings = app.layout("label:Настройки")!;
-  const report = app.layout("label:Сообщить об ошибке")!;
-  const developers = app.layout("label:Для разработчиков")!;
-  expect(settings.y).toEqual(report.y);
-  expect(developers.y).toEqual(settings.y);
-  expect(settings.x).toEqual(18);
-  expect(report.x - settings.x).toEqual(44);
-  expect(developers.x - report.x).toEqual(44);
+  // The pages are icons along the top, where the tabs sit: they answer to
+  // their names in the accessibility tree and the words stay out of the row.
+  const named = [
+    "Поиск",
+    "Дневник",
+    "Задачи",
+    "Сегодня",
+    "Заметки",
+    "Игры",
+    "Для разработчиков",
+    "Настройки",
+  ];
+  for (const name of named) expect(app.texts()).not.toContain(name);
+  const pages = [
+    "search",
+    "journal",
+    "tasks",
+    "home",
+    "notes",
+    "games",
+    "developers",
+    "settings",
+  ];
+  for (const id of pages) expect(app.count("id:strip-page:" + id)).toEqual(1);
+  // They stand in one row, each a control wide, hard against the trail.
+  const at = (id: string) => app.layout("id:strip-page:" + id)!;
+  for (let i = 1; i < pages.length; i += 1) {
+    expect(at(pages[i]).y).toEqual(at(pages[0]).y);
+    expect(at(pages[i]).x - at(pages[i - 1]).x).toEqual(24 + 4);
+  }
   expect(app.texts()).not.toContain("О приложении");
   // The landing screen: a greeting, the day's tasks and the line that writes.
   expect(app.texts()).toContain("Доброе утро");
@@ -83,11 +89,11 @@ test("a shipped app keeps the screens it is not ready to ship out of the sidebar
     // not shipped, and the window lands on the journal instead of «Сегодня».
     host: { params: { atlas: { ...fallback, devPages: false } } },
   });
-  expect(app.texts()).toContain("Дневник");
-  expect(app.texts()).toContain("Заметки");
+  expect(app.count("label:Дневник")).toBeGreaterThanOrEqual(1);
+  expect(app.count("label:Заметки")).toBeGreaterThanOrEqual(1);
   expect(app.count("label:Настройки")).toEqual(1);
-  expect(app.texts()).not.toContain("Сегодня");
-  expect(app.texts()).not.toContain("Задачи");
+  expect(app.shows("label:Сегодня")).toBe(false);
+  expect(app.shows("label:Задачи")).toBe(false);
   expect(app.texts()).not.toContain("Игры");
   expect(app.count("label:Для разработчиков")).toEqual(0);
 });
@@ -415,6 +421,9 @@ test("toggles the sidebar from the keyboard without the engine", async () => {
     platform: "macos",
     width: 1200,
     height: 800,
+    // Tabs along the top replace the bar outright: only the layout beside the
+    // page has one to hide.
+    storage: { "mundus.atlas.layout.v1": "side" },
   });
   // The row and the page's tab both carry the name, so hiding the pane takes
   // one away and the tab stays.
@@ -425,7 +434,7 @@ test("toggles the sidebar from the keyboard without the engine", async () => {
   // the frame the key was pressed.
   const rows = () => app.texts().filter((text) => text === "Сегодня").length;
   await app.keyboard.press("mod+shift+b");
-  await app.waitUntil(() => rows() === 1);
+  await app.waitUntil(() => rows() === 0);
   await app.keyboard.press("mod+shift+b");
   await app.waitUntil(() => rows() === 2);
 });
@@ -449,6 +458,6 @@ test("keeps appearance controls usable in a narrow window", async () => {
 test("mod+t opens the notes page", async () => {
   const app = await open("./App.tsx");
   await app.keyboard.press("mod+t");
-  expect(app.texts()).toContain("Заметки");
+  expect(app.accessibility("label:Заметки")?.selected).toBe(true);
   expect(app.texts()).toContain("Новая заметка");
 });

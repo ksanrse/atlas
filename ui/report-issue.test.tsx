@@ -99,7 +99,13 @@ test("the settings page offers the one report and opens the dialog", async () =>
 // The bar's bug icon is the second way into the same dialog: the settings row is
 // for a person already there, the icon for one who is working.
 test("the bar's bug icon opens the same dialog", async () => {
-  const app = await open("./App.tsx", { width: 1200, height: 900 });
+  const app = await open("./App.tsx", {
+    width: 1200,
+    height: 900,
+    // The foot of the bar holds the tracker's door: the layout with tabs along
+    // the top has no bar, only the strip.
+    storage: { "mundus.atlas.layout.v1": "side" },
+  });
   await app.press("label:Сообщить об ошибке");
   await app.waitFor("label:Описание", { timeout: 5000 });
   expect(app.texts().join("\n")).toContain("Сообщить об ошибке");
