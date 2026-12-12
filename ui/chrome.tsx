@@ -1140,6 +1140,8 @@ export function TitlebarTabs(props: {
         {props.pages.map((item) => (
           <View
             key={"page:" + item.id}
+            sharedBounds={"page:" + item.id}
+            sharedTransition={layoutGlide}
             onPress={() => props.onPage(item.id)}
             role="button"
             testID={"strip-page:" + item.id}
@@ -1181,6 +1183,8 @@ export function TitlebarTabs(props: {
           {props.foot.map((item) => (
             <View
               key={"foot:" + item.id}
+              sharedBounds={"foot:" + item.id}
+              sharedTransition={layoutGlide}
               onPress={() => props.onFoot?.(item.id)}
               role="button"
               testID={"strip-foot:" + item.id}
@@ -1248,6 +1252,9 @@ export function TitlebarTabs(props: {
 export function SidebarRow(props: {
   label: string;
   tabKey?: string;
+  /// A key shared with the same control drawn elsewhere (along the top): the
+  /// two are one container whose bounds move between the places.
+  sharedKey?: string;
   icon: GlyphName;
   selected: boolean;
   dark: boolean;
@@ -1259,7 +1266,9 @@ export function SidebarRow(props: {
   const wash = hoverWash(props.dark);
   return (
     <View
-      sharedBounds={props.tabKey ? `tab-${props.tabKey}` : undefined}
+      sharedBounds={
+        props.tabKey ? `tab-${props.tabKey}` : props.sharedKey ?? undefined
+      }
       sharedTransition={layoutGlide}
       onPress={props.onPress}
       role="button"
@@ -1308,6 +1317,7 @@ export function SidebarRow(props: {
  */
 export function SidebarFootButton(props: {
   label: string;
+  sharedKey?: string;
   icon: GlyphName;
   colors: ThemeColors;
   dark: boolean;
@@ -1322,6 +1332,8 @@ export function SidebarFootButton(props: {
       accessibilityLabel={props.label}
       accessibilityState={{ selected: !!props.selected }}
       desktop={{ windowDrag: false }}
+      sharedBounds={props.sharedKey}
+      sharedTransition={props.sharedKey ? layoutGlide : undefined}
       class="items-center justify-center"
       hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
       tooltip={

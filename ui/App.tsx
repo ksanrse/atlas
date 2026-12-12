@@ -1333,6 +1333,15 @@ function App() {
         onReport={(value) => reportResult.set(value)}
       />
       <View class="relative h-full w-full flex-row">
+        {/* The navigation layer: the bar and the sidebar, under the sheet. A
+            shared element that moves between them is lifted within this layer
+            only — NSH raises the moving view and the views it leaves to the top
+            of their siblings, and a layer of its own keeps that lift from ever
+            putting them over the page. */}
+        <View
+          class="absolute inset-0"
+          style={{ zIndex: 0, pointerEvents: "box-none" }}
+        >
         {shell && !benchPanel() && sidebarInset() > 0 && (
           // The bar holds its width while it hides: the page slides over it, so
           // the rows do not move and nothing is cut off on the way out. It goes
@@ -1403,6 +1412,7 @@ function App() {
                   .filter((item) => !item.devOnly)
                   .map((item) => (
                     <SidebarFootButton
+                      sharedKey={"foot:" + item.id}
                       label={item.label}
                       icon={iconForNavigation(item.id)}
                       selected={route() === item.id}
@@ -1412,6 +1422,7 @@ function App() {
                     />
                   ))}
                 <SidebarFootButton
+                  sharedKey="foot:report"
                   label="Сообщить об ошибке"
                   icon="bug"
                   dark={dark()}
@@ -1422,6 +1433,7 @@ function App() {
                   .filter((item) => item.devOnly)
                   .map((item) => (
                     <SidebarFootButton
+                      sharedKey={"foot:" + item.id}
                       label={item.label}
                       icon={iconForNavigation(item.id)}
                       selected={route() === item.id}
@@ -1466,6 +1478,7 @@ function App() {
           bare={benchPanel()}
         />
       )}
+        </View>
         <View
           testID="page"
           class="relative min-h-0 min-w-0 flex-1"

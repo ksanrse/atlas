@@ -40,6 +40,7 @@ export function SidebarNavigation(props: {
   const page = (item: { id: string; label: string }) => (
     <SidebarRow
       key={"page:" + item.id}
+      sharedKey={"page:" + item.id}
       compact
       label={item.label}
       icon={props.icon(item.id)}
@@ -69,6 +70,7 @@ export function SidebarNavigation(props: {
       <View style={{ gap: 1 }}>
         <SidebarRow
           key="page:search"
+          sharedKey="page:search"
           compact
           label="Поиск"
           icon="search"
