@@ -148,6 +148,10 @@ test("frames the sheet's corner with one margin", async () => {
   expect(toggle().y - page().y).toEqual(8);
   expect(toggle().x - page().x).toEqual(8);
   expect(page().x + page().width - (close().x + close().width)).toEqual(8);
+  // The plate that lights under the pointer is the toggle's own square, not a
+  // wider rectangle beside it.
+  expect(close().width).toEqual(toggle().width);
+  expect(close().y).toEqual(toggle().y);
 });
 
 test("stands titlebar controls on one line, a card gap from the top", () => {

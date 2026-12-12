@@ -43,9 +43,10 @@ const CLUSTER_START = 16;
 const TRAILING_INSET = 16;
 /// Between the toggle and the trail beside it: one cluster, read at a glance.
 const CLUSTER_GAP = 8;
-/// MonoCode's caption buttons: 30 wide, 24 tall, glyph 14, in a 106 cluster.
-const CAPTION_BUTTON_WIDTH = 30;
-const CAPTION_BUTTON_HEIGHT = 24;
+/// The caption buttons are the toggle's own square, glyph 14: the plate that
+/// lights under the pointer is the one the toggle draws, not a wider rectangle
+/// that reads as a different kind of control.
+const CAPTION_BUTTON_SIZE = 24;
 /// The foot of the bar: the glyph sits a step above the row icons beside it, and
 /// the plate around it is a target a hand finds without aiming — it shows only
 /// on hover and when the screen it names is the one open.
@@ -773,7 +774,7 @@ export function TitlebarOverlay(props: {
   const os = hostOs();
   const macos = os === "macos";
   const drawCaptions = drawsCaptionButtons(os, controls.right);
-  const captionWidth = drawCaptions ? CAPTION_BUTTON_WIDTH * 3 : controls.right;
+  const captionWidth = drawCaptions ? CAPTION_BUTTON_SIZE * 3 : controls.right;
   const sidebarLeft = macos
     ? Math.max(controls.left, CLUSTER_START_MACOS)
     : Math.max(controls.left, CLUSTER_START);
@@ -952,8 +953,8 @@ export function TitlebarOverlay(props: {
           class="absolute right-0 flex-row"
           desktop={{ windowDrag: false }}
           style={{
-            top: titlebarControlTop(CAPTION_BUTTON_HEIGHT),
-            height: CAPTION_BUTTON_HEIGHT,
+            top: titlebarControlTop(CAPTION_BUTTON_SIZE),
+            height: CAPTION_BUTTON_SIZE,
             paddingRight: TRAILING_INSET,
           }}
         >
@@ -965,8 +966,8 @@ export function TitlebarOverlay(props: {
             desktop={{ windowDrag: false }}
             hoverStyle={{ backgroundColor: wash }}
             style={{
-              width: CAPTION_BUTTON_WIDTH,
-              height: CAPTION_BUTTON_HEIGHT,
+              width: CAPTION_BUTTON_SIZE,
+              height: CAPTION_BUTTON_SIZE,
               borderRadius: CONTROL_RADIUS,
               cursor: "pointer",
             }}
@@ -981,8 +982,8 @@ export function TitlebarOverlay(props: {
             desktop={{ windowDrag: false }}
             hoverStyle={{ backgroundColor: wash }}
             style={{
-              width: CAPTION_BUTTON_WIDTH,
-              height: CAPTION_BUTTON_HEIGHT,
+              width: CAPTION_BUTTON_SIZE,
+              height: CAPTION_BUTTON_SIZE,
               borderRadius: CONTROL_RADIUS,
               cursor: "pointer",
             }}
@@ -999,8 +1000,8 @@ export function TitlebarOverlay(props: {
             desktop={{ windowDrag: false }}
             hoverStyle={{ backgroundColor: "#e81123" }}
             style={{
-              width: CAPTION_BUTTON_WIDTH,
-              height: CAPTION_BUTTON_HEIGHT,
+              width: CAPTION_BUTTON_SIZE,
+              height: CAPTION_BUTTON_SIZE,
               borderRadius: CONTROL_RADIUS,
               cursor: "pointer",
             }}

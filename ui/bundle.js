@@ -403,8 +403,7 @@ const CLUSTER_START_MACOS = 88;
 const CLUSTER_START = 16;
 const TRAILING_INSET = 16;
 const CLUSTER_GAP = 8;
-const CAPTION_BUTTON_WIDTH = 30;
-const CAPTION_BUTTON_HEIGHT = 24;
+const CAPTION_BUTTON_SIZE = 24;
 const SIDEBAR_COLLAPSE_BELOW = 150;
 const HAIR = 2;
 const FOOT_BUTTON_SIZE = 40;
@@ -906,7 +905,7 @@ function TitlebarOverlay(props) {
 	const os = hostOs();
 	const macos = os === "macos";
 	const drawCaptions = drawsCaptionButtons(os, controls.right);
-	const captionWidth = drawCaptions ? 90 : controls.right;
+	const captionWidth = drawCaptions ? 72 : controls.right;
 	const sidebarLeft = macos ? Math.max(controls.left, CLUSTER_START_MACOS) : Math.max(controls.left, CLUSTER_START);
 	const controlsRight = captionWidth + TRAILING_INSET;
 	const addGameRight = controlsRight;
@@ -1076,8 +1075,8 @@ function TitlebarOverlay(props) {
 			prop(__nsh_hv19, "class", "absolute right-0 flex-row");
 			prop(__nsh_hv19, "desktop", { windowDrag: false });
 			bindProp(__nsh_hv19, "style", () => ({
-				top: titlebarControlTop(CAPTION_BUTTON_HEIGHT),
-				height: CAPTION_BUTTON_HEIGHT,
+				top: titlebarControlTop(CAPTION_BUTTON_SIZE),
+				height: CAPTION_BUTTON_SIZE,
 				paddingRight: TRAILING_INSET
 			}));
 			const __nsh_hv20 = element("view");
@@ -1088,8 +1087,8 @@ function TitlebarOverlay(props) {
 			prop(__nsh_hv20, "desktop", { windowDrag: false });
 			prop(__nsh_hv20, "hoverStyle", { backgroundColor: wash });
 			prop(__nsh_hv20, "style", {
-				width: CAPTION_BUTTON_WIDTH,
-				height: CAPTION_BUTTON_HEIGHT,
+				width: CAPTION_BUTTON_SIZE,
+				height: CAPTION_BUTTON_SIZE,
 				borderRadius: CONTROL_RADIUS,
 				cursor: "pointer"
 			});
@@ -1108,8 +1107,8 @@ function TitlebarOverlay(props) {
 			prop(__nsh_hv21, "desktop", { windowDrag: false });
 			prop(__nsh_hv21, "hoverStyle", { backgroundColor: wash });
 			prop(__nsh_hv21, "style", {
-				width: CAPTION_BUTTON_WIDTH,
-				height: CAPTION_BUTTON_HEIGHT,
+				width: CAPTION_BUTTON_SIZE,
+				height: CAPTION_BUTTON_SIZE,
 				borderRadius: CONTROL_RADIUS,
 				cursor: "pointer"
 			});
@@ -1130,8 +1129,8 @@ function TitlebarOverlay(props) {
 			prop(__nsh_hv22, "desktop", { windowDrag: false });
 			prop(__nsh_hv22, "hoverStyle", { backgroundColor: "#e81123" });
 			prop(__nsh_hv22, "style", {
-				width: CAPTION_BUTTON_WIDTH,
-				height: CAPTION_BUTTON_HEIGHT,
+				width: CAPTION_BUTTON_SIZE,
+				height: CAPTION_BUTTON_SIZE,
 				borderRadius: CONTROL_RADIUS,
 				cursor: "pointer"
 			});
