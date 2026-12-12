@@ -316,12 +316,12 @@ test("keeps every sidebar row on the same ink", () => {
 });
 
 test("the shell is the palette's ground, and a plate is a step over it", () => {
-  const colors = { sidebar: "#212019" };
+  const colors = { sidebar: "#1b1a14" };
   // No mix of our own: the ground is the colour the palette names, so the
   // sidebar cannot drift from the theme the host paints.
-  expect(shellFill(colors)).toEqual("#212019");
+  expect(shellFill(colors)).toEqual("#1b1a14");
   // A selected row is a shade of that ground, not a card on top of it.
-  expect(raisedFill(colors, true)).toEqual("#282720");
+  expect(raisedFill(colors, true)).toEqual("#22211b");
 });
 
 test("one theme keeps Apple accents saturated in both modes", () => {
@@ -340,7 +340,7 @@ test("one theme keeps Apple accents saturated in both modes", () => {
     fallback.themes,
     fallback.colors,
   );
-  expect(dark.background).toEqual("#2f271b");
+  expect(dark.background).toEqual("#222118");
   expect(light.background).toEqual("#f7f8fa");
   expect(dark.accent).toEqual("#cc9630");
   expect(light.accent).toEqual("#96631a");
