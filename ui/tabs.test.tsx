@@ -46,11 +46,11 @@ test("window history walks across pages and truncates forward after a new visit"
   // The trail is walked from the burger's menu now that the bar has no arrows.
   const back = async () => {
     await app.press("label:Меню");
-    await app.chooseMenuItem("Назад");
+    await app.press("label:Назад");
   };
   const forward = async () => {
     await app.press("label:Меню");
-    await app.chooseMenuItem("Вперёд");
+    await app.press("label:Вперёд");
   };
   expect(app.texts()).toContain("Активность");
   await app.press("label:Заметки");

@@ -119,7 +119,7 @@ import {
   SidebarEdge,
   SidebarFootButton,
 } from "./chrome";
-import type { TabView } from "./chrome";
+import type { TabView, WindowMenuItem } from "./chrome";
 import { loadPreview, persistPreview } from "./preview";
 import { gameLibrary } from "./game-library";
 import { Modal, ModalGhost } from "./modal";
@@ -923,47 +923,65 @@ function App() {
     }
     tabs.set(rest);
   };
-  // The burger's menu at the bar's left end: the app's name, a new note, the
-  // page's own trail, the edit roles, the view, and the window's controls —
-  // what a right click on a native title bar would have shown.
-  const openWindowMenu = (at: Point) => {
-    void Menu.popup([
-      { label: "Atlas", disabled: true },
-      { label: "Новая заметка", onSelect: () => createOpenNote() },
-      { type: "separator" },
-      {
-        label: "Назад",
-        disabled: historyTarget(-1) < 0,
-        onSelect: () => walkHistory(-1),
-      },
-      {
-        label: "Вперёд",
-        disabled: historyTarget(1) < 0,
-        onSelect: () => walkHistory(1),
-      },
-      { type: "separator" },
-      { label: "Отменить", role: "undo" },
-      { label: "Повторить", role: "redo" },
-      { type: "separator" },
-      { label: "Вырезать", role: "cut" },
-      { label: "Скопировать", role: "copy" },
-      { label: "Вставить", role: "paste" },
-      { label: "Выбрать всё", role: "selectAll" },
-      { type: "separator" },
-      { label: "Обновить", onSelect: () => askEngine("reload") },
-      { label: "Во весь экран", role: "toggleFullScreen" },
-      {
-        label: "Боковая панель",
-        checked: sidebarVisible(),
-        onSelect: () => toggleSidebar(),
-      },
-      { type: "separator" },
-      { label: "Свернуть", onSelect: () => askEngine("window.minimize") },
-      { label: "Развернуть", onSelect: () => askEngine("window.zoom") },
-      { label: "Закрыть", onSelect: () => askEngine("window.close") },
-      { type: "separator" },
-      { label: "Завершить Atlas", onSelect: () => askEngine("app.quit") },
-    ], at);
+  // The burger's menu at the bar's left end, drawn in the app like the
+  // settings' dropdowns: the app's name, a new note, the page's trail, the
+  // edit commands under «Правка», the view, and the window's controls.
+  const windowMenuItems = (): WindowMenuItem[] => [
+    { type: "header", label: "Atlas" },
+    { type: "item", label: "Новая заметка", action: "new-note" },
+    { type: "separator" },
+    {
+      type: "item",
+      label: "Назад",
+      action: "back",
+      shortcut: "Alt+←",
+      disabled: historyTarget(-1) < 0,
+    },
+    {
+      type: "item",
+      label: "Вперёд",
+      action: "forward",
+      shortcut: "Alt+→",
+      disabled: historyTarget(1) < 0,
+    },
+    { type: "separator" },
+    { type: "header", label: "Правка" },
+    { type: "item", label: "Отменить", action: "role:undo", shortcut: "Ctrl+Z" },
+    { type: "item", label: "Повторить", action: "role:redo", shortcut: "Ctrl+Y" },
+    { type: "separator" },
+    { type: "item", label: "Вырезать", action: "role:cut", shortcut: "Ctrl+X" },
+    { type: "item", label: "Скопировать", action: "role:copy", shortcut: "Ctrl+C" },
+    { type: "item", label: "Вставить", action: "role:paste", shortcut: "Ctrl+V" },
+    { type: "item", label: "Выбрать всё", action: "role:selectAll", shortcut: "Ctrl+A" },
+    { type: "separator" },
+    { type: "item", label: "Обновить", action: "reload", shortcut: "Ctrl+R" },
+    {
+      type: "item",
+      label: "Во весь экран",
+      action: "role:toggleFullScreen",
+      shortcut: "F11",
+    },
+    {
+      type: "item",
+      label: "Боковая панель",
+      action: "toggle-sidebar",
+      checked: sidebarVisible(),
+    },
+    { type: "separator" },
+    { type: "item", label: "Свернуть", action: "window.minimize" },
+    { type: "item", label: "Развернуть", action: "window.zoom" },
+    { type: "item", label: "Закрыть", action: "window.close" },
+    { type: "separator" },
+    { type: "item", label: "Завершить Atlas", action: "app.quit" },
+  ];
+  const runWindowMenuAction = (action: string) => {
+    if (action === "new-note") return createOpenNote();
+    if (action === "back") return walkHistory(-1);
+    if (action === "forward") return walkHistory(1);
+    if (action === "toggle-sidebar") return toggleSidebar();
+    if (action.startsWith("role:"))
+      return Menu.perform(action.slice(5) as Parameters<typeof Menu.perform>[0]);
+    askEngine(action);
   };
   // A tab's own menu, on the secondary button: what the bar offers for this
   // page, where the pointer is. Renaming puts the caret in the note's name,
@@ -1507,7 +1525,8 @@ function App() {
           onSelectTab={activateTab}
           onCloseTab={closeTab}
           onTabMenu={tabMenu}
-          onWindowMenu={openWindowMenu}
+          windowMenu={windowMenuItems()}
+          onWindowMenuAction={runWindowMenuAction}
           onToggleSidebar={toggleSidebar}
           onAddGame={gameLibrary.openAddDialog}
           onChrome={(command) => askEngine(command)}

@@ -1,4 +1,5 @@
 import { LayoutAnimation, Storage, Text, View, signal } from "nsh";
+import { Popover } from "nsh/base";
 import type { Point } from "nsh";
 import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
@@ -8,6 +9,20 @@ import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import { interfaceSize, navLine, navSize } from "./reading-size";
 import { layoutGlide, tabsShown } from "./interface-layout";
+
+/// One row of the burger's menu: a section header, a hairline, or an item
+/// that reports its `action` to the app when pressed.
+export type WindowMenuItem =
+  | { type: "header"; label: string }
+  | { type: "separator" }
+  | {
+      type: "item";
+      label: string;
+      action: string;
+      shortcut?: string;
+      disabled?: boolean;
+      checked?: boolean;
+    };
 
 /// The window bar is 48. The tab plate inside it is 32 tall; the icon tile is
 /// 28 wide and 22 tall, so five pixels of the plate show above and below it.
@@ -719,9 +734,10 @@ export function TitlebarOverlay(props: {
   onCloseTab?: (key: string) => void;
   /// The secondary button over a tab: its menu, at that point of the window.
   onTabMenu?: (key: string, at: Point) => void;
-  /// The burger at the bar's left end opens the window's own menu, at the
-  /// pointer's place in the window.
-  onWindowMenu?: (at: Point) => void;
+  /// The burger at the bar's left end opens the window's own menu, drawn in
+  /// the app like the settings' dropdowns.
+  windowMenu?: WindowMenuItem[];
+  onWindowMenuAction?: (action: string) => void;
   /// The sidebar's own toggle beside the burger; hidden where there is no
   /// sidebar (the tabs along the top).
   onToggleSidebar?: () => void;
@@ -737,6 +753,7 @@ export function TitlebarOverlay(props: {
     left: 0,
     right: 0,
   };
+  const menuOpen = signal(false);
   const os = hostOs();
   const macos = os === "macos";
   const drawCaptions = drawsCaptionButtons(os, controls.right);
@@ -824,24 +841,106 @@ export function TitlebarOverlay(props: {
               right: stripRoom() ? stripRoom()!.inset : 0,
             }}
           />
-          <View
-            onPress={(event) => props.onWindowMenu?.(event.pagePosition)}
-            role="button"
-            accessibilityLabel="Меню"
-            class="absolute items-center justify-center"
-            desktop={{ windowDrag: false }}
-            hoverStyle={{ backgroundColor: wash }}
-            style={{
-              top: titlebarControlTop(TOGGLE_SIZE),
-              left: sidebarLeft,
-              width: TOGGLE_SIZE,
-              height: TOGGLE_SIZE,
-              borderRadius: CONTROL_RADIUS,
-              cursor: "pointer",
+          <Popover
+            trigger={
+              <View
+                role="button"
+                accessibilityLabel="Меню"
+                class="absolute items-center justify-center"
+                desktop={{ windowDrag: false }}
+                hoverStyle={{ backgroundColor: wash }}
+                style={{
+                  top: titlebarControlTop(TOGGLE_SIZE),
+                  left: sidebarLeft,
+                  width: TOGGLE_SIZE,
+                  height: TOGGLE_SIZE,
+                  borderRadius: CONTROL_RADIUS,
+                  cursor: "pointer",
+                }}
+              >
+                <Glyph name="menu" size={14} color={props.colors.muted} />
+              </View>
+            }
+            open={menuOpen()}
+            onOpenChange={({ open }) => menuOpen.set(open)}
+            placement="bottom"
+            align="start"
+            offset={4}
+            margin={8}
+            popupClass="rounded-lg border p-1"
+            popupStyle={{
+              width: 248,
+              backgroundColor: props.colors.card,
+              borderColor: props.colors.border,
+              boxShadow: props.dark
+                ? "0 5px 14px rgba(0,0,0,0.42)"
+                : "0 5px 14px rgba(0,0,0,0.14)",
             }}
           >
-            <Glyph name="menu" size={14} color={props.colors.muted} />
-          </View>
+            <View accessibilityLabel="Меню окна" class="flex-col">
+              {(props.windowMenu ?? []).map((item) =>
+                item.type === "header" ? (
+                  <Text
+                    class="px-2 pb-1 pt-1 text-[11px] font-medium"
+                    style={{ color: props.colors.muted }}
+                  >
+                    {item.label}
+                  </Text>
+                ) : item.type === "separator" ? (
+                  <View
+                    class="mx-1 my-1"
+                    style={{ height: 1, backgroundColor: props.colors.border }}
+                  />
+                ) : (
+                  <View
+                    onPress={() => {
+                      if (item.disabled) return;
+                      menuOpen.set(false);
+                      props.onWindowMenuAction?.(item.action);
+                    }}
+                    role="menuitem"
+                    accessibilityLabel={item.label}
+                    accessibilityState={{
+                      disabled: !!item.disabled,
+                      checked: !!item.checked,
+                    }}
+                    class="flex-row items-center rounded-md px-2"
+                    hoverStyle={
+                      item.disabled
+                        ? undefined
+                        : { backgroundColor: wash }
+                    }
+                    style={{
+                      height: interfaceSize() + 15,
+                      opacity: item.disabled ? 0.45 : 1,
+                      cursor: item.disabled ? "default" : "pointer",
+                      gap: 8,
+                    }}
+                  >
+                    <Text
+                      class="flex-1"
+                      style={{
+                        color: props.colors.foreground,
+                        fontSize: interfaceSize(),
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                    {item.checked ? (
+                      <Glyph name="check" size={14} color={props.colors.foreground} />
+                    ) : item.shortcut ? (
+                      <Text
+                        class="text-[11px]"
+                        style={{ color: props.colors.muted }}
+                      >
+                        {item.shortcut}
+                      </Text>
+                    ) : null}
+                  </View>
+                ),
+              )}
+            </View>
+          </Popover>
           {!tabsShown() && (
             <View
               onPress={props.onToggleSidebar}
