@@ -79,31 +79,11 @@ export function SidebarNavigation(props: {
           dark={props.dark}
           onPress={props.onSearch}
         />
+        {props.pages.filter((item) => item.id === "home").map(page)}
         {props.pages.filter((item) => item.id === "journal").map(page)}
         {props.pages.filter((item) => item.id === "tasks").map(page)}
-        {props.pages.filter((item) => item.id === "home").map(page)}
-        <View
-          class="rounded-xl"
-          style={{
-            marginTop: 12,
-            gap: 1,
-            borderWidth: 1,
-            borderColor:
-              props.route === "games" || props.route === "notes"
-                ? props.colors.border
-                : "transparent",
-          }}
-        >
-          {props.pages.filter((item) => item.id === "notes").map(page)}
-          {props.pages
-            .filter((item) => item.id === "games")
-            .map((item) => (
-              <View style={{ marginLeft: 16 }}>{page(item)}</View>
-            ))}
-        </View>
         {currentLayout() === "side" && (
-          <View style={{ gap: 3 }}>
-            {heading("Открытые вкладки")}
+          <View style={{ gap: 3, marginTop: 12 }}>
             {props.tabs.map((tab) => (
               <TabChip
                 key={tab.key}
@@ -121,7 +101,7 @@ export function SidebarNavigation(props: {
         )}
         {inbox() && (
           <View testID="inbox">
-            {heading("Входящие")}
+            {heading("Недавние")}
             {tasks().length > 0 && heading("Открытые задачи")}
             {tasks()
               .slice(0, limit())

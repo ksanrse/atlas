@@ -31,6 +31,7 @@
   },
   "local": {
     "menu": "menu.svg",
+    "home": "home.svg",
     "windowMin": "window-min.svg",
     "windowMax": "window-max.svg",
     "windowClose": "window-close.svg"

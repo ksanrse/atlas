@@ -10,7 +10,8 @@ import type { ThemeColors } from "./themes";
 /// GPUI draws no `backdropFilter` on the desktop, so the scrim alone has to
 /// hide the app rather than blur it.
 export function Modal(props: {
-  title: string;
+  /// A palette-style modal passes no title: its own field is the header.
+  title?: string;
   colors: ThemeColors;
   onDismiss: () => void;
   children: any;
@@ -42,6 +43,7 @@ export function Modal(props: {
         }}
         role="none"
       >
+        {(props.title || props.onBack) && (
         <View
           class="w-full flex-row items-center px-5 pb-3 pt-5"
           style={{ gap: 6 }}
@@ -71,13 +73,16 @@ export function Modal(props: {
               </Text>
             </View>
           )}
-          <Text
-            class="flex-1 text-[15px] font-semibold"
-            style={{ color: props.colors.foreground }}
-          >
-            {props.title}
-          </Text>
+          {!!props.title && (
+            <Text
+              class="flex-1 text-[15px] font-semibold"
+              style={{ color: props.colors.foreground }}
+            >
+              {props.title}
+            </Text>
+          )}
         </View>
+        )}
         <View class="w-full px-5 pb-5">{props.children}</View>
         {props.footer && (
           <View

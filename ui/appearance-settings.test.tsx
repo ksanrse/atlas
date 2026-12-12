@@ -181,7 +181,8 @@ test("inbox opens library notes without a recent history", async () => {
     () => app.accessibility("label:Долгая заметка")?.selected === true,
   );
   await app.press("label:Поиск");
-  expect(app.texts()).toContain("Быстрый поиск");
+  // The palette opens with its own field, which carries the search's label.
+  expect(app.shows("label:Поисковый запрос")).toBe(true);
 });
 
 test("layout picker fits a narrow page and side tabs can close", async () => {

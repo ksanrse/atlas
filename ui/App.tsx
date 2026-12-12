@@ -404,7 +404,7 @@ const Bridge = nativeComponent<
 function iconForNavigation(id: string): GlyphName {
   switch (id) {
     case "home":
-      return "week";
+      return "home";
     case "journal":
       return "journal";
     case "notes":
@@ -1082,9 +1082,9 @@ function App() {
   const stripPages = () => [
     { id: "search", label: "Поиск" },
     ...[
+      ...visibleNavigation(false).filter((item) => item.id === "home"),
       ...visibleNavigation(false).filter((item) => item.id === "journal"),
       ...visibleNavigation(false).filter((item) => item.id === "tasks"),
-      ...visibleNavigation(false).filter((item) => item.id === "home"),
       ...visibleNavigation(false).filter((item) => item.id === "notes"),
       ...visibleNavigation(false).filter((item) => item.id === "games"),
     ],
