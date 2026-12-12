@@ -311,8 +311,12 @@ export function raisedFill(colors: { sidebar: string }, dark: boolean) {
   return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", 0.03);
 }
 
+/// Where a control of `size` starts: on the bar's own line, a card gap in from
+/// the window's top edge — the same air the cluster keeps at the sides, so the
+/// sheet's corner is framed by one margin rather than by two different ones.
+/// Every control centres on that line, whatever its height.
 export function titlebarControlTop(size: number) {
-  return (TITLEBAR_HEIGHT + TITLEBAR_TOP_PAD) / 2 - size / 2;
+  return CLUSTER_START + (TOGGLE_SIZE - size) / 2 + TITLEBAR_TOP_PAD / 2;
 }
 
 /// The page's own top edge: right under the bar while it carries the row of
@@ -945,9 +949,13 @@ export function TitlebarOverlay(props: {
       )}
       {drawCaptions && (
         <View
-          class="absolute right-0 top-0 flex-row items-center"
+          class="absolute right-0 flex-row"
           desktop={{ windowDrag: false }}
-          style={{ height: TITLEBAR_HEIGHT, paddingRight: TRAILING_INSET }}
+          style={{
+            top: titlebarControlTop(CAPTION_BUTTON_HEIGHT),
+            height: CAPTION_BUTTON_HEIGHT,
+            paddingRight: TRAILING_INSET,
+          }}
         >
           <View
             onPress={() => props.onChrome("window.minimize")}

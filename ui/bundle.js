@@ -391,6 +391,7 @@ Storage.getItem(TABS_SHOWN_KEY).then((value) => {
 //#region chrome.tsx
 const TITLEBAR_HEIGHT = 48;
 const CARD_GAP$1 = 8;
+const TITLEBAR_TOP_PAD = 0;
 const SIDEBAR_WIDTH = 240;
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 420;
@@ -594,7 +595,7 @@ function raisedFill(colors, dark) {
 	return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", .03);
 }
 function titlebarControlTop(size) {
-	return 24 - size / 2;
+	return CLUSTER_START + (TOGGLE_SIZE - size) / 2 + 0 / 2;
 }
 function pageTopInset() {
 	return tabsShown() ? 48 : 8;
@@ -1073,12 +1074,13 @@ function TitlebarOverlay(props) {
 			return __nsh_hv14;
 		})(), () => drawCaptions && (() => {
 			const __nsh_hv19 = element("view");
-			prop(__nsh_hv19, "class", "absolute right-0 top-0 flex-row items-center");
+			prop(__nsh_hv19, "class", "absolute right-0 flex-row");
 			prop(__nsh_hv19, "desktop", { windowDrag: false });
-			prop(__nsh_hv19, "style", {
-				height: 48,
+			bindProp(__nsh_hv19, "style", () => ({
+				top: titlebarControlTop(CAPTION_BUTTON_HEIGHT),
+				height: CAPTION_BUTTON_HEIGHT,
 				paddingRight: TRAILING_INSET
-			});
+			}));
 			const __nsh_hv20 = element("view");
 			prop(__nsh_hv20, "onPress", () => props.onChrome("window.minimize"));
 			prop(__nsh_hv20, "role", "button");

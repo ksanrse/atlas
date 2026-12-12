@@ -130,10 +130,31 @@ test("a page opens as a tab and closes back to the one before", async () => {
   expect(app.texts()).toContain("Активность");
 });
 
-test("centers titlebar controls on the same line as the traffic lights", () => {
-  // The bar is 48: a 24-tall control sits 12 from its top, a 28-tall one 10.
-  expect(titlebarControlTop(24)).toEqual(12);
-  expect(titlebarControlTop(28)).toEqual(10);
+test("frames the sheet's corner with one margin", async () => {
+  const app = await open("./App.tsx", {
+    platform: "windows",
+    width: 1440,
+    height: 900,
+    storage: { "mundus.atlas.tabs-shown.v1": "0" },
+  });
+  await app.press("label:Боковая панель");
+  await app.waitUntil(() => app.layout("id:page")!.x === 8);
+  const page = () => app.layout("id:page")!;
+  const toggle = () => app.layout("label:Боковая панель")!;
+  const close = () => app.layout("label:Закрыть окно")!;
+  // The sheet runs to the top with no tabs: the buttons keep the same air above
+  // themselves as beside them, and the same on the far side.
+  expect(page().y).toEqual(8);
+  expect(toggle().y - page().y).toEqual(8);
+  expect(toggle().x - page().x).toEqual(8);
+  expect(page().x + page().width - (close().x + close().width)).toEqual(8);
+});
+
+test("stands titlebar controls on one line, a card gap from the top", () => {
+  // The same inset the cluster keeps at the sides: 16 from the window's edge,
+  // 8 from the sheet's corner. A 28-tall control centres on the same line.
+  expect(titlebarControlTop(24)).toEqual(16);
+  expect(titlebarControlTop(28)).toEqual(14);
 });
 
 // A recent row opens its note in a tab of its own, and that tab is the one
