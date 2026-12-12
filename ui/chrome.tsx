@@ -778,10 +778,7 @@ function WindowMenuRows(props: {
             {item.checked ? (
               <Glyph name="check" size={14} color={props.colors.foreground} />
             ) : item.shortcut ? (
-              <Text
-                class="text-[11px]"
-                style={{ color: props.colors.muted }}
-              >
+              <Text class="text-[11px]" style={{ color: props.colors.muted }}>
                 {item.shortcut}
               </Text>
             ) : null}
@@ -1168,8 +1165,10 @@ function leadingClusterLeft() {
 function captionRoom() {
   const controls = windows()[0]?.titleBar();
   const right = controls?.right ?? 0;
-  return (drawsCaptionButtons(hostOs(), right) ? CAPTION_BUTTON_SIZE * 3 : right) +
-    TRAILING_INSET;
+  return (
+    (drawsCaptionButtons(hostOs(), right) ? CAPTION_BUTTON_SIZE * 3 : right) +
+    TRAILING_INSET
+  );
 }
 
 /// The row of pages and tabs along the top: where its first chip stands, where
@@ -1183,7 +1182,8 @@ export function tabStripRoom(
   tabs: number,
   foot = 0,
 ) {
-  const pagesWidth = pages > 0 ? pages * TOGGLE_SIZE + (pages - 1) * PAGE_GAP : 0;
+  const pagesWidth =
+    pages > 0 ? pages * TOGGLE_SIZE + (pages - 1) * PAGE_GAP : 0;
   const left = Math.max(
     leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP + pagesWidth + CARD_GAP,
     (pageInset ?? CARD_GAP) + CARD_GAP,
@@ -1194,9 +1194,14 @@ export function tabStripRoom(
     windows()[0]?.state()?.contentBounds.size.width ??
     windows()[0]?.state()?.bounds.size.width ??
     0;
-  const inset = captionRoom() + 44 + (foot > 0 ? foot * TOGGLE_SIZE + (foot - 1) * PAGE_GAP + CARD_GAP : 0);
+  const inset =
+    captionRoom() +
+    44 +
+    (foot > 0 ? foot * TOGGLE_SIZE + (foot - 1) * PAGE_GAP + CARD_GAP : 0);
   const pageRight =
-    pageWidth && pageWidth > 0 ? (pageInset ?? CARD_GAP) + pageWidth : windowWidth;
+    pageWidth && pageWidth > 0
+      ? (pageInset ?? CARD_GAP) + pageWidth
+      : windowWidth;
   const chipWidth = tabChipWidth(Math.max(0, pageRight - left - inset), tabs);
   return {
     left,
@@ -1248,8 +1253,7 @@ export function TitlebarTabs(props: {
       props.tabs?.length ?? 0,
       props.foot?.length ?? 0,
     );
-  const pagesLeft = () =>
-    leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP;
+  const pagesLeft = () => leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP;
   return (
     <View
       class="absolute left-0 right-0 top-0"
@@ -1392,7 +1396,7 @@ export function SidebarRow(props: {
   return (
     <View
       sharedBounds={
-        props.tabKey ? `tab-${props.tabKey}` : props.sharedKey ?? undefined
+        props.tabKey ? `tab-${props.tabKey}` : (props.sharedKey ?? undefined)
       }
       sharedTransition={layoutGlide}
       onPress={props.onPress}

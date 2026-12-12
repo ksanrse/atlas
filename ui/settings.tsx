@@ -216,7 +216,8 @@ export function SelectRow(props: {
         colors={colors}
         title={props.title}
         description={props.description}
-        first={props.first} flush={props.flush}
+        first={props.first}
+        flush={props.flush}
       >
         <View
           ref={(node) => {

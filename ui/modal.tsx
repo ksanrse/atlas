@@ -44,44 +44,44 @@ export function Modal(props: {
         role="none"
       >
         {(props.title || props.onBack) && (
-        <View
-          class="w-full flex-row items-center px-5 pb-3 pt-5"
-          style={{ gap: 6 }}
-        >
           <View
-            onPress={props.onDismiss}
-            role="button"
-            accessibilityLabel="Закрыть карточку"
-            class="h-6 w-6 items-center justify-center rounded-md"
-            style={{ marginLeft: -6 }}
-            hoverStyle={{ backgroundColor: props.colors.background }}
+            class="w-full flex-row items-center px-5 pb-3 pt-5"
+            style={{ gap: 6 }}
           >
-            <Text class="text-[13px]" style={{ color: props.colors.muted }}>
-              ✕
-            </Text>
-          </View>
-          {props.onBack && (
             <View
-              onPress={props.onBack}
+              onPress={props.onDismiss}
               role="button"
-              accessibilityLabel="Шаг назад"
+              accessibilityLabel="Закрыть карточку"
               class="h-6 w-6 items-center justify-center rounded-md"
+              style={{ marginLeft: -6 }}
               hoverStyle={{ backgroundColor: props.colors.background }}
             >
-              <Text class="text-[14px]" style={{ color: props.colors.muted }}>
-                ←
+              <Text class="text-[13px]" style={{ color: props.colors.muted }}>
+                ✕
               </Text>
             </View>
-          )}
-          {!!props.title && (
-            <Text
-              class="flex-1 text-[15px] font-semibold"
-              style={{ color: props.colors.foreground }}
-            >
-              {props.title}
-            </Text>
-          )}
-        </View>
+            {props.onBack && (
+              <View
+                onPress={props.onBack}
+                role="button"
+                accessibilityLabel="Шаг назад"
+                class="h-6 w-6 items-center justify-center rounded-md"
+                hoverStyle={{ backgroundColor: props.colors.background }}
+              >
+                <Text class="text-[14px]" style={{ color: props.colors.muted }}>
+                  ←
+                </Text>
+              </View>
+            )}
+            {!!props.title && (
+              <Text
+                class="flex-1 text-[15px] font-semibold"
+                style={{ color: props.colors.foreground }}
+              >
+                {props.title}
+              </Text>
+            )}
+          </View>
         )}
         <View class="w-full px-5 pb-5">{props.children}</View>
         {props.footer && (

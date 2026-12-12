@@ -87,7 +87,10 @@ function DevButton(props: {
       }}
     >
       <Text
-        style={{ color: props.colors.foreground, fontSize: interfaceSize() - 1 }}
+        style={{
+          color: props.colors.foreground,
+          fontSize: interfaceSize() - 1,
+        }}
       >
         {props.label}
       </Text>

@@ -106,10 +106,7 @@ export function QuickSearch(props: {
           {!!query().trim() && (
             <Scroll style={{ maxHeight: 320 }} class="mt-1">
               {results().length === 0 && (
-                <Text
-                  class="px-3 py-2"
-                  style={{ color: props.colors.muted }}
-                >
+                <Text class="px-3 py-2" style={{ color: props.colors.muted }}>
                   Ничего не найдено
                 </Text>
               )}

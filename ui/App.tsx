@@ -949,13 +949,43 @@ function App() {
       type: "submenu",
       label: "Правка",
       items: [
-        { type: "item", label: "Отменить", action: "role:undo", shortcut: "Ctrl+Z" },
-        { type: "item", label: "Повторить", action: "role:redo", shortcut: "Ctrl+Y" },
+        {
+          type: "item",
+          label: "Отменить",
+          action: "role:undo",
+          shortcut: "Ctrl+Z",
+        },
+        {
+          type: "item",
+          label: "Повторить",
+          action: "role:redo",
+          shortcut: "Ctrl+Y",
+        },
         { type: "separator" },
-        { type: "item", label: "Вырезать", action: "role:cut", shortcut: "Ctrl+X" },
-        { type: "item", label: "Скопировать", action: "role:copy", shortcut: "Ctrl+C" },
-        { type: "item", label: "Вставить", action: "role:paste", shortcut: "Ctrl+V" },
-        { type: "item", label: "Выбрать всё", action: "role:selectAll", shortcut: "Ctrl+A" },
+        {
+          type: "item",
+          label: "Вырезать",
+          action: "role:cut",
+          shortcut: "Ctrl+X",
+        },
+        {
+          type: "item",
+          label: "Скопировать",
+          action: "role:copy",
+          shortcut: "Ctrl+C",
+        },
+        {
+          type: "item",
+          label: "Вставить",
+          action: "role:paste",
+          shortcut: "Ctrl+V",
+        },
+        {
+          type: "item",
+          label: "Выбрать всё",
+          action: "role:selectAll",
+          shortcut: "Ctrl+A",
+        },
       ],
     },
     { type: "separator" },
@@ -985,7 +1015,9 @@ function App() {
     if (action === "forward") return walkHistory(1);
     if (action === "toggle-sidebar") return toggleSidebar();
     if (action.startsWith("role:"))
-      return Menu.perform(action.slice(5) as Parameters<typeof Menu.perform>[0]);
+      return Menu.perform(
+        action.slice(5) as Parameters<typeof Menu.perform>[0],
+      );
     askEngine(action);
   };
   // A tab's own menu, on the secondary button: what the bar offers for this
@@ -1407,137 +1439,139 @@ function App() {
           class="absolute inset-0"
           style={{ zIndex: 0, pointerEvents: "box-none" }}
         >
-        {shell && !benchPanel() && sidebarInset() > 0 && (
-          // The bar holds its width while it hides: the page slides over it, so
-          // the rows do not move and nothing is cut off on the way out. It goes
-          // when the page has covered it — the last frame of the tween — and
-          // until then it is out of the accessibility tree and off the mouse.
-          <View
-            class="absolute top-0 bottom-0 left-0 overflow-hidden"
-            accessibilityElementsHidden={!sidebarVisible()}
-            style={{
-              width: sidebarRestingWidth(),
-              pointerEvents: sidebarVisible() ? "auto" : "none",
-            }}
-          >
+          {shell && !benchPanel() && sidebarInset() > 0 && (
+            // The bar holds its width while it hides: the page slides over it, so
+            // the rows do not move and nothing is cut off on the way out. It goes
+            // when the page has covered it — the last frame of the tween — and
+            // until then it is out of the accessibility tree and off the mouse.
             <View
-              class="relative box-border h-full"
+              class="absolute top-0 bottom-0 left-0 overflow-hidden"
+              accessibilityElementsHidden={!sidebarVisible()}
               style={{
                 width: sidebarRestingWidth(),
-                paddingTop: TITLEBAR_HEIGHT + 8,
-                // The card's own gap and no more: the last rows of the list
-                // end on the page's bottom edge, not above it.
-                paddingBottom: CARD_GAP,
-                paddingLeft: 8,
-                // The card brings its own gap: the sidebar keeps only the
-                // window's, so the page sits as far from the rows as from the
-                // window's edge.
-                paddingRight: shell ? 0 : 8,
-                backgroundColor: shellFill(snapshot().colors),
+                pointerEvents: sidebarVisible() ? "auto" : "none",
               }}
             >
               <View
-                onPressDown={() => askEngine("window.drag")}
-                class="absolute left-0 right-0 bottom-0"
-                style={{ top: TITLEBAR_HEIGHT }}
-              />
-              <SidebarNavigation
-                colors={snapshot().colors}
-                dark={dark()}
-                pages={visibleNavigation(false)}
-                route={route()}
-                noteId={openNoteId()}
-                tabs={tabViews()}
-                icon={iconForNavigation}
-                onPage={selectSidebarPage}
-                onSearch={() => searchOpen.set(true)}
-                onRecent={openRecentEntry}
-                todos={snapshot().todos}
-                onComplete={completeTodo}
-                onSelect={activateTab}
-                onClose={closeTab}
-                onMenu={tabMenu}
-              />
-              {/* The foot of the bar: icons in a row along its bottom edge,
+                class="relative box-border h-full"
+                style={{
+                  width: sidebarRestingWidth(),
+                  paddingTop: TITLEBAR_HEIGHT + 8,
+                  // The card's own gap and no more: the last rows of the list
+                  // end on the page's bottom edge, not above it.
+                  paddingBottom: CARD_GAP,
+                  paddingLeft: 8,
+                  // The card brings its own gap: the sidebar keeps only the
+                  // window's, so the page sits as far from the rows as from the
+                  // window's edge.
+                  paddingRight: shell ? 0 : 8,
+                  backgroundColor: shellFill(snapshot().colors),
+                }}
+              >
+                <View
+                  onPressDown={() => askEngine("window.drag")}
+                  class="absolute left-0 right-0 bottom-0"
+                  style={{ top: TITLEBAR_HEIGHT }}
+                />
+                <SidebarNavigation
+                  colors={snapshot().colors}
+                  dark={dark()}
+                  pages={visibleNavigation(false)}
+                  route={route()}
+                  noteId={openNoteId()}
+                  tabs={tabViews()}
+                  icon={iconForNavigation}
+                  onPage={selectSidebarPage}
+                  onSearch={() => searchOpen.set(true)}
+                  onRecent={openRecentEntry}
+                  todos={snapshot().todos}
+                  onComplete={completeTodo}
+                  onSelect={activateTab}
+                  onClose={closeTab}
+                  onMenu={tabMenu}
+                />
+                {/* The foot of the bar: icons in a row along its bottom edge,
                   held to its left edge, the door to the tracker last. A page
                   only a dev build has follows them, still on the left: it is
                   here for the time of the build, and the right edge of the row
                   is where the button for a new version goes when there is
                   one. */}
-              <View
-                class="mt-auto flex-row items-center"
-                style={{
-                  gap: 4,
-                  paddingLeft: 10,
-                  paddingBottom: 2,
-                  pointerEvents: "box-none",
-                }}
-              >
-                {visibleNavigation(true)
-                  .filter((item) => !item.devOnly)
-                  .map((item) => (
-                    <SidebarFootButton
-                      label={item.label}
-                      icon={iconForNavigation(item.id)}
-                      selected={route() === item.id}
-                      dark={dark()}
-                      colors={snapshot().colors}
-                      onPress={() => selectSidebarPage(item.id)}
-                    />
-                  ))}
-                <SidebarFootButton
-                  label="Сообщить об ошибке"
-                  icon="bug"
-                  dark={dark()}
-                  colors={snapshot().colors}
-                  onPress={openReport}
-                />
-                {visibleNavigation(true)
-                  .filter((item) => item.devOnly)
-                  .map((item) => (
-                    <SidebarFootButton
-                      label={item.label}
-                      icon={iconForNavigation(item.id)}
-                      selected={route() === item.id}
-                      dark={dark()}
-                      colors={snapshot().colors}
-                      onPress={() => selectSidebarPage(item.id)}
-                    />
-                  ))}
+                <View
+                  class="mt-auto flex-row items-center"
+                  style={{
+                    gap: 4,
+                    paddingLeft: 10,
+                    paddingBottom: 2,
+                    pointerEvents: "box-none",
+                  }}
+                >
+                  {visibleNavigation(true)
+                    .filter((item) => !item.devOnly)
+                    .map((item) => (
+                      <SidebarFootButton
+                        label={item.label}
+                        icon={iconForNavigation(item.id)}
+                        selected={route() === item.id}
+                        dark={dark()}
+                        colors={snapshot().colors}
+                        onPress={() => selectSidebarPage(item.id)}
+                      />
+                    ))}
+                  <SidebarFootButton
+                    label="Сообщить об ошибке"
+                    icon="bug"
+                    dark={dark()}
+                    colors={snapshot().colors}
+                    onPress={openReport}
+                  />
+                  {visibleNavigation(true)
+                    .filter((item) => item.devOnly)
+                    .map((item) => (
+                      <SidebarFootButton
+                        label={item.label}
+                        icon={iconForNavigation(item.id)}
+                        selected={route() === item.id}
+                        dark={dark()}
+                        colors={snapshot().colors}
+                        onPress={() => selectSidebarPage(item.id)}
+                      />
+                    ))}
+                </View>
               </View>
             </View>
-          </View>
-        )}
-        {/* The bar draws before the sheet, so a switch between layouts carries
+          )}
+          {/* The bar draws before the sheet, so a switch between layouts carries
             the row of tabs behind it: they leave and arrive at the sheet's edge
             instead of sliding across what a person is reading. While the tabs
             sit beside the page the bar lifts over it again (`zIndex` below), so
             its own controls stay pressable. */}
-      {shell && (
-        <TitlebarOverlay
-          colors={snapshot().colors}
-          dark={dark()}
-          showAddGame={route() === "games"}
-          pageInset={pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP}
-          pages={tabsShown() ? stripPages() : []}
-          foot={tabsShown() ? stripFoot() : []}
-          route={route()}
-          icon={stripIcon}
-          onPage={openStripPage}
-          onFoot={openStripFoot}
-          pageWidth={pageWidth()}
-          tabs={tabsShown() ? tabViews() : []}
-          onSelectTab={activateTab}
-          onCloseTab={closeTab}
-          onTabMenu={tabMenu}
-          windowMenu={windowMenuItems()}
-          onWindowMenuAction={runWindowMenuAction}
-          onToggleSidebar={toggleSidebar}
-          onAddGame={gameLibrary.openAddDialog}
-          onChrome={(command) => askEngine(command)}
-          bare={benchPanel()}
-        />
-      )}
+          {shell && (
+            <TitlebarOverlay
+              colors={snapshot().colors}
+              dark={dark()}
+              showAddGame={route() === "games"}
+              pageInset={
+                pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP
+              }
+              pages={tabsShown() ? stripPages() : []}
+              foot={tabsShown() ? stripFoot() : []}
+              route={route()}
+              icon={stripIcon}
+              onPage={openStripPage}
+              onFoot={openStripFoot}
+              pageWidth={pageWidth()}
+              tabs={tabsShown() ? tabViews() : []}
+              onSelectTab={activateTab}
+              onCloseTab={closeTab}
+              onTabMenu={tabMenu}
+              windowMenu={windowMenuItems()}
+              onWindowMenuAction={runWindowMenuAction}
+              onToggleSidebar={toggleSidebar}
+              onAddGame={gameLibrary.openAddDialog}
+              onChrome={(command) => askEngine(command)}
+              bare={benchPanel()}
+            />
+          )}
         </View>
         <View
           testID="page"
