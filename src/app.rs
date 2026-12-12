@@ -14,6 +14,9 @@ pub(crate) struct Atlas {
     pub(crate) storage: Option<Worker>,
     pub(crate) storage_ready: bool,
     pub(crate) storage_busy: bool,
+    /// A save in flight: the one state in which closing the window would lose
+    /// a write. A load never blocks closing.
+    pub(crate) storage_save_busy: bool,
     /// A live Engine event arrived while a load was in flight; reload again
     /// instead of dropping it.
     pub(crate) storage_dirty: bool,
@@ -41,6 +44,7 @@ impl Atlas {
             storage: None,
             storage_ready: demo,
             storage_busy: false,
+            storage_save_busy: false,
             storage_dirty: false,
             pending_mutations: Default::default(),
             storage_error: None,

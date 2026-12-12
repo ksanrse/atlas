@@ -93,6 +93,7 @@ impl Drop for Voice {
 
 impl AtlasBridge {
     pub(crate) fn new(context: ComponentContext, agenda: Entity<Atlas>, demo: bool) -> Self {
+        crate::win_chrome::trace("bridge mounted");
         let (journal_commands, journal_subscription, journal_reload_pending) =
             start_journal_bridge(context.clone(), demo);
         let (notes_commands, notes_subscription, notes_reload_pending) =
@@ -142,13 +143,11 @@ fn start_route() -> String {
 }
 
 /// The page the window opens on: `ATLAS_ROUTE` for a demo run that has to start
-/// somewhere else (the demo screen cannot be clicked from a script), «Сегодня»
-/// for a build that offers the dev screens, and the journal for one that does
-/// not — a shipped build must not open on a page its own sidebar hides.
-fn start_route_from(route: Option<String>, dev: bool) -> String {
+/// somewhere else (the demo screen cannot be clicked from a script), and the
+/// journal otherwise — «Сегодня» is a dev page, not one a build opens on.
+fn start_route_from(route: Option<String>, _dev: bool) -> String {
     match route {
         Some(route) if !route.trim().is_empty() => route,
-        _ if dev => "home".into(),
         _ => "journal".into(),
     }
 }
@@ -158,12 +157,11 @@ mod start_route_tests {
     use super::start_route_from;
 
     #[test]
-    fn a_build_opens_on_a_page_it_offers() {
-        // A nightly without `ATLAS_DEV_PAGES=1` hides «Сегодня», so it must not
-        // land on it: the journal is the page that build does show.
+    fn the_window_opens_on_the_journal() {
+        // «Сегодня» is a dev page: no build opens on it, dev screens or not.
         assert_eq!(start_route_from(None, false), "journal");
-        assert_eq!(start_route_from(None, true), "home");
-        // A demo run still starts where it asked, dev screens or not.
+        assert_eq!(start_route_from(None, true), "journal");
+        // A demo run still starts where it asked.
         assert_eq!(start_route_from(Some("notes".into()), false), "notes");
         assert_eq!(start_route_from(Some("  ".into()), false), "journal");
     }

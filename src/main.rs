@@ -277,7 +277,9 @@ fn main() {
     win_chrome::trace("start");
     // An update that started this run: the instance it replaced must be gone
     // before the single-instance lock is free.
+    win_chrome::trace("boot");
     update::wait_for_replaced_process();
+    win_chrome::trace("replaced-process waited");
     if !win_chrome::claim_single_instance() {
         win_chrome::trace("start: another Atlas is already running");
         return;
@@ -287,6 +289,7 @@ fn main() {
     // place as the one it chains to, so a panic writes the file and the marker
     // both (`src/logging.rs`, `src/nsh_bridge/report_crash.rs`).
     logging::install();
+    win_chrome::trace("logging");
     // NSH 0.6 defaults to nsh/base's core part only (for Rust-only apps);
     // JS hosts register the full nsh/base set so RichEditor, Popover, etc. load.
     nsh_platform_gpui::set_ui_sets(vec![nsh_base::registry()]);
@@ -306,14 +309,17 @@ fn main() {
             std::future::ready(())
         }));
         gpui_component::init(cx);
+        win_chrome::trace("gpui component init");
         cx.text_system()
             .add_fonts(font_bytes())
             .expect("failed to load embedded fonts");
+        win_chrome::trace("fonts loaded");
 
         install_window_keys(cx);
         let offscreen = offscreen();
         let no_focus = std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_some();
         open_atlas_window(cx, move |cx, window, agenda| {
+            win_chrome::trace("window opened");
             // After the window exists: AppKit draws the menu bar for the app, and
             // the items it carries (⌘Q, ⌘W, ⌘H) are the system's own.
             #[cfg(target_os = "macos")]

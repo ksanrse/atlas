@@ -71,9 +71,8 @@ fn restore_window(window: &Window) {
 
 pub(crate) fn request_close(window: &mut Window) {
     trace("request_close");
-    #[cfg(windows)]
-    close_windows(window);
-    #[cfg(not(windows))]
+    // `remove_window` runs the should-close handlers and takes the window
+    // down; a posted WM_CLOSE never reaches them on this GPUI build.
     window.remove_window();
 }
 
@@ -230,18 +229,6 @@ fn show(window: &Window, command: i32) {
     }
 }
 
-#[cfg(windows)]
-fn close_windows(window: &Window) {
-    let Some(hwnd) = hwnd(window) else {
-        return;
-    };
-    unsafe {
-        PostMessageW(hwnd, WM_CLOSE, 0, 0);
-    }
-}
-
-#[cfg(windows)]
-const WM_CLOSE: u32 = 0x0010;
 #[cfg(windows)]
 const WM_SYSCOMMAND: u32 = 0x0112;
 #[cfg(windows)]
