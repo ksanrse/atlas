@@ -73,6 +73,18 @@ test("takes the row of tabs out of the bar", async () => {
   await app.waitUntil(() => app.shows("id:tab-page:settings"));
 });
 
+test("the page rises into the room the strip leaves", async () => {
+  const app = await open("./App.tsx", { width: 1200, height: 800 });
+  const tall = app.layout("text:Активность")!.y;
+  await app.press("Настройки");
+  await app.press("label:Вкладки сверху");
+  await app.waitUntil(() => !app.shows("id:tab-page:settings"));
+  await app.press("Сегодня");
+  await app.waitFor("text:Активность");
+  // The bar keeps the room its controls draw and the page takes the rest.
+  expect(tall - app.layout("text:Активность")!.y).toEqual(16);
+});
+
 test("opens with no strip when the setting is off", async () => {
   const app = await open("./App.tsx", {
     width: 1200,

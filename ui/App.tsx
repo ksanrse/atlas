@@ -107,6 +107,7 @@ import {
   CARD_RADIUS,
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
+  titleBarHeight,
   animateSidebar,
   animateTabs,
   sidebarInset,
@@ -781,7 +782,7 @@ function App() {
   // window) has none of its own, and then the bar keeps the height it draws.
   effect(() =>
     windows()[0]?.set({
-      titleBar: { style: "hidden", height: TITLEBAR_HEIGHT },
+      titleBar: { style: "hidden", height: titleBarHeight() },
     }),
   );
   // The sidebar lists the widgets that are on, in their order.
@@ -1293,7 +1294,7 @@ function App() {
               class="relative box-border h-full"
               style={{
                 width: sidebarRestingWidth(),
-                paddingTop: TITLEBAR_HEIGHT + 8,
+                paddingTop: titleBarHeight() + 8,
                 // The card's own gap and no more: the last rows of the list
                 // end on the page's bottom edge, not above it.
                 paddingBottom: CARD_GAP,
@@ -1308,7 +1309,7 @@ function App() {
               <View
                 onPressDown={() => askEngine("window.drag")}
                 class="absolute left-0 right-0 bottom-0"
-                style={{ top: TITLEBAR_HEIGHT }}
+                style={{ top: titleBarHeight() }}
               />
               {/* The notes' trail moved to the bar, on the toggle's line. */}
               <View style={{ gap: 1, pointerEvents: "box-none" }}>
@@ -1400,9 +1401,10 @@ function App() {
                   // The bar's inset, not its width: the page is what moves.
                   marginLeft: sidebarInset() + CARD_GAP,
                   marginRight: CARD_GAP,
-                  // MonoCode's rhythm: the bar is 48, the page starts right
-                  // under it, its own hairline border the only separator.
-                  marginTop: TITLEBAR_HEIGHT,
+                  // MonoCode's rhythm: the bar is 48 with its row of tabs and
+                  // 32 without, and the page starts right under it, its own
+                  // hairline border the only separator.
+                  marginTop: titleBarHeight(),
                   marginBottom: CARD_GAP,
                   borderRadius: CARD_RADIUS,
                   borderWidth: 1,

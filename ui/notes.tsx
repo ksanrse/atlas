@@ -35,7 +35,7 @@ import type {
 import type { ListRef, ViewRef } from "nsh";
 import { Menu, windows } from "nsh/desktop";
 import type { ThemeColors } from "./themes";
-import { colorAlpha, mixHex, surfaceWash, TITLEBAR_HEIGHT } from "./chrome";
+import { colorAlpha, mixHex, surfaceWash, titleBarHeight } from "./chrome";
 import { accentMark } from "./themes";
 import { Glyph } from "./glyph";
 import { EngineBanner } from "./engine-banner";
@@ -3397,7 +3397,7 @@ function pageVisibleTall(): number {
   if (pageTall() > 0) return pageTall();
   const bounds = windows()[0]?.state()?.contentBounds;
   const tall = Number(bounds?.size?.height ?? 0);
-  return tall > 0 ? tall - TITLEBAR_HEIGHT : 0;
+  return tall > 0 ? tall - titleBarHeight() : 0;
 }
 
 /// The air above the note's name: a fifth of the visible page. The name's own
