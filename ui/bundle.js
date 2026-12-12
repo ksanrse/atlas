@@ -11390,6 +11390,7 @@ function SidebarNavigation(props) {
 			}),
 			() => props.pages.filter((item) => item.id === "home").map(page),
 			() => props.pages.filter((item) => item.id === "journal").map(page),
+			() => props.pages.filter((item) => item.id === "notes").map(page),
 			() => props.pages.filter((item) => item.id === "tasks").map(page),
 			() => currentLayout() === "side" && (() => {
 				const __nsh_hv3 = element("view");

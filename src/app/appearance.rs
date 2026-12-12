@@ -10,13 +10,6 @@ impl Atlas {
     /// The appearance the window opens with: what Engine stored, so the mode and
     /// the size chosen last time are the ones it starts on. The demo holds
     /// nothing, and an Engine that cannot answer leaves the defaults.
-    pub(crate) fn start_appearance(demo: bool) -> Response {
-        if demo {
-            return Self::default_appearance();
-        }
-        appearance::load().unwrap_or_else(Self::default_appearance)
-    }
-
     pub(crate) fn receive_appearance(&mut self, response: Response) {
         self.theme_sel = match response.settings.mode {
             Mode::Light => 0,

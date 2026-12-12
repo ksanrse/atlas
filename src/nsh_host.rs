@@ -18,10 +18,19 @@ pub(crate) struct AtlasShell {
 impl Render for AtlasShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.close_handler_installed {
+            crate::win_chrome::trace("first shell render");
             self.close_handler_installed = true;
             let agenda = self.agenda.clone();
             window.on_window_should_close(cx, move |_, cx| {
-                agenda.update(cx, |state, _| !state.storage_busy)
+                let allow = agenda.update(cx, |state, _| {
+                    let allow = !state.storage_save_busy;
+                    crate::win_chrome::trace(&format!(
+                        "should_close save_busy={} allow={allow}",
+                        state.storage_save_busy
+                    ));
+                    allow
+                });
+                allow
             });
         }
         let recorder = self.recorder.clone();

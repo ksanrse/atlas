@@ -25,6 +25,7 @@ impl Atlas {
                     Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
                         this.storage = None;
                         this.storage_busy = false;
+                        this.storage_save_busy = false;
                         this.storage_ready = false;
                         this.storage_error =
                             Some("Соединение с Engine завершено. Перезапустите приложение.".into());
@@ -68,12 +69,14 @@ impl Atlas {
     }
 
     pub(crate) fn send_storage(&mut self, command: Command) -> bool {
+        let save = matches!(command, Command::Save(_));
         if self
             .storage
             .as_ref()
             .is_some_and(|worker| worker.commands.send(command).is_ok())
         {
             self.storage_busy = true;
+            self.storage_save_busy = save;
             true
         } else {
             self.storage_error =
@@ -127,6 +130,7 @@ impl Atlas {
             return;
         }
         self.storage_busy = false;
+        self.storage_save_busy = false;
         match reply {
             Reply::Loaded(Ok(snapshot)) => self.load_snapshot(snapshot),
             Reply::Loaded(Err(error)) => self.fail_load(error),

@@ -152,11 +152,14 @@ fn open_atlas_window(
     let created = std::rc::Rc::new(std::cell::RefCell::new(None));
     let slot = created.clone();
     let options = atlas_window_options(cx);
+    win_chrome::trace("open_window begin");
     let opening = cx.open_window(options, move |window, cx| {
+        win_chrome::trace("window builder begin");
         // The platform window is already ordered in when this closure runs,
         // so set_title only renames the entry AppKit added itself.
         window.set_window_title(window_title());
         let agenda = cx.new(Atlas::new);
+        win_chrome::trace("agenda new");
         *slot.borrow_mut() = Some(agenda.clone());
         // Shell keeps the FPS meter outside Atlas's subtree; the
         // sidebar and content own their independent caches.
@@ -175,6 +178,7 @@ fn open_atlas_window(
                 ..Default::default()
             };
             let view = nsh_platform_gpui::AppView::new(options, window, cx);
+            win_chrome::trace("appview new");
             view.register_component(
                 "atlas.bridge",
                 std::rc::Rc::new({
@@ -197,6 +201,7 @@ fn open_atlas_window(
                     move |context| Box::new(nsh_host::ShortcutListener::mount(&recorder, context))
                 }),
             );
+            win_chrome::trace("components registered");
             view.on_error(|message| eprintln!("Atlas nsh: {message}"));
             // Dev server: the UI comes from `nsh dev` and hot reloads; the
             // initial snapshot still rides in as a host param. The client
@@ -211,19 +216,27 @@ fn open_atlas_window(
                 view.connect_dev_server(url, cx);
                 return view;
             }
-            let initial = serde_json::to_string(&initial).expect("serialize initial Atlas state");
-            let source = format!(
-                "globalThis.__MUNDUS_ATLAS_INITIAL__={initial};\n{}",
-                include_str!("../ui/bundle.js")
-            );
+            // The precompiled bytecode loads in milliseconds where compiling
+            // the JS source took seconds; the initial state rides as a host
+            // param instead of a global the source used to define.
+            let mut params = serde_json::Map::new();
+            params.insert("atlas".into(), initial);
+            view.host().set_params(params);
             // The update file the release lays beside the executable: the
             // engine reads it for `nsh/updater`, and the installer compares
             // the very bytes it has with the ones on disk before it swaps
             // the app. A development run has none, and then the screen shows
             // no update check at all.
-            let mut bundle = Bundle::source(source);
+            win_chrome::trace("bundle bytecode ready");
+            // SAFETY: the bytecode is this app's own `ui/bundle.nshc`, built by
+            // the pinned nsh CLI (scripts/nsh_version.py) for this runtime's
+            // BYTECODE_VERSION; CI (check-bundle) keeps it in sync with the
+            // sources the JS would come from.
+            let mut bundle =
+                unsafe { Bundle::bytecode(include_bytes!("../ui/bundle.nshc").to_vec()) };
             bundle.updater_config = update::config().map(Into::into);
             view.load(NshApp::Js(bundle));
+            win_chrome::trace("bundle loaded");
             view
         });
         let view = cx.new(|_| nsh_host::AtlasShell {
@@ -277,7 +290,9 @@ fn main() {
     win_chrome::trace("start");
     // An update that started this run: the instance it replaced must be gone
     // before the single-instance lock is free.
+    win_chrome::trace("boot");
     update::wait_for_replaced_process();
+    win_chrome::trace("replaced-process waited");
     if !win_chrome::claim_single_instance() {
         win_chrome::trace("start: another Atlas is already running");
         return;
@@ -287,6 +302,7 @@ fn main() {
     // place as the one it chains to, so a panic writes the file and the marker
     // both (`src/logging.rs`, `src/nsh_bridge/report_crash.rs`).
     logging::install();
+    win_chrome::trace("logging");
     // NSH 0.6 defaults to nsh/base's core part only (for Rust-only apps);
     // JS hosts register the full nsh/base set so RichEditor, Popover, etc. load.
     nsh_platform_gpui::set_ui_sets(vec![nsh_base::registry()]);
@@ -306,14 +322,17 @@ fn main() {
             std::future::ready(())
         }));
         gpui_component::init(cx);
+        win_chrome::trace("gpui component init");
         cx.text_system()
             .add_fonts(font_bytes())
             .expect("failed to load embedded fonts");
+        win_chrome::trace("fonts loaded");
 
         install_window_keys(cx);
         let offscreen = offscreen();
         let no_focus = std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_some();
         open_atlas_window(cx, move |cx, window, agenda| {
+            win_chrome::trace("window opened");
             // After the window exists: AppKit draws the menu bar for the app, and
             // the items it carries (⌘Q, ⌘W, ⌘H) are the system's own.
             #[cfg(target_os = "macos")]

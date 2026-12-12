@@ -10,9 +10,9 @@ __pycache__/
 _ref/
 .nsh/
 
-# Build artifacts from `nsh build`; bundle.js is the one that ships.
+# Build artifacts from `nsh build`; bundle.js and bundle.nshc are the ones
+# that ship (the binary embeds the bytecode).
 ui/bundle.js.map
-ui/bundle.nshc
 ui/app.json
 
 # Local Android scaffold with its Gradle cache.
@@ -23,3 +23,4 @@ ui/app.json
 
 # The app writes its own log through a stored Windows path; keep the tree clean.
 *atlas-life.log
+ui/assets/

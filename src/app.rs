@@ -14,6 +14,9 @@ pub(crate) struct Atlas {
     pub(crate) storage: Option<Worker>,
     pub(crate) storage_ready: bool,
     pub(crate) storage_busy: bool,
+    /// A save in flight: the one state in which closing the window would lose
+    /// a write. A load never blocks closing.
+    pub(crate) storage_save_busy: bool,
     /// A live Engine event arrived while a load was in flight; reload again
     /// instead of dropping it.
     pub(crate) storage_dirty: bool,
@@ -35,12 +38,18 @@ impl Atlas {
                 .and_then(|value| value.parse::<usize>().ok())
                 .is_some()
             || cfg!(test);
-        let appearance = Self::start_appearance(demo);
+        crate::win_chrome::trace("atlas new begin");
+        // The Engine's appearance used to load synchronously here and could
+        // block the first frame for seconds; it arrives on a background
+        // thread now and is applied when it lands.
+        let appearance = Self::default_appearance();
+        crate::win_chrome::trace("appearance loaded");
         let mut agenda = Self {
             demo,
             storage: None,
             storage_ready: demo,
             storage_busy: false,
+            storage_save_busy: false,
             storage_dirty: false,
             pending_mutations: Default::default(),
             storage_error: None,
@@ -56,7 +65,24 @@ impl Atlas {
             theme_idx: 0,
         };
         agenda.receive_appearance(appearance);
+        crate::win_chrome::trace("appearance received");
+        if !demo {
+            cx.spawn(async move |this, cx| {
+                let response = cx
+                    .background_executor()
+                    .spawn(async move { crate::appearance::load() })
+                    .await;
+                if let Some(response) = response {
+                    let _ = this.update(cx, |agenda, cx| {
+                        agenda.receive_appearance(response);
+                        cx.notify();
+                    });
+                }
+            })
+            .detach();
+        }
         agenda.start_storage(cx);
+        crate::win_chrome::trace("storage started");
         agenda
     }
 }

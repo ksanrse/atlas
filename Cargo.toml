@@ -102,6 +102,10 @@ debug-assertions = true
 # bakes a Linux cargo-registry path into the exe when cross-compiling.
 debug = false
 debug-assertions = false
+# A smaller exe loads and AV-scans faster at every start.
+strip = true
+lto = "thin"
+codegen-units = 1
 
 # Ensure gpui's build.rs (not just the lib) sees debug_assertions=false so it
 # runs fxc and emits shaders_bytes.rs. Cargo's default release build-override
