@@ -27,7 +27,7 @@ import {
   resolveAppearanceColors,
 } from "./state";
 import type { Appearance } from "./state";
-import { cycleShortcut, shortcutOptions, shortcuts } from "./app-shortcuts";
+import { recording, shortcuts } from "./app-shortcuts";
 import { previewThemes } from "./themes";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
@@ -65,10 +65,8 @@ import { EngineBanner } from "./engine-banner";
 import { HomePage } from "./HomePage";
 import type { ActivityDay } from "./home-model";
 import { SettingsHub } from "./settings-hub";
-import {
-  AtlasAppearanceSettings,
-  ShortcutSettings,
-} from "./AtlasAppearanceSettings";
+import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
+import { ShortcutSettings } from "./shortcut-settings";
 import { UpdatesSection } from "./update-settings";
 import { nshUpdatePorts } from "./update-nsh";
 import {
@@ -709,6 +707,7 @@ function completeTodo(id: string) {
 }
 
 effect(() => {
+  if (recording()) return;
   const active = shortcuts();
   const unbind = [
     // The sidebar's own key is the shifted one: plain mod+b is the note
@@ -730,7 +729,7 @@ effect(() => {
       overFocused: true,
     }),
     keymap.bind(
-      "mod+t",
+      active.note,
       () => {
         route.set("notes");
         createOpenNote();
@@ -755,13 +754,7 @@ function SettingsPage(props: { onBack: () => void }) {
           onPatch={setAppearance}
         />
       )}
-      shortcuts={() => (
-        <ShortcutSettings
-          colors={() => snapshot().colors}
-          shortcuts={shortcuts()}
-          onChangeShortcut={cycleShortcut}
-        />
-      )}
+      shortcuts={() => <ShortcutSettings colors={() => snapshot().colors} />}
       updates={() => (
         <UpdatesSection
           colors={snapshot().colors}
@@ -991,19 +984,24 @@ function App() {
       list[(((at + step) % list.length) + list.length) % list.length];
     if (next) activateTab(next.key);
   };
-  // The browser's own way between open pages: Control+Tab goes to the next
-  // one and around the last, Control+Shift+Tab the other way.
-  effect(
-    () =>
-      keymap.bind(
-        { "ctrl+tab": () => cycleTab(1), "ctrl+shift+tab": () => cycleTab(-1) },
-        { overFocused: true },
-      ),
-    // What closes a tab, as every window with tabs does: the one being read.
-    // It lives here, with the tabs, and not with the app's other keys: the bar
-    // is the window's, and so is this.
-    keymap.bind("mod+w", () => closeTab(activeTabKey()), { repeat: false }),
-  );
+  effect(() => {
+    if (recording()) return;
+    const active = shortcuts();
+    const cycle = keymap.bind(
+      {
+        [active.next]: () => cycleTab(1),
+        [active.previous]: () => cycleTab(-1),
+      },
+      { overFocused: true },
+    );
+    const close = keymap.bind(active.close, () => closeTab(activeTabKey()), {
+      repeat: false,
+    });
+    return () => {
+      cycle();
+      close();
+    };
+  });
   // A note opened anywhere — a card, the sidebar, a new one — becomes its own
   // tab beside the list's, and leaving it goes back to the list's.
   effect(() => {

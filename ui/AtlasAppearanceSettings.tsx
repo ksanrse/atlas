@@ -1,11 +1,9 @@
-import { Text, View, keymap } from "nsh";
+import { Text, View } from "nsh";
 import type { Appearance } from "./state";
 import type { ThemeColors } from "./themes";
 import { interfaceSize } from "./reading-size";
 import { codeSize, textSize, setReadingSize } from "./reading-size";
-import { KeyChip, SelectRow, SettingsRow, SettingsSection } from "./settings";
-
-type ShortcutName = "sidebar" | "create" | "search" | "reload";
+import { SelectRow, SettingsSection } from "./settings";
 
 const themeModes: { value: Appearance["settings"]["mode"]; label: string }[] = [
   { value: "system", label: "Система" },
@@ -95,90 +93,6 @@ export function AtlasAppearanceSettings(props: {
           }),
         )}
       </SettingsSection>
-    </View>
-  );
-}
-
-export function ShortcutSettings(props: {
-  colors: () => ThemeColors;
-  shortcuts: Record<ShortcutName, string>;
-  onChangeShortcut: (name: ShortcutName) => void;
-}) {
-  const colors = props.colors;
-  return (
-    <View>
-      <SettingsSection
-        colors={colors()}
-        title="Сочетания клавиш"
-        note="Нажмите на сочетание, чтобы сменить его."
-      >
-        <SettingsRow
-          colors={colors()}
-          title="Боковая панель — открыть/скрыть"
-          description="Показывает и убирает список страниц"
-          first
-        >
-          <KeyChip
-            colors={colors()}
-            label={keymap.label(props.shortcuts.sidebar)}
-            accessibilityLabel="Изменить сочетание: Боковая панель — открыть/скрыть"
-            onPress={() => props.onChangeShortcut("sidebar")}
-          />
-        </SettingsRow>
-        <SettingsRow
-          colors={colors()}
-          title="Новая задача — панель справа"
-          description="Открывает панель с полем новой задачи"
-        >
-          <KeyChip
-            colors={colors()}
-            label={keymap.label(props.shortcuts.create)}
-            accessibilityLabel="Изменить сочетание: Новая задача — панель справа"
-            onPress={() => props.onChangeShortcut("create")}
-          />
-        </SettingsRow>
-        <SettingsRow
-          colors={colors()}
-          title="Быстрый поиск"
-          description="Ищет по заметкам и страницам"
-        >
-          <KeyChip
-            colors={colors()}
-            label={keymap.label(props.shortcuts.search)}
-            accessibilityLabel="Изменить сочетание: Быстрый поиск"
-            onPress={() => props.onChangeShortcut("search")}
-          />
-        </SettingsRow>
-        <SettingsRow
-          colors={colors()}
-          title="Новая заметка"
-          description="Создаёт заметку в текущем разделе"
-        >
-          <KeyChip colors={colors()} label={keymap.label("mod+t")} muted />
-        </SettingsRow>
-        <SettingsRow
-          colors={colors()}
-          title="Следующая вкладка"
-          description="Переключает на следующую открытую вкладку"
-        >
-          <KeyChip colors={colors()} label={keymap.label("ctrl+tab")} muted />
-        </SettingsRow>
-        <SettingsRow
-          colors={colors()}
-          title="Закрыть вкладку"
-          description="Закрывает вкладку, которую вы читаете"
-        >
-          <KeyChip colors={colors()} label={keymap.label("mod+w")} muted />
-        </SettingsRow>
-        <SettingsRow
-          colors={colors()}
-          title="Закрыть поиск"
-          description="Выходит из поля поиска"
-        >
-          <KeyChip colors={colors()} label="Esc" muted />
-        </SettingsRow>
-      </SettingsSection>
-      <View style={{ height: 6 }} />
     </View>
   );
 }

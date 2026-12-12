@@ -290,42 +290,123 @@ function isColors(value) {
 
 //#endregion
 //#region app-shortcuts.ts
-const shortcutNames = [
-	"sidebar",
-	"create",
-	"search",
-	"reload"
-];
-const defaultShortcuts = {
+const titles = {
+	sidebar: "Боковая панель — открыть/скрыть",
+	create: "Новая задача",
+	search: "Быстрый поиск",
+	note: "Новая заметка",
+	next: "Следующая вкладка",
+	previous: "Предыдущая вкладка",
+	close: "Закрыть вкладку",
+	reload: "Обновить данные"
+};
+const names = Object.keys(titles);
+const defaults = {
 	sidebar: "mod+shift+b",
 	create: "mod+n",
 	search: "mod+k",
+	note: "mod+t",
+	next: "ctrl+tab",
+	previous: "ctrl+shift+tab",
+	close: "mod+w",
 	reload: "mod+r"
 };
-const shortcutOptions = {
-	sidebar: ["mod+shift+b", "mod+alt+b"],
-	create: ["mod+n", "mod+shift+n"],
-	search: ["mod+k", "mod+shift+k"],
-	reload: ["mod+r", "mod+shift+r"]
+const storageKey = "mundus.atlas.shortcuts.v1";
+const shortcuts = signal(defaults);
+const recording = signal(null);
+const apple = () => keymap.label("mod+k").includes("⌘");
+function heldKeys(before, held) {
+	const active = [
+		held.control && (apple() ? "ctrl" : "mod"),
+		held.alt && "alt",
+		held.shift && "shift",
+		held.platform && (apple() ? "mod" : "cmd")
+	].filter(Boolean);
+	return [...before.filter((k) => active.includes(k)), ...active.filter((k) => !before.includes(k))];
+}
+const symbols = {
+	left: "←",
+	right: "→",
+	up: "↑",
+	down: "↓",
+	escape: "ESC",
+	backspace: "⌫",
+	enter: "↵"
 };
-const shortcuts = signal(defaultShortcuts);
-Storage.getItem("mundus.atlas.shortcuts.v1").then((value) => {
-	if (!value) return;
+function keyLabel(key) {
+	const mod = apple() ? {
+		mod: "⌘",
+		ctrl: "⌃",
+		alt: "⌥",
+		shift: "⇧",
+		cmd: "⌘"
+	} : {
+		mod: "CTRL",
+		ctrl: "CTRL",
+		alt: "ALT",
+		shift: "SHIFT",
+		cmd: "WIN"
+	};
+	return symbols[key] ?? mod[key] ?? key.toUpperCase();
+}
+function baseKey(raw) {
+	const key = raw.toLowerCase().replace(/^arrow/, "");
+	if (key === " ") return "space";
+	const shifted = "~!@#$%^&*()_+{}|:\"<>?".indexOf(key);
+	return shifted >= 0 ? "`1234567890-=[]\\;',./"[shifted] : key;
+}
+function identity(binding) {
+	const parts = binding.split("+");
+	const key = parts.pop();
+	return [...parts.map((m) => m === "mod" ? apple() ? "cmd" : "ctrl" : m).sort(), key].join("+");
+}
+function valid(binding) {
+	const parts = binding.split("+");
+	const key = parts.pop();
+	const fn = /^f([1-9]|1\d|2[0-4])$/.test(key);
+	if (!fn && !/^(?:[a-z0-9]|enter|space|tab|backspace|delete|insert|up|down|left|right|home|end|pageup|pagedown|[-=\[\]\\;\u0027,./`])$/.test(key)) return false;
+	if (!parts.every((m) => [
+		"ctrl",
+		"alt",
+		"shift",
+		"mod",
+		"cmd"
+	].includes(m))) return false;
+	const id = identity(binding);
+	if (new Set(id.split("+")).size !== parts.length + 1) return false;
+	return (fn || parts.some((m) => m !== "shift")) && ![
+		"ctrl+q",
+		"cmd+q",
+		"cmd+h",
+		"cmd+m",
+		"alt+cmd+h",
+		"cmd+ctrl+f",
+		"alt+f4",
+		"f11",
+		"alt+tab",
+		"ctrl+b",
+		"cmd+b"
+	].includes(id);
+}
+function conflict(name, binding) {
+	if (!valid(binding)) return "Попробуйте другое сочетание";
+	const other = names.find((n) => n !== name && identity(shortcuts()[n]) === identity(binding));
+	return other ? "Уже используется: " + titles[other] : null;
+}
+let edited = false;
+Storage.getItem(storageKey).then((value) => {
+	if (!value || edited) return;
 	try {
 		const saved = JSON.parse(value);
-		shortcuts.set(Object.fromEntries(shortcutNames.map((name) => [name, shortcutOptions[name].includes(saved[name] ?? "") ? saved[name] : defaultShortcuts[name]])));
+		const loaded = { ...defaults };
+		for (const name of names) if (typeof saved[name] === "string" && valid(saved[name])) loaded[name] = saved[name];
+		if (new Set(names.map((n) => identity(loaded[n]))).size === names.length) shortcuts.set(loaded);
 	} catch {}
 });
-function cycleShortcut(name) {
-	const current = shortcuts();
-	const choices = shortcutOptions[name];
-	const next = choices[(choices.indexOf(current[name]) + 1) % choices.length];
-	const updated = {
-		...current,
-		[name]: next
-	};
-	shortcuts.set(updated);
-	Storage.setItem("mundus.atlas.shortcuts.v1", JSON.stringify(updated));
+async function saveShortcuts(next = defaults) {
+	edited = true;
+	await Storage.setItem(storageKey, JSON.stringify(next));
+	shortcuts.set(next);
 }
 
 //#endregion
@@ -6881,34 +6962,6 @@ function SelectRow(props) {
 		}
 	});
 }
-/** A key binding, drawn as the chip a user presses to rebind it. */ function KeyChip(props) {
-	const colors = props.colors;
-	const pressable = !!props.onPress;
-	return (() => {
-		const __nsh_hv17 = element("view");
-		bindProp(__nsh_hv17, "onPress", () => pressable ? props.onPress : void 0);
-		prop(__nsh_hv17, "role", pressable ? "button" : void 0);
-		bindProp(__nsh_hv17, "accessibilityLabel", () => pressable ? props.accessibilityLabel : void 0);
-		prop(__nsh_hv17, "class", "shrink-0 flex-row items-center justify-center rounded-md border");
-		bindProp(__nsh_hv17, "hoverStyle", () => pressable ? { backgroundColor: hoverWash(darkColors(colors)) } : void 0);
-		bindProp(__nsh_hv17, "style", () => ({
-			height: interfaceSize() + 15,
-			paddingLeft: 9,
-			paddingRight: 9,
-			backgroundColor: colors.background,
-			borderColor: colors.border,
-			cursor: pressable ? "pointer" : "default"
-		}));
-		const __nsh_hv18 = element("text");
-		bindProp(__nsh_hv18, "style", () => ({
-			color: props.muted ? colors.muted : colors.accent,
-			fontSize: interfaceSize() - 1
-		}));
-		insert(__nsh_hv18, () => props.label);
-		append(__nsh_hv17, __nsh_hv18);
-		return __nsh_hv17;
-	})();
-}
 
 //#endregion
 //#region settings-hub.tsx
@@ -7272,153 +7325,425 @@ function AtlasAppearanceSettings(props) {
 		return __nsh_hv3;
 	})();
 }
-function ShortcutSettings(props) {
-	const colors = props.colors;
+
+//#endregion
+//#region shortcut-recorder.tsx
+const Listener = nativeComponent("atlas.shortcut", {
+	props: [],
+	events: ["held", "stroke"]
+});
+function Keycaps(props) {
+	const c = props.colors;
 	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "flex-row items-center justify-center");
+		bindProp(__nsh_hv0, "style", () => ({ gap: props.large ? 5 : 3 }));
+		insert(__nsh_hv0, () => props.keys.map((key) => (() => {
+			const __nsh_hv1 = element("view");
+			prop(__nsh_hv1, "class", "items-center justify-center");
+			bindProp(__nsh_hv1, "style", () => ({
+				backgroundColor: mixHex(c.card, props.lit ? c.accent : c.foreground, props.lit ? .16 : .09),
+				borderRadius: props.large ? 7 : 4,
+				height: props.large ? 32 : 19,
+				minWidth: props.large ? 32 : 18,
+				paddingHorizontal: props.large ? 8 : 5
+			}));
+			const __nsh_hv2 = element("text");
+			bindProp(__nsh_hv2, "style", () => ({
+				color: props.lit ? c.accent : c.muted,
+				fontWeight: 600,
+				fontSize: props.large ? 14 : 11
+			}));
+			insert(__nsh_hv2, () => keyLabel(key));
+			append(__nsh_hv1, __nsh_hv2);
+			return __nsh_hv1;
+		})()));
+		return __nsh_hv0;
+	})();
+}
+function ShortcutRow(props) {
+	const c = props.colors;
+	const name = props.name;
+	const active = () => recording() === name;
+	const keys = signal([]);
+	const error = signal("");
+	const saved = signal(false);
+	const pending = signal(false);
+	const below = signal(false);
+	let focus = null;
+	let trigger = null;
+	let timer;
+	let generation = 0;
+	function close() {
+		generation++;
+		clearTimeout(timer);
+		if (active()) {
+			trigger?.focus();
+			recording.set(null);
+		}
+	}
+	effect(() => () => close());
+	function open() {
+		generation++;
+		clearTimeout(timer);
+		saved.set(false);
+		pending.set(false);
+		keys.set([]);
+		error.set("");
+		recording.set(name);
+	}
+	function held(m) {
+		if (!active() || pending() || saved()) return;
+		const next = heldKeys(keys(), m);
+		if (next.length > keys().length || next.some((key) => !keys().includes(key))) error.set("");
+		keys.set(next);
+	}
+	async function stroke(e) {
+		if (!active() || e.repeat) return;
+		const key = baseKey(e.key);
+		if (key === "escape") {
+			close();
+			return;
+		}
+		if (saved() || pending()) return;
+		const parts = heldKeys(keys(), e.modifiers);
+		if ([
+			"control",
+			"shift",
+			"alt",
+			"meta",
+			"platform"
+		].includes(key)) {
+			keys.set(parts);
+			return;
+		}
+		const next = [...parts, key];
+		keys.set(next);
+		const binding = next.join("+");
+		const warning = conflict(name, binding);
+		error.set(warning ?? "");
+		if (warning) return;
+		pending.set(true);
+		const id = generation;
+		try {
+			await saveShortcuts({
+				...shortcuts(),
+				[name]: binding
+			});
+			if (id !== generation || !active()) return;
+			saved.set(true);
+			timer = setTimeout(close, 850);
+		} catch {
+			if (id === generation) error.set("Не удалось сохранить");
+		} finally {
+			if (id === generation) pending.set(false);
+		}
+	}
+	const wash = mixHex(c.card, c.foreground, .055);
+	return component(Popover, {
+		get open() {
+			return active();
+		},
+		placement: "top",
+		align: "end",
+		margin: 10,
+		offset: 6,
+		onOpenChange: ({ open: show }) => show ? open() : close(),
+		onOpen: () => focus?.focus(),
+		onPosition: ({ placement }) => below.set(placement === "bottom"),
+		popupClass: "rounded-2xl border",
+		get popupStyle() {
+			return {
+				width: 310,
+				backgroundColor: c.card,
+				borderColor: mixHex(c.card, c.foreground, .23),
+				boxShadow: "0 8px 26px rgba(0,0,0,0.28)"
+			};
+		},
+		get trigger() {
+			return (() => {
+				const __nsh_hv3 = element("view");
+				prop(__nsh_hv3, "focusable", true);
+				prop(__nsh_hv3, "ref", (node) => {
+					trigger = node;
+				});
+				prop(__nsh_hv3, "role", "button");
+				bindProp(__nsh_hv3, "accessibilityLabel", () => `Изменить сочетание: ${titles[name]}`);
+				prop(__nsh_hv3, "class", "flex-row items-center");
+				prop(__nsh_hv3, "hoverStyle", { backgroundColor: wash });
+				bindProp(__nsh_hv3, "style", () => ({
+					gap: 8,
+					paddingHorizontal: 15,
+					paddingVertical: 17,
+					borderTopWidth: props.first ? 0 : 1,
+					borderColor: c.border,
+					cursor: "pointer",
+					backgroundColor: active() ? wash : "transparent"
+				}));
+				const __nsh_hv4 = element("text");
+				prop(__nsh_hv4, "class", "min-w-0 flex-1");
+				bindProp(__nsh_hv4, "style", () => ({
+					color: c.foreground,
+					fontSize: interfaceSize(),
+					fontWeight: 500
+				}));
+				insert(__nsh_hv4, () => titles[name]);
+				append(__nsh_hv3, __nsh_hv4);
+				insert(__nsh_hv3, component(Keycaps, {
+					get keys() {
+						return shortcuts()[name].split("+");
+					},
+					colors: c
+				}));
+				return __nsh_hv3;
+			})();
+		},
+		get children() {
+			return (() => {
+				const __nsh_hv5 = element("view");
+				prop(__nsh_hv5, "focusable", true);
+				prop(__nsh_hv5, "captureKeys", "all");
+				prop(__nsh_hv5, "ref", (node) => {
+					focus = node;
+				});
+				prop(__nsh_hv5, "onKeyDown", stroke);
+				prop(__nsh_hv5, "class", "items-center");
+				prop(__nsh_hv5, "style", { paddingTop: 30 });
+				const __nsh_hv6 = element("view");
+				prop(__nsh_hv6, "class", "absolute");
+				bindProp(__nsh_hv6, "style", () => ({
+					right: 42,
+					top: below() ? -6 : void 0,
+					bottom: below() ? void 0 : -6,
+					width: 12,
+					height: 12,
+					backgroundColor: c.card,
+					transform: [{ rotate: "45deg" }],
+					pointerEvents: "none"
+				}));
+				const __nsh_hv7 = element("view");
+				prop(__nsh_hv7, "role", "button");
+				prop(__nsh_hv7, "accessibilityLabel", "Отменить запись");
+				prop(__nsh_hv7, "onPress", close);
+				prop(__nsh_hv7, "class", "absolute items-center justify-center rounded-md");
+				prop(__nsh_hv7, "hoverStyle", { backgroundColor: wash });
+				prop(__nsh_hv7, "style", {
+					right: 6,
+					top: 6,
+					width: 23,
+					height: 23,
+					cursor: "pointer"
+				});
+				insert(__nsh_hv7, component(Glyph, {
+					name: "close",
+					size: 13,
+					get color() {
+						return c.muted;
+					}
+				}));
+				const __nsh_hv8 = element("view");
+				bindProp(__nsh_hv8, "style", () => ({ opacity: keys().length ? 1 : .52 }));
+				insert(__nsh_hv8, component(Keycaps, {
+					colors: c,
+					get keys() {
+						return keys().length ? keys() : [
+							"mod",
+							"shift",
+							"space"
+						];
+					},
+					large: true,
+					get lit() {
+						return keys().length > 0;
+					}
+				}));
+				const __nsh_hv9 = element("text");
+				bindProp(__nsh_hv9, "style", () => ({
+					marginTop: 12,
+					marginBottom: 20,
+					fontSize: error() ? 13 : 16,
+					fontWeight: 500,
+					color: error() || saved() ? c.accent : c.foreground,
+					textAlign: "center"
+				}));
+				insert(__nsh_hv9, () => error() || (saved() ? "Сочетание сохранено" : keys().length ? "Запись…" : "Нажмите сочетание"));
+				const __nsh_hv10 = element("view");
+				prop(__nsh_hv10, "class", "w-full flex-row items-center");
+				bindProp(__nsh_hv10, "style", () => ({
+					padding: 13,
+					gap: 8,
+					borderTopWidth: 1,
+					borderColor: c.border
+				}));
+				const __nsh_hv11 = element("text");
+				prop(__nsh_hv11, "class", "flex-1 truncate");
+				bindProp(__nsh_hv11, "style", () => ({
+					color: c.foreground,
+					fontSize: 12
+				}));
+				insert(__nsh_hv11, () => name === "sidebar" ? "Боковая панель" : titles[name]);
+				append(__nsh_hv10, __nsh_hv11);
+				insert(__nsh_hv10, component(Glyph, {
+					name: "keyboard",
+					size: 16,
+					get color() {
+						return c.accent;
+					}
+				}), __nsh_hv11);
+				insert(__nsh_hv10, () => saved() ? component(Glyph, {
+					name: "check",
+					size: 16,
+					get color() {
+						return c.accent;
+					}
+				}) : (() => {
+					const __nsh_hv12 = element("text");
+					bindProp(__nsh_hv12, "style", () => ({
+						fontSize: 11,
+						color: c.muted
+					}));
+					const __nsh_hv13 = text("Esc · Отмена");
+					append(__nsh_hv12, __nsh_hv13);
+					return __nsh_hv12;
+				})());
+				append(__nsh_hv5, __nsh_hv6);
+				append(__nsh_hv5, __nsh_hv7);
+				append(__nsh_hv5, __nsh_hv8);
+				append(__nsh_hv5, __nsh_hv9);
+				append(__nsh_hv5, __nsh_hv10);
+				insert(__nsh_hv5, () => active() && component(Listener, {
+					style: {
+						position: "absolute",
+						width: 1,
+						height: 1
+					},
+					onHeld: held,
+					onStroke: stroke
+				}), __nsh_hv6);
+				return __nsh_hv5;
+			})();
+		}
+	});
+}
+
+//#endregion
+//#region shortcut-settings.tsx
+function ShortcutSettings(props) {
+	const query = signal("");
+	const failed = signal(false);
+	const matches = (label, keys) => [label, ...keys.split("+").map(keyLabel)].join(" ").toLowerCase().includes(query().toLowerCase().replaceAll("+", " ").trim());
+	const filtered = () => !query() ? names : names.filter((name) => matches(titles[name], shortcuts()[name]));
+	const escape = () => matches("Закрыть поиск", "escape");
+	return (() => {
+		const __nsh_hv0 = element("view");
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "class", "flex-row items-center rounded-lg");
+		bindProp(__nsh_hv1, "style", () => ({
+			backgroundColor: props.colors().card,
+			gap: 9,
+			paddingHorizontal: 12
+		}));
+		const __nsh_hv2 = element("input");
+		prop(__nsh_hv2, "accessibilityLabel", "Поиск горячих клавиш");
+		prop(__nsh_hv2, "placeholder", "Поиск горячих клавиш");
+		bindProp(__nsh_hv2, "value", () => query());
+		prop(__nsh_hv2, "onChange", (e) => query.set(e.value));
+		prop(__nsh_hv2, "class", "min-w-0 flex-1 h-10");
+		bindProp(__nsh_hv2, "style", () => ({
+			color: props.colors().foreground,
+			placeholderColor: props.colors().muted
+		}));
+		append(__nsh_hv1, __nsh_hv2);
+		insert(__nsh_hv1, component(Glyph, {
+			name: "search",
+			size: 15,
+			get color() {
+				return props.colors().muted;
+			}
+		}), __nsh_hv2);
+		const __nsh_hv3 = element("view");
+		prop(__nsh_hv3, "class", "flex-row justify-end");
+		prop(__nsh_hv3, "style", { marginVertical: 12 });
 		const __nsh_hv4 = element("view");
-		const __nsh_hv5 = element("view");
-		prop(__nsh_hv5, "style", { height: 6 });
+		prop(__nsh_hv4, "role", "button");
+		prop(__nsh_hv4, "onPress", () => {
+			failed.set(false);
+			saveShortcuts().catch(() => failed.set(true));
+		});
+		prop(__nsh_hv4, "hoverStyle", { opacity: .75 });
+		prop(__nsh_hv4, "style", {
+			cursor: "pointer",
+			paddingVertical: 4
+		});
+		const __nsh_hv5 = element("text");
+		bindProp(__nsh_hv5, "style", () => ({
+			fontSize: 13,
+			color: props.colors().muted
+		}));
+		const __nsh_hv6 = text("Восстановить по умолчанию");
+		append(__nsh_hv5, __nsh_hv6);
 		append(__nsh_hv4, __nsh_hv5);
-		insert(__nsh_hv4, component(SettingsSection, {
+		append(__nsh_hv3, __nsh_hv4);
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv3);
+		insert(__nsh_hv0, [() => failed() && (() => {
+			const __nsh_hv7 = element("text");
+			bindProp(__nsh_hv7, "style", () => ({ color: props.colors().accent }));
+			const __nsh_hv8 = text("Не удалось восстановить сочетания");
+			append(__nsh_hv7, __nsh_hv8);
+			return __nsh_hv7;
+		})(), component(SettingsSection, {
 			get colors() {
-				return colors();
+				return props.colors();
 			},
-			title: "Сочетания клавиш",
-			note: "Нажмите на сочетание, чтобы сменить его.",
+			title: "Основные",
 			get children() {
 				return [
-					component(SettingsRow, {
+					() => filtered().map((name, index) => component(ShortcutRow, {
+						name,
 						get colors() {
-							return colors();
+							return props.colors();
 						},
-						title: "Боковая панель — открыть/скрыть",
-						description: "Показывает и убирает список страниц",
-						first: true,
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label(props.shortcuts.sidebar);
-								},
-								accessibilityLabel: "Изменить сочетание: Боковая панель — открыть/скрыть",
-								onPress: () => props.onChangeShortcut("sidebar")
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Новая задача — панель справа",
-						description: "Открывает панель с полем новой задачи",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label(props.shortcuts.create);
-								},
-								accessibilityLabel: "Изменить сочетание: Новая задача — панель справа",
-								onPress: () => props.onChangeShortcut("create")
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Быстрый поиск",
-						description: "Ищет по заметкам и страницам",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label(props.shortcuts.search);
-								},
-								accessibilityLabel: "Изменить сочетание: Быстрый поиск",
-								onPress: () => props.onChangeShortcut("search")
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Новая заметка",
-						description: "Создаёт заметку в текущем разделе",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label("mod+t");
-								},
-								muted: true
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Следующая вкладка",
-						description: "Переключает на следующую открытую вкладку",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label("ctrl+tab");
-								},
-								muted: true
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Закрыть вкладку",
-						description: "Закрывает вкладку, которую вы читаете",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								get label() {
-									return keymap.label("mod+w");
-								},
-								muted: true
-							});
-						}
-					}),
-					component(SettingsRow, {
-						get colors() {
-							return colors();
-						},
-						title: "Закрыть поиск",
-						description: "Выходит из поля поиска",
-						get children() {
-							return component(KeyChip, {
-								get colors() {
-									return colors();
-								},
-								label: "Esc",
-								muted: true
-							});
-						}
-					})
+						first: index === 0
+					})),
+					() => escape() && (() => {
+						const __nsh_hv9 = element("view");
+						prop(__nsh_hv9, "class", "flex-row items-center");
+						bindProp(__nsh_hv9, "style", () => ({
+							paddingHorizontal: 15,
+							paddingVertical: 17,
+							borderTopWidth: filtered().length ? 1 : 0,
+							borderColor: props.colors().border
+						}));
+						const __nsh_hv10 = element("text");
+						prop(__nsh_hv10, "class", "flex-1");
+						bindProp(__nsh_hv10, "style", () => ({
+							color: props.colors().muted,
+							fontSize: interfaceSize()
+						}));
+						const __nsh_hv11 = text("Закрыть поиск");
+						append(__nsh_hv10, __nsh_hv11);
+						append(__nsh_hv9, __nsh_hv10);
+						insert(__nsh_hv9, component(Keycaps, {
+							get colors() {
+								return props.colors();
+							},
+							keys: ["escape"]
+						}));
+						return __nsh_hv9;
+					})(),
+					() => filtered().length === 0 && !escape() && (() => {
+						const __nsh_hv12 = element("text");
+						prop(__nsh_hv12, "class", "p-4");
+						bindProp(__nsh_hv12, "style", () => ({ color: props.colors().muted }));
+						const __nsh_hv13 = text("Ничего не найдено");
+						append(__nsh_hv12, __nsh_hv13);
+						return __nsh_hv12;
+					})()
 				];
 			}
-		}), __nsh_hv5);
-		return __nsh_hv4;
+		})]);
+		return __nsh_hv0;
 	})();
 }
 
@@ -11333,6 +11658,7 @@ function completeTodo(id) {
 	persistPreviewSnapshot();
 }
 effect(() => {
+	if (recording()) return;
 	const active = shortcuts();
 	const unbind = [
 		keymap.bind(active.sidebar, () => toggleSidebar(), { repeat: true }),
@@ -11342,7 +11668,7 @@ effect(() => {
 		}, { when: "notEditing" }),
 		keymap.bind(active.reload, () => commandRef?.("reload"), { when: "notEditing" }),
 		keymap.bind(active.search, () => searchOpen.set(true), { overFocused: true }),
-		keymap.bind("mod+t", () => {
+		keymap.bind(active.note, () => {
 			route.set("notes");
 			createOpenNote();
 		}, { repeat: false })
@@ -11361,13 +11687,7 @@ function SettingsPage(props) {
 			colors: () => snapshot().colors,
 			onPatch: setAppearance
 		}),
-		shortcuts: () => component(ShortcutSettings, {
-			colors: () => snapshot().colors,
-			get shortcuts() {
-				return shortcuts();
-			},
-			onChangeShortcut: cycleShortcut
-		}),
+		shortcuts: () => component(ShortcutSettings, { colors: () => snapshot().colors }),
 		updates: () => component(UpdatesSection, {
 			get colors() {
 				return snapshot().colors;
@@ -11547,10 +11867,19 @@ function App() {
 		const next = list[((list.findIndex((tab) => tab.key === activeTabKey()) + step) % list.length + list.length) % list.length];
 		if (next) activateTab(next.key);
 	};
-	effect(() => keymap.bind({
-		"ctrl+tab": () => cycleTab(1),
-		"ctrl+shift+tab": () => cycleTab(-1)
-	}, { overFocused: true }), keymap.bind("mod+w", () => closeTab(activeTabKey()), { repeat: false }));
+	effect(() => {
+		if (recording()) return;
+		const active = shortcuts();
+		const cycle = keymap.bind({
+			[active.next]: () => cycleTab(1),
+			[active.previous]: () => cycleTab(-1)
+		}, { overFocused: true });
+		const close = keymap.bind(active.close, () => closeTab(activeTabKey()), { repeat: false });
+		return () => {
+			cycle();
+			close();
+		};
+	});
 	effect(() => {
 		const id = openNoteId();
 		untracked(() => {

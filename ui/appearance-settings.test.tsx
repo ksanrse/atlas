@@ -1,11 +1,12 @@
 import { expect, open, test } from "nsh/test";
+import { heldKeys } from "./app-shortcuts";
 
 /// The appearance screen: the theme, the window's row of tabs, the size of the
 /// text, and the key bindings. The palette is the theme alone — the accent
 /// picker and the name it greets by are gone — and every size the screen draws
 /// comes from the one the settings keep.
 
-test("keeps appearance settings and configurable keyboard shortcuts", async () => {
+test("keeps appearance settings and text sizes", async () => {
   const app = await open("./App.tsx", {
     platform: "macos",
     width: 1200,
@@ -60,21 +61,61 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
   await app.waitUntil(() => app.count("text:12 px") > 0);
   await app.press("Интерфейс");
   await app.waitUntil(() => app.count("text:12 px") === 0);
+});
+
+test("records a configurable keyboard shortcut and rejects conflicts", async () => {
+  // The headless NSH driver only delivers raw key events in its Linux profile.
+  const app = await open("./App.tsx", {
+    platform: "linux",
+    width: 1200,
+    height: 800,
+  });
+  await app.press("Настройки");
   await app.press("label:Горячие клавиши");
-  const step = async () =>
+  const record = () =>
     app.press("Изменить сочетание: Боковая панель — открыть/скрыть");
-  await step();
-  await app.waitUntil(
-    () =>
-      app.storage()["mundus.atlas.shortcuts.v1"]?.includes("mod+alt+b") ===
-      true,
-  );
-  await step();
-  await app.waitUntil(
-    () =>
-      app.storage()["mundus.atlas.shortcuts.v1"]?.includes("mod+shift+b") ===
-      true,
-  );
+  await record();
+  await app.waitFor("text:Нажмите сочетание");
+
+  await app.keyboard.press("mod+k");
+  await app.waitFor("text:Уже используется: Быстрый поиск", { timeout: 500 });
+  await app.keyboard.press("mod+alt+j");
+  await app.waitFor("text:Сочетание сохранено");
+  const saved = () => app.storage()["mundus.atlas.shortcuts.v1"] ?? "";
+  await app.waitUntil(() => saved().includes("mod+alt+j"));
+  await app.waitUntil(() => !app.shows("text:Сочетание сохранено"));
+  await app.keyboard.press("mod+alt+j");
+  await app.waitUntil(() => !app.shows("label:Дневник"));
+  await app.keyboard.press("mod+alt+j");
+  await app.waitUntil(() => app.shows("label:Дневник"));
+  await record();
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => !app.shows("text:Нажмите сочетание"));
+  expect(saved().includes("mod+alt+j")).toBe(true);
+  await app.press("Восстановить по умолчанию");
+  await app.waitUntil(() => saved().includes("mod+shift+b"));
+});
+
+test("modifier preview retains press order and removes released keys", () => {
+  const held = { control: false, alt: true, shift: true, platform: false };
+  expect(heldKeys(["shift"], held)).toEqual(["shift", "alt"]);
+  expect(heldKeys(["alt"], held)).toEqual(["alt", "shift"]);
+  expect(heldKeys(["shift", "alt"], { ...held, shift: false })).toEqual([
+    "alt",
+  ]);
+});
+
+test("loads a recorded shortcut after reopening Atlas", async () => {
+  const app = await open("./App.tsx", {
+    width: 1200,
+    height: 800,
+    storage: {
+      "mundus.atlas.shortcuts.v1": JSON.stringify({ search: "alt+shift+f" }),
+    },
+  });
+  await app.press("Настройки");
+  await app.keyboard.press("alt+shift+f");
+  await app.waitFor("label:Поисковый запрос");
 });
 
 test("moves the same tabs between layouts", async () => {
