@@ -107,7 +107,6 @@ import {
   CARD_RADIUS,
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
-  titleBarHeight,
   pageTopInset,
   animateSidebar,
   animateTabs,
@@ -783,7 +782,7 @@ function App() {
   // window) has none of its own, and then the bar keeps the height it draws.
   effect(() =>
     windows()[0]?.set({
-      titleBar: { style: "hidden", height: titleBarHeight() },
+      titleBar: { style: "hidden", height: TITLEBAR_HEIGHT },
     }),
   );
   // The sidebar lists the widgets that are on, in their order.
@@ -1295,7 +1294,7 @@ function App() {
               class="relative box-border h-full"
               style={{
                 width: sidebarRestingWidth(),
-                paddingTop: titleBarHeight() + 8,
+                paddingTop: TITLEBAR_HEIGHT + 8,
                 // The card's own gap and no more: the last rows of the list
                 // end on the page's bottom edge, not above it.
                 paddingBottom: CARD_GAP,
@@ -1310,7 +1309,7 @@ function App() {
               <View
                 onPressDown={() => askEngine("window.drag")}
                 class="absolute left-0 right-0 bottom-0"
-                style={{ top: titleBarHeight() }}
+                style={{ top: TITLEBAR_HEIGHT }}
               />
               {/* The notes' trail moved to the bar, on the toggle's line. */}
               <View style={{ gap: 1, pointerEvents: "box-none" }}>

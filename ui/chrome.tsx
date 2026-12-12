@@ -12,10 +12,6 @@ import { tabsShown } from "./tabs-shown";
 /// The window bar is 48. The tab plate inside it is 32 tall; the icon tile is
 /// 28 wide and 22 tall, so five pixels of the plate show above and below it.
 export const TITLEBAR_HEIGHT = 48;
-/// The bar without its row of tabs: the toggle, the trail arrows and the
-/// caption buttons are 24 tall, with four points of air above and below, and
-/// nothing else asks for room. The page takes the rest of what the row gave up.
-export const TITLEBAR_COMPACT_HEIGHT = 32;
 /// The content sits in a rounded card, the way the shell's other surfaces do:
 /// a gap to the window's edges, a radius of its own, a hairline border.
 export const CARD_GAP = 8;
@@ -308,19 +304,13 @@ export function raisedFill(colors: { background: string }, dark: boolean) {
   );
 }
 
-/// The bar's height: the row of tabs is what makes it tall. Hidden, the bar
-/// keeps only the room its controls need, and the page rises into the rest.
-export function titleBarHeight() {
-  return tabsShown() ? TITLEBAR_HEIGHT : TITLEBAR_COMPACT_HEIGHT;
-}
-
 export function titlebarControlTop(size: number) {
-  return (titleBarHeight() + TITLEBAR_TOP_PAD) / 2 - size / 2;
+  return (TITLEBAR_HEIGHT + TITLEBAR_TOP_PAD) / 2 - size / 2;
 }
 
 /// The page's own top edge: right under the bar while it carries the row of
 /// tabs, and the card's own gap from the window's edge without it — the sheet
-/// runs to the top and the controls keep their line over it.
+/// runs to the top under a bar that keeps the height it always had.
 export function pageTopInset() {
   return tabsShown() ? TITLEBAR_HEIGHT : CARD_GAP;
 }
@@ -789,9 +779,7 @@ export function TitlebarOverlay(props: {
   const controlsRight = captionWidth + TRAILING_INSET;
   const addGameRight = controlsRight;
   const wash = hoverWash(props.dark);
-  // The bar's height is the app's own: the window declares what it draws, so a
-  // platform that echoes the last height back must not keep the page out.
-  const barHeight = titleBarHeight();
+  const barHeight = controls.height || TITLEBAR_HEIGHT;
   const dragLeft = macos ? Math.max(controls.left, 78) : 0;
   // The chips share the strip: one width for all of them, `TAB_WIDTH` at most
   // and the icon's plate at least. Its room comes from the window's own size
@@ -953,7 +941,7 @@ export function TitlebarOverlay(props: {
         <View
           class="absolute right-0 top-0 flex-row items-center"
           desktop={{ windowDrag: false }}
-          style={{ height: titleBarHeight(), paddingRight: TRAILING_INSET }}
+          style={{ height: TITLEBAR_HEIGHT, paddingRight: TRAILING_INSET }}
         >
           <View
             onPress={() => props.onChrome("window.minimize")}

@@ -442,9 +442,7 @@ Storage.getItem(TABS_SHOWN_KEY).then((value) => {
 //#endregion
 //#region chrome.tsx
 const TITLEBAR_HEIGHT = 48;
-const TITLEBAR_COMPACT_HEIGHT = 32;
 const CARD_GAP$1 = 8;
-const TITLEBAR_TOP_PAD = 0;
 const SIDEBAR_WIDTH = 240;
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 420;
@@ -641,11 +639,8 @@ function shellFill(colors, dark) {
 function raisedFill(colors, dark) {
 	return mixHex(colors.background, dark ? "#ffffff" : "#000000", dark ? .065 : .04);
 }
-function titleBarHeight() {
-	return tabsShown() ? 48 : 32;
-}
 function titlebarControlTop(size) {
-	return (titleBarHeight() + 0) / 2 - size / 2;
+	return 24 - size / 2;
 }
 function pageTopInset() {
 	return tabsShown() ? 48 : 8;
@@ -971,7 +966,7 @@ function TitlebarOverlay(props) {
 	const controlsRight = captionWidth + TRAILING_INSET;
 	const addGameRight = controlsRight;
 	const wash = hoverWash(props.dark);
-	const barHeight = titleBarHeight();
+	const barHeight = controls.height || 48;
 	const dragLeft = macos ? Math.max(controls.left, 78) : 0;
 	const trailLeft = () => noteBackLeft(props.pageInset ?? 0, sidebarLeft);
 	const stripLeft = () => trailLeft() + TRAIL_WIDTH + 8;
@@ -1135,10 +1130,10 @@ function TitlebarOverlay(props) {
 			const __nsh_hv19 = element("view");
 			prop(__nsh_hv19, "class", "absolute right-0 top-0 flex-row items-center");
 			prop(__nsh_hv19, "desktop", { windowDrag: false });
-			bindProp(__nsh_hv19, "style", () => ({
-				height: titleBarHeight(),
+			prop(__nsh_hv19, "style", {
+				height: 48,
 				paddingRight: TRAILING_INSET
-			}));
+			});
 			const __nsh_hv20 = element("view");
 			prop(__nsh_hv20, "onPress", () => props.onChrome("window.minimize"));
 			prop(__nsh_hv20, "role", "button");
@@ -5771,7 +5766,7 @@ function pageVisibleTall() {
 	if (pageTall() > 0) return pageTall();
 	const bounds = windows()[0]?.state()?.contentBounds;
 	const tall = Number(bounds?.size?.height ?? 0);
-	return tall > 0 ? tall - titleBarHeight() : 0;
+	return tall > 0 ? tall - 48 : 0;
 }
 function noteTopPadFor(tall) {
 	if (!(tall > 0)) return NOTE_TOP_PAD;
@@ -10820,7 +10815,7 @@ function App() {
 	effect(() => applyShellTheme(snapshot().nshTheme));
 	effect(() => windows()[0]?.set({ titleBar: {
 		style: "hidden",
-		height: titleBarHeight()
+		height: 48
 	} }));
 	const openNewTask = () => {
 		newTaskTitle.set("");
@@ -11377,7 +11372,7 @@ function App() {
 			prop(__nsh_hv14, "class", "relative box-border h-full");
 			bindProp(__nsh_hv14, "style", () => ({
 				width: sidebarRestingWidth(),
-				paddingTop: titleBarHeight() + 8,
+				paddingTop: 48 + 8,
 				paddingBottom: 8,
 				paddingLeft: 8,
 				paddingRight: shell ? 0 : 8,
@@ -11386,7 +11381,7 @@ function App() {
 			const __nsh_hv15 = element("view");
 			prop(__nsh_hv15, "onPressDown", () => askEngine("window.drag"));
 			prop(__nsh_hv15, "class", "absolute left-0 right-0 bottom-0");
-			bindProp(__nsh_hv15, "style", () => ({ top: titleBarHeight() }));
+			prop(__nsh_hv15, "style", { top: 48 });
 			const __nsh_hv16 = element("view");
 			prop(__nsh_hv16, "style", {
 				gap: 1,
