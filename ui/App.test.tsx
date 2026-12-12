@@ -339,8 +339,8 @@ test("one theme keeps Apple accents saturated in both modes", () => {
   );
   expect(dark.background).toEqual("#2e2618");
   expect(light.background).toEqual("#f7f8fa");
-  expect(dark.accent).toEqual("#b4966f");
-  expect(light.accent).toEqual("#1f6df5");
+  expect(dark.accent).toEqual("#cc9630");
+  expect(light.accent).toEqual("#96631a");
   // A palette the app does not ship — an Engine theme id, or one left by a
   // build that had a picker — paints the one it has.
   const elsewhere = resolveAppearanceColors(

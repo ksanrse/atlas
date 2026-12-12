@@ -12,8 +12,9 @@ use serde_json::{json, Value};
 /// Cobalt Foundry: forged steel greys lit by a cobalt arc — the scheme
 /// the shared table ships — with a warm brown dark set: the window's ground
 /// darkest, the page a step above it, a card a step above that, and a tan
-/// accent instead of the arc, so nothing on the page glows against it. That
-/// palette carries no `accent_dim`, so the one here is derived from the accent.
+/// amber accent instead of the arc, the one the reference paints its check and
+/// its button with. That palette carries no `accent_dim`, so the one here is
+/// derived from the accent.
 const COBALT_FOUNDRY: ThemeDef = ThemeDef {
     key: "cobalt-foundry",
     name: "Cobalt Foundry",
@@ -22,9 +23,9 @@ const COBALT_FOUNDRY: ThemeDef = ThemeDef {
         fg: 0x111820,
         muted_fg: 0x5f6a7a,
         border: 0xdde2ea,
-        accent: 0x1f6df5,
+        accent: 0x96631a,
         accent_fg: 0xffffff,
-        accent_dim: 0xa8c5fb,
+        accent_dim: 0xe8ddcd,
         secondary: 0xeef1f6,
         card: 0xffffff,
         popover: 0xffffff,
@@ -37,9 +38,9 @@ const COBALT_FOUNDRY: ThemeDef = ThemeDef {
         fg: 0xffffff,
         muted_fg: 0x938b7c,
         border: 0x453d2b,
-        accent: 0xb4966f,
+        accent: 0xcc9630,
         accent_fg: 0x1c1a14,
-        accent_dim: 0x4a3c26,
+        accent_dim: 0x4e4228,
         secondary: 0x38332a,
         card: 0x363226,
         popover: 0x3a352c,
@@ -155,7 +156,8 @@ mod tests {
         assert_eq!(css["dark"]["sidebar"], "#1e1c16");
         // Without an accent of its own, the palette keeps the one it has.
         let own = nsh_theme(&COBALT_FOUNDRY.light, &COBALT_FOUNDRY.dark, None);
-        assert_eq!(own["cssVars"]["dark"]["primary"], "#b4966f");
+        assert_eq!(own["cssVars"]["dark"]["primary"], "#cc9630");
+        assert_eq!(own["cssVars"]["light"]["primary"], "#96631a");
     }
 
     /// The theme the app opens with is Atlas's own file, `ui/theme.json`, and it

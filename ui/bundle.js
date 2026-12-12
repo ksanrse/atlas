@@ -8,7 +8,7 @@ import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/up
 
 //#region \0nsh-app
 (0, rt.target)?.("0.9.0");
-setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#1f6df5\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#a8c5fb\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#1f6df5\",\n      \"selection\": \"#1f6df538\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#2e2618\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#b4966f\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#938b7c\",\n      \"accent\": \"#4a3c26\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#453d2b\",\n      \"input\": \"#453d2b\",\n      \"ring\": \"#b4966f\",\n      \"selection\": \"#b4966f38\",\n      \"sidebar\": \"#1e1c16\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#2c2a20\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
+setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#96631a\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#e8ddcd\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#96631a\",\n      \"selection\": \"#96631a38\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#2e2618\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#cc9630\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#938b7c\",\n      \"accent\": \"#4e4228\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#453d2b\",\n      \"input\": \"#453d2b\",\n      \"ring\": \"#cc9630\",\n      \"selection\": \"#cc963038\",\n      \"sidebar\": \"#1e1c16\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#2c2a20\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
 
 //#endregion
 //#region reading-size.ts
@@ -148,19 +148,19 @@ var cssVars = {
 		"card-foreground": "#111820",
 		"popover": "#ffffff",
 		"popover-foreground": "#111820",
-		"primary": "#1f6df5",
+		"primary": "#96631a",
 		"primary-foreground": "#ffffff",
 		"secondary": "#eef1f6",
 		"secondary-foreground": "#111820",
 		"muted": "#eef1f6",
 		"muted-foreground": "#5f6a7a",
-		"accent": "#a8c5fb",
+		"accent": "#e8ddcd",
 		"accent-foreground": "#111820",
 		"destructive": "#d5373c",
 		"border": "#dde2ea",
 		"input": "#dde2ea",
-		"ring": "#1f6df5",
-		"selection": "#1f6df538",
+		"ring": "#96631a",
+		"selection": "#96631a38",
 		"sidebar": "#eff1f5",
 		"sidebar-foreground": "#111820",
 		"sidebar-border": "#dde2ea"
@@ -172,19 +172,19 @@ var cssVars = {
 		"card-foreground": "#ffffff",
 		"popover": "#3a352c",
 		"popover-foreground": "#ffffff",
-		"primary": "#b4966f",
+		"primary": "#cc9630",
 		"primary-foreground": "#1c1a14",
 		"secondary": "#38332a",
 		"secondary-foreground": "#ffffff",
 		"muted": "#38332a",
 		"muted-foreground": "#938b7c",
-		"accent": "#4a3c26",
+		"accent": "#4e4228",
 		"accent-foreground": "#ffffff",
 		"destructive": "#e67b71",
 		"border": "#453d2b",
 		"input": "#453d2b",
-		"ring": "#b4966f",
-		"selection": "#b4966f38",
+		"ring": "#cc9630",
+		"selection": "#cc963038",
 		"sidebar": "#1e1c16",
 		"sidebar-foreground": "#ffffff",
 		"sidebar-border": "#2c2a20"
