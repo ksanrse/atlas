@@ -88,7 +88,7 @@ test("a tab is a chip of one width, whatever it is called", async () => {
   expect(app.layout("id:tab-page:home")?.width).toEqual(300);
 });
 
-test("tabs follow the sidebar and stay next to the note arrows", async () => {
+test("the bar's buttons keep their places while the page moves", async () => {
   const app = await open("./App.tsx", {
     platform: "windows",
     width: 1440,
@@ -96,15 +96,24 @@ test("tabs follow the sidebar and stay next to the note arrows", async () => {
   });
   await app.press("text:Заметки");
   const tab = () => app.layout("id:tab-page:home")!;
+  const page = () => app.layout("id:page")!;
+  const toggle = () => app.layout("label:Боковая панель")!;
+  const back = () => app.layout("label:Назад")!;
   const forward = () => app.layout("label:Вперёд")!;
-  const gap = () => tab().x - (forward().x + forward().width);
-  expect(gap()).toEqual(8);
+  // The tabs keep to the page's own left edge; the trail keeps to the toggle.
+  // Neither reads the sidebar's width, so neither slides when the bar hides.
+  expect(tab().x).toEqual(page().x + 8);
+  expect(back().x).toEqual(toggle().x + toggle().width + 8);
+  // The cluster starts a card gap in from the window's edge, so it clears the
+  // sheet's rounded corner when the sheet runs to the top.
+  expect(toggle().x).toEqual(16);
+  const trail = back().x;
   const expanded = tab().x;
   await app.press("label:Боковая панель");
-  // The page slides over the bar, so the tab follows the page left by the room
-  // the bar used to take.
+  // The page slides over the bar: the tabs follow it and stop after the trail.
   await app.waitUntil(() => tab().x < expanded - 60);
-  expect(gap()).toEqual(8);
+  expect(back().x).toEqual(trail);
+  expect(tab().x).toEqual(forward().x + forward().width + 8);
 });
 
 test("a page opens as a tab and closes back to the one before", async () => {

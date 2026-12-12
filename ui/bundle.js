@@ -512,8 +512,9 @@ const CONTROL_RADIUS = 6;
 const ROW_RADIUS = 8;
 const NAV_ROW_RADIUS = 10;
 const CLUSTER_START_MACOS = 88;
-const CLUSTER_START = 8;
-const TRAILING_INSET = 8;
+const CLUSTER_START = 16;
+const TRAILING_INSET = 16;
+const CLUSTER_GAP = 8;
 const CAPTION_BUTTON_WIDTH = 30;
 const CAPTION_BUTTON_HEIGHT = 24;
 const SIDEBAR_COLLAPSE_BELOW = 150;
@@ -704,15 +705,6 @@ function titlebarControlTop(size) {
 }
 function pageTopInset() {
 	return tabsShown() ? 48 : 8;
-}
-/**
-* Where the notes' arrows stand: against the pane's right edge, on the
-* toggle's own line — and after the toggle when there is no pane to hold them.
-*/
-function noteBackLeft(pageInset, toggleLeft) {
-	const afterToggle = toggleLeft + TOGGLE_SIZE + 6;
-	const againstPane = pageInset - TRAIL_WIDTH;
-	return Math.max(afterToggle, againstPane);
 }
 const TAB_HEIGHT = 32;
 const TAB_TILE_WIDTH = 28;
@@ -1028,8 +1020,8 @@ function TitlebarOverlay(props) {
 	const wash = hoverWash(props.dark);
 	const barHeight = controls.height || 48;
 	const dragLeft = macos ? Math.max(controls.left, 78) : 0;
-	const trailLeft = () => noteBackLeft(props.pageInset ?? 0, sidebarLeft);
-	const stripLeft = () => trailLeft() + TRAIL_WIDTH + 8;
+	const trailLeft = () => sidebarLeft + TOGGLE_SIZE + CLUSTER_GAP;
+	const stripLeft = () => Math.max(trailLeft() + TRAIL_WIDTH + 8, (props.pageInset ?? 8) + 8);
 	const controlsRoom = controlsRight + 44;
 	const windowWidth = windows()[0]?.state()?.contentBounds.size.width ?? windows()[0]?.state()?.bounds.size.width ?? 0;
 	const chipWidth = () => {

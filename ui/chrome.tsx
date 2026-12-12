@@ -35,8 +35,14 @@ const CONTROL_RADIUS = 6;
 const ROW_RADIUS = 8;
 const NAV_ROW_RADIUS = 10;
 const CLUSTER_START_MACOS = 88;
-const CLUSTER_START = 8;
-const TRAILING_INSET = 8;
+/// Where the bar's own controls begin: a card gap in from the window's edge, so
+/// the toggle clears the sheet's rounded corner when the sheet runs to the top.
+const CLUSTER_START = 16;
+/// The same air on the far side: the caption buttons stop a card gap short of
+/// the sheet's right edge.
+const TRAILING_INSET = 16;
+/// Between the toggle and the trail beside it: one cluster, read at a glance.
+const CLUSTER_GAP = 8;
 /// MonoCode's caption buttons: 30 wide, 24 tall, glyph 14, in a 106 cluster.
 const CAPTION_BUTTON_WIDTH = 30;
 const CAPTION_BUTTON_HEIGHT = 24;
@@ -313,16 +319,6 @@ export function titlebarControlTop(size: number) {
 /// runs to the top under a bar that keeps the height it always had.
 export function pageTopInset() {
   return tabsShown() ? TITLEBAR_HEIGHT : CARD_GAP;
-}
-
-/**
- * Where the notes' arrows stand: against the pane's right edge, on the
- * toggle's own line — and after the toggle when there is no pane to hold them.
- */
-export function noteBackLeft(pageInset: number, toggleLeft: number) {
-  const afterToggle = toggleLeft + TOGGLE_SIZE + 6;
-  const againstPane = pageInset - TRAIL_WIDTH;
-  return Math.max(afterToggle, againstPane);
 }
 
 /// What a tab stands for: a page, or one note beside the list it came from.
@@ -787,8 +783,17 @@ export function TitlebarOverlay(props: {
   // measured box is a frame behind the window, and a strip that thinks it has
   // room runs over the list. A window that cannot say its size — a headless
   // run — leaves the chips at their full width.
-  const trailLeft = () => noteBackLeft(props.pageInset ?? 0, sidebarLeft);
-  const stripLeft = () => trailLeft() + TRAIL_WIDTH + CARD_GAP;
+  // The bar's controls keep their places whatever the sidebar and the row of
+  // tabs do: the toggle opens the cluster and the trail follows it. A control
+  // that read the page's edge would slide every time the bar hid.
+  const trailLeft = () => sidebarLeft + TOGGLE_SIZE + CLUSTER_GAP;
+  // The tabs keep to the page's own left edge, and give way to the trail when
+  // the page slides left over the bar.
+  const stripLeft = () =>
+    Math.max(
+      trailLeft() + TRAIL_WIDTH + CARD_GAP,
+      (props.pageInset ?? CARD_GAP) + CARD_GAP,
+    );
   const controlsRoom = controlsRight + 44;
   const windowWidth =
     windows()[0]?.state()?.contentBounds.size.width ??

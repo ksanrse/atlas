@@ -9,7 +9,6 @@ import {
   animateSidebar,
   drawsCaptionButtons,
   navInk,
-  noteBackLeft,
   shellFill,
   sidebarFrame,
   sidebarWidthAt,
@@ -416,18 +415,6 @@ test("reverses the sidebar from wherever the width is", () => {
   expect(
     sidebarFrame(started + SIDEBAR_MOTION_MS / 2 + SIDEBAR_MOTION_MS),
   ).toEqual(SIDEBAR_WIDTH);
-});
-
-test("stands the notes' arrows against the pane's edge, on the toggle's line", () => {
-  // Two arrows and their gap keep to the right edge of the pane; a hidden pane
-  // leaves nothing to hold them, so they fall back beside the toggle instead of
-  // landing on top of it.
-  const toggleLeft = 8;
-  const trail = 24 + 2 + 24;
-  expect(noteBackLeft(0, toggleLeft)).toEqual(toggleLeft + 24 + 6);
-  expect(noteBackLeft(SIDEBAR_WIDTH, toggleLeft)).toEqual(
-    SIDEBAR_WIDTH - trail,
-  );
 });
 
 test("lifts a recorded bar with the voice", () => {
