@@ -792,12 +792,6 @@ export function TitlebarOverlay(props: {
   const wash = hoverWash(props.dark);
   const barHeight = controls.height || TITLEBAR_HEIGHT;
   const dragLeft = macos ? Math.max(controls.left, 78) : 0;
-  // The chips share the strip: one width for all of them, `TAB_WIDTH` at most
-  // and the icon's plate at least. Its room comes from the window's own size
-  // and the two ends the strip keeps to, not from its own layout pass: a
-  // measured box is a frame behind the window, and a strip that thinks it has
-  // room runs over the list. A window that cannot say its size — a headless
-  // run — leaves the chips at their full width.
   // The bar's controls keep their places whatever the sidebar and the row of
   // tabs do: the toggle opens the cluster and the trail follows it. A control
   // that read the page's edge would slide every time the bar hid.
@@ -808,34 +802,67 @@ export function TitlebarOverlay(props: {
   return (
     <View
       class="absolute left-0 right-0 top-0"
-      style={{
-        height: barHeight,
-        // The sheet is drawn after the bar, so the bar is under it unless it is
-        // lifted: with tabs along the top it stays down, and the sheet passes
-        // over the strip as layouts switch. There the sheet starts below the
-        // bar, so nothing of it is covered at rest and its controls stay
-        // pressable; with the tabs beside the page the sheet runs to the top
-        // and the bar has to be over it.
-        ...(tabsShown() ? {} : { zIndex: 20 }),
-      }}
+      style={{ height: barHeight }}
       desktop={{ windowDrag: true }}
     >
-      <View
-        onPressDown={(event) =>
-          props.onChrome(
-            (event?.clickCount ?? 1) >= 2
-              ? "window.titlebar-double-click"
-              : "window.drag",
-          )
-        }
-        class="absolute right-0 top-0 bottom-0"
-        style={{ left: dragLeft }}
-      />
+      {/* The row of pages and tabs rides under the sheet: it is drawn here,
+          before the sheet, and the sheet is what moves over it as layouts
+          switch. A tab travelling between the bar and the list beside the page
+          therefore goes behind the sheet, never across it. */}
+      {!props.bare && props.pages && props.pages.length > 0 && (
+        <TitlebarTabs
+          colors={props.colors}
+          dark={props.dark}
+          pages={props.pages}
+          route={props.route ?? ""}
+          icon={props.icon ?? (() => "note")}
+          onPage={(id) => props.onPage?.(id)}
+          pageInset={props.pageInset}
+          pageWidth={props.pageWidth}
+          tabs={props.tabs}
+          onSelectTab={props.onSelectTab}
+          onCloseTab={props.onCloseTab}
+          onTabMenu={props.onTabMenu}
+        />
+      )}
       {!props.bare && (
         <View
-          class="absolute left-0 right-0 top-0 bottom-0"
-          style={{ pointerEvents: "box-none" }}
+          style={{
+            // The bar's own band, lifted over the sheet: its controls answer
+            // presses where the sheet runs to the window's top, and the drag
+            // area stays the strip it always was, not the whole window.
+            position: "fixed",
+            zIndex: 25,
+            left: 0,
+            right: 0,
+            top: 0,
+            height: barHeight,
+            pointerEvents: "box-none",
+          }}
         >
+          <View
+            onPressDown={(event) =>
+              props.onChrome(
+                (event?.clickCount ?? 1) >= 2
+                  ? "window.titlebar-double-click"
+                  : "window.drag",
+              )
+            }
+            class="absolute right-0 top-0 bottom-0"
+            // Clear of the row of tabs: a drag area over it would take every
+            // press meant for a chip.
+            style={{
+              left:
+                tabsShown() && props.pages && props.pages.length > 0
+                  ? tabStripRoom(
+                      props.pageInset,
+                      props.pageWidth,
+                      props.pages.length,
+                      props.tabs?.length ?? 0,
+                    ).end + TAB_GAP
+                  : dragLeft,
+            }}
+          />
           {!tabsShown() && (
             <View
               onPress={props.onToggleSidebar}
@@ -903,22 +930,6 @@ export function TitlebarOverlay(props: {
               onPress={props.onGoForward}
             />
           </View>
-          {props.pages && props.pages.length > 0 && (
-            <TitlebarTabs
-              colors={props.colors}
-              dark={props.dark}
-              pages={props.pages}
-              route={props.route ?? ""}
-              icon={props.icon ?? (() => "note")}
-              onPage={(id) => props.onPage?.(id)}
-              pageInset={props.pageInset}
-              pageWidth={props.pageWidth}
-              tabs={props.tabs}
-              onSelectTab={props.onSelectTab}
-              onCloseTab={props.onCloseTab}
-              onTabMenu={props.onTabMenu}
-            />
-          )}
         </View>
       )}
       {drawCaptions && (
@@ -993,6 +1004,66 @@ export function TitlebarOverlay(props: {
   );
 }
 
+/// Where the bar's own controls begin: the system's inset on macOS, a card gap
+/// in from the window's edge everywhere else.
+function leadingClusterLeft() {
+  const controls = windows()[0]?.titleBar();
+  const left = controls?.left ?? 0;
+  return hostOs() === "macos"
+    ? Math.max(left, CLUSTER_START_MACOS)
+    : Math.max(left, CLUSTER_START);
+}
+
+/// How much of the bar's right end the window's own caption buttons keep.
+function captionRoom() {
+  const controls = windows()[0]?.titleBar();
+  const right = controls?.right ?? 0;
+  return (drawsCaptionButtons(hostOs(), right) ? CAPTION_BUTTON_SIZE * 3 : right) +
+    TRAILING_INSET;
+}
+
+/// The row of pages and tabs along the top: where its first chip stands, where
+/// the row ends, and the width one chip gets. `pages` is how many page buttons
+/// stand in front of the chips, and the bar keeps its drag clear of the row
+/// this returns.
+export function tabStripRoom(
+  pageInset: number | undefined,
+  pageWidth: number | undefined,
+  pages: number,
+  tabs: number,
+) {
+  const pagesWidth = pages > 0 ? pages * TOGGLE_SIZE + (pages - 1) * PAGE_GAP : 0;
+  const left = Math.max(
+    leadingClusterLeft() +
+      TOGGLE_SIZE +
+      CLUSTER_GAP +
+      TRAIL_WIDTH +
+      CLUSTER_GAP +
+      pagesWidth +
+      CARD_GAP,
+    (pageInset ?? CARD_GAP) + CARD_GAP,
+  );
+  // A chip's room comes from the window's own size, not from a measured box: a
+  // measurement is a frame behind the window.
+  const windowWidth =
+    windows()[0]?.state()?.contentBounds.size.width ??
+    windows()[0]?.state()?.bounds.size.width ??
+    0;
+  const inset = captionRoom() + 44;
+  const pageRight =
+    pageWidth && pageWidth > 0 ? (pageInset ?? CARD_GAP) + pageWidth : windowWidth;
+  const chipWidth = tabChipWidth(Math.max(0, pageRight - left - inset), tabs);
+  return {
+    left,
+    // What the row keeps clear at the window's right end: the caption buttons.
+    inset,
+    // Where the chips actually end: whatever has to stand clear of the row
+    // reads this, and a window that cannot say its size still gets a right edge.
+    end: left + (tabs > 0 ? tabs * chipWidth + (tabs - 1) * TAB_GAP : 0),
+    chipWidth,
+  };
+}
+
 /// The row of pages and tabs along the top, in the layout that has no sidebar.
 /// It rides in the bar, and the bar is what the shell draws before the sheet
 /// while the tabs are along the top: so a switch between layouts carries the
@@ -1019,43 +1090,17 @@ export function TitlebarTabs(props: {
     left: 0,
     right: 0,
   };
-  const os = hostOs();
-  const macos = os === "macos";
-  const drawCaptions = drawsCaptionButtons(os, controls.right);
-  const captionWidth = drawCaptions ? CAPTION_BUTTON_SIZE * 3 : controls.right;
-  const controlsRoom = captionWidth + TRAILING_INSET + 44;
-  const leadingLeft = macos
-    ? Math.max(controls.left, CLUSTER_START_MACOS)
-    : Math.max(controls.left, CLUSTER_START);
   const barHeight = controls.height || TITLEBAR_HEIGHT;
   const wash = hoverWash(props.dark);
-  // The pages stand where the trail of arrows ends, and the chips after them.
-  // The trail keeps the toggle's slot even where there is no toggle.
-  const pagesLeft =
-    leadingLeft + TOGGLE_SIZE + CLUSTER_GAP + TRAIL_WIDTH + CLUSTER_GAP;
-  const pagesWidth =
-    props.pages.length * TOGGLE_SIZE + (props.pages.length - 1) * PAGE_GAP;
-  const stripLeft = () =>
-    Math.max(
-      pagesLeft + pagesWidth + CARD_GAP,
-      (props.pageInset ?? CARD_GAP) + CARD_GAP,
-    );
-  // A chip's room comes from the window's own size, not from a measured box: a
-  // measurement is a frame behind the window.
-  const windowWidth =
-    windows()[0]?.state()?.contentBounds.size.width ??
-    windows()[0]?.state()?.bounds.size.width ??
-    0;
-  const chipWidth = () => {
-    const pageRight =
-      props.pageWidth && props.pageWidth > 0
-        ? (props.pageInset ?? CARD_GAP) + props.pageWidth
-        : windowWidth;
-    return tabChipWidth(
-      Math.max(0, pageRight - stripLeft() - controlsRoom),
+  const room = () =>
+    tabStripRoom(
+      props.pageInset,
+      props.pageWidth,
+      props.pages.length,
       props.tabs?.length ?? 0,
     );
-  };
+  const pagesLeft = () =>
+    leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP + TRAIL_WIDTH + CLUSTER_GAP;
   return (
     <View
       class="absolute left-0 right-0 top-0"
@@ -1065,7 +1110,7 @@ export function TitlebarTabs(props: {
         class="absolute flex-row items-center"
         desktop={{ windowDrag: false }}
         style={{
-          left: pagesLeft,
+          left: pagesLeft(),
           top: titlebarControlTop(TOGGLE_SIZE),
           height: TOGGLE_SIZE,
           gap: PAGE_GAP,
@@ -1105,8 +1150,8 @@ export function TitlebarTabs(props: {
           class="absolute flex-row items-center"
           desktop={{ windowDrag: false }}
           style={{
-            left: stripLeft(),
-            right: controlsRoom,
+            left: room().left,
+            right: room().inset,
             top: titlebarControlTop(TAB_HEIGHT),
             height: TAB_HEIGHT,
             gap: TAB_GAP,
@@ -1121,8 +1166,12 @@ export function TitlebarTabs(props: {
               dark={props.dark}
               // A chip that loses its name does not stay wide: it becomes the
               // plate itself, so the row fits more of them.
-              width={chipWidth() < TAB_NAME_FITS ? TAB_ICON_ONLY : chipWidth()}
-              compact={chipWidth() < TAB_NAME_FITS}
+              width={
+                room().chipWidth < TAB_NAME_FITS
+                  ? TAB_ICON_ONLY
+                  : room().chipWidth
+              }
+              compact={room().chipWidth < TAB_NAME_FITS}
               onSelect={() => props.onSelectTab?.(tab.key)}
               onClose={() => props.onCloseTab?.(tab.key)}
               onMenu={(at) => props.onTabMenu?.(tab.key, at)}
