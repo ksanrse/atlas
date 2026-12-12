@@ -1,3 +1,5 @@
+import theme from "./theme.json";
+
 /// The six colours one appearance of a palette paints with.
 export type ThemeColors = {
   background: string;
@@ -15,15 +17,30 @@ export type PreviewTheme = {
   dark: ThemeColors;
 };
 
-function colors(
-  background: string,
-  foreground: string,
-  muted: string,
-  border: string,
-  accent: string,
-  card: string,
-): ThemeColors {
-  return { background, foreground, muted, border, accent, card };
+/// One appearance of the theme the host paints with. `ui/theme.json` is
+/// written from the palette in `src/palettes.rs` (`ATLAS_THEME_WRITE=1 cargo
+/// test --bin atlas -- theme`), and that test fails while the file is stale, so
+/// reading it here is what keeps a screen from wearing a colour the host does
+/// not paint — the accent included. The names differ: this side says `muted`
+/// for the text a screenshot would call `muted-foreground`, and `accent` for
+/// what shadcn calls `primary`.
+function painted(tokens: {
+  background: string;
+  foreground: string;
+  muted: string;
+  border: string;
+  card: string;
+  primary: string;
+  "muted-foreground": string;
+}): ThemeColors {
+  return {
+    background: tokens.background,
+    foreground: tokens.foreground,
+    muted: tokens["muted-foreground"],
+    border: tokens.border,
+    accent: tokens.primary,
+    card: tokens.card,
+  };
 }
 
 // The swatch screenshots are Display P3. The painter treats a hex as sRGB, so the
@@ -33,28 +50,15 @@ function colors(
 const BLUE_LIGHT = "#1e86fc";
 const BLUE_DARK = "#1784fc";
 
-// Cobalt Foundry — the palette Atlas wears: forged steel greys lit by a cobalt
-// arc, the same scheme `src/palettes.rs` builds the host theme from.
+// Cobalt Foundry — the palette Atlas wears: the one `src/palettes.rs` puts in
+// front of the shared table, read out of the theme that palette generates
+// rather than copied beside it.
 export const previewThemes: PreviewTheme[] = [
   {
     key: "cobalt-foundry",
     name: "Cobalt Foundry",
-    light: colors(
-      "#f7f8fa",
-      "#111820",
-      "#5f6a7a",
-      "#dde2ea",
-      "#1f6df5",
-      "#ffffff",
-    ),
-    dark: colors(
-      "#2e2618",
-      "#ffffff",
-      "#938b7c",
-      "#453d2b",
-      "#b4966f",
-      "#363226",
-    ),
+    light: painted(theme.cssVars.light),
+    dark: painted(theme.cssVars.dark),
   },
 ];
 

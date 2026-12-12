@@ -133,15 +133,74 @@ var navigation_default = [
 ];
 
 //#endregion
+//#region theme.json
+var cssVars = {
+	"theme": {
+		"font-sans": "Inter",
+		"font-mono": "Geist Mono",
+		"radius": "0.75rem",
+		"radius-control": "0.5rem"
+	},
+	"light": {
+		"background": "#f7f8fa",
+		"foreground": "#111820",
+		"card": "#ffffff",
+		"card-foreground": "#111820",
+		"popover": "#ffffff",
+		"popover-foreground": "#111820",
+		"primary": "#1f6df5",
+		"primary-foreground": "#ffffff",
+		"secondary": "#eef1f6",
+		"secondary-foreground": "#111820",
+		"muted": "#eef1f6",
+		"muted-foreground": "#5f6a7a",
+		"accent": "#a8c5fb",
+		"accent-foreground": "#111820",
+		"destructive": "#d5373c",
+		"border": "#dde2ea",
+		"input": "#dde2ea",
+		"ring": "#1f6df5",
+		"selection": "#1f6df538",
+		"sidebar": "#eff1f5",
+		"sidebar-foreground": "#111820",
+		"sidebar-border": "#dde2ea"
+	},
+	"dark": {
+		"background": "#2e2618",
+		"foreground": "#ffffff",
+		"card": "#363226",
+		"card-foreground": "#ffffff",
+		"popover": "#3a352c",
+		"popover-foreground": "#ffffff",
+		"primary": "#b4966f",
+		"primary-foreground": "#1c1a14",
+		"secondary": "#38332a",
+		"secondary-foreground": "#ffffff",
+		"muted": "#38332a",
+		"muted-foreground": "#938b7c",
+		"accent": "#4a3c26",
+		"accent-foreground": "#ffffff",
+		"destructive": "#e67b71",
+		"border": "#453d2b",
+		"input": "#453d2b",
+		"ring": "#b4966f",
+		"selection": "#b4966f38",
+		"sidebar": "#1e1c16",
+		"sidebar-foreground": "#ffffff",
+		"sidebar-border": "#2c2a20"
+	}
+};
+
+//#endregion
 //#region themes.ts
-function colors(background, foreground, muted, border, accent, card) {
+function painted(tokens) {
 	return {
-		background,
-		foreground,
-		muted,
-		border,
-		accent,
-		card
+		background: tokens.background,
+		foreground: tokens.foreground,
+		muted: tokens["muted-foreground"],
+		border: tokens.border,
+		accent: tokens.primary,
+		card: tokens.card
 	};
 }
 const BLUE_LIGHT = "#1e86fc";
@@ -149,8 +208,8 @@ const BLUE_DARK = "#1784fc";
 const previewThemes = [{
 	key: "cobalt-foundry",
 	name: "Cobalt Foundry",
-	light: colors("#f7f8fa", "#111820", "#5f6a7a", "#dde2ea", "#1f6df5", "#ffffff"),
-	dark: colors("#2e2618", "#ffffff", "#938b7c", "#453d2b", "#b4966f", "#363226")
+	light: painted(cssVars.light),
+	dark: painted(cssVars.dark)
 }];
 const systemAccents = [
 	{
