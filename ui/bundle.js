@@ -204,120 +204,16 @@ function painted(tokens) {
 		sidebar: tokens.sidebar
 	};
 }
-const BLUE_LIGHT = "#1e86fc";
-const BLUE_DARK = "#1784fc";
 const previewThemes = [{
 	key: "cobalt-foundry",
 	name: "Cobalt Foundry",
 	light: painted(cssVars.light),
 	dark: painted(cssVars.dark)
 }];
-const systemAccents = [
-	{
-		key: "mono",
-		name: "Чёрный",
-		darkName: "Белый",
-		light: "#000000",
-		dark: "#ffffff",
-		plate: "#d1d1d1",
-		legacy: []
-	},
-	{
-		key: "brown",
-		name: "Коричневый",
-		light: "#a16c39",
-		dark: "#a16c39",
-		plate: "#83582f",
-		legacy: ["#996e42"]
-	},
-	{
-		key: "red",
-		name: "Красный",
-		light: "#fb2c3f",
-		dark: "#fc2d3e",
-		plate: "#cf2633",
-		legacy: ["#e74347", "#e84447"]
-	},
-	{
-		key: "orange",
-		name: "Оранжевый",
-		light: "#fe6a10",
-		dark: "#fa6710",
-		plate: "#cc550f",
-		legacy: ["#ec7332", "#e87031"]
-	},
-	{
-		key: "yellow",
-		name: "Жёлтый",
-		light: "#f69312",
-		dark: "#f79411",
-		plate: "#ca7912",
-		legacy: ["#e8983a", "#e9993a"]
-	},
-	{
-		key: "green",
-		name: "Зелёный",
-		light: "#13c16f",
-		dark: "#13c370",
-		plate: "#169f5c",
-		legacy: ["#59be77", "#5ac078"]
-	},
-	{
-		key: "teal",
-		name: "Бирюзовый",
-		light: "#15b8a3",
-		dark: "#15b8a4",
-		plate: "#179686",
-		legacy: ["#55b5a3", "#55b5a4"]
-	},
-	{
-		key: "blue",
-		name: "Синий",
-		light: BLUE_LIGHT,
-		dark: BLUE_DARK,
-		plate: "#156dcf",
-		legacy: ["#4184f4", "#3e82f4"]
-	},
-	{
-		key: "purple",
-		name: "Фиолетовый",
-		light: "#905afa",
-		dark: "#915bfc",
-		plate: "#764ace",
-		legacy: ["#885cf1", "#895df3"]
-	},
-	{
-		key: "pink",
-		name: "Розовый",
-		light: "#f93498",
-		dark: "#fb3499",
-		plate: "#cd2b7e",
-		legacy: ["#e54896", "#e74897"]
-	},
-	{
-		key: "gray",
-		name: "Серый",
-		light: "#959595",
-		dark: "#777777",
-		plate: "#626262",
-		legacy: []
-	}
-];
-function systemAccent(stored, dark) {
-	if (!stored) return void 0;
-	const needle = stored.toLowerCase();
-	const match = systemAccents.find((accent) => accent.light === needle || accent.dark === needle || accent.legacy.includes(needle));
-	if (!match) return stored;
-	return dark ? match.dark : match.light;
-}
-function journalBubble(accent) {
-	const needle = accent.toLowerCase();
-	return systemAccents.find((item) => item.dark === needle && item.light !== item.dark)?.plate ?? accent;
-}
 function accentMark(hex) {
 	const n = Number.parseInt(hex.replace("#", ""), 16);
 	if (Number.isNaN(n)) return "#ffffff";
-	return ((n >> 16 & 255) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1e3 > 160 ? "#1d1d1f" : "#ffffff";
+	return ((n >> 16 & 255) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1e3 > 140 ? "#1d1d1f" : "#ffffff";
 }
 
 //#endregion
@@ -367,16 +263,7 @@ const fallback = {
 function resolveAppearanceColors(appearance, themes, fallbackColors) {
 	const settings = appearance.settings;
 	const dark = settings.mode !== "light";
-	const themeColors = (themes.find((item) => item.key === (dark ? settings.dark_theme : settings.light_theme)) ?? themes[0])?.[dark ? "dark" : "light"] ?? fallbackColors;
-	if (settings.accent_source === "wallpaper") return {
-		...themeColors,
-		accent: fallbackColors.accent
-	};
-	const custom = settings.accent_source === "custom" ? systemAccent(settings.accent_color, dark) : void 0;
-	return {
-		...themeColors,
-		accent: custom ?? themeColors.accent
-	};
+	return (themes.find((item) => item.key === (dark ? settings.dark_theme : settings.light_theme)) ?? themes[0])?.[dark ? "dark" : "light"] ?? fallbackColors;
 }
 function isSnapshot(value) {
 	if (typeof value !== "object" || value === null || !("route" in value) || !isRoute(value.route)) return false;
@@ -2174,7 +2061,7 @@ function JournalBubble(props) {
 		duration: 280,
 		easing: Easing.bezier(.16, 1, .3, 1)
 	} }) : null;
-	const bubbleBg = () => journalBubble(props.colors.accent);
+	const bubbleBg = () => props.colors.accent;
 	const bubbleInk = () => accentMark(bubbleBg());
 	const openEntryMenu = (event) => {
 		if (editingJournalId() === props.entry.id) return;
@@ -2655,13 +2542,13 @@ function JournalPage(props) {
 					borderRadius: composerCorners(composerExpanded(), scopeShown()).button,
 					marginRight: COMPOSER_BUTTON_INSET,
 					marginBottom: composerExpanded() ? COMPOSER_BUTTON_INSET : 0,
-					backgroundColor: journalBubble(props.colors.accent),
+					backgroundColor: props.colors.accent,
 					opacity: journalDraft().trim() ? 1 : .35,
 					cursor: journalDraft().trim() ? "pointer" : "default"
 				}));
 				const __nsh_hv43 = element("text");
 				prop(__nsh_hv43, "class", "text-[14px] font-semibold");
-				bindProp(__nsh_hv43, "style", () => ({ color: accentMark(journalBubble(props.colors.accent)) }));
+				bindProp(__nsh_hv43, "style", () => ({ color: accentMark(props.colors.accent) }));
 				const __nsh_hv44 = text("↑");
 				append(__nsh_hv43, __nsh_hv44);
 				append(__nsh_hv42, __nsh_hv43);
@@ -2713,14 +2600,14 @@ function JournalPage(props) {
 					borderRadius: composerCorners(composerExpanded(), scopeShown()).button,
 					marginRight: COMPOSER_BUTTON_INSET,
 					marginBottom: composerExpanded() ? COMPOSER_BUTTON_INSET : 0,
-					backgroundColor: journalBubble(props.colors.accent),
+					backgroundColor: props.colors.accent,
 					cursor: "pointer"
 				}));
 				insert(__nsh_hv47, component(Glyph, {
 					name: "mic",
 					size: 17,
 					get color() {
-						return accentMark(journalBubble(props.colors.accent));
+						return accentMark(props.colors.accent);
 					}
 				}));
 				return __nsh_hv47;

@@ -33,11 +33,15 @@ pub(crate) struct ToggleColors {
 }
 
 impl Default for ToggleColors {
+    /// The palette's light appearance, for a switch the app hands no colours
+    /// to: the same three the settings pass, so a default never wears a tint
+    /// the theme dropped.
     fn default() -> Self {
+        let light = crate::palettes::THEMES[0].light;
         Self {
-            accent: 0x1f6df5,
-            foreground: 0x111820,
-            surface: 0xffffff,
+            accent: light.accent,
+            foreground: light.fg,
+            surface: light.card,
         }
     }
 }

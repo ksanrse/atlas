@@ -209,11 +209,9 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
         &theme.dark
     };
     let color = |value: u32| format!("#{value:06x}");
-    let accent = agenda
-        .appearance
-        .as_ref()
-        .and_then(|appearance| appearance.accent())
-        .unwrap_or(palette.accent);
+    // The palette's accent, and only it: Atlas offers no accent picker, so an
+    // accent left in Engine's settings by an older build must not paint.
+    let accent = palette.accent;
     let mut value = json!({
         "route": route,
         "openNote": start_note(),

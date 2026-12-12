@@ -1,5 +1,5 @@
 import type { ThemeColors } from "./themes";
-import { previewThemes, systemAccent } from "./themes";
+import { previewThemes } from "./themes";
 
 /// The appearance the settings hold: the mode and palette choice the host
 /// saves, the policy it reports, and what the platform can do about it.
@@ -149,14 +149,10 @@ export function resolveAppearanceColors(
       (item) =>
         item.key === (dark ? settings.dark_theme : settings.light_theme),
     ) ?? themes[0];
-  const themeColors = theme?.[dark ? "dark" : "light"] ?? fallbackColors;
-  if (settings.accent_source === "wallpaper")
-    return { ...themeColors, accent: fallbackColors.accent };
-  const custom =
-    settings.accent_source === "custom"
-      ? systemAccent(settings.accent_color, dark)
-      : undefined;
-  return { ...themeColors, accent: custom ?? themeColors.accent };
+  // The accent is the palette's, whatever Engine's settings still hold: Atlas
+  // has no accent picker, so a `custom` or `wallpaper` accent left there by an
+  // older build is read and ignored rather than painted over the theme.
+  return theme?.[dark ? "dark" : "light"] ?? fallbackColors;
 }
 
 export function isSnapshot(value: unknown): value is Snapshot {

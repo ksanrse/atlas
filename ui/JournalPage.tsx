@@ -25,7 +25,7 @@ import {
   formatJournalStamp,
 } from "./journal-model";
 import type { JournalEntry } from "./state";
-import { accentMark, journalBubble } from "./themes";
+import { accentMark } from "./themes";
 
 const COMPOSER_RADIUS = 25;
 const COMPOSER_EXPANDED_RADIUS = 18;
@@ -541,7 +541,7 @@ function JournalBubble(props: {
         },
       })
     : null;
-  const bubbleBg = () => journalBubble(props.colors.accent);
+  const bubbleBg = () => props.colors.accent;
   const bubbleInk = () => accentMark(bubbleBg());
   const openEntryMenu = (event: { pagePosition: { x: number; y: number } }) => {
     if (editingJournalId() === props.entry.id) return;
@@ -1098,7 +1098,7 @@ export function JournalPage(props: {
                       marginBottom: composerExpanded()
                         ? COMPOSER_BUTTON_INSET
                         : 0,
-                      backgroundColor: journalBubble(props.colors.accent),
+                      backgroundColor: props.colors.accent,
                       opacity: journalDraft().trim() ? 1 : 0.35,
                       cursor: journalDraft().trim() ? "pointer" : "default",
                     }}
@@ -1106,7 +1106,7 @@ export function JournalPage(props: {
                     <Text
                       class="text-[14px] font-semibold"
                       style={{
-                        color: accentMark(journalBubble(props.colors.accent)),
+                        color: accentMark(props.colors.accent),
                       }}
                     >
                       ↑
@@ -1170,14 +1170,14 @@ export function JournalPage(props: {
                       marginBottom: composerExpanded()
                         ? COMPOSER_BUTTON_INSET
                         : 0,
-                      backgroundColor: journalBubble(props.colors.accent),
+                      backgroundColor: props.colors.accent,
                       cursor: "pointer",
                     }}
                   >
                     <Glyph
                       name="mic"
                       size={17}
-                      color={accentMark(journalBubble(props.colors.accent))}
+                      color={accentMark(props.colors.accent)}
                     />
                   </View>
                 )}

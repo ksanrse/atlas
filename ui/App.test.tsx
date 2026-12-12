@@ -26,7 +26,6 @@ import {
   formatJournalStamp,
 } from "./journal-model";
 import { fallback, resolveAppearanceColors } from "./state";
-import { journalBubble } from "./themes";
 
 /// The window opens on «Сегодня» now, so a test that drives the journal's
 /// composer walks to the page first, as a person does.
@@ -324,7 +323,7 @@ test("the shell is the palette's ground, and a plate is a step over it", () => {
   expect(raisedFill(colors, true)).toEqual("#22211b");
 });
 
-test("one theme keeps Apple accents saturated in both modes", () => {
+test("the palette names its own accent in both modes", () => {
   expect(fallback.themes.map((theme) => theme.key).join(",")).toEqual(
     "cobalt-foundry",
   );
@@ -355,48 +354,21 @@ test("one theme keeps Apple accents saturated in both modes", () => {
     fallback.colors,
   );
   expect(elsewhere.background).toEqual(dark.background);
-  const red = {
-    ...appearance,
-    settings: {
-      ...appearance.settings,
-      accent_source: "custom" as const,
-      accent_color: "#e74347",
+  // An accent left in Engine's settings by a build that had a picker is read
+  // and ignored: the palette's accent is the one that paints.
+  const stored = resolveAppearanceColors(
+    {
+      ...appearance,
+      settings: {
+        ...appearance.settings,
+        accent_source: "custom",
+        accent_color: "#1784fc",
+      },
     },
-  };
-  expect(
-    resolveAppearanceColors(red, fallback.themes, fallback.colors).accent,
-  ).toEqual("#fc2d3e");
-  expect(
-    resolveAppearanceColors(
-      { ...red, settings: { ...red.settings, mode: "light" } },
-      fallback.themes,
-      fallback.colors,
-    ).accent,
-  ).toEqual("#fb2c3f");
-  const green = {
-    ...appearance,
-    settings: {
-      ...appearance.settings,
-      accent_source: "custom" as const,
-      accent_color: "#59be77",
-    },
-  };
-  const greenDark = resolveAppearanceColors(
-    green,
     fallback.themes,
     fallback.colors,
-  ).accent;
-  expect(greenDark).toEqual("#13c370");
-  expect(journalBubble(greenDark)).toEqual("#169f5c");
-  expect(
-    journalBubble(
-      resolveAppearanceColors(
-        { ...green, settings: { ...green.settings, mode: "light" } },
-        fallback.themes,
-        fallback.colors,
-      ).accent,
-    ),
-  ).toEqual("#13c16f");
+  );
+  expect(stored.accent).toEqual(dark.accent);
 });
 
 test("reverses the sidebar from wherever the width is", () => {
