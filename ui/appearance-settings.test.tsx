@@ -194,9 +194,15 @@ test("layout picker fits a narrow page and side tabs can close", async () => {
   await app.press("Настройки");
   await app.waitFor("id:tab-page:settings");
   const first = app.layout("label:Вкладки сверху")!;
+  const middle = app.layout("label:Вкладки сбоку")!;
   const last = app.layout("label:Входящие")!;
   expect(first.x >= 240 && last.x + last.width <= 800).toBe(true);
-  expect(last.y).toEqual(first.y);
+  // The cards are one fixed size and wrap to the next line when they do not
+  // fit — they never stretch or shrink.
+  expect(first.width).toEqual(128);
+  expect(middle.width).toEqual(128);
+  expect(last.width).toEqual(128);
+  expect(last.y > first.y).toBe(true);
   await app.press("label:Закрыть Сегодня");
   await app.waitUntil(() => !app.shows("id:tab-page:home"));
   await app.press("label:Вкладки сверху");

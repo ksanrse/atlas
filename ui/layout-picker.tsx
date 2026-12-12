@@ -32,10 +32,11 @@ function LayoutCard(props: {
       accessibilityLabel={props.label}
       accessibilityState={{ checked: active(), selected: active() }}
       onPress={() => chooseLayout(props.mode)}
-      class="relative min-w-0 flex-1 items-center rounded-lg border"
+      class="relative items-center rounded-lg border"
       hoverStyle={{ borderColor: c.muted }}
       style={{
-        maxWidth: 128,
+        width: 128,
+        flexShrink: 0,
         backgroundColor: c.background,
         borderColor: c.border,
         cursor: "pointer",
@@ -218,7 +219,7 @@ export function LayoutPicker(props: { colors: ThemeColors }) {
         </Text>
       </View>
       <View
-        class="flex-row"
+        class="flex-row flex-wrap"
         style={{ gap: 10, width: narrow() ? "100%" : 404 }}
       >
         {choices.map(([mode, label]) => (
