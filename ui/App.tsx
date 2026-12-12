@@ -64,7 +64,11 @@ import {
 import { EngineBanner } from "./engine-banner";
 import { HomePage } from "./HomePage";
 import type { ActivityDay } from "./home-model";
-import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
+import { SettingsHub } from "./settings-hub";
+import {
+  AtlasAppearanceSettings,
+  ShortcutSettings,
+} from "./AtlasAppearanceSettings";
 import { UpdatesSection } from "./update-settings";
 import { nshUpdatePorts } from "./update-nsh";
 import {
@@ -738,37 +742,39 @@ effect(() => {
   return () => unbind.forEach((remove) => remove());
 });
 
-function SettingsPage() {
+function SettingsPage(props: { onBack: () => void }) {
   return (
-    <SettingsPageScroll colors={snapshot().colors}>
-      <Text
-        style={{
-          marginBottom: 24,
-          color: snapshot().colors.foreground,
-          fontSize: interfaceSize() + 9,
-          fontWeight: 600,
-          lineHeight: interfaceSize() + 15,
-        }}
-      >
-        Настройки
-      </Text>
-      <AtlasAppearanceSettings
-        appearance={() => snapshot().appearance}
-        editable={() => snapshot().appearanceEditable}
-        colors={() => snapshot().colors}
-        shortcuts={shortcuts()}
-        onPatch={setAppearance}
-        onChangeShortcut={cycleShortcut}
-      />
-      <UpdatesSection
-        colors={snapshot().colors}
-        ports={nshUpdatePorts(askEngine, {
-          commit: () => snapshot().commit ?? null,
-          commitTime: () => snapshot().commitTime ?? null,
-        })}
-      />
-      <ReportIssueSection colors={snapshot().colors} ports={reportPorts} />
-    </SettingsPageScroll>
+    <SettingsHub
+      colors={() => snapshot().colors}
+      onBack={props.onBack}
+      appearance={() => (
+        <AtlasAppearanceSettings
+          appearance={() => snapshot().appearance}
+          editable={() => snapshot().appearanceEditable}
+          colors={() => snapshot().colors}
+          onPatch={setAppearance}
+        />
+      )}
+      shortcuts={() => (
+        <ShortcutSettings
+          colors={() => snapshot().colors}
+          shortcuts={shortcuts()}
+          onChangeShortcut={cycleShortcut}
+        />
+      )}
+      updates={() => (
+        <UpdatesSection
+          colors={snapshot().colors}
+          ports={nshUpdatePorts(askEngine, {
+            commit: () => snapshot().commit ?? null,
+            commitTime: () => snapshot().commitTime ?? null,
+          })}
+        />
+      )}
+      feedback={() => (
+        <ReportIssueSection colors={snapshot().colors} ports={reportPorts} />
+      )}
+    />
   );
 }
 
@@ -1516,7 +1522,13 @@ function App() {
             )}
             {!benchPanel() && route() === "settings" && (
               <View class="min-h-0 flex-1">
-                <SettingsPage />
+                <SettingsPage
+                  onBack={() =>
+                    historyTarget(-1) >= 0
+                      ? walkHistory(-1)
+                      : openPageTab("journal")
+                  }
+                />
               </View>
             )}
             {!benchPanel() && route() === "developers" && (

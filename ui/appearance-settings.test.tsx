@@ -18,6 +18,7 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
     },
   });
   await app.press("Настройки");
+  await app.press("label:Внешний вид");
   expect(app.texts()).toContain("Размер текста");
   expect(app.texts()).not.toContain("Светлая тема");
   // The palette is the theme alone: no accent picker and nothing to pick from.
@@ -59,6 +60,7 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
   await app.waitUntil(() => app.count("text:12 px") > 0);
   await app.press("Интерфейс");
   await app.waitUntil(() => app.count("text:12 px") === 0);
+  await app.press("label:Горячие клавиши");
   const step = async () =>
     app.press("Изменить сочетание: Боковая панель — открыть/скрыть");
   await step();
@@ -89,7 +91,7 @@ test("moves the same tabs between layouts", async () => {
   await app.waitUntil(() => !app.shows("id:tab-page:settings"));
   expect(app.storage()["mundus.atlas.layout.v1"]).toEqual("inbox");
   // The choice is the strip's alone: the tabs stay open behind it.
-  expect(app.texts()).toContain("Размер текста");
+  expect(app.texts()).toContain("Макет интерфейса");
   await app.press("label:Вкладки сверху");
   await app.waitUntil(() => app.shows("id:tab-page:settings"));
 });
@@ -153,4 +155,26 @@ test("layout picker fits a narrow page and side tabs can close", async () => {
   await app.press("label:Вкладки сверху");
   expect(app.shows("id:tab-page:home")).toBe(false);
   expect(app.shows("id:tab-page:settings")).toBe(true);
+});
+
+test("settings navigation separates sections and returns to the previous page", async () => {
+  const app = await open("./App.tsx", { width: 1200, height: 800 });
+  const row = (name: string) => app.layout("label:" + name)!;
+  expect(row("Поиск").y < row("Дневник").y).toBe(true);
+  expect(row("Дневник").y < row("Задачи").y).toBe(true);
+  expect(row("Игры").x > row("Заметки").x).toBe(true);
+  await app.press("Дневник");
+  await app.press("Настройки");
+  expect(row("Предпочтения").x < app.layout("text:Макет интерфейса")!.x).toBe(
+    true,
+  );
+  expect(app.texts()).not.toContain("Размер текста");
+  await app.type("Поиск по настройкам", "шрифт");
+  expect(app.shows("label:Горячие клавиши")).toBe(false);
+  await app.press("label:Внешний вид");
+  expect(app.shows("label:Горячие клавиши")).toBe(true);
+  expect(app.texts()).toContain("Размер текста");
+  expect(app.texts()).not.toContain("Макет интерфейса");
+  await app.press("label:Назад в приложение");
+  await app.waitFor("Новая запись в дневник");
 });

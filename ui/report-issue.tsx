@@ -103,7 +103,7 @@ export function ReportIssueSection(props: {
   return (
     <SettingsSection
       colors={colors}
-      title="Обратная связь"
+      title="Отчёты"
       note="Отчёт уходит в Linear: то, что вы напишете, и журнал приложения за выбранный промежуток. Домашние пути и адреса из журнала вырезаны."
     >
       <SettingsRow

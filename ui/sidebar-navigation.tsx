@@ -68,7 +68,6 @@ export function SidebarNavigation(props: {
   return (
     <Scroll class="min-h-0 flex-1">
       <View style={{ gap: 1 }}>
-        {props.pages.filter((item) => item.id === "journal").map(page)}
         <SidebarRow
           compact
           label="Поиск"
@@ -78,7 +77,28 @@ export function SidebarNavigation(props: {
           dark={props.dark}
           onPress={props.onSearch}
         />
-        {props.pages.filter((item) => item.id === "notes").map(page)}
+        {props.pages.filter((item) => item.id === "journal").map(page)}
+        {props.pages.filter((item) => item.id === "tasks").map(page)}
+        {props.pages.filter((item) => item.id === "home").map(page)}
+        <View
+          class="rounded-xl"
+          style={{
+            marginTop: 12,
+            gap: 1,
+            borderWidth: 1,
+            borderColor:
+              props.route === "games" || props.route === "notes"
+                ? props.colors.border
+                : "transparent",
+          }}
+        >
+          {props.pages.filter((item) => item.id === "notes").map(page)}
+          {props.pages
+            .filter((item) => item.id === "games")
+            .map((item) => (
+              <View style={{ marginLeft: 16 }}>{page(item)}</View>
+            ))}
+        </View>
         {currentLayout() === "side" && (
           <View style={{ gap: 3 }}>
             {heading("Открытые вкладки")}
@@ -222,11 +242,6 @@ export function SidebarNavigation(props: {
                 onPress={() => props.onRecent(entry)}
               />
             ))}
-          </View>
-        )}
-        {props.pages.some((item) => item.devOnly) && (
-          <View style={{ marginTop: 16, gap: 1 }}>
-            {props.pages.filter((item) => item.devOnly).map(page)}
           </View>
         )}
       </View>

@@ -71,6 +71,7 @@ test("the crash reports are offered on by default, beside the manual ones", asyn
 test("the settings page offers the one report and opens the dialog", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 900 });
   await app.press("Настройки");
+  await app.press("label:Обратная связь");
   const shown = app.texts().join("\n");
   expect(shown).toContain("Обратная связь");
   expect(shown).toContain("Сообщить об ошибке или предложить идею");

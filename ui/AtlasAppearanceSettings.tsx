@@ -4,7 +4,6 @@ import type { ThemeColors } from "./themes";
 import { interfaceSize } from "./reading-size";
 import { codeSize, textSize, setReadingSize } from "./reading-size";
 import { KeyChip, SelectRow, SettingsRow, SettingsSection } from "./settings";
-import { LayoutPicker } from "./layout-picker";
 
 type ShortcutName = "sidebar" | "create" | "search" | "reload";
 
@@ -19,9 +18,7 @@ export function AtlasAppearanceSettings(props: {
   appearance: () => Appearance | undefined;
   editable: () => boolean;
   colors: () => ThemeColors;
-  shortcuts: Record<ShortcutName, string>;
   onPatch: (patch: Record<string, unknown>) => void;
-  onChangeShortcut: (name: ShortcutName) => void;
 }) {
   const appearance = () => props.appearance();
   const settings = () => appearance()?.settings;
@@ -43,10 +40,7 @@ export function AtlasAppearanceSettings(props: {
 
   return (
     <View>
-      <SettingsSection colors={colors()} title="Основные">
-        <LayoutPicker colors={colors()} />
-      </SettingsSection>
-      <SettingsSection colors={colors()} title="Внешний вид">
+      <SettingsSection colors={colors()} title="Цветовая схема">
         {SelectRow({
           id: "theme-mode",
           colors: colors(),
@@ -101,10 +95,21 @@ export function AtlasAppearanceSettings(props: {
           }),
         )}
       </SettingsSection>
+    </View>
+  );
+}
 
+export function ShortcutSettings(props: {
+  colors: () => ThemeColors;
+  shortcuts: Record<ShortcutName, string>;
+  onChangeShortcut: (name: ShortcutName) => void;
+}) {
+  const colors = props.colors;
+  return (
+    <View>
       <SettingsSection
         colors={colors()}
-        title="Горячие клавиши"
+        title="Сочетания клавиш"
         note="Нажмите на сочетание, чтобы сменить его."
       >
         <SettingsRow

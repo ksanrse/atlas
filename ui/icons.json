@@ -20,6 +20,10 @@
       "copy": "copy",
       "arrowLeft": "chevron-left",
       "arrowRight": "chevron-right",
+      "sliders": "sliders",
+      "palette": "palette",
+      "keyboard": "keyboard",
+      "download": "download",
       "bug": "bug",
       "close": "x",
       "week": "calendar-week"

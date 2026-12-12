@@ -156,7 +156,7 @@ export function UpdatesSection(props: {
   return (
     <SettingsSection
       colors={colors()}
-      title="Обновления"
+      title="Версия и канал"
       note="Atlas ставит новую версию сам: скачивает, проверяет подпись и заменяет приложение при выходе."
     >
       <SettingsRow

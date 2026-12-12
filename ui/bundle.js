@@ -347,6 +347,10 @@ const glyphs = {
 	copy: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cdefs%3E%3Cmask%20id%3D%22l-m0%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%22-6%22%20y%3D%22-6%22%20width%3D%2236%22%20height%3D%2236%22%3E%3Crect%20x%3D%22-6%22%20y%3D%22-6%22%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M9%2013.05C9%2011.378%209%2010.318%209.659%209.659C10.318%209%2011.378%209%2013.05%209L15.95%209C17.622%209%2018.682%209%2019.341%209.659C20%2010.318%2020%2011.378%2020%2013.05L20%2015.95C20%2017.622%2020%2018.682%2019.341%2019.341C18.682%2020%2017.622%2020%2015.95%2020L13.05%2020C11.378%2020%2010.318%2020%209.659%2019.341C9%2018.682%209%2017.622%209%2015.95Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%225.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20mask%3D%22url%28%23l-m0%29%22%3E%3Cpath%20d%3D%22M4%208.05C4%206.378%204%205.318%204.659%204.659C5.318%204%206.378%204%208.05%204L10.95%204C12.622%204%2013.682%204%2014.341%204.659C15%205.318%2015%206.378%2015%208.05L15%2010.95C15%2012.622%2015%2013.682%2014.341%2014.341C13.682%2015%2012.622%2015%2010.95%2015L8.05%2015C6.378%2015%205.318%2015%204.659%2014.341C4%2013.682%204%2012.622%204%2010.95Z%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M9%2013.05C9%2011.378%209%2010.318%209.659%209.659C10.318%209%2011.378%209%2013.05%209L15.95%209C17.622%209%2018.682%209%2019.341%209.659C20%2010.318%2020%2011.378%2020%2013.05L20%2015.95C20%2017.622%2020%2018.682%2019.341%2019.341C18.682%2020%2017.622%2020%2015.95%2020L13.05%2020C11.378%2020%2010.318%2020%209.659%2019.341C9%2018.682%209%2017.622%209%2015.95Z%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	arrowLeft: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M14.5%206L8.5%2012L14.5%2018%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	arrowRight: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M9.5%2018L15.5%2012L9.5%206%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
+	sliders: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cdefs%3E%3Cmask%20id%3D%22l-m0%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%22-6%22%20y%3D%22-6%22%20width%3D%2236%22%20height%3D%2236%22%3E%3Crect%20x%3D%22-6%22%20y%3D%22-6%22%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M13.25%207A2.75%202.75%200%201%201%2018.75%207A2.75%202.75%200%201%201%2013.25%207Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%225.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M5.25%2017A2.75%202.75%200%201%201%2010.75%2017A2.75%202.75%200%201%201%205.25%2017Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%225.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fmask%3E%3Cmask%20id%3D%22l-m1%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%22-6%22%20y%3D%22-6%22%20width%3D%2236%22%20height%3D%2236%22%3E%3Crect%20x%3D%22-6%22%20y%3D%22-6%22%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M13.25%207A2.75%202.75%200%201%201%2018.75%207A2.75%202.75%200%201%201%2013.25%207Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%225.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M5.25%2017A2.75%202.75%200%201%201%2010.75%2017A2.75%202.75%200%201%201%205.25%2017Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%225.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fmask%3E%3Cmask%20id%3D%22l-m2%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%22-6%22%20y%3D%22-6%22%20width%3D%2236%22%20height%3D%2236%22%3E%3Crect%20x%3D%22-6%22%20y%3D%22-6%22%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M5.25%2017A2.75%202.75%200%201%201%2010.75%2017A2.75%202.75%200%201%201%205.25%2017Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%225.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cg%20mask%3D%22url%28%23l-m0%29%22%3E%3Cpath%20d%3D%22M4%207L20%207%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fg%3E%3Cg%20mask%3D%22url%28%23l-m1%29%22%3E%3Cpath%20d%3D%22M4%2017L20%2017%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fg%3E%3Cg%20mask%3D%22url%28%23l-m2%29%22%3E%3Cpath%20d%3D%22M13.25%207A2.75%202.75%200%201%201%2018.75%207A2.75%202.75%200%201%201%2013.25%207Z%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M5.25%2017A2.75%202.75%200%201%201%2010.75%2017A2.75%202.75%200%201%201%205.25%2017Z%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
+	palette: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M14.177%2020.733A9%209%200%201%201%2020.733%2014.177A4.91%204.91%200%200%200%2014.177%2020.733Z%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M6.058%2012.401A1.36%201.36%200%201%201%208.778%2012.401A1.36%201.36%200%201%201%206.058%2012.401Z%22%20fill%3D%22currentColor%22%2F%3E%3Cpath%20d%3D%22M8.002%208.232A1.36%201.36%200%201%201%2010.722%208.232A1.36%201.36%200%201%201%208.002%208.232Z%22%20fill%3D%22currentColor%22%2F%3E%3Cpath%20d%3D%22M12.584%207.831A1.36%201.36%200%201%201%2015.304%207.831A1.36%201.36%200%201%201%2012.584%207.831Z%22%20fill%3D%22currentColor%22%2F%3E%3C%2Fsvg%3E%0A",
+	keyboard: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3%2010.5C3%208.643%203%207.464%203.732%206.732C4.464%206%205.643%206%207.5%206L16.5%206C18.357%206%2019.536%206%2020.268%206.732C21%207.464%2021%208.643%2021%2010.5L21%2013.5C21%2015.357%2021%2016.536%2020.268%2017.268C19.536%2018%2018.357%2018%2016.5%2018L7.5%2018C5.643%2018%204.464%2018%203.732%2017.268C3%2016.536%203%2015.357%203%2013.5Z%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M5.75%2010A1%201%200%201%201%207.75%2010A1%201%200%201%201%205.75%2010Z%22%20fill%3D%22currentColor%22%2F%3E%3Cpath%20d%3D%22M9.25%2010A1%201%200%201%201%2011.25%2010A1%201%200%201%201%209.25%2010Z%22%20fill%3D%22currentColor%22%2F%3E%3Cpath%20d%3D%22M12.75%2010A1%201%200%201%201%2014.75%2010A1%201%200%201%201%2012.75%2010Z%22%20fill%3D%22currentColor%22%2F%3E%3Cpath%20d%3D%22M16.25%2010A1%201%200%201%201%2018.25%2010A1%201%200%201%201%2016.25%2010Z%22%20fill%3D%22currentColor%22%2F%3E%3Cpath%20d%3D%22M8%2014L16%2014%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
+	download: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M4%2014.25V17.25A2.75%202.75%200%200%200%206.75%2020H17.25A2.75%202.75%200%200%200%2020%2017.25V14.25%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12%204L12%2015.6%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M7%2010.6L12%2015.6L17%2010.6%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	bug: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M10%208.5V5.5A2%202%200%200%201%2014%205.5V8.5%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M7.225%2012L4%209.6M16.775%2012L20%209.6M4%2014L8%2014M16%2014L20%2014M7.929%2018.1L4%2019.5M16.071%2018.1L20%2019.5%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%2012.5C8%2010.291%209.791%208.5%2012%208.5L12%208.5C14.209%208.5%2016%2010.291%2016%2012.5L16%2015.5C16%2017.709%2014.209%2019.5%2012%2019.5L12%2019.5C9.791%2019.5%208%2017.709%208%2015.5Z%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12%2012L12%2019.5%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	close: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M6%206L18%2018M18%206L6%2018%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	week: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M4%2010.3C4%207.7%204%206.05%205.025%205.025C6.05%204%207.7%204%2010.3%204L13.7%204C16.3%204%2017.95%204%2018.975%205.025C20%206.05%2020%207.7%2020%2010.3L20%2013.7C20%2016.3%2020%2017.95%2018.975%2018.975C17.95%2020%2016.3%2020%2013.7%2020L10.3%2020C7.7%2020%206.05%2020%205.025%2018.975C4%2017.95%204%2016.3%204%2013.7Z%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M5%208L19%208%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M8%2012L16%2012%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M6.88%2016A1.1199999999999999%201.1199999999999999%200%201%201%209.12%2016A1.1199999999999999%201.1199999999999999%200%201%201%206.88%2016Z%22%20fill%3D%22currentColor%22%2F%3E%3Cpath%20d%3D%22M10.88%2016A1.1199999999999999%201.1199999999999999%200%201%201%2013.12%2016A1.1199999999999999%201.1199999999999999%200%201%201%2010.88%2016Z%22%20fill%3D%22currentColor%22%2F%3E%3Cpath%20d%3D%22M14.88%2016A1.1199999999999999%201.1199999999999999%200%201%201%2017.12%2016A1.1199999999999999%201.1199999999999999%200%201%201%2014.88%2016Z%22%20fill%3D%22currentColor%22%2F%3E%3C%2Fsvg%3E%0A",
@@ -6334,6 +6338,256 @@ function HomePage(props) {
 }
 
 //#endregion
+//#region layout-picker.tsx
+const choices = [
+	["top", "Вкладки сверху"],
+	["side", "Вкладки сбоку"],
+	["inbox", "Входящие"]
+];
+const fade = {
+	transitionProperty: "opacity",
+	transitionDuration: "120ms",
+	transitionTimingFunction: "ease"
+};
+function LayoutCard(props) {
+	const c = props.colors;
+	const active = () => currentLayout() === props.mode;
+	const ink = (amount) => mixHex(c.background, c.foreground, amount);
+	const marker = () => active() ? colorAlpha(c.accent, .44) : ink(.16);
+	const inbox = props.mode === "inbox";
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "role", "radio");
+		bindProp(__nsh_hv0, "accessibilityLabel", () => props.label);
+		bindProp(__nsh_hv0, "accessibilityState", () => ({
+			checked: active(),
+			selected: active()
+		}));
+		prop(__nsh_hv0, "onPress", () => chooseLayout(props.mode));
+		prop(__nsh_hv0, "class", "relative min-w-0 flex-1 items-center rounded-lg border");
+		bindProp(__nsh_hv0, "hoverStyle", () => ({ borderColor: c.muted }));
+		bindProp(__nsh_hv0, "style", () => ({
+			maxWidth: 128,
+			backgroundColor: c.background,
+			borderColor: c.border,
+			cursor: "pointer",
+			paddingBottom: 8
+		}));
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "accessibilityElementsHidden", true);
+		prop(__nsh_hv1, "class", "w-full");
+		prop(__nsh_hv1, "style", {
+			height: 51,
+			pointerEvents: "none"
+		});
+		const __nsh_hv2 = element("view");
+		prop(__nsh_hv2, "class", "absolute overflow-hidden rounded-md border");
+		bindProp(__nsh_hv2, "style", () => ({
+			...fade,
+			left: 9,
+			right: 9,
+			top: 9,
+			height: 56,
+			backgroundColor: ink(.035),
+			borderColor: ink(.1),
+			opacity: active() ? 1 : .45
+		}));
+		insert(__nsh_hv2, () => props.mode === "top" ? (() => {
+			const __nsh_hv3 = element("view");
+			prop(__nsh_hv3, "class", "flex-row border-b");
+			bindProp(__nsh_hv3, "style", () => ({
+				gap: 3,
+				padding: 4,
+				borderColor: ink(.14)
+			}));
+			const __nsh_hv5 = element("view");
+			prop(__nsh_hv5, "style", { width: 15 });
+			append(__nsh_hv3, __nsh_hv5);
+			insert(__nsh_hv3, () => [
+				0,
+				1,
+				2
+			].map((i) => (() => {
+				const __nsh_hv4 = element("view");
+				prop(__nsh_hv4, "class", "flex-1 rounded-sm");
+				bindProp(__nsh_hv4, "style", () => ({
+					height: 8,
+					backgroundColor: i === 0 ? marker() : ink(.1)
+				}));
+				return __nsh_hv4;
+			})()), __nsh_hv5);
+			return __nsh_hv3;
+		})() : (() => {
+			const __nsh_hv6 = element("view");
+			prop(__nsh_hv6, "class", "h-full border-r");
+			bindProp(__nsh_hv6, "style", () => ({
+				width: inbox ? "52%" : "43%",
+				padding: 4,
+				gap: 3,
+				borderColor: ink(.1)
+			}));
+			insert(__nsh_hv6, () => (inbox ? [
+				0,
+				1,
+				2,
+				3,
+				4,
+				5
+			] : [
+				1,
+				2,
+				3
+			]).map((i) => inbox && i % 3 === 0 ? (() => {
+				const __nsh_hv7 = element("view");
+				bindProp(__nsh_hv7, "style", () => ({
+					height: 2,
+					width: "46%",
+					backgroundColor: ink(.28)
+				}));
+				return __nsh_hv7;
+			})() : (() => {
+				const __nsh_hv8 = element("view");
+				prop(__nsh_hv8, "class", "flex-row items-center rounded-sm");
+				bindProp(__nsh_hv8, "style", () => ({
+					height: inbox ? 5 : 8,
+					gap: 3,
+					paddingLeft: 2,
+					backgroundColor: !inbox && i === 2 ? marker() : "transparent"
+				}));
+				const __nsh_hv9 = element("view");
+				bindProp(__nsh_hv9, "style", () => ({
+					width: 4,
+					height: 4,
+					borderRadius: inbox ? 2 : 1,
+					backgroundColor: inbox ? marker() : ink(.23)
+				}));
+				const __nsh_hv10 = element("view");
+				bindProp(__nsh_hv10, "style", () => ({
+					width: i % 2 ? "55%" : "70%",
+					height: 2,
+					backgroundColor: ink(.2)
+				}));
+				append(__nsh_hv8, __nsh_hv9);
+				append(__nsh_hv8, __nsh_hv10);
+				return __nsh_hv8;
+			})()));
+			return __nsh_hv6;
+		})());
+		const __nsh_hv11 = element("view");
+		prop(__nsh_hv11, "class", "absolute left-0 right-0");
+		bindProp(__nsh_hv11, "style", () => ({
+			top: 28,
+			height: 38,
+			backgroundImage: `linear-gradient(180deg, ${colorAlpha(c.background, 0)} 0%, ${c.background} 65%)`
+		}));
+		append(__nsh_hv1, __nsh_hv2);
+		append(__nsh_hv1, __nsh_hv11);
+		const __nsh_hv12 = element("text");
+		bindProp(__nsh_hv12, "style", () => ({
+			fontSize: 12,
+			lineHeight: 16,
+			fontWeight: 500,
+			textAlign: "center",
+			color: active() ? c.foreground : c.muted
+		}));
+		insert(__nsh_hv12, () => props.label);
+		const __nsh_hv13 = element("view");
+		prop(__nsh_hv13, "class", "absolute rounded-lg");
+		bindProp(__nsh_hv13, "style", () => ({
+			...fade,
+			top: -1,
+			left: -1,
+			right: -1,
+			bottom: -1,
+			borderWidth: 2,
+			borderColor: ink(.28),
+			opacity: active() ? 1 : 0,
+			pointerEvents: "none"
+		}));
+		const __nsh_hv14 = element("view");
+		prop(__nsh_hv14, "class", "absolute items-center justify-center");
+		bindProp(__nsh_hv14, "style", () => ({
+			...fade,
+			top: 3,
+			right: 3,
+			width: 20,
+			height: 20,
+			borderRadius: 10,
+			borderWidth: 2,
+			borderColor: c.background,
+			backgroundColor: c.accent,
+			opacity: active() ? 1 : 0,
+			pointerEvents: "none"
+		}));
+		insert(__nsh_hv14, component(Glyph, {
+			name: "check",
+			size: 12,
+			get color() {
+				return accentMark(c.accent);
+			}
+		}));
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv12);
+		append(__nsh_hv0, __nsh_hv13);
+		append(__nsh_hv0, __nsh_hv14);
+		return __nsh_hv0;
+	})();
+}
+function LayoutPicker(props) {
+	const narrow = signal(false);
+	return (() => {
+		const __nsh_hv15 = element("view");
+		prop(__nsh_hv15, "onLayout", (e) => narrow.set(e.bounds.size.width < 620));
+		bindProp(__nsh_hv15, "style", () => ({
+			padding: 18,
+			gap: 16,
+			flexDirection: narrow() ? "column" : "row"
+		}));
+		const __nsh_hv16 = element("view");
+		prop(__nsh_hv16, "class", "min-w-0");
+		bindProp(__nsh_hv16, "style", () => ({
+			flexGrow: 1,
+			flexBasis: narrow() ? "auto" : 0,
+			gap: 4
+		}));
+		const __nsh_hv17 = element("text");
+		bindProp(__nsh_hv17, "style", () => ({
+			color: props.colors.foreground,
+			fontSize: interfaceSize(),
+			fontWeight: 500
+		}));
+		const __nsh_hv18 = text("Макет интерфейса");
+		append(__nsh_hv17, __nsh_hv18);
+		const __nsh_hv19 = element("text");
+		bindProp(__nsh_hv19, "style", () => ({
+			color: props.colors.muted,
+			fontSize: interfaceSize() - 1,
+			lineHeight: interfaceSize() + 5
+		}));
+		const __nsh_hv20 = text("Выберите, как переключаться между страницами и заметками.");
+		append(__nsh_hv19, __nsh_hv20);
+		append(__nsh_hv16, __nsh_hv17);
+		append(__nsh_hv16, __nsh_hv19);
+		const __nsh_hv21 = element("view");
+		prop(__nsh_hv21, "class", "flex-row");
+		bindProp(__nsh_hv21, "style", () => ({
+			gap: 10,
+			width: narrow() ? "100%" : 404
+		}));
+		insert(__nsh_hv21, () => choices.map(([mode, label]) => component(LayoutCard, {
+			mode,
+			label,
+			get colors() {
+				return props.colors;
+			}
+		})));
+		append(__nsh_hv15, __nsh_hv16);
+		append(__nsh_hv15, __nsh_hv21);
+		return __nsh_hv15;
+	})();
+}
+
+//#endregion
 //#region settings.tsx
 const openSelect = signal(null);
 const NativeToggle = nativeComponent("atlas.toggle", {
@@ -6657,252 +6911,242 @@ function SelectRow(props) {
 }
 
 //#endregion
-//#region layout-picker.tsx
-const choices = [
-	["top", "Вкладки сверху"],
-	["side", "Вкладки сбоку"],
-	["inbox", "Входящие"]
+//#region settings-hub.tsx
+const sections = [
+	{
+		id: "preferences",
+		label: "Предпочтения",
+		icon: "sliders",
+		hint: "Выберите расположение вкладок и содержимое боковой панели.",
+		keywords: "макет интерфейса вкладки сверху сбоку входящие"
+	},
+	{
+		id: "appearance",
+		label: "Внешний вид",
+		icon: "palette",
+		hint: "Настройте тему и размер текста.",
+		keywords: "цветовая схема тема шрифт размер текста код интерфейс дневник заметки"
+	},
+	{
+		id: "shortcuts",
+		label: "Горячие клавиши",
+		icon: "keyboard",
+		hint: "Настройте сочетания для частых действий.",
+		keywords: "сочетания клавиатура быстрый поиск новая задача боковая панель"
+	},
+	{
+		id: "updates",
+		label: "Обновления",
+		icon: "download",
+		hint: "Проверьте версию Atlas и выберите канал обновлений.",
+		keywords: "версия пробные ночные сборки"
+	},
+	{
+		id: "feedback",
+		label: "Обратная связь",
+		icon: "bug",
+		hint: "Сообщите об ошибке или предложите идею.",
+		keywords: "отчёт ошибка сбои идея"
+	}
 ];
-const fade = {
-	transitionProperty: "opacity",
-	transitionDuration: "120ms",
-	transitionTimingFunction: "ease"
-};
-function LayoutCard(props) {
-	const c = props.colors;
-	const active = () => currentLayout() === props.mode;
-	const ink = (amount) => mixHex(c.background, c.foreground, amount);
-	const marker = () => active() ? colorAlpha(c.accent, .44) : ink(.16);
-	const inbox = props.mode === "inbox";
+function SettingsHub(props) {
+	let content;
+	const selected = signal(sections[0]);
+	const query = signal("");
+	const width = signal(960);
+	const rail = () => width() < 505;
+	const compact = () => width() < 800;
+	const colors = props.colors;
+	const ink = (amount) => mixHex(colors().background, colors().foreground, amount);
+	const matches = () => rail() ? sections : sections.filter((item) => [
+		item.label,
+		item.hint,
+		item.keywords
+	].join(" ").toLowerCase().replaceAll("ё", "е").includes(query().trim().toLowerCase().replaceAll("ё", "е")));
+	const select = (item) => {
+		content?.scrollTo({
+			y: 0,
+			animated: false
+		});
+		selected.set(item);
+		query.set("");
+	};
+	const size = () => compact() ? 13 : interfaceSize();
 	return (() => {
 		const __nsh_hv0 = element("view");
-		prop(__nsh_hv0, "role", "radio");
-		bindProp(__nsh_hv0, "accessibilityLabel", () => props.label);
-		bindProp(__nsh_hv0, "accessibilityState", () => ({
-			checked: active(),
-			selected: active()
-		}));
-		prop(__nsh_hv0, "onPress", () => chooseLayout(props.mode));
-		prop(__nsh_hv0, "class", "relative min-w-0 flex-1 items-center rounded-lg border");
-		bindProp(__nsh_hv0, "hoverStyle", () => ({ borderColor: c.muted }));
-		bindProp(__nsh_hv0, "style", () => ({
-			maxWidth: 128,
-			backgroundColor: c.background,
-			borderColor: c.border,
-			cursor: "pointer",
-			paddingBottom: 8
-		}));
+		prop(__nsh_hv0, "class", "min-h-0 flex-1 items-center");
+		prop(__nsh_hv0, "onLayout", (e) => width.set(e.bounds.size.width));
 		const __nsh_hv1 = element("view");
-		prop(__nsh_hv1, "accessibilityElementsHidden", true);
-		prop(__nsh_hv1, "class", "w-full");
-		prop(__nsh_hv1, "style", {
-			height: 51,
-			pointerEvents: "none"
-		});
-		const __nsh_hv2 = element("view");
-		prop(__nsh_hv2, "class", "absolute overflow-hidden rounded-md border");
+		prop(__nsh_hv1, "class", "min-h-0 w-full flex-1 flex-row");
+		bindProp(__nsh_hv1, "style", () => ({
+			maxWidth: 1040,
+			paddingHorizontal: rail() ? 6 : compact() ? 12 : 26,
+			paddingTop: compact() ? 22 : 44,
+			gap: rail() ? 6 : compact() ? 14 : 36
+		}));
+		const __nsh_hv2 = element("scroll");
+		prop(__nsh_hv2, "scrollbar", false);
 		bindProp(__nsh_hv2, "style", () => ({
-			...fade,
-			left: 9,
-			right: 9,
-			top: 9,
-			height: 56,
-			backgroundColor: ink(.035),
-			borderColor: ink(.1),
-			opacity: active() ? 1 : .45
+			width: rail() ? 34 : compact() ? 158 : width() < 960 ? 192 : 230,
+			flexShrink: 0
 		}));
-		insert(__nsh_hv2, () => props.mode === "top" ? (() => {
-			const __nsh_hv3 = element("view");
-			prop(__nsh_hv3, "class", "flex-row border-b");
-			bindProp(__nsh_hv3, "style", () => ({
-				gap: 3,
-				padding: 4,
-				borderColor: ink(.14)
-			}));
-			const __nsh_hv5 = element("view");
-			prop(__nsh_hv5, "style", { width: 15 });
-			append(__nsh_hv3, __nsh_hv5);
-			insert(__nsh_hv3, () => [
-				0,
-				1,
-				2
-			].map((i) => (() => {
-				const __nsh_hv4 = element("view");
-				prop(__nsh_hv4, "class", "flex-1 rounded-sm");
-				bindProp(__nsh_hv4, "style", () => ({
-					height: 8,
-					backgroundColor: i === 0 ? marker() : ink(.1)
-				}));
-				return __nsh_hv4;
-			})()), __nsh_hv5);
-			return __nsh_hv3;
-		})() : (() => {
-			const __nsh_hv6 = element("view");
-			prop(__nsh_hv6, "class", "h-full border-r");
-			bindProp(__nsh_hv6, "style", () => ({
-				width: inbox ? "52%" : "43%",
-				padding: 4,
-				gap: 3,
-				borderColor: ink(.1)
-			}));
-			insert(__nsh_hv6, () => (inbox ? [
-				0,
-				1,
-				2,
-				3,
-				4,
-				5
-			] : [
-				1,
-				2,
-				3
-			]).map((i) => inbox && i % 3 === 0 ? (() => {
-				const __nsh_hv7 = element("view");
-				bindProp(__nsh_hv7, "style", () => ({
-					height: 2,
-					width: "46%",
-					backgroundColor: ink(.28)
-				}));
-				return __nsh_hv7;
-			})() : (() => {
-				const __nsh_hv8 = element("view");
-				prop(__nsh_hv8, "class", "flex-row items-center rounded-sm");
-				bindProp(__nsh_hv8, "style", () => ({
-					height: inbox ? 5 : 8,
-					gap: 3,
-					paddingLeft: 2,
-					backgroundColor: !inbox && i === 2 ? marker() : "transparent"
-				}));
-				const __nsh_hv9 = element("view");
-				bindProp(__nsh_hv9, "style", () => ({
-					width: 4,
-					height: 4,
-					borderRadius: inbox ? 2 : 1,
-					backgroundColor: inbox ? marker() : ink(.23)
-				}));
-				const __nsh_hv10 = element("view");
-				bindProp(__nsh_hv10, "style", () => ({
-					width: i % 2 ? "55%" : "70%",
-					height: 2,
-					backgroundColor: ink(.2)
-				}));
-				append(__nsh_hv8, __nsh_hv9);
-				append(__nsh_hv8, __nsh_hv10);
-				return __nsh_hv8;
-			})()));
-			return __nsh_hv6;
-		})());
-		const __nsh_hv11 = element("view");
-		prop(__nsh_hv11, "class", "absolute left-0 right-0");
-		bindProp(__nsh_hv11, "style", () => ({
-			top: 28,
-			height: 38,
-			backgroundImage: `linear-gradient(180deg, ${colorAlpha(c.background, 0)} 0%, ${c.background} 65%)`
-		}));
-		append(__nsh_hv1, __nsh_hv2);
-		append(__nsh_hv1, __nsh_hv11);
-		const __nsh_hv12 = element("text");
-		bindProp(__nsh_hv12, "style", () => ({
-			fontSize: 12,
-			lineHeight: 16,
-			fontWeight: 500,
-			textAlign: "center",
-			color: active() ? c.foreground : c.muted
-		}));
-		insert(__nsh_hv12, () => props.label);
-		const __nsh_hv13 = element("view");
-		prop(__nsh_hv13, "class", "absolute rounded-lg");
-		bindProp(__nsh_hv13, "style", () => ({
-			...fade,
-			top: -1,
-			left: -1,
-			right: -1,
-			bottom: -1,
-			borderWidth: 2,
-			borderColor: ink(.28),
-			opacity: active() ? 1 : 0,
-			pointerEvents: "none"
-		}));
-		const __nsh_hv14 = element("view");
-		prop(__nsh_hv14, "class", "absolute items-center justify-center");
-		bindProp(__nsh_hv14, "style", () => ({
-			...fade,
-			top: 3,
-			right: 3,
-			width: 20,
-			height: 20,
-			borderRadius: 10,
-			borderWidth: 2,
-			borderColor: c.background,
-			backgroundColor: c.accent,
-			opacity: active() ? 1 : 0,
-			pointerEvents: "none"
-		}));
-		insert(__nsh_hv14, component(Glyph, {
-			name: "check",
-			size: 12,
+		const __nsh_hv3 = element("view");
+		prop(__nsh_hv3, "role", "button");
+		prop(__nsh_hv3, "accessibilityLabel", "Назад в приложение");
+		bindProp(__nsh_hv3, "onPress", () => props.onBack);
+		prop(__nsh_hv3, "class", "flex-row items-center rounded-md");
+		bindProp(__nsh_hv3, "hoverStyle", () => ({ backgroundColor: ink(.06) }));
+		prop(__nsh_hv3, "style", {
+			height: 32,
+			paddingHorizontal: 8,
+			gap: 7,
+			cursor: "pointer"
+		});
+		insert(__nsh_hv3, [component(Glyph, {
+			name: "arrowLeft",
+			size: 14,
 			get color() {
-				return accentMark(c.accent);
+				return colors().muted;
 			}
+		}), () => !rail() && (() => {
+			const __nsh_hv4 = element("text");
+			prop(__nsh_hv4, "class", "flex-1");
+			bindProp(__nsh_hv4, "style", () => ({
+				fontSize: size(),
+				color: colors().muted
+			}));
+			insert(__nsh_hv4, () => compact() ? "Назад" : "Назад в приложение");
+			return __nsh_hv4;
+		})()]);
+		const __nsh_hv7 = element("view");
+		prop(__nsh_hv7, "style", { gap: 3 });
+		insert(__nsh_hv7, [() => matches().map((item) => (() => {
+			const __nsh_hv8 = element("view");
+			prop(__nsh_hv8, "role", "button");
+			bindProp(__nsh_hv8, "accessibilityLabel", () => item.label);
+			bindProp(__nsh_hv8, "accessibilityState", () => ({ selected: selected().id === item.id }));
+			prop(__nsh_hv8, "onPress", () => select(item));
+			prop(__nsh_hv8, "class", "flex-row items-center rounded-md");
+			bindProp(__nsh_hv8, "hoverStyle", () => ({ backgroundColor: ink(.08) }));
+			bindProp(__nsh_hv8, "style", () => ({
+				paddingHorizontal: 8,
+				paddingVertical: 7,
+				gap: 7,
+				cursor: "pointer",
+				backgroundColor: selected().id === item.id ? ink(.13) : "transparent"
+			}));
+			insert(__nsh_hv8, [component(Glyph, {
+				get name() {
+					return item.icon;
+				},
+				size: 15,
+				get color() {
+					return selected().id === item.id ? colors().foreground : colors().muted;
+				}
+			}), () => !rail() && (() => {
+				const __nsh_hv9 = element("text");
+				prop(__nsh_hv9, "class", "min-w-0 flex-1");
+				bindProp(__nsh_hv9, "style", () => ({
+					fontSize: size(),
+					fontWeight: 500,
+					color: selected().id === item.id ? colors().foreground : colors().muted
+				}));
+				insert(__nsh_hv9, () => item.label);
+				return __nsh_hv9;
+			})()]);
+			return __nsh_hv8;
+		})()), () => matches().length === 0 && (() => {
+			const __nsh_hv10 = element("text");
+			bindProp(__nsh_hv10, "style", () => ({
+				fontSize: size(),
+				color: colors().muted
+			}));
+			const __nsh_hv11 = text("Ничего не найдено");
+			append(__nsh_hv10, __nsh_hv11);
+			return __nsh_hv10;
+		})()]);
+		append(__nsh_hv2, __nsh_hv3);
+		append(__nsh_hv2, __nsh_hv7);
+		insert(__nsh_hv2, () => !rail() && (() => {
+			const __nsh_hv5 = element("view");
+			prop(__nsh_hv5, "class", "flex-row items-center");
+			prop(__nsh_hv5, "style", {
+				marginTop: 30,
+				marginBottom: 12,
+				gap: 7,
+				paddingHorizontal: 8
+			});
+			const __nsh_hv6 = element("input");
+			prop(__nsh_hv6, "class", "min-w-0 flex-1 h-8");
+			bindProp(__nsh_hv6, "style", () => ({
+				fontSize: size(),
+				color: colors().foreground,
+				placeholderColor: colors().muted
+			}));
+			prop(__nsh_hv6, "accessibilityLabel", "Поиск по настройкам");
+			prop(__nsh_hv6, "placeholder", "Поиск");
+			bindProp(__nsh_hv6, "value", () => query());
+			prop(__nsh_hv6, "onChange", (event) => query.set(event.value));
+			prop(__nsh_hv6, "onSubmit", () => {
+				const first = matches()[0];
+				if (first) select(first);
+			});
+			append(__nsh_hv5, __nsh_hv6);
+			insert(__nsh_hv5, component(Glyph, {
+				name: "search",
+				size: 15,
+				get color() {
+					return colors().muted;
+				}
+			}), __nsh_hv6);
+			return __nsh_hv5;
+		})(), __nsh_hv7);
+		const __nsh_hv12 = element("scroll");
+		prop(__nsh_hv12, "ref", (node) => {
+			content = node;
+		});
+		prop(__nsh_hv12, "class", "min-w-0 flex-1 pb-8");
+		prop(__nsh_hv12, "scrollbar", false);
+		const __nsh_hv13 = element("text");
+		bindProp(__nsh_hv13, "style", () => ({
+			color: colors().foreground,
+			fontWeight: 600,
+			fontSize: interfaceSize() + 3,
+			lineHeight: 26
 		}));
-		append(__nsh_hv0, __nsh_hv1);
-		append(__nsh_hv0, __nsh_hv12);
-		append(__nsh_hv0, __nsh_hv13);
-		append(__nsh_hv0, __nsh_hv14);
-		return __nsh_hv0;
-	})();
-}
-function LayoutPicker(props) {
-	const narrow = signal(false);
-	return (() => {
-		const __nsh_hv15 = element("view");
-		prop(__nsh_hv15, "onLayout", (e) => narrow.set(e.bounds.size.width < 620));
-		bindProp(__nsh_hv15, "style", () => ({
-			padding: 18,
-			gap: 16,
-			flexDirection: narrow() ? "column" : "row"
-		}));
-		const __nsh_hv16 = element("view");
-		prop(__nsh_hv16, "class", "min-w-0");
-		bindProp(__nsh_hv16, "style", () => ({
-			flexGrow: 1,
-			flexBasis: narrow() ? "auto" : 0,
-			gap: 4
-		}));
-		const __nsh_hv17 = element("text");
-		bindProp(__nsh_hv17, "style", () => ({
-			color: props.colors.foreground,
-			fontSize: interfaceSize(),
-			fontWeight: 500
-		}));
-		const __nsh_hv18 = text("Макет интерфейса");
-		append(__nsh_hv17, __nsh_hv18);
-		const __nsh_hv19 = element("text");
-		bindProp(__nsh_hv19, "style", () => ({
-			color: props.colors.muted,
+		insert(__nsh_hv13, () => selected().label);
+		const __nsh_hv14 = element("text");
+		bindProp(__nsh_hv14, "style", () => ({
+			color: colors().muted,
 			fontSize: interfaceSize() - 1,
-			lineHeight: interfaceSize() + 5
+			lineHeight: 21,
+			marginTop: 6,
+			marginBottom: 30
 		}));
-		const __nsh_hv20 = text("Выберите, как переключаться между страницами и заметками.");
-		append(__nsh_hv19, __nsh_hv20);
-		append(__nsh_hv16, __nsh_hv17);
-		append(__nsh_hv16, __nsh_hv19);
-		const __nsh_hv21 = element("view");
-		prop(__nsh_hv21, "class", "flex-row");
-		bindProp(__nsh_hv21, "style", () => ({
-			gap: 10,
-			width: narrow() ? "100%" : 404
-		}));
-		insert(__nsh_hv21, () => choices.map(([mode, label]) => component(LayoutCard, {
-			mode,
-			label,
-			get colors() {
-				return props.colors;
-			}
-		})));
-		append(__nsh_hv15, __nsh_hv16);
-		append(__nsh_hv15, __nsh_hv21);
-		return __nsh_hv15;
+		insert(__nsh_hv14, () => selected().hint);
+		append(__nsh_hv12, __nsh_hv13);
+		append(__nsh_hv12, __nsh_hv14);
+		insert(__nsh_hv12, [
+			() => selected().id === "preferences" && component(SettingsSection, {
+				get colors() {
+					return colors();
+				},
+				title: "Основные",
+				get children() {
+					return component(LayoutPicker, { get colors() {
+						return colors();
+					} });
+				}
+			}),
+			() => selected().id === "appearance" && props.appearance(),
+			() => selected().id === "shortcuts" && props.shortcuts(),
+			() => selected().id === "updates" && props.updates(),
+			() => selected().id === "feedback" && props.feedback()
+		]);
+		append(__nsh_hv1, __nsh_hv2);
+		append(__nsh_hv1, __nsh_hv12);
+		append(__nsh_hv0, __nsh_hv1);
+		return __nsh_hv0;
 	})();
 }
 
@@ -6954,234 +7198,227 @@ function AtlasAppearanceSettings(props) {
 	const current = () => settings();
 	return (() => {
 		const __nsh_hv3 = element("view");
-		const __nsh_hv4 = element("view");
-		prop(__nsh_hv4, "style", { height: 6 });
-		append(__nsh_hv3, __nsh_hv4);
-		insert(__nsh_hv3, [
-			component(SettingsSection, {
-				get colors() {
-					return colors();
-				},
-				title: "Основные",
-				get children() {
-					return component(LayoutPicker, { get colors() {
-						return colors();
-					} });
-				}
-			}),
-			component(SettingsSection, {
-				get colors() {
-					return colors();
-				},
-				title: "Внешний вид",
-				get children() {
-					return SelectRow({
-						id: "theme-mode",
-						colors: colors(),
-						title: "Тема",
-						label: "Выбрать тему",
-						first: true,
-						disabled: !canEdit(),
-						value: current().mode,
-						options: themeModes,
-						onSelect: (mode) => patch({ mode })
-					});
-				}
-			}),
-			component(SettingsSection, {
-				get colors() {
-					return colors();
-				},
-				title: "Размер текста",
-				get children() {
-					return [() => SelectRow({
-						id: "font-size",
-						colors: colors(),
-						title: "Интерфейс",
-						description: "Размер подписей, кнопок и боковой панели",
-						first: true,
-						label: "Выбрать размер текста",
-						disabled: !canEdit(),
-						value: String(current().font_size),
-						options: [.../* @__PURE__ */ new Set([...fontSizes, current().font_size])].sort((a, b) => a - b).map((size) => ({
-							value: String(size),
-							label: `${size} px`
-						})),
-						onSelect: (value) => patch({ font_size: Number(value) })
-					}), () => [[
-						"text",
-						"Текст заметок и дневника",
-						"Размер того, что вы читаете и пишете",
-						textSize
-					], [
-						"code",
-						"Код в заметках",
-						"Размер текста в блоках кода",
-						codeSize
-					]].map(([kind, label, description, size]) => SelectRow({
-						id: `reading-${kind}`,
-						colors: colors(),
-						title: label,
-						description,
-						label,
-						value: String(size()),
-						options: [
-							12,
-							14,
-							16,
-							18,
-							20,
-							22,
-							24
-						].map((px) => ({
-							value: String(px),
-							label: `${px} px`
-						})),
-						onSelect: (value) => setReadingSize(kind, Number(value))
-					}))];
-				}
-			}),
-			component(SettingsSection, {
-				get colors() {
-					return colors();
-				},
-				title: "Горячие клавиши",
-				note: "Нажмите на сочетание, чтобы сменить его.",
-				get children() {
-					return [
-						component(SettingsRow, {
-							get colors() {
-								return colors();
-							},
-							title: "Боковая панель — открыть/скрыть",
-							description: "Показывает и убирает список страниц",
-							first: true,
-							get children() {
-								return component(KeyChip, {
-									get colors() {
-										return colors();
-									},
-									get label() {
-										return keymap.label(props.shortcuts.sidebar);
-									},
-									accessibilityLabel: "Изменить сочетание: Боковая панель — открыть/скрыть",
-									onPress: () => props.onChangeShortcut("sidebar")
-								});
-							}
-						}),
-						component(SettingsRow, {
-							get colors() {
-								return colors();
-							},
-							title: "Новая задача — панель справа",
-							description: "Открывает панель с полем новой задачи",
-							get children() {
-								return component(KeyChip, {
-									get colors() {
-										return colors();
-									},
-									get label() {
-										return keymap.label(props.shortcuts.create);
-									},
-									accessibilityLabel: "Изменить сочетание: Новая задача — панель справа",
-									onPress: () => props.onChangeShortcut("create")
-								});
-							}
-						}),
-						component(SettingsRow, {
-							get colors() {
-								return colors();
-							},
-							title: "Быстрый поиск",
-							description: "Ищет по заметкам и страницам",
-							get children() {
-								return component(KeyChip, {
-									get colors() {
-										return colors();
-									},
-									get label() {
-										return keymap.label(props.shortcuts.search);
-									},
-									accessibilityLabel: "Изменить сочетание: Быстрый поиск",
-									onPress: () => props.onChangeShortcut("search")
-								});
-							}
-						}),
-						component(SettingsRow, {
-							get colors() {
-								return colors();
-							},
-							title: "Новая заметка",
-							description: "Создаёт заметку в текущем разделе",
-							get children() {
-								return component(KeyChip, {
-									get colors() {
-										return colors();
-									},
-									get label() {
-										return keymap.label("mod+t");
-									},
-									muted: true
-								});
-							}
-						}),
-						component(SettingsRow, {
-							get colors() {
-								return colors();
-							},
-							title: "Следующая вкладка",
-							description: "Переключает на следующую открытую вкладку",
-							get children() {
-								return component(KeyChip, {
-									get colors() {
-										return colors();
-									},
-									get label() {
-										return keymap.label("ctrl+tab");
-									},
-									muted: true
-								});
-							}
-						}),
-						component(SettingsRow, {
-							get colors() {
-								return colors();
-							},
-							title: "Закрыть вкладку",
-							description: "Закрывает вкладку, которую вы читаете",
-							get children() {
-								return component(KeyChip, {
-									get colors() {
-										return colors();
-									},
-									get label() {
-										return keymap.label("mod+w");
-									},
-									muted: true
-								});
-							}
-						}),
-						component(SettingsRow, {
-							get colors() {
-								return colors();
-							},
-							title: "Закрыть поиск",
-							description: "Выходит из поля поиска",
-							get children() {
-								return component(KeyChip, {
-									get colors() {
-										return colors();
-									},
-									label: "Esc",
-									muted: true
-								});
-							}
-						})
-					];
-				}
-			})
-		], __nsh_hv4);
+		insert(__nsh_hv3, [component(SettingsSection, {
+			get colors() {
+				return colors();
+			},
+			title: "Цветовая схема",
+			get children() {
+				return SelectRow({
+					id: "theme-mode",
+					colors: colors(),
+					title: "Тема",
+					label: "Выбрать тему",
+					first: true,
+					disabled: !canEdit(),
+					value: current().mode,
+					options: themeModes,
+					onSelect: (mode) => patch({ mode })
+				});
+			}
+		}), component(SettingsSection, {
+			get colors() {
+				return colors();
+			},
+			title: "Размер текста",
+			get children() {
+				return [() => SelectRow({
+					id: "font-size",
+					colors: colors(),
+					title: "Интерфейс",
+					description: "Размер подписей, кнопок и боковой панели",
+					first: true,
+					label: "Выбрать размер текста",
+					disabled: !canEdit(),
+					value: String(current().font_size),
+					options: [.../* @__PURE__ */ new Set([...fontSizes, current().font_size])].sort((a, b) => a - b).map((size) => ({
+						value: String(size),
+						label: `${size} px`
+					})),
+					onSelect: (value) => patch({ font_size: Number(value) })
+				}), () => [[
+					"text",
+					"Текст заметок и дневника",
+					"Размер того, что вы читаете и пишете",
+					textSize
+				], [
+					"code",
+					"Код в заметках",
+					"Размер текста в блоках кода",
+					codeSize
+				]].map(([kind, label, description, size]) => SelectRow({
+					id: `reading-${kind}`,
+					colors: colors(),
+					title: label,
+					description,
+					label,
+					value: String(size()),
+					options: [
+						12,
+						14,
+						16,
+						18,
+						20,
+						22,
+						24
+					].map((px) => ({
+						value: String(px),
+						label: `${px} px`
+					})),
+					onSelect: (value) => setReadingSize(kind, Number(value))
+				}))];
+			}
+		})]);
 		return __nsh_hv3;
+	})();
+}
+function ShortcutSettings(props) {
+	const colors = props.colors;
+	return (() => {
+		const __nsh_hv4 = element("view");
+		const __nsh_hv5 = element("view");
+		prop(__nsh_hv5, "style", { height: 6 });
+		append(__nsh_hv4, __nsh_hv5);
+		insert(__nsh_hv4, component(SettingsSection, {
+			get colors() {
+				return colors();
+			},
+			title: "Сочетания клавиш",
+			note: "Нажмите на сочетание, чтобы сменить его.",
+			get children() {
+				return [
+					component(SettingsRow, {
+						get colors() {
+							return colors();
+						},
+						title: "Боковая панель — открыть/скрыть",
+						description: "Показывает и убирает список страниц",
+						first: true,
+						get children() {
+							return component(KeyChip, {
+								get colors() {
+									return colors();
+								},
+								get label() {
+									return keymap.label(props.shortcuts.sidebar);
+								},
+								accessibilityLabel: "Изменить сочетание: Боковая панель — открыть/скрыть",
+								onPress: () => props.onChangeShortcut("sidebar")
+							});
+						}
+					}),
+					component(SettingsRow, {
+						get colors() {
+							return colors();
+						},
+						title: "Новая задача — панель справа",
+						description: "Открывает панель с полем новой задачи",
+						get children() {
+							return component(KeyChip, {
+								get colors() {
+									return colors();
+								},
+								get label() {
+									return keymap.label(props.shortcuts.create);
+								},
+								accessibilityLabel: "Изменить сочетание: Новая задача — панель справа",
+								onPress: () => props.onChangeShortcut("create")
+							});
+						}
+					}),
+					component(SettingsRow, {
+						get colors() {
+							return colors();
+						},
+						title: "Быстрый поиск",
+						description: "Ищет по заметкам и страницам",
+						get children() {
+							return component(KeyChip, {
+								get colors() {
+									return colors();
+								},
+								get label() {
+									return keymap.label(props.shortcuts.search);
+								},
+								accessibilityLabel: "Изменить сочетание: Быстрый поиск",
+								onPress: () => props.onChangeShortcut("search")
+							});
+						}
+					}),
+					component(SettingsRow, {
+						get colors() {
+							return colors();
+						},
+						title: "Новая заметка",
+						description: "Создаёт заметку в текущем разделе",
+						get children() {
+							return component(KeyChip, {
+								get colors() {
+									return colors();
+								},
+								get label() {
+									return keymap.label("mod+t");
+								},
+								muted: true
+							});
+						}
+					}),
+					component(SettingsRow, {
+						get colors() {
+							return colors();
+						},
+						title: "Следующая вкладка",
+						description: "Переключает на следующую открытую вкладку",
+						get children() {
+							return component(KeyChip, {
+								get colors() {
+									return colors();
+								},
+								get label() {
+									return keymap.label("ctrl+tab");
+								},
+								muted: true
+							});
+						}
+					}),
+					component(SettingsRow, {
+						get colors() {
+							return colors();
+						},
+						title: "Закрыть вкладку",
+						description: "Закрывает вкладку, которую вы читаете",
+						get children() {
+							return component(KeyChip, {
+								get colors() {
+									return colors();
+								},
+								get label() {
+									return keymap.label("mod+w");
+								},
+								muted: true
+							});
+						}
+					}),
+					component(SettingsRow, {
+						get colors() {
+							return colors();
+						},
+						title: "Закрыть поиск",
+						description: "Выходит из поля поиска",
+						get children() {
+							return component(KeyChip, {
+								get colors() {
+									return colors();
+								},
+								label: "Esc",
+								muted: true
+							});
+						}
+					})
+				];
+			}
+		}), __nsh_hv5);
+		return __nsh_hv4;
 	})();
 }
 
@@ -7334,7 +7571,7 @@ function UpdatesSection(props) {
 		get colors() {
 			return colors();
 		},
-		title: "Обновления",
+		title: "Версия и канал",
 		note: "Atlas ставит новую версию сам: скачивает, проверяет подпись и заменяет приложение при выходе.",
 		get children() {
 			return [
@@ -9798,7 +10035,7 @@ function ReportIssueSection(props) {
 	const colors = props.colors;
 	return component(SettingsSection, {
 		colors,
-		title: "Обратная связь",
+		title: "Отчёты",
 		note: "Отчёт уходит в Linear: то, что вы напишете, и журнал приложения за выбранный промежуток. Домашние пути и адреса из журнала вырезаны.",
 		get children() {
 			return [component(SettingsRow, {
@@ -10449,8 +10686,22 @@ function SidebarNavigation(props) {
 		prop(__nsh_hv1, "class", "min-h-0 flex-1");
 		const __nsh_hv2 = element("view");
 		prop(__nsh_hv2, "style", { gap: 1 });
+		const __nsh_hv3 = element("view");
+		prop(__nsh_hv3, "class", "rounded-xl");
+		bindProp(__nsh_hv3, "style", () => ({
+			marginTop: 12,
+			gap: 1,
+			borderWidth: 1,
+			borderColor: props.route === "games" || props.route === "notes" ? props.colors.border : "transparent"
+		}));
+		insert(__nsh_hv3, [() => props.pages.filter((item) => item.id === "notes").map(page), () => props.pages.filter((item) => item.id === "games").map((item) => (() => {
+			const __nsh_hv4 = element("view");
+			prop(__nsh_hv4, "style", { marginLeft: 16 });
+			insert(__nsh_hv4, () => page(item));
+			return __nsh_hv4;
+		})())]);
+		append(__nsh_hv2, __nsh_hv3);
 		insert(__nsh_hv2, [
-			() => props.pages.filter((item) => item.id === "journal").map(page),
 			component(SidebarRow, {
 				compact: true,
 				label: "Поиск",
@@ -10466,11 +10717,15 @@ function SidebarNavigation(props) {
 					return props.onSearch;
 				}
 			}),
-			() => props.pages.filter((item) => item.id === "notes").map(page),
+			() => props.pages.filter((item) => item.id === "journal").map(page),
+			() => props.pages.filter((item) => item.id === "tasks").map(page),
+			() => props.pages.filter((item) => item.id === "home").map(page)
+		], __nsh_hv3);
+		insert(__nsh_hv2, [
 			() => currentLayout() === "side" && (() => {
-				const __nsh_hv3 = element("view");
-				prop(__nsh_hv3, "style", { gap: 3 });
-				insert(__nsh_hv3, [() => heading("Открытые вкладки"), () => props.tabs.map((tab) => component(TabChip, {
+				const __nsh_hv5 = element("view");
+				prop(__nsh_hv5, "style", { gap: 3 });
+				insert(__nsh_hv5, [() => heading("Открытые вкладки"), () => props.tabs.map((tab) => component(TabChip, {
 					get key() {
 						return tab.key;
 					},
@@ -10489,17 +10744,17 @@ function SidebarNavigation(props) {
 					onClose: () => props.onClose(tab.key),
 					onMenu: (at) => props.onMenu(tab.key, at)
 				}))]);
-				return __nsh_hv3;
+				return __nsh_hv5;
 			})(),
 			() => inbox() && (() => {
-				const __nsh_hv4 = element("view");
-				prop(__nsh_hv4, "testID", "inbox");
-				insert(__nsh_hv4, [
+				const __nsh_hv6 = element("view");
+				prop(__nsh_hv6, "testID", "inbox");
+				insert(__nsh_hv6, [
 					() => heading("Входящие"),
 					() => tasks().length > 0 && heading("Открытые задачи"),
 					() => tasks().slice(0, limit()).map((task) => (() => {
-						const __nsh_hv5 = element("view");
-						insert(__nsh_hv5, [component(SidebarRow, {
+						const __nsh_hv7 = element("view");
+						insert(__nsh_hv7, [component(SidebarRow, {
 							compact: true,
 							get label() {
 								return task.title;
@@ -10516,35 +10771,35 @@ function SidebarNavigation(props) {
 							},
 							onPress: () => expandedTask.set(expandedTask() === task.id ? null : task.id)
 						}), () => expandedTask() === task.id && (() => {
-							const __nsh_hv6 = element("view");
-							prop(__nsh_hv6, "class", "px-3 py-1");
-							const __nsh_hv9 = element("view");
-							prop(__nsh_hv9, "role", "button");
-							prop(__nsh_hv9, "onPress", () => props.onComplete(task.id));
-							prop(__nsh_hv9, "style", {
+							const __nsh_hv8 = element("view");
+							prop(__nsh_hv8, "class", "px-3 py-1");
+							const __nsh_hv11 = element("view");
+							prop(__nsh_hv11, "role", "button");
+							prop(__nsh_hv11, "onPress", () => props.onComplete(task.id));
+							prop(__nsh_hv11, "style", {
 								paddingVertical: 6,
 								cursor: "pointer"
 							});
-							const __nsh_hv10 = element("text");
-							bindProp(__nsh_hv10, "style", () => ({ color: props.colors.accent }));
-							const __nsh_hv11 = text("Завершить задачу");
-							append(__nsh_hv10, __nsh_hv11);
-							append(__nsh_hv9, __nsh_hv10);
-							append(__nsh_hv6, __nsh_hv9);
-							insert(__nsh_hv6, [() => task.scheduled_date && (() => {
-								const __nsh_hv7 = element("text");
-								bindProp(__nsh_hv7, "style", () => ({ color: props.colors.muted }));
-								insert(__nsh_hv7, () => task.scheduled_date);
-								return __nsh_hv7;
+							const __nsh_hv12 = element("text");
+							bindProp(__nsh_hv12, "style", () => ({ color: props.colors.accent }));
+							const __nsh_hv13 = text("Завершить задачу");
+							append(__nsh_hv12, __nsh_hv13);
+							append(__nsh_hv11, __nsh_hv12);
+							append(__nsh_hv8, __nsh_hv11);
+							insert(__nsh_hv8, [() => task.scheduled_date && (() => {
+								const __nsh_hv9 = element("text");
+								bindProp(__nsh_hv9, "style", () => ({ color: props.colors.muted }));
+								insert(__nsh_hv9, () => task.scheduled_date);
+								return __nsh_hv9;
 							})(), () => task.notes && (() => {
-								const __nsh_hv8 = element("text");
-								bindProp(__nsh_hv8, "style", () => ({ color: props.colors.foreground }));
-								insert(__nsh_hv8, () => task.notes);
-								return __nsh_hv8;
-							})()], __nsh_hv9);
-							return __nsh_hv6;
+								const __nsh_hv10 = element("text");
+								bindProp(__nsh_hv10, "style", () => ({ color: props.colors.foreground }));
+								insert(__nsh_hv10, () => task.notes);
+								return __nsh_hv10;
+							})()], __nsh_hv11);
+							return __nsh_hv8;
 						})()]);
-						return __nsh_hv5;
+						return __nsh_hv7;
 					})()),
 					() => notes().length > 0 && heading("Заметки"),
 					() => notes().slice(0, limit()).map((note) => component(SidebarRow, {
@@ -10605,23 +10860,23 @@ function SidebarNavigation(props) {
 						onPress: () => limit.set(limit() + 20)
 					}),
 					() => tasks().length + notes().length + games().length === 0 && (() => {
-						const __nsh_hv12 = element("text");
-						bindProp(__nsh_hv12, "style", () => ({
+						const __nsh_hv14 = element("text");
+						bindProp(__nsh_hv14, "style", () => ({
 							padding: 10,
 							color: props.colors.muted,
 							fontSize: 13
 						}));
-						const __nsh_hv13 = text("Пока ничего нет");
-						append(__nsh_hv12, __nsh_hv13);
-						return __nsh_hv12;
+						const __nsh_hv15 = text("Пока ничего нет");
+						append(__nsh_hv14, __nsh_hv15);
+						return __nsh_hv14;
 					})()
 				]);
-				return __nsh_hv4;
+				return __nsh_hv6;
 			})(),
 			() => currentLayout() === "top" && recent().length > 0 && (() => {
-				const __nsh_hv14 = element("view");
-				prop(__nsh_hv14, "style", { gap: 1 });
-				insert(__nsh_hv14, [() => heading("Недавно открытые"), () => recent().map((entry) => component(RecentRow, {
+				const __nsh_hv16 = element("view");
+				prop(__nsh_hv16, "style", { gap: 1 });
+				insert(__nsh_hv16, [() => heading("Недавно открытые"), () => recent().map((entry) => component(RecentRow, {
 					entry,
 					get selected() {
 						return entry.kind === "note" && props.route === "notes" && props.noteId === entry.id;
@@ -10634,16 +10889,7 @@ function SidebarNavigation(props) {
 					},
 					onPress: () => props.onRecent(entry)
 				}))]);
-				return __nsh_hv14;
-			})(),
-			() => props.pages.some((item) => item.devOnly) && (() => {
-				const __nsh_hv15 = element("view");
-				prop(__nsh_hv15, "style", {
-					marginTop: 16,
-					gap: 1
-				});
-				insert(__nsh_hv15, () => props.pages.filter((item) => item.devOnly).map(page));
-				return __nsh_hv15;
+				return __nsh_hv16;
 			})()
 		]);
 		append(__nsh_hv1, __nsh_hv2);
@@ -11103,55 +11349,42 @@ effect(() => {
 	];
 	return () => unbind.forEach((remove) => remove());
 });
-function SettingsPage() {
-	return component(SettingsPage$1, {
-		get colors() {
-			return snapshot().colors;
+function SettingsPage(props) {
+	return component(SettingsHub, {
+		colors: () => snapshot().colors,
+		get onBack() {
+			return props.onBack;
 		},
-		get children() {
-			return [
-				(() => {
-					const __nsh_hv9 = element("text");
-					bindProp(__nsh_hv9, "style", () => ({
-						marginBottom: 24,
-						color: snapshot().colors.foreground,
-						fontSize: interfaceSize() + 9,
-						fontWeight: 600,
-						lineHeight: interfaceSize() + 15
-					}));
-					const __nsh_hv10 = text("Настройки");
-					append(__nsh_hv9, __nsh_hv10);
-					return __nsh_hv9;
-				})(),
-				component(AtlasAppearanceSettings, {
-					appearance: () => snapshot().appearance,
-					editable: () => snapshot().appearanceEditable,
-					colors: () => snapshot().colors,
-					get shortcuts() {
-						return shortcuts();
-					},
-					onPatch: setAppearance,
-					onChangeShortcut: cycleShortcut
-				}),
-				component(UpdatesSection, {
-					get colors() {
-						return snapshot().colors;
-					},
-					get ports() {
-						return nshUpdatePorts(askEngine, {
-							commit: () => snapshot().commit ?? null,
-							commitTime: () => snapshot().commitTime ?? null
-						});
-					}
-				}),
-				component(ReportIssueSection, {
-					get colors() {
-						return snapshot().colors;
-					},
-					ports: reportPorts
-				})
-			];
-		}
+		appearance: () => component(AtlasAppearanceSettings, {
+			appearance: () => snapshot().appearance,
+			editable: () => snapshot().appearanceEditable,
+			colors: () => snapshot().colors,
+			onPatch: setAppearance
+		}),
+		shortcuts: () => component(ShortcutSettings, {
+			colors: () => snapshot().colors,
+			get shortcuts() {
+				return shortcuts();
+			},
+			onChangeShortcut: cycleShortcut
+		}),
+		updates: () => component(UpdatesSection, {
+			get colors() {
+				return snapshot().colors;
+			},
+			get ports() {
+				return nshUpdatePorts(askEngine, {
+					commit: () => snapshot().commit ?? null,
+					commitTime: () => snapshot().commitTime ?? null
+				});
+			}
+		}),
+		feedback: () => component(ReportIssueSection, {
+			get colors() {
+				return snapshot().colors;
+			},
+			ports: reportPorts
+		})
 	});
 }
 function App() {
@@ -11419,23 +11652,23 @@ function App() {
 		animateSidebar(true);
 	};
 	return (() => {
-		const __nsh_hv11 = element("view");
-		prop(__nsh_hv11, "class", "relative h-full w-full");
-		prop(__nsh_hv11, "onMouseUp", (event) => {
+		const __nsh_hv9 = element("view");
+		prop(__nsh_hv9, "class", "relative h-full w-full");
+		prop(__nsh_hv9, "onMouseUp", (event) => {
 			if (event.button === "back") walkHistory(-1);
 			if (event.button === "forward") walkHistory(1);
 		});
-		bindProp(__nsh_hv11, "style", () => ({ backgroundColor: shell ? shellFill(snapshot().colors) : snapshot().colors.background }));
-		const __nsh_hv12 = element("view");
-		prop(__nsh_hv12, "class", "relative h-full w-full flex-row");
-		const __nsh_hv17 = element("view");
-		prop(__nsh_hv17, "testID", "page");
-		prop(__nsh_hv17, "class", "relative min-h-0 min-w-0 flex-1");
-		prop(__nsh_hv17, "onLayout", (event) => {
+		bindProp(__nsh_hv9, "style", () => ({ backgroundColor: shell ? shellFill(snapshot().colors) : snapshot().colors.background }));
+		const __nsh_hv10 = element("view");
+		prop(__nsh_hv10, "class", "relative h-full w-full flex-row");
+		const __nsh_hv15 = element("view");
+		prop(__nsh_hv15, "testID", "page");
+		prop(__nsh_hv15, "class", "relative min-h-0 min-w-0 flex-1");
+		prop(__nsh_hv15, "onLayout", (event) => {
 			pageLeft.set(event.bounds.origin.x);
 			pageWidth.set(event.bounds.size.width);
 		});
-		bindProp(__nsh_hv17, "style", () => ({ ...shell ? {
+		bindProp(__nsh_hv15, "style", () => ({ ...shell ? {
 			marginLeft: sidebarInset() + 8,
 			marginRight: 8,
 			marginTop: pageTopInset(),
@@ -11446,10 +11679,10 @@ function App() {
 			backgroundColor: snapshot().colors.background,
 			overflow: "hidden"
 		} : {} }));
-		const __nsh_hv18 = element("view");
-		prop(__nsh_hv18, "class", "min-h-0 min-w-0 flex-col");
-		prop(__nsh_hv18, "style", { flex: 1 });
-		insert(__nsh_hv18, [
+		const __nsh_hv16 = element("view");
+		prop(__nsh_hv16, "class", "min-h-0 min-w-0 flex-col");
+		prop(__nsh_hv16, "style", { flex: 1 });
+		insert(__nsh_hv16, [
 			() => benchPanel() && component(BenchmarkPanel, {
 				get colors() {
 					return snapshot().colors;
@@ -11505,16 +11738,16 @@ function App() {
 				onRetry: retryEngine
 			}),
 			() => !benchPanel() && route() === "tasks" && (() => {
-				const __nsh_hv19 = element("view");
-				prop(__nsh_hv19, "class", "min-h-0 flex-1");
-				insert(__nsh_hv19, [component(TaskPage, {}), () => shell && (() => {
-					const __nsh_hv20 = element("view");
-					prop(__nsh_hv20, "onPress", openNewTask);
-					prop(__nsh_hv20, "role", "button");
-					prop(__nsh_hv20, "accessibilityLabel", "Новая задача");
-					prop(__nsh_hv20, "class", "absolute items-center justify-center rounded-full");
-					prop(__nsh_hv20, "hoverStyle", { opacity: .85 });
-					bindProp(__nsh_hv20, "style", () => ({
+				const __nsh_hv17 = element("view");
+				prop(__nsh_hv17, "class", "min-h-0 flex-1");
+				insert(__nsh_hv17, [component(TaskPage, {}), () => shell && (() => {
+					const __nsh_hv18 = element("view");
+					prop(__nsh_hv18, "onPress", openNewTask);
+					prop(__nsh_hv18, "role", "button");
+					prop(__nsh_hv18, "accessibilityLabel", "Новая задача");
+					prop(__nsh_hv18, "class", "absolute items-center justify-center rounded-full");
+					prop(__nsh_hv18, "hoverStyle", { opacity: .85 });
+					bindProp(__nsh_hv18, "style", () => ({
 						right: 16,
 						bottom: 16,
 						width: 32,
@@ -11522,21 +11755,21 @@ function App() {
 						backgroundColor: snapshot().colors.foreground,
 						cursor: "pointer"
 					}));
-					insert(__nsh_hv20, component(Glyph, {
+					insert(__nsh_hv18, component(Glyph, {
 						name: "plus",
 						size: 16,
 						get color() {
 							return snapshot().colors.background;
 						}
 					}));
-					return __nsh_hv20;
+					return __nsh_hv18;
 				})()]);
-				return __nsh_hv19;
+				return __nsh_hv17;
 			})(),
 			() => !benchPanel() && route() === "games" && (() => {
-				const __nsh_hv21 = element("view");
-				prop(__nsh_hv21, "class", "min-h-0 flex-1");
-				insert(__nsh_hv21, component(GamesLibrary, {
+				const __nsh_hv19 = element("view");
+				prop(__nsh_hv19, "class", "min-h-0 flex-1");
+				insert(__nsh_hv19, component(GamesLibrary, {
 					get colors() {
 						return snapshot().colors;
 					},
@@ -11561,13 +11794,13 @@ function App() {
 						askEngine("games.clear-pick");
 					}
 				}));
-				return __nsh_hv21;
+				return __nsh_hv19;
 			})(),
 			() => !benchPanel() && route() === "settings" && (() => {
-				const __nsh_hv22 = element("view");
-				prop(__nsh_hv22, "class", "min-h-0 flex-1");
-				insert(__nsh_hv22, component(SettingsPage, {}));
-				return __nsh_hv22;
+				const __nsh_hv20 = element("view");
+				prop(__nsh_hv20, "class", "min-h-0 flex-1");
+				insert(__nsh_hv20, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : openPageTab("journal") }));
+				return __nsh_hv20;
 			})(),
 			() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
 				get colors() {
@@ -11606,8 +11839,8 @@ function App() {
 				}
 			})
 		]);
-		append(__nsh_hv17, __nsh_hv18);
-		insert(__nsh_hv17, [
+		append(__nsh_hv15, __nsh_hv16);
+		insert(__nsh_hv15, [
 			() => searchOpen() && component(QuickSearch, {
 				get colors() {
 					return snapshot().colors;
@@ -11640,10 +11873,10 @@ function App() {
 				onDismiss: () => addTaskOpen.set(false),
 				get footer() {
 					return (() => {
-						const __nsh_hv23 = element("view");
-						prop(__nsh_hv23, "class", "flex-row items-center justify-end");
-						prop(__nsh_hv23, "style", { gap: 8 });
-						insert(__nsh_hv23, [component(ModalGhost, {
+						const __nsh_hv21 = element("view");
+						prop(__nsh_hv21, "class", "flex-row items-center justify-end");
+						prop(__nsh_hv21, "style", { gap: 8 });
+						insert(__nsh_hv21, [component(ModalGhost, {
 							label: "Отмена",
 							get colors() {
 								return snapshot().colors;
@@ -11670,26 +11903,26 @@ function App() {
 								return snapshot().colors.background;
 							}
 						})]);
-						return __nsh_hv23;
+						return __nsh_hv21;
 					})();
 				},
 				get children() {
 					return (() => {
-						const __nsh_hv24 = element("input");
-						bindProp(__nsh_hv24, "value", () => newTaskTitle());
-						prop(__nsh_hv24, "onChange", (e) => newTaskTitle.set(e.value));
-						prop(__nsh_hv24, "onSubmit", (event) => {
+						const __nsh_hv22 = element("input");
+						bindProp(__nsh_hv22, "value", () => newTaskTitle());
+						prop(__nsh_hv22, "onChange", (e) => newTaskTitle.set(e.value));
+						prop(__nsh_hv22, "onSubmit", (event) => {
 							createTodo(event.text);
 							addTaskOpen.set(false);
 						});
-						prop(__nsh_hv24, "placeholder", "Название задачи");
-						prop(__nsh_hv24, "accessibilityLabel", "Название задачи");
-						prop(__nsh_hv24, "class", "h-10 rounded-lg px-3 text-[13px]");
-						bindProp(__nsh_hv24, "style", () => ({
+						prop(__nsh_hv22, "placeholder", "Название задачи");
+						prop(__nsh_hv22, "accessibilityLabel", "Название задачи");
+						prop(__nsh_hv22, "class", "h-10 rounded-lg px-3 text-[13px]");
+						bindProp(__nsh_hv22, "style", () => ({
 							backgroundColor: snapshot().colors.background,
 							color: snapshot().colors.foreground
 						}));
-						return __nsh_hv24;
+						return __nsh_hv22;
 					})();
 				}
 			}),
@@ -11706,18 +11939,18 @@ function App() {
 				ports: updatePorts
 			})
 		]);
-		append(__nsh_hv12, __nsh_hv17);
-		insert(__nsh_hv12, () => shell && !benchPanel() && sidebarInset() > 0 && (() => {
-			const __nsh_hv13 = element("view");
-			prop(__nsh_hv13, "class", "absolute top-0 bottom-0 left-0 overflow-hidden");
-			bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
-			bindProp(__nsh_hv13, "style", () => ({
+		append(__nsh_hv10, __nsh_hv15);
+		insert(__nsh_hv10, () => shell && !benchPanel() && sidebarInset() > 0 && (() => {
+			const __nsh_hv11 = element("view");
+			prop(__nsh_hv11, "class", "absolute top-0 bottom-0 left-0 overflow-hidden");
+			bindProp(__nsh_hv11, "accessibilityElementsHidden", () => !sidebarVisible());
+			bindProp(__nsh_hv11, "style", () => ({
 				width: sidebarRestingWidth(),
 				pointerEvents: sidebarVisible() ? "auto" : "none"
 			}));
-			const __nsh_hv14 = element("view");
-			prop(__nsh_hv14, "class", "relative box-border h-full");
-			bindProp(__nsh_hv14, "style", () => ({
+			const __nsh_hv12 = element("view");
+			prop(__nsh_hv12, "class", "relative box-border h-full");
+			bindProp(__nsh_hv12, "style", () => ({
 				width: sidebarRestingWidth(),
 				paddingTop: 48 + 8,
 				paddingBottom: 8,
@@ -11725,19 +11958,19 @@ function App() {
 				paddingRight: shell ? 0 : 8,
 				backgroundColor: shellFill(snapshot().colors)
 			}));
-			const __nsh_hv15 = element("view");
-			prop(__nsh_hv15, "onPressDown", () => askEngine("window.drag"));
-			prop(__nsh_hv15, "class", "absolute left-0 right-0 bottom-0");
-			prop(__nsh_hv15, "style", { top: 48 });
-			const __nsh_hv16 = element("view");
-			prop(__nsh_hv16, "class", "mt-auto flex-row items-center");
-			prop(__nsh_hv16, "style", {
+			const __nsh_hv13 = element("view");
+			prop(__nsh_hv13, "onPressDown", () => askEngine("window.drag"));
+			prop(__nsh_hv13, "class", "absolute left-0 right-0 bottom-0");
+			prop(__nsh_hv13, "style", { top: 48 });
+			const __nsh_hv14 = element("view");
+			prop(__nsh_hv14, "class", "mt-auto flex-row items-center");
+			prop(__nsh_hv14, "style", {
 				gap: 4,
 				paddingLeft: 10,
 				paddingBottom: 2,
 				pointerEvents: "box-none"
 			});
-			insert(__nsh_hv16, [
+			insert(__nsh_hv14, [
 				() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
 					get label() {
 						return item.label;
@@ -11786,9 +12019,9 @@ function App() {
 					onPress: () => selectSidebarPage(item.id)
 				}))
 			]);
-			append(__nsh_hv14, __nsh_hv15);
-			append(__nsh_hv14, __nsh_hv16);
-			insert(__nsh_hv14, component(SidebarNavigation, {
+			append(__nsh_hv12, __nsh_hv13);
+			append(__nsh_hv12, __nsh_hv14);
+			insert(__nsh_hv12, component(SidebarNavigation, {
 				get colors() {
 					return snapshot().colors;
 				},
@@ -11818,12 +12051,12 @@ function App() {
 				onSelect: activateTab,
 				onClose: closeTab,
 				onMenu: tabMenu
-			}), __nsh_hv16);
-			append(__nsh_hv13, __nsh_hv14);
-			return __nsh_hv13;
-		})(), __nsh_hv17);
-		append(__nsh_hv11, __nsh_hv12);
-		insert(__nsh_hv11, component(Bridge, {
+			}), __nsh_hv14);
+			append(__nsh_hv11, __nsh_hv12);
+			return __nsh_hv11;
+		})(), __nsh_hv15);
+		append(__nsh_hv9, __nsh_hv10);
+		insert(__nsh_hv9, component(Bridge, {
 			class: "absolute left-0 top-0 h-px w-px",
 			ref: (node) => {
 				commandRef = (name, args) => node.command(name, args);
@@ -11952,8 +12185,8 @@ function App() {
 			onBenchmarkStatus: applyStatus,
 			onAppearanceImported: (appearance) => finishAppearanceImport(appearance ?? void 0),
 			onReport: (value) => reportResult.set(value)
-		}), __nsh_hv12);
-		insert(__nsh_hv11, [() => shell && component(SidebarEdge, {
+		}), __nsh_hv10);
+		insert(__nsh_hv9, [() => shell && component(SidebarEdge, {
 			dimmed: dialogOpen,
 			onCollapse: collapseSidebar
 		}), () => shell && component(TitlebarOverlay, {
@@ -11995,7 +12228,7 @@ function App() {
 				return benchPanel();
 			}
 		})]);
-		return __nsh_hv11;
+		return __nsh_hv9;
 	})();
 }
 mount(App);
