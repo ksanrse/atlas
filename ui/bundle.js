@@ -11372,34 +11372,55 @@ function App() {
 				paddingBottom: 2,
 				pointerEvents: "box-none"
 			});
-			insert(__nsh_hv21, [() => visibleNavigation(true).map((item) => component(SidebarFootButton, {
-				get label() {
-					return item.label;
-				},
-				get icon() {
-					return iconForNavigation(item.id);
-				},
-				get selected() {
-					return route() === item.id;
-				},
-				get dark() {
-					return dark();
-				},
-				get colors() {
-					return snapshot().colors;
-				},
-				onPress: () => selectSidebarPage(item.id)
-			})), component(SidebarFootButton, {
-				label: "Сообщить об ошибке",
-				icon: "bug",
-				get dark() {
-					return dark();
-				},
-				get colors() {
-					return snapshot().colors;
-				},
-				onPress: openReport
-			})]);
+			insert(__nsh_hv21, [
+				() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
+					get label() {
+						return item.label;
+					},
+					get icon() {
+						return iconForNavigation(item.id);
+					},
+					get selected() {
+						return route() === item.id;
+					},
+					get dark() {
+						return dark();
+					},
+					get colors() {
+						return snapshot().colors;
+					},
+					onPress: () => selectSidebarPage(item.id)
+				})),
+				component(SidebarFootButton, {
+					label: "Сообщить об ошибке",
+					icon: "bug",
+					get dark() {
+						return dark();
+					},
+					get colors() {
+						return snapshot().colors;
+					},
+					onPress: openReport
+				}),
+				() => visibleNavigation(true).filter((item) => item.devOnly).map((item) => component(SidebarFootButton, {
+					get label() {
+						return item.label;
+					},
+					get icon() {
+						return iconForNavigation(item.id);
+					},
+					get selected() {
+						return route() === item.id;
+					},
+					get dark() {
+						return dark();
+					},
+					get colors() {
+						return snapshot().colors;
+					},
+					onPress: () => selectSidebarPage(item.id)
+				}))
+			]);
 			append(__nsh_hv14, __nsh_hv15);
 			append(__nsh_hv14, __nsh_hv16);
 			append(__nsh_hv14, __nsh_hv21);

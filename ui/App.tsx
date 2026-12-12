@@ -1354,7 +1354,11 @@ function App() {
                 </View>
               )}
               {/* The foot of the bar: icons in a row along its bottom edge,
-                  held to its left edge, the door to the tracker last. */}
+                  held to its left edge, the door to the tracker last. A page
+                  only a dev build has follows them, still on the left: it is
+                  here for the time of the build, and the right edge of the row
+                  is where the button for a new version goes when there is
+                  one. */}
               <View
                 class="mt-auto flex-row items-center"
                 style={{
@@ -1364,16 +1368,18 @@ function App() {
                   pointerEvents: "box-none",
                 }}
               >
-                {visibleNavigation(true).map((item) => (
-                  <SidebarFootButton
-                    label={item.label}
-                    icon={iconForNavigation(item.id)}
-                    selected={route() === item.id}
-                    dark={dark()}
-                    colors={snapshot().colors}
-                    onPress={() => selectSidebarPage(item.id)}
-                  />
-                ))}
+                {visibleNavigation(true)
+                  .filter((item) => !item.devOnly)
+                  .map((item) => (
+                    <SidebarFootButton
+                      label={item.label}
+                      icon={iconForNavigation(item.id)}
+                      selected={route() === item.id}
+                      dark={dark()}
+                      colors={snapshot().colors}
+                      onPress={() => selectSidebarPage(item.id)}
+                    />
+                  ))}
                 <SidebarFootButton
                   label="Сообщить об ошибке"
                   icon="bug"
@@ -1381,6 +1387,18 @@ function App() {
                   colors={snapshot().colors}
                   onPress={openReport}
                 />
+                {visibleNavigation(true)
+                  .filter((item) => item.devOnly)
+                  .map((item) => (
+                    <SidebarFootButton
+                      label={item.label}
+                      icon={iconForNavigation(item.id)}
+                      selected={route() === item.id}
+                      dark={dark()}
+                      colors={snapshot().colors}
+                      onPress={() => selectSidebarPage(item.id)}
+                    />
+                  ))}
               </View>
             </View>
           </View>
