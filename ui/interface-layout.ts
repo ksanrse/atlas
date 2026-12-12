@@ -15,7 +15,12 @@ export function chooseLayout(next: Layout) {
       duration: layoutGlide.duration,
       create: { type: "easeOut", duration: 200 },
       update: layoutGlide,
-      delete: { type: "easeIn", duration: 120 },
+      // Nothing animates out. A view leaving the tree loses its parent, and
+      // with it the clip of the bar it sat in: its fade would be drawn over the
+      // sheet instead of under it. The tabs themselves do not need one — a tab
+      // moving between the bar and the list beside the page is the same view
+      // re-parented, and its frame animates (`update`) either way.
+      delete: undefined,
     });
     layout.set(next);
   }

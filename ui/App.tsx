@@ -1046,12 +1046,42 @@ function App() {
       ...visibleNavigation(false).filter((item) => item.id === "notes"),
       ...visibleNavigation(false).filter((item) => item.id === "games"),
     ],
-    ...visibleNavigation(true),
   ];
   const stripIcon = (id: string): GlyphName =>
     id === "search" ? "search" : iconForNavigation(id);
   const openStripPage = (id: string) => {
     if (id === "search") searchOpen.set(true);
+    else selectSidebarPage(id);
+  };
+  /// The doors the bar keeps along its bottom edge, in the bar's own order: a
+  /// screen it lists unticked (the settings), the tracker's door, then the ones
+  /// only a dev build has. Along the top they stand at the window's right end.
+  const stripFoot = () => [
+    ...visibleNavigation(true)
+      .filter((item) => !item.devOnly)
+      .map((item) => ({
+        id: item.id,
+        label: item.label,
+        icon: iconForNavigation(item.id),
+        selected: route() === item.id,
+      })),
+    {
+      id: "report",
+      label: "Сообщить об ошибке",
+      icon: "bug" as GlyphName,
+      selected: false,
+    },
+    ...visibleNavigation(true)
+      .filter((item) => item.devOnly)
+      .map((item) => ({
+        id: item.id,
+        label: item.label,
+        icon: iconForNavigation(item.id),
+        selected: route() === item.id,
+      })),
+  ];
+  const openStripFoot = (id: string) => {
+    if (id === "report") openReport();
     else selectSidebarPage(id);
   };
   const selectSidebarPage = (target: string) => {
@@ -1418,9 +1448,11 @@ function App() {
           canGoForward={historyTarget(1) >= 0}
           pageInset={pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP}
           pages={tabsShown() ? stripPages() : []}
+          foot={tabsShown() ? stripFoot() : []}
           route={route()}
           icon={stripIcon}
           onPage={openStripPage}
+          onFoot={openStripFoot}
           pageWidth={pageWidth()}
           tabs={tabsShown() ? tabViews() : []}
           onSelectTab={activateTab}
@@ -1457,6 +1489,11 @@ function App() {
                   // the bar's controls keep their line over it.
                   marginTop: pageTopInset(),
                   marginBottom: CARD_GAP,
+                  // The sheet is the surface everything else passes under: the
+                  // bar and the sidebar stay below it, and the bar's own
+                  // controls, the dialogs and the window's buttons are the few
+                  // things lifted over it.
+                  zIndex: 10,
                   borderRadius: CARD_RADIUS,
                   borderWidth: 1,
                   borderColor: snapshot().colors.border,

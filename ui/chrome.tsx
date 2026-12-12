@@ -259,6 +259,9 @@ export function SidebarEdge(props: {
       class="absolute top-0 bottom-0"
       style={{
         left: sidebarInset() - HAIR,
+        // Over the sheet: the seam takes the presses on the sheet's own left
+        // border, which is the edge a hand grabs.
+        zIndex: 15,
         width: CARD_GAP + HAIR + REACH,
         cursor: "col-resize",
         pointerEvents: sidebarInset() > 0 && !props.dimmed() ? "auto" : "none",
@@ -753,9 +756,14 @@ export function TitlebarOverlay(props: {
   pageWidth?: number;
   /// The pages the strip opens while the bar is gone.
   pages?: { id: string; label: string; devOnly?: boolean }[];
+  /// The foot of the bar: the doors the sidebar keeps along its bottom edge.
+  /// Along the top they stand at the window's right end, beside its own
+  /// controls, as Rune's update button does.
+  foot?: { id: string; label: string; icon: GlyphName; selected?: boolean }[];
   route?: string;
   icon?: (id: string) => GlyphName;
   onPage?: (id: string) => void;
+  onFoot?: (id: string) => void;
   /// The page's tabs: what is open, in the order it was opened.
   tabs?: readonly TabView[];
   onSelectTab?: (key: string) => void;
@@ -799,6 +807,18 @@ export function TitlebarOverlay(props: {
   // but the slot it leaves is kept: the trail beside it holds its line, so a
   // switch between layouts does not slide the arrows a hand aims at.
   const trailLeft = () => sidebarLeft + TOGGLE_SIZE + CLUSTER_GAP;
+  /// The bar's empty middle: past the tabs, short of the foot and the window's
+  /// own buttons. Without a strip the whole bar drags the window.
+  const stripRoom = () =>
+    tabsShown() && props.pages && props.pages.length > 0
+      ? tabStripRoom(
+          props.pageInset,
+          props.pageWidth,
+          props.pages.length,
+          props.tabs?.length ?? 0,
+          props.foot?.length ?? 0,
+        )
+      : null;
   return (
     <View
       class="absolute left-0 right-0 top-0"
@@ -814,9 +834,11 @@ export function TitlebarOverlay(props: {
           colors={props.colors}
           dark={props.dark}
           pages={props.pages}
+          foot={props.foot}
           route={props.route ?? ""}
           icon={props.icon ?? (() => "note")}
           onPage={(id) => props.onPage?.(id)}
+          onFoot={(id) => props.onFoot?.(id)}
           pageInset={props.pageInset}
           pageWidth={props.pageWidth}
           tabs={props.tabs}
@@ -848,19 +870,13 @@ export function TitlebarOverlay(props: {
                   : "window.drag",
               )
             }
-            class="absolute right-0 top-0 bottom-0"
-            // Clear of the row of tabs: a drag area over it would take every
-            // press meant for a chip.
+            class="absolute top-0 bottom-0"
+            // Clear of the row of tabs and of the foot at the window's right
+            // end: a drag area over either would take the presses meant for
+            // them. What is left is the empty middle of the bar.
             style={{
-              left:
-                tabsShown() && props.pages && props.pages.length > 0
-                  ? tabStripRoom(
-                      props.pageInset,
-                      props.pageWidth,
-                      props.pages.length,
-                      props.tabs?.length ?? 0,
-                    ).end + TAB_GAP
-                  : dragLeft,
+              left: stripRoom() ? stripRoom()!.end + TAB_GAP : dragLeft,
+              right: stripRoom() ? stripRoom()!.inset : 0,
             }}
           />
           {!tabsShown() && (
@@ -1031,6 +1047,7 @@ export function tabStripRoom(
   pageWidth: number | undefined,
   pages: number,
   tabs: number,
+  foot = 0,
 ) {
   const pagesWidth = pages > 0 ? pages * TOGGLE_SIZE + (pages - 1) * PAGE_GAP : 0;
   const left = Math.max(
@@ -1049,7 +1066,7 @@ export function tabStripRoom(
     windows()[0]?.state()?.contentBounds.size.width ??
     windows()[0]?.state()?.bounds.size.width ??
     0;
-  const inset = captionRoom() + 44;
+  const inset = captionRoom() + 44 + (foot > 0 ? foot * TOGGLE_SIZE + (foot - 1) * PAGE_GAP + CARD_GAP : 0);
   const pageRight =
     pageWidth && pageWidth > 0 ? (pageInset ?? CARD_GAP) + pageWidth : windowWidth;
   const chipWidth = tabChipWidth(Math.max(0, pageRight - left - inset), tabs);
@@ -1074,9 +1091,12 @@ export function TitlebarTabs(props: {
   dark: boolean;
   /// The pages the strip opens: what the sidebar would have listed.
   pages: { id: string; label: string; devOnly?: boolean }[];
+  /// The bar's foot, at the window's right end while the strip is up.
+  foot?: { id: string; label: string; icon: GlyphName; selected?: boolean }[];
   route: string;
   icon: (id: string) => GlyphName;
   onPage: (id: string) => void;
+  onFoot?: (id: string) => void;
   pageInset?: number;
   /// The page's own width: the row of tabs fits itself into it.
   pageWidth?: number;
@@ -1098,6 +1118,7 @@ export function TitlebarTabs(props: {
       props.pageWidth,
       props.pages.length,
       props.tabs?.length ?? 0,
+      props.foot?.length ?? 0,
     );
   const pagesLeft = () =>
     leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP + TRAIL_WIDTH + CLUSTER_GAP;
@@ -1118,6 +1139,7 @@ export function TitlebarTabs(props: {
       >
         {props.pages.map((item) => (
           <View
+            key={"page:" + item.id}
             onPress={() => props.onPage(item.id)}
             role="button"
             testID={"strip-page:" + item.id}
@@ -1145,6 +1167,46 @@ export function TitlebarTabs(props: {
           </View>
         ))}
       </View>
+      {props.foot && props.foot.length > 0 && (
+        <View
+          class="absolute flex-row items-center"
+          desktop={{ windowDrag: false }}
+          style={{
+            right: captionRoom() + 8,
+            top: titlebarControlTop(TOGGLE_SIZE),
+            height: TOGGLE_SIZE,
+            gap: PAGE_GAP,
+          }}
+        >
+          {props.foot.map((item) => (
+            <View
+              key={"foot:" + item.id}
+              onPress={() => props.onFoot?.(item.id)}
+              role="button"
+              testID={"strip-foot:" + item.id}
+              accessibilityLabel={item.label}
+              accessibilityState={{ selected: !!item.selected }}
+              class="items-center justify-center"
+              hoverStyle={{ backgroundColor: wash }}
+              style={{
+                width: TOGGLE_SIZE,
+                height: TOGGLE_SIZE,
+                borderRadius: CONTROL_RADIUS,
+                backgroundColor: item.selected ? wash : "transparent",
+                cursor: "pointer",
+              }}
+            >
+              <Glyph
+                name={item.icon}
+                size={14}
+                color={
+                  item.selected ? props.colors.foreground : props.colors.muted
+                }
+              />
+            </View>
+          ))}
+        </View>
+      )}
       {props.tabs && props.tabs.length > 0 && (
         <View
           class="absolute flex-row items-center"

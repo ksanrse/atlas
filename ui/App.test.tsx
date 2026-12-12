@@ -52,22 +52,18 @@ test("shows the shared Atlas navigation and the day's own screen", async () => {
     "Настройки",
   ];
   for (const name of named) expect(app.texts()).not.toContain(name);
-  const pages = [
-    "search",
-    "journal",
-    "tasks",
-    "home",
-    "notes",
-    "games",
-    "developers",
-    "settings",
-  ];
+  const pages = ["search", "journal", "tasks", "home", "notes", "games"];
   for (const id of pages) expect(app.count("id:strip-page:" + id)).toEqual(1);
   // They stand in one row, each a control wide, hard against the trail.
   const at = (id: string) => app.layout("id:strip-page:" + id)!;
   for (let i = 1; i < pages.length; i += 1) {
     expect(at(pages[i]).y).toEqual(at(pages[0]).y);
     expect(at(pages[i]).x - at(pages[i - 1]).x).toEqual(24 + 4);
+  }
+  // The bar's foot stands at the window's right end, the same row of controls.
+  for (const id of ["settings", "report", "developers"]) {
+    expect(app.count("id:strip-foot:" + id)).toEqual(1);
+    expect(at(pages[0]).y).toEqual(app.layout("id:strip-foot:" + id)!.y);
   }
   expect(app.texts()).not.toContain("О приложении");
   // The landing screen: a greeting, the day's tasks and the line that writes.

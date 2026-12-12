@@ -167,6 +167,10 @@ test("stands titlebar controls on one line, a card gap from the top", () => {
 // left the new chip inert.
 test("a recent note opens as the tab being read", async () => {
   const app = await open("./tabs-fixture.tsx", {
+    // A window the app itself would have: the strip holds the pages, the tabs
+    // and the bar's foot, and the harness's own size is smaller than any of them.
+    width: 1200,
+    height: 800,
     storage: {
       "mundus.atlas.recent.v1": JSON.stringify([
         { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
