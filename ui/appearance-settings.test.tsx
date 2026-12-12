@@ -26,8 +26,11 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
   expect(app.texts()).not.toContain("Материал окна");
   expect(app.texts()).not.toContain("Виджеты");
   await app.waitUntil(() => app.texts().includes("15 px"));
+  const nextRow = () => app.layout("text:Текст заметок и дневника")!.y;
+  const before = nextRow();
   for (let i = 0; i < 4; i++) {
     await app.press("label:Выбрать размер текста");
+    expect(nextRow()).toEqual(before);
     expect(app.count("text:12 px") > 0).toBe(i % 2 === 0);
   }
   expect(app.texts()).not.toContain("Светлая");

@@ -3,7 +3,7 @@ import { append, bindProp, component, each, element, font, insert, list, prop, s
 import { Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, windows } from "nsh/desktop";
 import { platform } from "os";
-import { RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
+import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
 import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/updater";
 
 //#region \0nsh-app
@@ -6493,56 +6493,18 @@ function Toggle(props) {
 		return __nsh_hv9;
 	})();
 }
-/** A drop-down: the box is the trigger, the list opens under the row. */
-function SettingsSelect(props) {
-	const colors = props.colors;
-	const width = props.width ?? 140;
-	const expanded = () => openSelect() === props.id;
-	return (() => {
-		const __nsh_hv10 = element("view");
-		bindProp(__nsh_hv10, "accessibilityLabel", () => props.label);
-		bindProp(__nsh_hv10, "accessibilityState", () => ({
-			expanded: expanded(),
-			disabled: !!props.disabled
-		}));
-		prop(__nsh_hv10, "class", "flex-row items-center justify-between rounded-lg border");
-		bindProp(__nsh_hv10, "hoverStyle", () => ({ backgroundColor: hoverWash(darkColors(colors)) }));
-		bindProp(__nsh_hv10, "style", () => ({
-			width,
-			height: interfaceSize() + 19,
-			paddingLeft: 10,
-			paddingRight: 9,
-			backgroundColor: colors.background,
-			borderColor: expanded() ? colors.accent : colors.border,
-			opacity: props.disabled ? .6 : 1,
-			cursor: props.disabled ? "default" : "pointer"
-		}));
-		const __nsh_hv11 = element("text");
-		bindProp(__nsh_hv11, "style", () => ({
-			color: colors.foreground,
-			fontSize: interfaceSize()
-		}));
-		insert(__nsh_hv11, () => props.options.find((option) => option.value === props.value)?.label ?? props.value);
-		const __nsh_hv12 = element("text");
-		prop(__nsh_hv12, "class", "text-[9px]");
-		bindProp(__nsh_hv12, "style", () => ({ color: colors.muted }));
-		insert(__nsh_hv12, () => expanded() ? "▲" : "▼");
-		append(__nsh_hv10, __nsh_hv11);
-		append(__nsh_hv10, __nsh_hv12);
-		return __nsh_hv10;
-	})();
-}
 function SelectRow(props) {
 	const colors = props.colors;
+	let anchor = null;
 	const expanded = () => openSelect() === props.id;
-	const toggle = () => {
-		if (props.disabled) return;
-		openSelect.set(expanded() ? null : props.id);
-	};
-	return (() => {
-		const __nsh_hv13 = element("view");
-		prop(__nsh_hv13, "class", "flex-col");
-		insert(__nsh_hv13, [component(SettingsRow, {
+	const wash = hoverWash(darkColors(colors));
+	const row = (() => {
+		const __nsh_hv10 = element("view");
+		prop(__nsh_hv10, "role", "button");
+		bindProp(__nsh_hv10, "accessibilityLabel", () => props.title);
+		bindProp(__nsh_hv10, "accessibilityState", () => ({ disabled: !!props.disabled }));
+		bindProp(__nsh_hv10, "style", () => ({ cursor: props.disabled ? "default" : "pointer" }));
+		insert(__nsh_hv10, component(SettingsRow, {
 			colors,
 			get title() {
 				return props.title;
@@ -6553,74 +6515,124 @@ function SelectRow(props) {
 			get first() {
 				return props.first;
 			},
-			get onPress() {
-				return props.disabled ? void 0 : toggle;
-			},
 			get children() {
-				return SettingsSelect(props);
-			}
-		}), () => expanded() && (() => {
-			const __nsh_hv14 = element("view");
-			prop(__nsh_hv14, "accessibilityLabel", "Варианты выбора");
-			prop(__nsh_hv14, "class", "flex-col");
-			bindProp(__nsh_hv14, "style", () => ({
-				gap: 1,
-				paddingLeft: 16,
-				paddingRight: 16,
-				paddingBottom: 6,
-				borderTopWidth: 1,
-				borderColor: colors.border
-			}));
-			insert(__nsh_hv14, () => props.options.map((option) => (() => {
-				const __nsh_hv15 = element("view");
-				prop(__nsh_hv15, "onPress", () => {
-					props.onSelect(option.value);
-					openSelect.set(null);
-				});
-				prop(__nsh_hv15, "role", "option");
-				bindProp(__nsh_hv15, "accessibilityState", () => ({ selected: option.value === props.value }));
-				prop(__nsh_hv15, "class", "flex-row items-center gap-2 rounded-lg px-2");
-				bindProp(__nsh_hv15, "hoverStyle", () => ({ backgroundColor: hoverWash(darkColors(colors)) }));
-				bindProp(__nsh_hv15, "style", () => ({
-					height: interfaceSize() + 19,
-					cursor: "pointer"
-				}));
-				const __nsh_hv16 = element("text");
-				prop(__nsh_hv16, "class", "flex-1");
-				bindProp(__nsh_hv16, "style", () => ({
-					color: colors.foreground,
-					fontSize: interfaceSize()
-				}));
-				insert(__nsh_hv16, () => option.label);
-				append(__nsh_hv15, __nsh_hv16);
-				insert(__nsh_hv15, () => option.value === props.value ? (() => {
-					const __nsh_hv17 = element("text");
-					bindProp(__nsh_hv17, "style", () => ({
-						color: colors.accent,
+				return (() => {
+					const __nsh_hv11 = element("view");
+					prop(__nsh_hv11, "ref", (node) => {
+						anchor = node;
+					});
+					bindProp(__nsh_hv11, "accessibilityLabel", () => props.label);
+					prop(__nsh_hv11, "class", "flex-row items-center rounded-md");
+					bindProp(__nsh_hv11, "hoverStyle", () => props.disabled ? void 0 : { backgroundColor: wash });
+					bindProp(__nsh_hv11, "style", () => ({
+						gap: 8,
+						paddingHorizontal: 8,
+						height: interfaceSize() + 12,
+						opacity: props.disabled ? .6 : 1,
+						backgroundColor: expanded() ? wash : "transparent"
+					}));
+					const __nsh_hv12 = element("text");
+					bindProp(__nsh_hv12, "style", () => ({
+						color: colors.foreground,
+						fontWeight: 500,
 						fontSize: interfaceSize()
 					}));
-					const __nsh_hv18 = text("✓");
-					append(__nsh_hv17, __nsh_hv18);
-					return __nsh_hv17;
-				})() : null);
-				return __nsh_hv15;
-			})()));
-			return __nsh_hv14;
-		})()]);
-		return __nsh_hv13;
+					insert(__nsh_hv12, () => props.options.find((option) => option.value === props.value)?.label ?? props.value);
+					const __nsh_hv13 = element("view");
+					bindProp(__nsh_hv13, "style", () => ({ transform: [{ rotate: expanded() ? "-90deg" : "90deg" }] }));
+					insert(__nsh_hv13, component(Glyph, {
+						name: "arrowRight",
+						size: 11,
+						get color() {
+							return colors.muted;
+						}
+					}));
+					append(__nsh_hv11, __nsh_hv12);
+					append(__nsh_hv11, __nsh_hv13);
+					return __nsh_hv11;
+				})();
+			}
+		}));
+		return __nsh_hv10;
 	})();
+	if (props.disabled) return row;
+	return component(Popover, {
+		trigger: row,
+		get anchor() {
+			return expanded() ? anchor : void 0;
+		},
+		get open() {
+			return expanded();
+		},
+		onOpenChange: ({ open }) => {
+			if (open || expanded()) openSelect.set(open ? props.id : null);
+		},
+		placement: "bottom",
+		align: "end",
+		offset: 4,
+		margin: 8,
+		popupClass: "rounded-lg border p-1",
+		get popupStyle() {
+			return {
+				width: 164,
+				backgroundColor: colors.card,
+				borderColor: colors.border,
+				boxShadow: darkColors(colors) ? "0 5px 14px rgba(0,0,0,0.42)" : "0 5px 14px rgba(0,0,0,0.14)"
+			};
+		},
+		get children() {
+			return (() => {
+				const __nsh_hv14 = element("view");
+				prop(__nsh_hv14, "accessibilityLabel", "Варианты выбора");
+				prop(__nsh_hv14, "class", "flex-col");
+				insert(__nsh_hv14, () => props.options.map((option) => (() => {
+					const __nsh_hv15 = element("view");
+					prop(__nsh_hv15, "onPress", () => {
+						openSelect.set(null);
+						props.onSelect(option.value);
+					});
+					prop(__nsh_hv15, "role", "option");
+					bindProp(__nsh_hv15, "accessibilityState", () => ({ selected: option.value === props.value }));
+					prop(__nsh_hv15, "class", "flex-row items-center gap-2 rounded-md px-2");
+					prop(__nsh_hv15, "hoverStyle", { backgroundColor: wash });
+					bindProp(__nsh_hv15, "style", () => ({
+						backgroundColor: option.value === props.value ? wash : "transparent",
+						height: interfaceSize() + 15,
+						cursor: "pointer"
+					}));
+					const __nsh_hv16 = element("text");
+					prop(__nsh_hv16, "class", "flex-1");
+					bindProp(__nsh_hv16, "style", () => ({
+						color: colors.foreground,
+						fontSize: interfaceSize()
+					}));
+					insert(__nsh_hv16, () => option.label);
+					append(__nsh_hv15, __nsh_hv16);
+					insert(__nsh_hv15, () => option.value === props.value ? component(Glyph, {
+						name: "check",
+						size: 14,
+						get color() {
+							return colors.foreground;
+						}
+					}) : null);
+					return __nsh_hv15;
+				})()));
+				return __nsh_hv14;
+			})();
+		}
+	});
 }
 /** A key binding, drawn as the chip a user presses to rebind it. */ function KeyChip(props) {
 	const colors = props.colors;
 	const pressable = !!props.onPress;
 	return (() => {
-		const __nsh_hv19 = element("view");
-		bindProp(__nsh_hv19, "onPress", () => pressable ? props.onPress : void 0);
-		prop(__nsh_hv19, "role", pressable ? "button" : void 0);
-		bindProp(__nsh_hv19, "accessibilityLabel", () => pressable ? props.accessibilityLabel : void 0);
-		prop(__nsh_hv19, "class", "shrink-0 flex-row items-center justify-center rounded-md border");
-		bindProp(__nsh_hv19, "hoverStyle", () => pressable ? { backgroundColor: hoverWash(darkColors(colors)) } : void 0);
-		bindProp(__nsh_hv19, "style", () => ({
+		const __nsh_hv17 = element("view");
+		bindProp(__nsh_hv17, "onPress", () => pressable ? props.onPress : void 0);
+		prop(__nsh_hv17, "role", pressable ? "button" : void 0);
+		bindProp(__nsh_hv17, "accessibilityLabel", () => pressable ? props.accessibilityLabel : void 0);
+		prop(__nsh_hv17, "class", "shrink-0 flex-row items-center justify-center rounded-md border");
+		bindProp(__nsh_hv17, "hoverStyle", () => pressable ? { backgroundColor: hoverWash(darkColors(colors)) } : void 0);
+		bindProp(__nsh_hv17, "style", () => ({
 			height: interfaceSize() + 15,
 			paddingLeft: 9,
 			paddingRight: 9,
@@ -6628,14 +6640,14 @@ function SelectRow(props) {
 			borderColor: colors.border,
 			cursor: pressable ? "pointer" : "default"
 		}));
-		const __nsh_hv20 = element("text");
-		bindProp(__nsh_hv20, "style", () => ({
+		const __nsh_hv18 = element("text");
+		bindProp(__nsh_hv18, "style", () => ({
 			color: props.muted ? colors.muted : colors.accent,
 			fontSize: interfaceSize() - 1
 		}));
-		insert(__nsh_hv20, () => props.label);
-		append(__nsh_hv19, __nsh_hv20);
-		return __nsh_hv19;
+		insert(__nsh_hv18, () => props.label);
+		append(__nsh_hv17, __nsh_hv18);
+		return __nsh_hv17;
 	})();
 }
 
@@ -6704,7 +6716,6 @@ function AtlasAppearanceSettings(props) {
 						label: "Выбрать тему",
 						first: true,
 						disabled: !canEdit(),
-						width: 120,
 						value: current().mode,
 						options: themeModes,
 						onSelect: (mode) => patch({ mode })
@@ -6744,7 +6755,6 @@ function AtlasAppearanceSettings(props) {
 						first: true,
 						label: "Выбрать размер текста",
 						disabled: !canEdit(),
-						width: 120,
 						value: String(current().font_size),
 						options: [.../* @__PURE__ */ new Set([...fontSizes, current().font_size])].sort((a, b) => a - b).map((size) => ({
 							value: String(size),
@@ -6767,7 +6777,6 @@ function AtlasAppearanceSettings(props) {
 						title: label,
 						description,
 						label,
-						width: 120,
 						value: String(size()),
 						options: [
 							12,

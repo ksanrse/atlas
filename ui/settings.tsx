@@ -1,4 +1,6 @@
-import { Text, View, signal, nativeComponent } from "nsh";
+import { Popover } from "nsh/base";
+import { Glyph } from "./glyph";
+import { type ViewRef, Text, View, signal, nativeComponent } from "nsh";
 import { PageScroll, SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
 import { hoverWash } from "./chrome";
@@ -182,47 +184,6 @@ export function Toggle(props: {
   );
 }
 
-/** A drop-down: the box is the trigger, the list opens under the row. */
-function SettingsSelect(props: {
-  id: string;
-  colors: ThemeColors;
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  width?: number;
-  disabled?: boolean;
-}) {
-  const colors = props.colors;
-  const width = props.width ?? 140;
-  const expanded = () => openSelect() === props.id;
-  return (
-    <View
-      accessibilityLabel={props.label}
-      accessibilityState={{ expanded: expanded(), disabled: !!props.disabled }}
-      class="flex-row items-center justify-between rounded-lg border"
-      hoverStyle={{ backgroundColor: hoverWash(darkColors(colors)) }}
-      style={{
-        width,
-        height: interfaceSize() + 19,
-        paddingLeft: 10,
-        paddingRight: 9,
-        backgroundColor: colors.background,
-        borderColor: expanded() ? colors.accent : colors.border,
-        opacity: props.disabled ? 0.6 : 1,
-        cursor: props.disabled ? "default" : "pointer",
-      }}
-    >
-      <Text style={{ color: colors.foreground, fontSize: interfaceSize() }}>
-        {props.options.find((option) => option.value === props.value)?.label ??
-          props.value}
-      </Text>
-      <Text class="text-[9px]" style={{ color: colors.muted }}>
-        {expanded() ? "▲" : "▼"}
-      </Text>
-    </View>
-  );
-}
-
 // Read the signal in JSX and at press time. The dev runtime can keep
 // the same row mounted across multiple presses.
 export function SelectRow(props: {
@@ -235,69 +196,113 @@ export function SelectRow(props: {
   value: string;
   options: { value: string; label: string }[];
   onSelect: (value: string) => void;
-  width?: number;
   disabled?: boolean;
 }) {
   const colors = props.colors;
+  let anchor: ViewRef | null = null;
   const expanded = () => openSelect() === props.id;
-  const toggle = () => {
-    if (props.disabled) return;
-    openSelect.set(expanded() ? null : props.id);
-  };
-  return (
-    <View class="flex-col">
+  const wash = hoverWash(darkColors(colors));
+  const row = (
+    <View
+      role="button"
+      accessibilityLabel={props.title}
+      accessibilityState={{ disabled: !!props.disabled }}
+      style={{ cursor: props.disabled ? "default" : "pointer" }}
+    >
       <SettingsRow
         colors={colors}
         title={props.title}
         description={props.description}
         first={props.first}
-        onPress={props.disabled ? undefined : toggle}
       >
-        {SettingsSelect(props)}
-      </SettingsRow>
-      {expanded() && (
         <View
-          accessibilityLabel="Варианты выбора"
-          class="flex-col"
+          ref={(node) => {
+            anchor = node;
+          }}
+          accessibilityLabel={props.label}
+          class="flex-row items-center rounded-md"
+          hoverStyle={props.disabled ? undefined : { backgroundColor: wash }}
           style={{
-            gap: 1,
-            paddingLeft: 16,
-            paddingRight: 16,
-            paddingBottom: 6,
-            borderTopWidth: 1,
-            borderColor: colors.border,
+            gap: 8,
+            paddingHorizontal: 8,
+            height: interfaceSize() + 12,
+            opacity: props.disabled ? 0.6 : 1,
+            backgroundColor: expanded() ? wash : "transparent",
           }}
         >
-          {props.options.map((option) => (
-            <View
-              onPress={() => {
-                props.onSelect(option.value);
-                openSelect.set(null);
-              }}
-              role="option"
-              accessibilityState={{ selected: option.value === props.value }}
-              class="flex-row items-center gap-2 rounded-lg px-2"
-              hoverStyle={{ backgroundColor: hoverWash(darkColors(colors)) }}
-              style={{ height: interfaceSize() + 19, cursor: "pointer" }}
-            >
-              <Text
-                class="flex-1"
-                style={{ color: colors.foreground, fontSize: interfaceSize() }}
-              >
-                {option.label}
-              </Text>
-              {option.value === props.value ? (
-                <Text
-                  style={{ color: colors.accent, fontSize: interfaceSize() }}
-                >
-                  ✓
-                </Text>
-              ) : null}
-            </View>
-          ))}
+          <Text
+            style={{
+              color: colors.foreground,
+              fontWeight: 500,
+              fontSize: interfaceSize(),
+            }}
+          >
+            {props.options.find((option) => option.value === props.value)
+              ?.label ?? props.value}
+          </Text>
+          <View
+            style={{ transform: [{ rotate: expanded() ? "-90deg" : "90deg" }] }}
+          >
+            <Glyph name="arrowRight" size={11} color={colors.muted} />
+          </View>
         </View>
-      )}
+      </SettingsRow>
     </View>
+  );
+  if (props.disabled) return row;
+  return (
+    <Popover
+      trigger={row}
+      anchor={expanded() ? anchor : undefined}
+      open={expanded()}
+      onOpenChange={({ open }: { open: boolean }) => {
+        if (open || expanded()) openSelect.set(open ? props.id : null);
+      }}
+      placement="bottom"
+      align="end"
+      offset={4}
+      margin={8}
+      popupClass="rounded-lg border p-1"
+      popupStyle={{
+        width: 164,
+        backgroundColor: colors.card,
+        borderColor: colors.border,
+        boxShadow: darkColors(colors)
+          ? "0 5px 14px rgba(0,0,0,0.42)"
+          : "0 5px 14px rgba(0,0,0,0.14)",
+      }}
+    >
+      <View accessibilityLabel="Варианты выбора" class="flex-col">
+        {props.options.map((option) => (
+          <View
+            onPress={() => {
+              openSelect.set(null);
+              props.onSelect(option.value);
+            }}
+            role="option"
+            accessibilityState={{ selected: option.value === props.value }}
+            class="flex-row items-center gap-2 rounded-md px-2"
+            hoverStyle={{ backgroundColor: wash }}
+            style={{
+              backgroundColor:
+                option.value === props.value ? wash : "transparent",
+              height: interfaceSize() + 15,
+              cursor: "pointer",
+            }}
+          >
+            <Text
+              class="flex-1"
+              style={{ color: colors.foreground, fontSize: interfaceSize() }}
+            >
+              {option.label}
+            </Text>
+            {option.value === props.value ? (
+              <Glyph name="check" size={14} color={colors.foreground} />
+            ) : null}
+          </View>
+        ))}
+      </View>
+    </Popover>
   );
 }
 

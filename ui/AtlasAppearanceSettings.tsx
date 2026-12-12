@@ -57,7 +57,6 @@ export function AtlasAppearanceSettings(props: {
           label: "Выбрать тему",
           first: true,
           disabled: !canEdit(),
-          width: 120,
           value: current().mode,
           options: themeModes,
           onSelect: (mode) => patch({ mode }),
@@ -86,7 +85,6 @@ export function AtlasAppearanceSettings(props: {
           first: true,
           label: "Выбрать размер текста",
           disabled: !canEdit(),
-          width: 120,
           value: String(current().font_size),
           options: [...new Set([...fontSizes, current().font_size])]
             .sort((a, b) => a - b)
@@ -110,7 +108,6 @@ export function AtlasAppearanceSettings(props: {
             title: label,
             description,
             label,
-            width: 120,
             value: String(size()),
             options: [12, 14, 16, 18, 20, 22, 24].map((px) => ({
               value: String(px),
