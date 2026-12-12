@@ -9,6 +9,7 @@ import {
   animateSidebar,
   drawsCaptionButtons,
   navInk,
+  raisedFill,
   shellFill,
   sidebarFrame,
   sidebarWidthAt,
@@ -314,11 +315,13 @@ test("keeps every sidebar row on the same ink", () => {
   expect(navInk(false, true, colors)).toEqual("#b1aeb6");
 });
 
-test("the shell is a step below the page in both appearances", () => {
-  const page = { background: "#2e2618" };
-  // Dark steps down hard: the page is the lit sheet, the shell the room.
-  expect(shellFill(page, true)).toEqual("#1f1a10");
-  expect(shellFill(page, false)).toEqual("#2d2517");
+test("the shell is the palette's ground, and a plate is a step over it", () => {
+  const colors = { sidebar: "#212019" };
+  // No mix of our own: the ground is the colour the palette names, so the
+  // sidebar cannot drift from the theme the host paints.
+  expect(shellFill(colors)).toEqual("#212019");
+  // A selected row is a shade of that ground, not a card on top of it.
+  expect(raisedFill(colors, true)).toEqual("#282720");
 });
 
 test("one theme keeps Apple accents saturated in both modes", () => {
@@ -337,7 +340,7 @@ test("one theme keeps Apple accents saturated in both modes", () => {
     fallback.themes,
     fallback.colors,
   );
-  expect(dark.background).toEqual("#2e2618");
+  expect(dark.background).toEqual("#2f271b");
   expect(light.background).toEqual("#f7f8fa");
   expect(dark.accent).toEqual("#cc9630");
   expect(light.accent).toEqual("#96631a");

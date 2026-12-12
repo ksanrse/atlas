@@ -34,18 +34,18 @@ const COBALT_FOUNDRY: ThemeDef = ThemeDef {
         destructive: 0xd5373c,
     },
     dark: Palette {
-        bg: 0x2e2618,
+        bg: 0x2f271b,
         fg: 0xffffff,
-        muted_fg: 0x938b7c,
-        border: 0x453d2b,
+        muted_fg: 0x8f8a80,
+        border: 0x423b2d,
         accent: 0xcc9630,
         accent_fg: 0x1c1a14,
         accent_dim: 0x4e4228,
         secondary: 0x38332a,
         card: 0x363226,
         popover: 0x3a352c,
-        sidebar_bg: 0x1e1c16,
-        sidebar_divider: 0x2c2a20,
+        sidebar_bg: 0x212019,
+        sidebar_divider: 0x2d2b22,
         destructive: 0xe67b71,
     },
 };
@@ -83,6 +83,9 @@ fn palette_json(palette: &Palette) -> Value {
         "border": color(palette.border),
         "accent": color(palette.accent),
         "card": color(palette.card),
+        // The ground the page lies on: the shell and the sidebar wear it, as a
+        // colour of the palette rather than a mix the screens work out.
+        "sidebar": color(palette.sidebar_bg),
     })
 }
 
@@ -151,9 +154,9 @@ mod tests {
         assert_eq!(css["dark"]["selection"], "#12345638");
         // Surfaces come from the palette, each appearance its own.
         assert_eq!(css["light"]["background"], "#f7f8fa");
-        assert_eq!(css["dark"]["background"], "#2e2618");
+        assert_eq!(css["dark"]["background"], "#2f271b");
         // The sidebar is the dark set's own ground, a step below the page.
-        assert_eq!(css["dark"]["sidebar"], "#1e1c16");
+        assert_eq!(css["dark"]["sidebar"], "#212019");
         // Without an accent of its own, the palette keeps the one it has.
         let own = nsh_theme(&COBALT_FOUNDRY.light, &COBALT_FOUNDRY.dark, None);
         assert_eq!(own["cssVars"]["dark"]["primary"], "#cc9630");

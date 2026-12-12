@@ -1,6 +1,7 @@
 import theme from "./theme.json";
 
-/// The six colours one appearance of a palette paints with.
+/// The colours one appearance of a palette paints with: the page, the ink on
+/// it, and the ground the page lies on.
 export type ThemeColors = {
   background: string;
   foreground: string;
@@ -8,6 +9,7 @@ export type ThemeColors = {
   border: string;
   accent: string;
   card: string;
+  sidebar: string;
 };
 
 export type PreviewTheme = {
@@ -30,6 +32,7 @@ function painted(tokens: {
   muted: string;
   border: string;
   card: string;
+  sidebar: string;
   primary: string;
   "muted-foreground": string;
 }): ThemeColors {
@@ -40,6 +43,7 @@ function painted(tokens: {
     border: tokens.border,
     accent: tokens.primary,
     card: tokens.card,
+    sidebar: tokens.sidebar,
   };
 }
 

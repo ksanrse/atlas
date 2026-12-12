@@ -1130,7 +1130,7 @@ function App() {
       // lying on it rather than as the window's edge.
       style={{
         backgroundColor: shell
-          ? shellFill(snapshot().colors, dark())
+          ? shellFill(snapshot().colors)
           : snapshot().colors.background,
       }}
     >
@@ -1303,7 +1303,7 @@ function App() {
                 // window's, so the page sits as far from the rows as from the
                 // window's edge.
                 paddingRight: shell ? 0 : 8,
-                backgroundColor: shellFill(snapshot().colors, dark()),
+                backgroundColor: shellFill(snapshot().colors),
               }}
             >
               <View

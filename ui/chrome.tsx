@@ -293,21 +293,22 @@ export function hoverWash(dark: boolean) {
 }
 
 /**
- * The window shell: the ground the page lies on, and the sidebar's fill. In
- * light it is a small step below the page. In dark it steps down hard, the way
- * the reference does: the page is the lit sheet, the shell the room around it.
+ * The window shell: the ground the page lies on, and the sidebar's fill. It is
+ * the palette's own colour, not a mix worked out here: a ground derived from the
+ * page kept the page's hue at full strength and read ginger against the
+ * reference, whose sidebar is a desaturated brown.
  */
-export function shellFill(colors: { background: string }, dark: boolean) {
-  return mixHex(colors.background, "#000000", dark ? 0.32 : 0.03);
+export function shellFill(colors: { sidebar: string }) {
+  return colors.sidebar;
 }
 
-/** A raised surface: the selected sidebar row, a card above the page. */
-export function raisedFill(colors: { background: string }, dark: boolean) {
-  return mixHex(
-    colors.background,
-    dark ? "#ffffff" : "#000000",
-    dark ? 0.065 : 0.04,
-  );
+/**
+ * A plate raised over the shell: the row being read, a foot button that is lit.
+ * A small step, taken from the ground rather than from the page, so a selected
+ * row reads as a shade of the sidebar and not as a card lying on it.
+ */
+export function raisedFill(colors: { sidebar: string }, dark: boolean) {
+  return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", 0.03);
 }
 
 export function titlebarControlTop(size: number) {
@@ -444,7 +445,7 @@ function TabChip(props: {
   const over = signal(false);
   const closeOver = signal(false);
   const colors = props.colors;
-  const base = shellFill(colors, props.dark);
+  const base = shellFill(colors);
   const ink = (t: number) => mixHex(base, colors.foreground, t);
   // The plate is the bar's own tone lifted a step: 4% of the ink at rest,
   // 10% on the page being read, and 7% — halfway — under the pointer. Read

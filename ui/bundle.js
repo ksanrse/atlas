@@ -8,7 +8,7 @@ import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/up
 
 //#region \0nsh-app
 (0, rt.target)?.("0.9.0");
-setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#96631a\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#e8ddcd\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#96631a\",\n      \"selection\": \"#96631a38\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#2e2618\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#cc9630\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#938b7c\",\n      \"accent\": \"#4e4228\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#453d2b\",\n      \"input\": \"#453d2b\",\n      \"ring\": \"#cc9630\",\n      \"selection\": \"#cc963038\",\n      \"sidebar\": \"#1e1c16\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#2c2a20\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
+setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#96631a\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#e8ddcd\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#96631a\",\n      \"selection\": \"#96631a38\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#2f271b\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#cc9630\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#8f8a80\",\n      \"accent\": \"#4e4228\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#423b2d\",\n      \"input\": \"#423b2d\",\n      \"ring\": \"#cc9630\",\n      \"selection\": \"#cc963038\",\n      \"sidebar\": \"#212019\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#2d2b22\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
 
 //#endregion
 //#region reading-size.ts
@@ -166,7 +166,7 @@ var cssVars = {
 		"sidebar-border": "#dde2ea"
 	},
 	"dark": {
-		"background": "#2e2618",
+		"background": "#2f271b",
 		"foreground": "#ffffff",
 		"card": "#363226",
 		"card-foreground": "#ffffff",
@@ -177,17 +177,17 @@ var cssVars = {
 		"secondary": "#38332a",
 		"secondary-foreground": "#ffffff",
 		"muted": "#38332a",
-		"muted-foreground": "#938b7c",
+		"muted-foreground": "#8f8a80",
 		"accent": "#4e4228",
 		"accent-foreground": "#ffffff",
 		"destructive": "#e67b71",
-		"border": "#453d2b",
-		"input": "#453d2b",
+		"border": "#423b2d",
+		"input": "#423b2d",
 		"ring": "#cc9630",
 		"selection": "#cc963038",
-		"sidebar": "#1e1c16",
+		"sidebar": "#212019",
 		"sidebar-foreground": "#ffffff",
-		"sidebar-border": "#2c2a20"
+		"sidebar-border": "#2d2b22"
 	}
 };
 
@@ -200,7 +200,8 @@ function painted(tokens) {
 		muted: tokens["muted-foreground"],
 		border: tokens.border,
 		accent: tokens.primary,
-		card: tokens.card
+		card: tokens.card,
+		sidebar: tokens.sidebar
 	};
 }
 const BLUE_LIGHT = "#1e86fc";
@@ -397,7 +398,7 @@ function isJournalVoice(value) {
 }
 function isColors(value) {
 	if (typeof value !== "object" || value === null) return false;
-	return "background" in value && typeof value.background === "string" && "foreground" in value && typeof value.foreground === "string" && "muted" in value && typeof value.muted === "string" && "border" in value && typeof value.border === "string" && "accent" in value && typeof value.accent === "string" && "card" in value && typeof value.card === "string";
+	return "background" in value && typeof value.background === "string" && "foreground" in value && typeof value.foreground === "string" && "muted" in value && typeof value.muted === "string" && "border" in value && typeof value.border === "string" && "accent" in value && typeof value.accent === "string" && "card" in value && typeof value.card === "string" && "sidebar" in value && typeof value.sidebar === "string";
 }
 
 //#endregion
@@ -689,16 +690,21 @@ function hoverWash(dark) {
 	return surfaceWash(dark, dark ? .11 : .06);
 }
 /**
-* The window shell: the ground the page lies on, and the sidebar's fill. In
-* light it is a small step below the page. In dark it steps down hard, the way
-* the reference does: the page is the lit sheet, the shell the room around it.
+* The window shell: the ground the page lies on, and the sidebar's fill. It is
+* the palette's own colour, not a mix worked out here: a ground derived from the
+* page kept the page's hue at full strength and read ginger against the
+* reference, whose sidebar is a desaturated brown.
 */
-function shellFill(colors, dark) {
-	return mixHex(colors.background, "#000000", dark ? .32 : .03);
+function shellFill(colors) {
+	return colors.sidebar;
 }
-/** A raised surface: the selected sidebar row, a card above the page. */
+/**
+* A plate raised over the shell: the row being read, a foot button that is lit.
+* A small step, taken from the ground rather than from the page, so a selected
+* row reads as a shade of the sidebar and not as a card lying on it.
+*/
 function raisedFill(colors, dark) {
-	return mixHex(colors.background, dark ? "#ffffff" : "#000000", dark ? .065 : .04);
+	return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", .03);
 }
 function titlebarControlTop(size) {
 	return 24 - size / 2;
@@ -789,7 +795,7 @@ function TabChip(props) {
 	const over = signal(false);
 	const closeOver = signal(false);
 	const colors = props.colors;
-	const base = shellFill(colors, props.dark);
+	const base = shellFill(colors);
 	const ink = (t) => mixHex(base, colors.foreground, t);
 	const restPlate = ink(.04);
 	const activePlate = ink(.1);
@@ -11130,7 +11136,7 @@ function App() {
 			if (event.button === "back") walkHistory(-1);
 			if (event.button === "forward") walkHistory(1);
 		});
-		bindProp(__nsh_hv11, "style", () => ({ backgroundColor: shell ? shellFill(snapshot().colors, dark()) : snapshot().colors.background }));
+		bindProp(__nsh_hv11, "style", () => ({ backgroundColor: shell ? shellFill(snapshot().colors) : snapshot().colors.background }));
 		const __nsh_hv12 = element("view");
 		prop(__nsh_hv12, "class", "relative h-full w-full flex-row");
 		const __nsh_hv22 = element("view");
@@ -11428,7 +11434,7 @@ function App() {
 				paddingBottom: 8,
 				paddingLeft: 8,
 				paddingRight: shell ? 0 : 8,
-				backgroundColor: shellFill(snapshot().colors, dark())
+				backgroundColor: shellFill(snapshot().colors)
 			}));
 			const __nsh_hv15 = element("view");
 			prop(__nsh_hv15, "onPressDown", () => askEngine("window.drag"));

@@ -266,6 +266,8 @@ function isColors(value: unknown): value is ThemeColors {
     "accent" in value &&
     typeof value.accent === "string" &&
     "card" in value &&
-    typeof value.card === "string"
+    typeof value.card === "string" &&
+    "sidebar" in value &&
+    typeof value.sidebar === "string"
   );
 }
