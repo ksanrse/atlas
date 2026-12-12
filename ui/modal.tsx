@@ -5,6 +5,10 @@ import type { ThemeColors } from "./themes";
 /// The one modal shell of the app, after MonoCode's GPUI `modal.rs`: a dimmed
 /// page, a 16px card with a hairline rule, a 15/600 title, an optional back
 /// step, and a footer rule. A press anywhere outside the card closes it.
+///
+/// The page behind goes out almost completely (the window colour at 94%):
+/// GPUI draws no `backdropFilter` on the desktop, so the scrim alone has to
+/// hide the app rather than blur it.
 export function Modal(props: {
   title: string;
   colors: ThemeColors;
@@ -24,10 +28,7 @@ export function Modal(props: {
         accessibilityLabel="Закрыть диалог"
         role="button"
         class="absolute inset-0"
-        style={{
-          backdropFilter: "blur(7px)",
-          backgroundColor: props.colors.foreground + "0A",
-        }}
+        style={{ backgroundColor: props.colors.background + "F0" }}
       />
       <View
         class="z-10 flex-col rounded-[16px] border"
@@ -35,6 +36,9 @@ export function Modal(props: {
           width: props.width ?? 420,
           borderColor: props.colors.border,
           backgroundColor: props.colors.card,
+          // The scrim is the window's own colour, so on light the card needs
+          // the shadow to lift off it; on dark it only deepens the edge.
+          boxShadow: "0 12px 32px rgba(0,0,0,0.28)",
         }}
         role="none"
       >
@@ -42,6 +46,18 @@ export function Modal(props: {
           class="w-full flex-row items-center px-5 pb-3 pt-5"
           style={{ gap: 6 }}
         >
+          <View
+            onPress={props.onDismiss}
+            role="button"
+            accessibilityLabel="Закрыть карточку"
+            class="h-6 w-6 items-center justify-center rounded-md"
+            style={{ marginLeft: -6 }}
+            hoverStyle={{ backgroundColor: props.colors.background }}
+          >
+            <Text class="text-[13px]" style={{ color: props.colors.muted }}>
+              ✕
+            </Text>
+          </View>
           {props.onBack && (
             <View
               onPress={props.onBack}
@@ -61,17 +77,6 @@ export function Modal(props: {
           >
             {props.title}
           </Text>
-          <View
-            onPress={props.onDismiss}
-            role="button"
-            accessibilityLabel="Закрыть карточку"
-            class="h-6 w-6 items-center justify-center rounded-md"
-            hoverStyle={{ backgroundColor: props.colors.background }}
-          >
-            <Text class="text-[13px]" style={{ color: props.colors.muted }}>
-              ✕
-            </Text>
-          </View>
         </View>
         <View class="w-full px-5 pb-5">{props.children}</View>
         {props.footer && (

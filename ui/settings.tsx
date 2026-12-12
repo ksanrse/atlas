@@ -96,6 +96,7 @@ export function SettingsRow(props: {
   first?: boolean;
   onPress?: () => void;
   accessibilityLabel?: string;
+  flush?: boolean;
   leading?: any;
   children?: any;
 }) {
@@ -105,8 +106,7 @@ export function SettingsRow(props: {
       class="flex-row items-center"
       style={{
         gap: 16,
-        paddingLeft: 16,
-        paddingRight: 16,
+        paddingHorizontal: props.flush ? 0 : 16,
         paddingTop: 13,
         paddingBottom: 13,
         borderTopWidth: props.first ? 0 : 1,
@@ -189,6 +189,7 @@ export function Toggle(props: {
 // Read the signal in JSX and at press time. The dev runtime can keep
 // the same row mounted across multiple presses.
 export function SelectRow(props: {
+  flush?: boolean;
   id: string;
   colors: ThemeColors;
   title: string;
@@ -215,7 +216,7 @@ export function SelectRow(props: {
         colors={colors}
         title={props.title}
         description={props.description}
-        first={props.first}
+        first={props.first} flush={props.flush}
       >
         <View
           ref={(node) => {
@@ -227,6 +228,10 @@ export function SelectRow(props: {
           style={{
             gap: 8,
             paddingHorizontal: 8,
+            // A flush row sits on a card's own padding (a modal), so the
+            // control's pill hangs back out over it and its text ends on the
+            // line the fields above it end on.
+            marginRight: props.flush ? -8 : 0,
             height: interfaceSize() + 12,
             opacity: props.disabled ? 0.6 : 1,
             backgroundColor: expanded() ? wash : "transparent",

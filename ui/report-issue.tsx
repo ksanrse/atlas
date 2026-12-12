@@ -173,7 +173,7 @@ export function ReportDialog(props: {
       width={460}
       footer={
         <View
-          class="flex-1 flex-row items-center justify-end"
+          class="flex-1 flex-row items-center justify-between"
           style={{ gap: 12 }}
         >
           <ModalGhost
@@ -249,13 +249,14 @@ export function ReportDialog(props: {
             accessibilityLabel="Описание"
             class="mb-3 min-h-[92px] rounded-[10px] px-3 py-2"
             style={{
-              backgroundColor: mixHex(colors.card, colors.foreground, 0.07),
+              backgroundColor: mixHex(colors.card, colors.foreground, 0.1),
               color: colors.foreground,
               fontSize: interfaceSize(),
             }}
           />
           <SelectRow
             first
+            flush
             id="report-span"
             title="Журнал за период"
             label="Выбрать период"
