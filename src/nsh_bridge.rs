@@ -53,6 +53,7 @@ pub(crate) struct AtlasBridge {
     journal_reload_pending: Arc<AtomicBool>,
     _notes_reload_pending: Arc<AtomicBool>,
     voice: Voice,
+    traced_first_command: std::cell::Cell<bool>,
     #[cfg(target_os = "windows")]
     benchmark_baseline: Option<gpui::FrameDurationSnapshot>,
     benchmark_session: benchmark_session::Session,
@@ -103,6 +104,7 @@ impl AtlasBridge {
             context,
             agenda,
             route: Rc::new(RefCell::new(start_route())),
+            traced_first_command: std::cell::Cell::new(false),
             journal_commands,
             notes_commands,
             games,
@@ -1117,6 +1119,9 @@ impl NativeComponent for AtlasBridge {
     }
 
     fn command(&mut self, name: &str, args: &Value, window: &mut Window, cx: &mut App) {
+        if !self.traced_first_command.replace(true) {
+            crate::win_chrome::trace(&format!("first ui command: {name}"));
+        }
         match name {
             "benchmark.sample" => {
                 if let Some(run_id) = args["runId"].as_u64() {
