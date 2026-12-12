@@ -72,7 +72,7 @@ import {
   offerLaunchUpdate,
   updatePrompt,
 } from "./update-prompt";
-import { GamesLibrary, livePrograms } from "./games";
+import { GamesLibrary, livePrograms, openGameDetails } from "./games";
 import { SettingsPage as SettingsPageScroll } from "./settings";
 import { DevelopersPage } from "./developer-page";
 import {
@@ -100,7 +100,7 @@ import {
   benchPanel,
   closeBenchPanel,
 } from "./benchmark-dock";
-import { loadRecent, recent } from "./recent";
+import { loadRecent } from "./recent";
 import type { ProgramUsage } from "./games";
 import {
   CARD_GAP,
@@ -113,10 +113,8 @@ import {
   sidebarInset,
   sidebarRestingWidth,
   shellFill,
-  RecentRow,
   SidebarEdge,
   SidebarFootButton,
-  SidebarRow,
 } from "./chrome";
 import type { TabView } from "./chrome";
 import { loadPreview, persistPreview } from "./preview";
@@ -125,7 +123,8 @@ import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
 import { QuickSearch } from "./quick-search";
 import { interfaceSize } from "./reading-size";
-import { tabsShown } from "./tabs-shown";
+import { SidebarNavigation } from "./sidebar-navigation";
+import { tabsShown } from "./interface-layout";
 
 const initialValue: unknown =
   Reflect.get(globalThis, "__MUNDUS_ATLAS_INITIAL__") ?? host.params.atlas;
@@ -1041,19 +1040,22 @@ function App() {
     }
     changeRoute(target);
   };
-  const activeRecentNote = () => {
-    if (route() !== "notes") return false;
-    const id = openNoteId();
-    return (
-      id !== null &&
-      recent().some((entry) => entry.kind === "note" && entry.id === id)
-    );
-  };
   const openRecentEntry = (entry: {
     kind: string;
     id: string;
     title: string;
   }) => {
+    if (entry.kind === "game") {
+      if (!offersRoute("games")) return;
+      const game = gameLibrary
+        .cards()
+        .find((item) => !item.hidden && item.id === entry.id);
+      if (game) {
+        openPageTab("games");
+        openGameDetails(game);
+      }
+      return;
+    }
     if (entry.kind !== "note") return;
     // The note's own tab is the one that becomes active — the effect that adds
     // it does that. Going through `changeRoute` would activate the list's page
@@ -1311,48 +1313,23 @@ function App() {
                 class="absolute left-0 right-0 bottom-0"
                 style={{ top: TITLEBAR_HEIGHT }}
               />
-              {/* The notes' trail moved to the bar, on the toggle's line. */}
-              <View style={{ gap: 1, pointerEvents: "box-none" }}>
-                {visibleNavigation(false).map((item) => (
-                  <SidebarRow
-                    compact
-                    label={item.label}
-                    icon={iconForNavigation(item.id)}
-                    selected={
-                      route() === item.id &&
-                      !(item.id === "notes" && activeRecentNote())
-                    }
-                    dark={dark()}
-                    colors={snapshot().colors}
-                    onPress={() => selectSidebarPage(item.id)}
-                  />
-                ))}
-              </View>
-              {recent().length > 0 && (
-                <View class="mt-5" style={{ pointerEvents: "box-none" }}>
-                  <Text
-                    class="mb-1 text-[11px] font-medium"
-                    style={{ color: snapshot().colors.muted, paddingLeft: 10 }}
-                  >
-                    Недавно открытые
-                  </Text>
-                  <View style={{ gap: 1 }}>
-                    {recent().map((entry) => (
-                      <RecentRow
-                        entry={entry}
-                        selected={
-                          entry.kind === "note" &&
-                          route() === "notes" &&
-                          openNoteId() === entry.id
-                        }
-                        colors={snapshot().colors}
-                        dark={dark()}
-                        onPress={() => openRecentEntry(entry)}
-                      />
-                    ))}
-                  </View>
-                </View>
-              )}
+              <SidebarNavigation
+                colors={snapshot().colors}
+                dark={dark()}
+                pages={visibleNavigation(false)}
+                route={route()}
+                noteId={openNoteId()}
+                tabs={tabViews()}
+                icon={iconForNavigation}
+                onPage={selectSidebarPage}
+                onSearch={() => searchOpen.set(true)}
+                onRecent={openRecentEntry}
+                todos={snapshot().todos}
+                onComplete={completeTodo}
+                onSelect={activateTab}
+                onClose={closeTab}
+                onMenu={tabMenu}
+              />
               {/* The foot of the bar: icons in a row along its bottom edge,
                   held to its left edge, the door to the tracker last. A page
                   only a dev build has follows them, still on the left: it is

@@ -75,14 +75,19 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
   );
 });
 
-test("takes the row of tabs out of the bar", async () => {
+test("moves the same tabs between layouts", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 800 });
   expect(app.shows("id:tab-page:home")).toBe(true);
   await app.press("Настройки");
   await app.waitFor("id:tab-page:settings");
-  await app.press("label:Вкладки сверху");
+  await app.press("label:Вкладки сбоку");
+  await app.waitUntil(() => app.layout("id:tab-page:settings")!.x < 240);
+  expect(
+    app.layout("id:tab-page:home")!.y < app.layout("id:tab-page:settings")!.y,
+  ).toBe(true);
+  await app.press("label:Входящие");
   await app.waitUntil(() => !app.shows("id:tab-page:settings"));
-  expect(app.storage()["mundus.atlas.tabs-shown.v1"]).toEqual("0");
+  expect(app.storage()["mundus.atlas.layout.v1"]).toEqual("inbox");
   // The choice is the strip's alone: the tabs stay open behind it.
   expect(app.texts()).toContain("Размер текста");
   await app.press("label:Вкладки сверху");
@@ -95,7 +100,7 @@ test("the page runs to the top once the strip is gone", async () => {
   const trail = app.layout("label:Назад")!.x;
   const close = app.layout("label:Закрыть окно")!.x;
   await app.press("Настройки");
-  await app.press("label:Вкладки сверху");
+  await app.press("label:Входящие");
   await app.waitUntil(() => !app.shows("id:tab-page:settings"));
   // The bar keeps its buttons where they were: only the page moves.
   expect(app.layout("label:Назад")!.x).toEqual(trail);
@@ -113,4 +118,39 @@ test("opens with no strip when the setting is off", async () => {
   });
   await app.waitUntil(() => !app.shows("id:tab-page:home"));
   expect(app.texts()).toContain("Активность");
+});
+
+test("inbox opens library notes without a recent history", async () => {
+  const app = await open("./tabs-fixture.tsx", {
+    width: 1200,
+    height: 800,
+    storage: { "mundus.atlas.layout.v1": "inbox" },
+  });
+  await app.waitFor("id:inbox");
+  expect(app.shows("id:tab-page:home")).toBe(false);
+  await app.press("label:Долгая заметка");
+  await app.waitUntil(
+    () => app.accessibility("label:Долгая заметка")?.selected === true,
+  );
+  await app.press("label:Поиск");
+  expect(app.texts()).toContain("Быстрый поиск");
+});
+
+test("layout picker fits a narrow page and side tabs can close", async () => {
+  const app = await open("./App.tsx", {
+    width: 800,
+    height: 720,
+    storage: { "mundus.atlas.layout.v1": "side" },
+  });
+  await app.press("Настройки");
+  await app.waitFor("id:tab-page:settings");
+  const first = app.layout("label:Вкладки сверху")!;
+  const last = app.layout("label:Входящие")!;
+  expect(first.x >= 240 && last.x + last.width <= 800).toBe(true);
+  expect(last.y).toEqual(first.y);
+  await app.press("label:Закрыть Сегодня");
+  await app.waitUntil(() => !app.shows("id:tab-page:home"));
+  await app.press("label:Вкладки сверху");
+  expect(app.shows("id:tab-page:home")).toBe(false);
+  expect(app.shows("id:tab-page:settings")).toBe(true);
 });

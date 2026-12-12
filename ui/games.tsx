@@ -23,6 +23,11 @@ export const livePrograms = signal<ProgramUsage[]>([]);
 const searchQuery = signal("");
 const fromDrop = signal(false);
 const selectedGameId = signal<string | null>(null);
+export function openGameDetails(item: { id: string; title: string }) {
+  selectedGameId.set(item.id);
+  rememberRecent({ kind: "game", id: item.id, title: item.title });
+}
+
 export function pathFromDrop(uri: string) {
   const decoded = decodeURIComponent(uri);
   const stripped = decoded
@@ -209,14 +214,7 @@ export function GamesLibrary(props: {
               style={{ borderColor: props.colors.border }}
             >
               <View
-                onPress={() => {
-                  selectedGameId.set(item.id);
-                  rememberRecent({
-                    kind: "game",
-                    id: item.id,
-                    title: item.title,
-                  });
-                }}
+                onPress={() => openGameDetails(item)}
                 role="button"
                 accessibilityLabel={`Подробнее: ${item.title}`}
                 class="min-w-0 flex-1"

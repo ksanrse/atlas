@@ -210,7 +210,7 @@ test("types into the journal composer from the keyboard", async () => {
   await app.keyboard.press("a");
   expect(app.value("Новая запись в дневник")).toEqual("a");
   await app.press("Заметки");
-  await app.press("Дневник");
+  await app.press("id:tab-page:journal");
   await app.keyboard.press("b");
   expect(app.value("Новая запись в дневник")).toEqual("ab");
 });

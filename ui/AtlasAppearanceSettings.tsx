@@ -3,14 +3,8 @@ import type { Appearance } from "./state";
 import type { ThemeColors } from "./themes";
 import { interfaceSize } from "./reading-size";
 import { codeSize, textSize, setReadingSize } from "./reading-size";
-import {
-  KeyChip,
-  SelectRow,
-  SettingsRow,
-  SettingsSection,
-  Toggle,
-} from "./settings";
-import { setTabsShown, tabsShown } from "./tabs-shown";
+import { KeyChip, SelectRow, SettingsRow, SettingsSection } from "./settings";
+import { LayoutPicker } from "./layout-picker";
 
 type ShortcutName = "sidebar" | "create" | "search" | "reload";
 
@@ -49,7 +43,10 @@ export function AtlasAppearanceSettings(props: {
 
   return (
     <View>
-      <SettingsSection colors={colors()} title="Окно">
+      <SettingsSection colors={colors()} title="Основные">
+        <LayoutPicker colors={colors()} />
+      </SettingsSection>
+      <SettingsSection colors={colors()} title="Внешний вид">
         {SelectRow({
           id: "theme-mode",
           colors: colors(),
@@ -61,19 +58,6 @@ export function AtlasAppearanceSettings(props: {
           options: themeModes,
           onSelect: (mode) => patch({ mode }),
         })}
-        <SettingsRow
-          colors={colors()}
-          title="Вкладки сверху"
-          description="Полоса открытых страниц в строке заголовка."
-          onPress={() => setTabsShown(!tabsShown())}
-        >
-          <Toggle
-            colors={colors()}
-            label="Показывать вкладки сверху"
-            on={tabsShown()}
-            onPress={() => setTabsShown(!tabsShown())}
-          />
-        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection colors={colors()} title="Размер текста">

@@ -7,7 +7,7 @@ import type { ThemeColors } from "./themes";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import { interfaceSize, navLine, navSize } from "./reading-size";
-import { tabsShown } from "./tabs-shown";
+import { layoutGlide, tabsShown } from "./interface-layout";
 
 /// The window bar is 48. The tab plate inside it is 32 tall; the icon tile is
 /// 28 wide and 22 tall, so five pixels of the plate show above and below it.
@@ -434,7 +434,7 @@ function recentIcon(kind: string): "note" | "gamepad" {
 /// One chip of the bar's row, the way MonoCode's title tabs are built: a flat
 /// plate on the bar, a small gradient tile under the icon, and room for the
 /// close button kept on every chip so nothing moves when it appears.
-function TabChip(props: {
+export function TabChip(props: {
   tab: TabView;
   colors: ThemeColors;
   dark: boolean;
@@ -474,6 +474,8 @@ function TabChip(props: {
     <View
       onPress={props.onSelect}
       onContextMenu={(event) => props.onMenu?.(event.pagePosition)}
+      sharedBounds={`tab-${props.tab.key}`}
+      sharedTransition={layoutGlide}
       testID={`tab-${props.tab.key}`}
       role="button"
       accessibilityLabel={props.tab.label}
@@ -1020,6 +1022,7 @@ export function TitlebarOverlay(props: {
 
 export function SidebarRow(props: {
   label: string;
+  tabKey?: string;
   icon: GlyphName;
   selected: boolean;
   dark: boolean;
@@ -1031,8 +1034,11 @@ export function SidebarRow(props: {
   const wash = hoverWash(props.dark);
   return (
     <View
+      sharedBounds={props.tabKey ? `tab-${props.tabKey}` : undefined}
+      sharedTransition={layoutGlide}
       onPress={props.onPress}
       role="button"
+      accessibilityLabel={props.label}
       accessibilityState={{ selected: props.selected }}
       desktop={{ windowDrag: false }}
       class="flex-row items-center"
@@ -1135,45 +1141,16 @@ export function RecentRow(props: {
   dark: boolean;
   onPress: () => void;
 }) {
-  const wash = hoverWash(props.dark);
   return (
-    <View
+    <SidebarRow
+      compact
+      label={props.entry.title}
+      icon={recentIcon(props.entry.kind)}
+      selected={!!props.selected}
+      dark={props.dark}
+      colors={props.colors}
       onPress={props.onPress}
-      role="button"
-      accessibilityLabel={props.entry.title}
-      accessibilityState={{ selected: Boolean(props.selected) }}
-      desktop={{ windowDrag: false }}
-      class="flex-row items-center"
-      hoverStyle={{ backgroundColor: wash }}
-      style={{
-        height: NAV_ROW_HEIGHT - 6,
-        gap: 10,
-        paddingLeft: 10,
-        paddingRight: 10,
-        borderRadius: NAV_ROW_RADIUS,
-        backgroundColor: props.selected
-          ? raisedFill(props.colors, props.dark)
-          : "transparent",
-        cursor: "pointer",
-      }}
-    >
-      <Glyph
-        name={recentIcon(props.entry.kind)}
-        size={16}
-        color={navInk(Boolean(props.selected), false, props.colors)}
-      />
-      <Text
-        class="min-w-0 flex-1 truncate"
-        style={{
-          color: navInk(Boolean(props.selected), false, props.colors),
-          fontSize: navSize(),
-          fontWeight: 500,
-          lineHeight: navLine(),
-        }}
-      >
-        {props.entry.title}
-      </Text>
-    </View>
+    />
   );
 }
 
