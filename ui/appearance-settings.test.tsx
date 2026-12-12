@@ -10,6 +10,12 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
     platform: "macos",
     width: 1200,
     height: 800,
+    storage: {
+      "mundus.atlas.appearance.v1": JSON.stringify({
+        mode: "dark",
+        font_size: 15,
+      }),
+    },
   });
   await app.press("Настройки");
   expect(app.texts()).toContain("Размер текста");
@@ -19,7 +25,14 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
   expect(app.texts()).not.toContain("Цвет акцента");
   expect(app.texts()).not.toContain("Материал окна");
   expect(app.texts()).not.toContain("Виджеты");
-  await app.press("Светлая");
+  await app.waitUntil(() => app.texts().includes("15 px"));
+  for (let i = 0; i < 4; i++) {
+    await app.press("label:Выбрать размер текста");
+    expect(app.count("text:12 px") > 0).toBe(i % 2 === 0);
+  }
+  expect(app.texts()).not.toContain("Светлая");
+  await app.press("Выбрать тему");
+  await app.press("Варианты выбора >> Светлая");
   await app.waitUntil(
     () =>
       app

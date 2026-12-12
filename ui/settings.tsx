@@ -183,7 +183,7 @@ export function Toggle(props: {
 }
 
 /** A drop-down: the box is the trigger, the list opens under the row. */
-export function SettingsSelect(props: {
+function SettingsSelect(props: {
   id: string;
   colors: ThemeColors;
   label: string;
@@ -194,11 +194,11 @@ export function SettingsSelect(props: {
 }) {
   const colors = props.colors;
   const width = props.width ?? 140;
-  const expanded = openSelect() === props.id;
+  const expanded = () => openSelect() === props.id;
   return (
     <View
       accessibilityLabel={props.label}
-      accessibilityState={{ expanded, disabled: !!props.disabled }}
+      accessibilityState={{ expanded: expanded(), disabled: !!props.disabled }}
       class="flex-row items-center justify-between rounded-lg border"
       hoverStyle={{ backgroundColor: hoverWash(darkColors(colors)) }}
       style={{
@@ -207,7 +207,7 @@ export function SettingsSelect(props: {
         paddingLeft: 10,
         paddingRight: 9,
         backgroundColor: colors.background,
-        borderColor: expanded ? colors.accent : colors.border,
+        borderColor: expanded() ? colors.accent : colors.border,
         opacity: props.disabled ? 0.6 : 1,
         cursor: props.disabled ? "default" : "pointer",
       }}
@@ -217,23 +217,14 @@ export function SettingsSelect(props: {
           props.value}
       </Text>
       <Text class="text-[9px]" style={{ color: colors.muted }}>
-        {expanded ? "▲" : "▼"}
+        {expanded() ? "▲" : "▼"}
       </Text>
     </View>
   );
 }
 
-/**
- * A row that carries a drop-down. The whole row is the way in: a press on the
- * title or the description opens the same list the box on the right does, so
- * nothing depends on hitting a 32-point box.
- *
- * The list is drawn here, in the card, not in a popup. A popup shut itself on a
- * press outside and told the app nothing, so the box went on reading as open
- * and the next press toggled a list that was no longer there: a click that did
- * nothing at all. Drawn here the list opens and shuts exactly as this state
- * says, and the press always answers.
- */
+// Read the signal in JSX and at press time. The dev runtime can keep
+// the same row mounted across multiple presses.
 export function SelectRow(props: {
   id: string;
   colors: ThemeColors;
@@ -248,10 +239,10 @@ export function SelectRow(props: {
   disabled?: boolean;
 }) {
   const colors = props.colors;
-  const expanded = openSelect() === props.id;
+  const expanded = () => openSelect() === props.id;
   const toggle = () => {
     if (props.disabled) return;
-    openSelect.set(expanded ? null : props.id);
+    openSelect.set(expanded() ? null : props.id);
   };
   return (
     <View class="flex-col">
@@ -264,7 +255,7 @@ export function SelectRow(props: {
       >
         {SettingsSelect(props)}
       </SettingsRow>
-      {expanded && (
+      {expanded() && (
         <View
           accessibilityLabel="Варианты выбора"
           class="flex-col"
@@ -296,7 +287,9 @@ export function SelectRow(props: {
                 {option.label}
               </Text>
               {option.value === props.value ? (
-                <Text style={{ color: colors.accent, fontSize: interfaceSize() }}>
+                <Text
+                  style={{ color: colors.accent, fontSize: interfaceSize() }}
+                >
                   ✓
                 </Text>
               ) : null}
@@ -308,7 +301,7 @@ export function SelectRow(props: {
   );
 }
 
-/** A key binding, drawn as the chip a user presses to rebind it. */export function KeyChip(props: {
+/** A key binding, drawn as the chip a user presses to rebind it. */ export function KeyChip(props: {
   colors: ThemeColors;
   label: string;
   accessibilityLabel?: string;

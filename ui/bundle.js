@@ -6497,12 +6497,12 @@ function Toggle(props) {
 function SettingsSelect(props) {
 	const colors = props.colors;
 	const width = props.width ?? 140;
-	const expanded = openSelect() === props.id;
+	const expanded = () => openSelect() === props.id;
 	return (() => {
 		const __nsh_hv10 = element("view");
 		bindProp(__nsh_hv10, "accessibilityLabel", () => props.label);
 		bindProp(__nsh_hv10, "accessibilityState", () => ({
-			expanded,
+			expanded: expanded(),
 			disabled: !!props.disabled
 		}));
 		prop(__nsh_hv10, "class", "flex-row items-center justify-between rounded-lg border");
@@ -6513,7 +6513,7 @@ function SettingsSelect(props) {
 			paddingLeft: 10,
 			paddingRight: 9,
 			backgroundColor: colors.background,
-			borderColor: expanded ? colors.accent : colors.border,
+			borderColor: expanded() ? colors.accent : colors.border,
 			opacity: props.disabled ? .6 : 1,
 			cursor: props.disabled ? "default" : "pointer"
 		}));
@@ -6526,29 +6526,18 @@ function SettingsSelect(props) {
 		const __nsh_hv12 = element("text");
 		prop(__nsh_hv12, "class", "text-[9px]");
 		bindProp(__nsh_hv12, "style", () => ({ color: colors.muted }));
-		insert(__nsh_hv12, expanded ? "▲" : "▼");
+		insert(__nsh_hv12, () => expanded() ? "▲" : "▼");
 		append(__nsh_hv10, __nsh_hv11);
 		append(__nsh_hv10, __nsh_hv12);
 		return __nsh_hv10;
 	})();
 }
-/**
-* A row that carries a drop-down. The whole row is the way in: a press on the
-* title or the description opens the same list the box on the right does, so
-* nothing depends on hitting a 32-point box.
-*
-* The list is drawn here, in the card, not in a popup. A popup shut itself on a
-* press outside and told the app nothing, so the box went on reading as open
-* and the next press toggled a list that was no longer there: a click that did
-* nothing at all. Drawn here the list opens and shuts exactly as this state
-* says, and the press always answers.
-*/
 function SelectRow(props) {
 	const colors = props.colors;
-	const expanded = openSelect() === props.id;
+	const expanded = () => openSelect() === props.id;
 	const toggle = () => {
 		if (props.disabled) return;
-		openSelect.set(expanded ? null : props.id);
+		openSelect.set(expanded() ? null : props.id);
 	};
 	return (() => {
 		const __nsh_hv13 = element("view");
@@ -6570,7 +6559,7 @@ function SelectRow(props) {
 			get children() {
 				return SettingsSelect(props);
 			}
-		}), () => expanded && (() => {
+		}), () => expanded() && (() => {
 			const __nsh_hv14 = element("view");
 			prop(__nsh_hv14, "accessibilityLabel", "Варианты выбора");
 			prop(__nsh_hv14, "class", "flex-col");
@@ -6652,7 +6641,7 @@ function SelectRow(props) {
 
 //#endregion
 //#region AtlasAppearanceSettings.tsx
-const modePreviews = [
+const themeModes = [
 	{
 		value: "system",
 		label: "Система"
@@ -6696,117 +6685,35 @@ function AtlasAppearanceSettings(props) {
 		return __nsh_hv0;
 	})();
 	const current = () => settings();
-	const modePalette = (mode) => {
-		if (mode === "system") return colors();
-		const theme = previewThemes[0];
-		return mode === "dark" ? theme.dark : theme.light;
-	};
-	const modeCard = (mode) => {
-		const palette = () => modePalette(mode.value);
-		const selected = current().mode === mode.value;
-		return (() => {
-			const __nsh_hv3 = element("view");
-			prop(__nsh_hv3, "onPress", () => patch({ mode: mode.value }));
-			prop(__nsh_hv3, "role", "button");
-			bindProp(__nsh_hv3, "accessibilityLabel", () => mode.label);
-			bindProp(__nsh_hv3, "accessibilityState", () => ({
-				selected,
-				disabled: !canEdit()
-			}));
-			prop(__nsh_hv3, "class", "min-w-0 flex-1");
-			bindProp(__nsh_hv3, "hoverStyle", () => ({ opacity: canEdit() ? .85 : .65 }));
-			bindProp(__nsh_hv3, "style", () => ({
-				opacity: canEdit() ? 1 : .65,
-				cursor: canEdit() ? "pointer" : "default"
-			}));
-			const __nsh_hv4 = element("view");
-			prop(__nsh_hv4, "class", "items-center justify-center overflow-hidden rounded-lg border p-2.5");
-			bindProp(__nsh_hv4, "style", () => ({
-				height: 104,
-				borderColor: selected ? colors().accent : palette().border,
-				backgroundColor: palette().background
-			}));
-			const __nsh_hv5 = element("view");
-			prop(__nsh_hv5, "class", "h-full w-full flex-row overflow-hidden rounded-md border");
-			bindProp(__nsh_hv5, "style", () => ({
-				borderColor: palette().border,
-				backgroundColor: palette().card
-			}));
-			const __nsh_hv6 = element("view");
-			prop(__nsh_hv6, "class", "w-1/3 gap-2 border-r p-2");
-			bindProp(__nsh_hv6, "style", () => ({ borderColor: palette().border }));
-			const __nsh_hv7 = element("view");
-			prop(__nsh_hv7, "class", "h-2 rounded");
-			bindProp(__nsh_hv7, "style", () => ({ backgroundColor: palette().accent }));
-			const __nsh_hv8 = element("view");
-			prop(__nsh_hv8, "class", "h-1.5 rounded");
-			bindProp(__nsh_hv8, "style", () => ({ backgroundColor: palette().muted }));
-			const __nsh_hv9 = element("view");
-			prop(__nsh_hv9, "class", "h-1.5 rounded");
-			bindProp(__nsh_hv9, "style", () => ({ backgroundColor: palette().border }));
-			append(__nsh_hv6, __nsh_hv7);
-			append(__nsh_hv6, __nsh_hv8);
-			append(__nsh_hv6, __nsh_hv9);
-			const __nsh_hv10 = element("view");
-			prop(__nsh_hv10, "class", "flex-1 gap-2 p-2");
-			const __nsh_hv11 = element("view");
-			prop(__nsh_hv11, "class", "h-2 w-1/2 rounded");
-			bindProp(__nsh_hv11, "style", () => ({ backgroundColor: palette().muted }));
-			const __nsh_hv12 = element("view");
-			prop(__nsh_hv12, "class", "h-6 rounded");
-			bindProp(__nsh_hv12, "style", () => ({ backgroundColor: palette().background }));
-			const __nsh_hv13 = element("view");
-			prop(__nsh_hv13, "class", "h-1.5 w-2/3 rounded");
-			bindProp(__nsh_hv13, "style", () => ({ backgroundColor: palette().border }));
-			append(__nsh_hv10, __nsh_hv11);
-			append(__nsh_hv10, __nsh_hv12);
-			append(__nsh_hv10, __nsh_hv13);
-			append(__nsh_hv5, __nsh_hv6);
-			append(__nsh_hv5, __nsh_hv10);
-			append(__nsh_hv4, __nsh_hv5);
-			const __nsh_hv14 = element("text");
-			prop(__nsh_hv14, "class", "mt-1.5 text-center");
-			bindProp(__nsh_hv14, "style", () => ({
-				color: selected ? colors().accent : colors().muted,
-				fontSize: interfaceSize() - 1
-			}));
-			insert(__nsh_hv14, () => mode.label);
-			append(__nsh_hv3, __nsh_hv4);
-			append(__nsh_hv3, __nsh_hv14);
-			return __nsh_hv3;
-		})();
-	};
 	return (() => {
-		const __nsh_hv15 = element("view");
-		const __nsh_hv16 = element("view");
-		prop(__nsh_hv16, "class", "mb-5 flex-row gap-3");
-		insert(__nsh_hv16, () => modePreviews.map(modeCard));
-		const __nsh_hv17 = element("view");
-		prop(__nsh_hv17, "style", { height: 6 });
-		append(__nsh_hv15, __nsh_hv16);
-		append(__nsh_hv15, __nsh_hv17);
-		insert(__nsh_hv15, component(SectionTitle, {
-			get colors() {
-				return colors();
-			},
-			get children() {
-				return "Тема";
-			}
-		}), __nsh_hv16);
-		insert(__nsh_hv15, [
+		const __nsh_hv3 = element("view");
+		const __nsh_hv4 = element("view");
+		prop(__nsh_hv4, "style", { height: 6 });
+		append(__nsh_hv3, __nsh_hv4);
+		insert(__nsh_hv3, [
 			component(SettingsSection, {
 				get colors() {
 					return colors();
 				},
 				title: "Окно",
 				get children() {
-					return component(SettingsRow, {
+					return [() => SelectRow({
+						id: "theme-mode",
+						colors: colors(),
+						title: "Тема",
+						label: "Выбрать тему",
+						first: true,
+						disabled: !canEdit(),
+						width: 120,
+						value: current().mode,
+						options: themeModes,
+						onSelect: (mode) => patch({ mode })
+					}), component(SettingsRow, {
 						get colors() {
 							return colors();
 						},
 						title: "Вкладки сверху",
 						description: "Полоса открытых страниц в строке заголовка.",
-						first: true,
 						onPress: () => setTabsShown(!tabsShown()),
 						get children() {
 							return component(Toggle, {
@@ -6820,7 +6727,7 @@ function AtlasAppearanceSettings(props) {
 								onPress: () => setTabsShown(!tabsShown())
 							});
 						}
-					});
+					})];
 				}
 			}),
 			component(SettingsSection, {
@@ -7017,8 +6924,8 @@ function AtlasAppearanceSettings(props) {
 					];
 				}
 			})
-		], __nsh_hv17);
-		return __nsh_hv15;
+		], __nsh_hv4);
+		return __nsh_hv3;
 	})();
 }
 

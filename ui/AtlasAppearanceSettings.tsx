@@ -1,6 +1,5 @@
 import { Text, View, keymap } from "nsh";
 import type { Appearance } from "./state";
-import { SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
 import { interfaceSize } from "./reading-size";
 import { codeSize, textSize, setReadingSize } from "./reading-size";
@@ -11,17 +10,15 @@ import {
   SettingsSection,
   Toggle,
 } from "./settings";
-import { previewThemes } from "./themes";
 import { setTabsShown, tabsShown } from "./tabs-shown";
 
 type ShortcutName = "sidebar" | "create" | "search" | "reload";
 
-const modePreviews: { value: Appearance["settings"]["mode"]; label: string }[] =
-  [
-    { value: "system", label: "Система" },
-    { value: "light", label: "Светлая" },
-    { value: "dark", label: "Тёмная" },
-  ];
+const themeModes: { value: Appearance["settings"]["mode"]; label: string }[] = [
+  { value: "system", label: "Система" },
+  { value: "light", label: "Светлая" },
+  { value: "dark", label: "Тёмная" },
+];
 const fontSizes = [12, 13, 14, 15, 16, 18];
 
 export function AtlasAppearanceSettings(props: {
@@ -50,102 +47,25 @@ export function AtlasAppearanceSettings(props: {
     );
   const current = () => settings()!;
 
-  const modePalette = (mode: Appearance["settings"]["mode"]) => {
-    if (mode === "system") return colors();
-    const theme = previewThemes[0];
-    return mode === "dark" ? theme.dark : theme.light;
-  };
-  const modeCard = (mode: {
-    value: Appearance["settings"]["mode"];
-    label: string;
-  }) => {
-    const palette = () => modePalette(mode.value);
-    const selected = current().mode === mode.value;
-    return (
-      <View
-        onPress={() => patch({ mode: mode.value })}
-        role="button"
-        accessibilityLabel={mode.label}
-        accessibilityState={{ selected, disabled: !canEdit() }}
-        class="min-w-0 flex-1"
-        hoverStyle={{ opacity: canEdit() ? 0.85 : 0.65 }}
-        style={{
-          opacity: canEdit() ? 1 : 0.65,
-          cursor: canEdit() ? "pointer" : "default",
-        }}
-      >
-        <View
-          class="items-center justify-center overflow-hidden rounded-lg border p-2.5"
-          style={{
-            height: 104,
-            borderColor: selected ? colors().accent : palette().border,
-            backgroundColor: palette().background,
-          }}
-        >
-          <View
-            class="h-full w-full flex-row overflow-hidden rounded-md border"
-            style={{
-              borderColor: palette().border,
-              backgroundColor: palette().card,
-            }}
-          >
-            <View
-              class="w-1/3 gap-2 border-r p-2"
-              style={{ borderColor: palette().border }}
-            >
-              <View
-                class="h-2 rounded"
-                style={{ backgroundColor: palette().accent }}
-              />
-              <View
-                class="h-1.5 rounded"
-                style={{ backgroundColor: palette().muted }}
-              />
-              <View
-                class="h-1.5 rounded"
-                style={{ backgroundColor: palette().border }}
-              />
-            </View>
-            <View class="flex-1 gap-2 p-2">
-              <View
-                class="h-2 w-1/2 rounded"
-                style={{ backgroundColor: palette().muted }}
-              />
-              <View
-                class="h-6 rounded"
-                style={{ backgroundColor: palette().background }}
-              />
-              <View
-                class="h-1.5 w-2/3 rounded"
-                style={{ backgroundColor: palette().border }}
-              />
-            </View>
-          </View>
-        </View>
-        <Text
-          class="mt-1.5 text-center"
-          style={{
-            color: selected ? colors().accent : colors().muted,
-            fontSize: interfaceSize() - 1,
-          }}
-        >
-          {mode.label}
-        </Text>
-      </View>
-    );
-  };
-
   return (
     <View>
-      <SectionTitle colors={colors()}>Тема</SectionTitle>
-      <View class="mb-5 flex-row gap-3">{modePreviews.map(modeCard)}</View>
-
       <SettingsSection colors={colors()} title="Окно">
+        {SelectRow({
+          id: "theme-mode",
+          colors: colors(),
+          title: "Тема",
+          label: "Выбрать тему",
+          first: true,
+          disabled: !canEdit(),
+          width: 120,
+          value: current().mode,
+          options: themeModes,
+          onSelect: (mode) => patch({ mode }),
+        })}
         <SettingsRow
           colors={colors()}
           title="Вкладки сверху"
           description="Полоса открытых страниц в строке заголовка."
-          first
           onPress={() => setTabsShown(!tabsShown())}
         >
           <Toggle
