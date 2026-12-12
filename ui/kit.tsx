@@ -1,5 +1,6 @@
 import { Scroll, Text, View } from "nsh";
 import type { ThemeColors } from "./themes";
+import { interfaceSize } from "./reading-size";
 
 /// The parts every screen draws the same way. They came from the shared
 /// `imago-nsh` kit Atlas used to build on; the app keeps them here so the look
@@ -17,11 +18,13 @@ export function Button(props: {
   className?: string;
   style?: Record<string, unknown>;
   textColor?: string;
+  primary?: boolean;
 }) {
   return (
     <View
       onPress={props.disabled ? undefined : props.onPress}
       role="button"
+      accessibilityLabel={props.primary ? props.label : undefined}
       accessibilityState={{
         selected: !!props.selected,
         disabled: !!props.disabled,
@@ -39,6 +42,7 @@ export function Button(props: {
       <Text
         class="text-[13px]"
         style={{
+          fontWeight: props.primary ? 600 : 400,
           color:
             props.textColor ??
             (props.selected ? props.colors.foreground : props.colors.muted),
@@ -81,16 +85,28 @@ export function Dialog(props: {
 /// The quiet line that names a group of rows.
 export function SectionTitle(props: { children: string; colors: ThemeColors }) {
   return (
-    <Text class="mb-3 text-[13px]" style={{ color: props.colors.muted }}>
+    <Text
+      style={{
+        marginBottom: 12,
+        color: props.colors.foreground,
+        fontSize: interfaceSize() - 1,
+        fontWeight: 600,
+        lineHeight: interfaceSize() + 6,
+      }}
+    >
       {props.children}
     </Text>
   );
 }
 
-/// A full-height page that scrolls: the column a settings screen lives in.
+/// A full-height page that scrolls: the column a settings screen lives in. No
+/// scroll bar: a page is read from its own top, and a thumb hanging over the
+/// card's edge is one mark too many. The wheel, the keys and the trackpad
+/// still scroll it.
 export function PageScroll(props: { colors: ThemeColors; children: any }) {
   return (
     <Scroll
+      scrollbar={false}
       class="min-h-0 flex-1 px-7 pt-4 pb-8"
       style={{ backgroundColor: props.colors.background }}
     >

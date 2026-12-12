@@ -1,16 +1,18 @@
 import { Text, View, signal } from "nsh";
 import { Input } from "nsh/base";
-import { Button } from "./kit";
+import { mixHex } from "./chrome";
 import { Modal, ModalGhost, ModalPrimary } from "./modal";
-import { SettingsRow, SettingsSection, Toggle } from "./settings";
+import { interfaceSize } from "./reading-size";
+import { SelectRow, SettingsRow, SettingsSection, Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
 
-/// «Сообщить об ошибке» and «Предложить идею»: two rows of the settings page,
-/// one dialog, and the answer the host brings back as a Linear ticket. The
-/// dialog is mounted where the app draws its other modals (App.tsx), not inside
-/// the settings card, so the dimmed page covers the whole window.
+/// «Сообщить об ошибке»: one row of the settings page, the bug icon at the foot
+/// of the bar, one dialog, and the answer the host brings back as a Linear
+/// ticket. A bug and an idea are the same door: the person writes what happened,
+/// the tracker files it, and nothing asks them to label it first. The dialog is
+/// mounted where the app draws its other modals (App.tsx), not inside the
+/// settings card, so the dimmed page covers the whole window.
 
-export type ReportKind = "bug" | "feature";
 export type ReportWindow = "1h" | "3h" | "24h";
 
 /// What a report carries, exactly as the bridge's `report.submit` takes it.
@@ -18,7 +20,9 @@ export type ReportWindow = "1h" | "3h" | "24h";
 /// an earlier attempt.
 export interface ReportRequest {
   requestId: string;
-  kind: ReportKind;
+  /// The one kind the screen files: a bug and an idea took the same door, and
+  /// the door wears a bug.
+  kind: "bug";
   title: string;
   description: string;
   window: ReportWindow;
@@ -58,10 +62,22 @@ const windows: { value: ReportWindow; label: string }[] = [
   { value: "24h", label: "24 часа" },
 ];
 
-/// Which dialog is open: the rows below set it, and App.tsx draws the dialog
-/// while it names one. It lives here, beside the rows that open it, the way the
-/// settings page keeps its own open drop-down.
-const composing = signal<ReportKind | null>(null);
+/// The ticket's title, since the person is asked one question and not two: the
+/// first line of what they wrote stands in for it, cut where a ticket list
+/// stops being readable.
+export function issueTitle(text: string) {
+  const line =
+    text
+      .split("\n")
+      .map((part) => part.trim())
+      .find((part) => part.length > 0) ?? "";
+  return line.length > 80 ? `${line.slice(0, 79)}…` : line;
+}
+
+/// Whether the dialog is open: the row below and the bar's bug icon open it,
+/// and App.tsx draws the dialog while it is open. It lives here, beside the two
+/// ways in, the way the settings page keeps its own open drop-down.
+const composing = signal(false);
 
 /// A dialog's attempt gets an id of its own: an answer to a previous report
 /// must not read as this one's.
@@ -71,8 +87,12 @@ export function reportComposing() {
   return composing();
 }
 
+export function openReport() {
+  composing.set(true);
+}
+
 export function closeReport() {
-  composing.set(null);
+  composing.set(false);
 }
 
 export function ReportIssueSection(props: {
@@ -81,23 +101,13 @@ export function ReportIssueSection(props: {
 }) {
   const colors = props.colors;
   return (
-    <SettingsSection
-      colors={colors}
-      title="Обратная связь"
-      note="Отчёт уходит в Linear: то, что вы напишете, и журнал приложения за выбранный промежуток. Домашние пути и адреса из журнала вырезаны."
-    >
+    <SettingsSection colors={colors}>
       <SettingsRow
         colors={colors}
         first
         title="Сообщить об ошибке"
-        description="Что-то не работает."
-        onPress={() => composing.set("bug")}
-      />
-      <SettingsRow
-        colors={colors}
-        title="Предложить идею"
-        description="Чего не хватает в Atlas."
-        onPress={() => composing.set("feature")}
+
+        onPress={openReport}
       />
       <SettingsRow
         colors={colors}
@@ -120,12 +130,9 @@ export function ReportIssueSection(props: {
 export function ReportDialog(props: {
   colors: ThemeColors;
   ports: ReportPorts;
-  kind: ReportKind;
 }) {
   const colors = props.colors;
   const ports = props.ports;
-  const kind = props.kind;
-  const title = signal("");
   const description = signal("");
   const span = signal<ReportWindow>("1h");
   const sent = signal(false);
@@ -138,14 +145,14 @@ export function ReportDialog(props: {
   };
 
   const send = () => {
-    if (sent() || title().trim().length === 0) return;
+    if (sent() || description().trim().length === 0) return;
     const id = `report-${nextReport++}`;
     requestId.set(id);
     sent.set(true);
     ports.submit({
       requestId: id,
-      kind,
-      title: title().trim(),
+      kind: "bug",
+      title: issueTitle(description()),
       description: description().trim(),
       window: span(),
       logFile: ports.logFile(),
@@ -154,30 +161,40 @@ export function ReportDialog(props: {
 
   const openTicket = () => {
     const url = answer()?.url;
-    composing.set(null);
+    closeReport();
     if (url) ports.open(url);
   };
 
   return (
     <Modal
-      title={kind === "bug" ? "Сообщить об ошибке" : "Предложить идею"}
+      title="Сообщить об ошибке"
       colors={colors}
       onDismiss={closeReport}
       width={460}
       footer={
-        <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
-          <ModalGhost label="Закрыть" colors={colors} onPress={closeReport} />
+        <View
+          class="flex-1 flex-row items-center justify-between"
+          style={{ gap: 12 }}
+        >
+          <ModalGhost
+            label="Закрыть"
+            colors={colors}
+            className="items-center justify-center"
+            onPress={closeReport}
+          />
           {answer() ? (
             answer()!.ok ? (
               <ModalPrimary
                 label="Открыть тикет"
                 colors={colors}
+                className="min-w-[112px]"
                 onPress={openTicket}
               />
             ) : (
               <ModalPrimary
                 label="Повторить"
                 colors={colors}
+                className="min-w-[112px]"
                 onPress={() => {
                   sent.set(false);
                   send();
@@ -188,6 +205,7 @@ export function ReportDialog(props: {
             <ModalPrimary
               label={sent() ? "Отправляем…" : "Отправить"}
               colors={colors}
+              className="min-w-[112px]"
               onPress={send}
             />
           )}
@@ -197,8 +215,11 @@ export function ReportDialog(props: {
       {answer() ? (
         <View>
           <Text
-            class="text-[13px] leading-[19px]"
-            style={{ color: colors.foreground }}
+            style={{
+              color: colors.foreground,
+              fontSize: interfaceSize(),
+              lineHeight: interfaceSize() + 6,
+            }}
           >
             {answer()!.ok
               ? answer()!.deduplicated
@@ -207,7 +228,13 @@ export function ReportDialog(props: {
               : answer()!.error}
           </Text>
           {answer()!.ok && answer()!.url ? (
-            <Text class="mt-2 text-[12px]" style={{ color: colors.muted }}>
+            <Text
+              style={{
+                marginTop: 8,
+                color: colors.muted,
+                fontSize: interfaceSize() - 1,
+              }}
+            >
               {answer()!.url}
             </Text>
           ) : null}
@@ -215,52 +242,48 @@ export function ReportDialog(props: {
       ) : (
         <View>
           <Input
-            value={title()}
-            onChange={(event) => title.set(event.value)}
-            placeholder="Заголовок"
-            accessibilityLabel="Заголовок"
-            class="mb-2 h-10 rounded-[10px] px-3 text-[13px]"
-            style={{
-              backgroundColor: colors.background,
-              color: colors.foreground,
-            }}
-          />
-          <Input
             multiline
             value={description()}
             onChange={(event) => description.set(event.value)}
-            placeholder={
-              kind === "bug"
-                ? "Что случилось и что вы делали перед этим"
-                : "Чего не хватает и как это должно работать"
-            }
+            placeholder="Что случилось и что вы делали перед этим"
             accessibilityLabel="Описание"
-            class="mb-3 min-h-[92px] rounded-[10px] px-3 py-2 text-[13px]"
+            class="mb-3 min-h-[92px] rounded-[10px] px-3 py-2"
             style={{
-              backgroundColor: colors.background,
+              backgroundColor: mixHex(colors.card, colors.foreground, 0.1),
               color: colors.foreground,
+              fontSize: interfaceSize(),
             }}
           />
-          <Text class="mb-2 text-[12px]" style={{ color: colors.muted }}>
-            Журнал приложения за
-          </Text>
-          <View class="flex-row" style={{ gap: 6 }}>
-            {windows.map((option) => (
-              <Button
-                label={option.label}
-                colors={colors}
-                selected={span() === option.value}
-                onPress={() => span.set(option.value)}
-              />
-            ))}
-          </View>
-          <Text class="mt-3 text-[12px]" style={{ color: colors.muted }}>
-            {ports.logFile()
-              ? "Журнал приложится к отчёту."
-              : "Журнала на этой сборке нет: уйдёт только текст."}
-          </Text>
+          <SelectRow
+            first
+            flush
+            id="report-span"
+            title="Журнал за период"
+            label="Выбрать период"
+            colors={colors}
+            options={windows}
+            value={span()}
+            onSelect={(value) => span.set(value as ReportWindow)}
+          />
+          {ports.logFile() ? null : (
+            <Text
+              style={{
+                marginTop: 12,
+                color: colors.muted,
+                fontSize: interfaceSize() - 1,
+              }}
+            >
+              Журнала на этой сборке нет: уйдёт только текст.
+            </Text>
+          )}
           {sent() ? (
-            <Text class="mt-2 text-[12px]" style={{ color: colors.muted }}>
+            <Text
+              style={{
+                marginTop: 8,
+                color: colors.muted,
+                fontSize: interfaceSize() - 1,
+              }}
+            >
               Отправляем отчёт…
             </Text>
           ) : null}

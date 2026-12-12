@@ -27,7 +27,7 @@ import {
   resolveAppearanceColors,
 } from "./state";
 import type { Appearance } from "./state";
-import { cycleShortcut, shortcutOptions, shortcuts } from "./app-shortcuts";
+import { recording, shortcuts } from "./app-shortcuts";
 import { previewThemes } from "./themes";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
@@ -63,9 +63,10 @@ import {
 } from "./notes";
 import { EngineBanner } from "./engine-banner";
 import { HomePage } from "./HomePage";
-import { HomeNameSection } from "./home-name";
 import type { ActivityDay } from "./home-model";
+import { SettingsHub } from "./settings-hub";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
+import { ShortcutSettings } from "./shortcut-settings";
 import { UpdatesSection } from "./update-settings";
 import { nshUpdatePorts } from "./update-nsh";
 import {
@@ -73,12 +74,13 @@ import {
   offerLaunchUpdate,
   updatePrompt,
 } from "./update-prompt";
-import { GamesLibrary, livePrograms } from "./games";
+import { GamesLibrary, livePrograms, openGameDetails } from "./games";
 import { SettingsPage as SettingsPageScroll } from "./settings";
 import { DevelopersPage } from "./developer-page";
 import {
   ReportDialog,
   ReportIssueSection,
+  openReport,
   reportComposing,
 } from "./report-issue";
 import type { ReportResult } from "./report-issue";
@@ -100,28 +102,32 @@ import {
   benchPanel,
   closeBenchPanel,
 } from "./benchmark-dock";
-import { loadRecent, recent } from "./recent";
+import { loadRecent } from "./recent";
 import type { ProgramUsage } from "./games";
 import {
   CARD_GAP,
   CARD_RADIUS,
-  SIDEBAR_WIDTH,
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
+  TitlebarTabs,
   animateSidebar,
   animateTabs,
+  pageTopInset,
   sidebarInset,
+  sidebarRestingWidth,
   shellFill,
-  RecentRow,
-  SidebarRow,
+  SidebarEdge,
+  SidebarFootButton,
 } from "./chrome";
-import type { TabView } from "./chrome";
+import type { TabView, WindowMenuItem } from "./chrome";
 import { loadPreview, persistPreview } from "./preview";
 import { gameLibrary } from "./game-library";
 import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
 import { QuickSearch } from "./quick-search";
 import { interfaceSize } from "./reading-size";
+import { SidebarNavigation } from "./sidebar-navigation";
+import { tabsShown } from "./interface-layout";
 
 const initialValue: unknown =
   Reflect.get(globalThis, "__MUNDUS_ATLAS_INITIAL__") ?? host.params.atlas;
@@ -398,7 +404,7 @@ const Bridge = nativeComponent<
 function iconForNavigation(id: string): GlyphName {
   switch (id) {
     case "home":
-      return "week";
+      return "home";
     case "journal":
       return "journal";
     case "notes":
@@ -407,6 +413,10 @@ function iconForNavigation(id: string): GlyphName {
       return "check";
     case "games":
       return "gamepad";
+    // The developer pages are not the settings: an icon of their own, or the
+    // foot of the bar would show the same gear twice.
+    case "developers":
+      return "code";
     default:
       return "settings";
   }
@@ -529,6 +539,25 @@ function toggleSidebar() {
   sidebarVisible.set(open);
   animateSidebar(open);
   askEngine("toggle-sidebar");
+}
+
+/// The seam dragged past the narrowest width: the bar hides the way the toggle
+/// hides it, and the width it opens at next is the one before the pull.
+function collapseSidebar() {
+  if (sidebarVisible()) toggleSidebar();
+}
+
+/// A dialog holding the window: the seam between the bar and the page lies over
+/// the page's own border, so under a dim it would take a drag meant for nothing.
+function dialogOpen() {
+  return (
+    searchOpen() ||
+    addTaskOpen() ||
+    gameLibrary.addOpen() ||
+    pickedExes().length > 1 ||
+    reportComposing() ||
+    updatePrompt()
+  );
 }
 
 function askEngine(name: string, args?: unknown) {
@@ -679,6 +708,7 @@ function completeTodo(id: string) {
 }
 
 effect(() => {
+  if (recording()) return;
   const active = shortcuts();
   const unbind = [
     // The sidebar's own key is the shifted one: plain mod+b is the note
@@ -700,7 +730,7 @@ effect(() => {
       overFocused: true,
     }),
     keymap.bind(
-      "mod+t",
+      active.note,
       () => {
         route.set("notes");
         createOpenNote();
@@ -712,33 +742,33 @@ effect(() => {
   return () => unbind.forEach((remove) => remove());
 });
 
-function SettingsPage() {
+function SettingsPage(props: { onBack: () => void }) {
   return (
-    <SettingsPageScroll colors={snapshot().colors}>
-      <Text
-        class="mb-6 text-[22px] font-semibold"
-        style={{ color: snapshot().colors.foreground }}
-      >
-        Настройки
-      </Text>
-      <HomeNameSection colors={snapshot().colors} />
-      <AtlasAppearanceSettings
-        appearance={() => snapshot().appearance}
-        editable={() => snapshot().appearanceEditable}
-        colors={() => snapshot().colors}
-        shortcuts={shortcuts()}
-        onPatch={setAppearance}
-        onChangeShortcut={cycleShortcut}
-      />
-      <UpdatesSection
-        colors={snapshot().colors}
-        ports={nshUpdatePorts(askEngine, {
-          commit: () => snapshot().commit ?? null,
-          commitTime: () => snapshot().commitTime ?? null,
-        })}
-      />
-      <ReportIssueSection colors={snapshot().colors} ports={reportPorts} />
-    </SettingsPageScroll>
+    <SettingsHub
+      colors={() => snapshot().colors}
+      onBack={props.onBack}
+      appearance={() => (
+        <AtlasAppearanceSettings
+          appearance={() => snapshot().appearance}
+          editable={() => snapshot().appearanceEditable}
+          colors={() => snapshot().colors}
+          onPatch={setAppearance}
+        />
+      )}
+      shortcuts={() => <ShortcutSettings colors={() => snapshot().colors} />}
+      updates={() => (
+        <UpdatesSection
+          colors={snapshot().colors}
+          ports={nshUpdatePorts(askEngine, {
+            commit: () => snapshot().commit ?? null,
+            commitTime: () => snapshot().commitTime ?? null,
+          })}
+        />
+      )}
+      feedback={() => (
+        <ReportIssueSection colors={snapshot().colors} ports={reportPorts} />
+      )}
+    />
   );
 }
 
@@ -893,6 +923,103 @@ function App() {
     }
     tabs.set(rest);
   };
+  // The burger's menu at the bar's left end, drawn in the app like the
+  // settings' dropdowns: the app's name, a new note, the page's trail, the
+  // edit commands under «Правка», the view, and the window's controls.
+  const windowMenuItems = (): WindowMenuItem[] => [
+    { type: "header", label: "Atlas" },
+    { type: "item", label: "Новая заметка", action: "new-note" },
+    { type: "separator" },
+    {
+      type: "item",
+      label: "Назад",
+      action: "back",
+      shortcut: "Alt+←",
+      disabled: historyTarget(-1) < 0,
+    },
+    {
+      type: "item",
+      label: "Вперёд",
+      action: "forward",
+      shortcut: "Alt+→",
+      disabled: historyTarget(1) < 0,
+    },
+    { type: "separator" },
+    {
+      type: "submenu",
+      label: "Правка",
+      items: [
+        {
+          type: "item",
+          label: "Отменить",
+          action: "role:undo",
+          shortcut: "Ctrl+Z",
+        },
+        {
+          type: "item",
+          label: "Повторить",
+          action: "role:redo",
+          shortcut: "Ctrl+Y",
+        },
+        { type: "separator" },
+        {
+          type: "item",
+          label: "Вырезать",
+          action: "role:cut",
+          shortcut: "Ctrl+X",
+        },
+        {
+          type: "item",
+          label: "Скопировать",
+          action: "role:copy",
+          shortcut: "Ctrl+C",
+        },
+        {
+          type: "item",
+          label: "Вставить",
+          action: "role:paste",
+          shortcut: "Ctrl+V",
+        },
+        {
+          type: "item",
+          label: "Выбрать всё",
+          action: "role:selectAll",
+          shortcut: "Ctrl+A",
+        },
+      ],
+    },
+    { type: "separator" },
+    { type: "item", label: "Обновить", action: "reload", shortcut: "Ctrl+R" },
+    {
+      type: "item",
+      label: "Во весь экран",
+      action: "role:toggleFullScreen",
+      shortcut: "F11",
+    },
+    {
+      type: "item",
+      label: "Боковая панель",
+      action: "toggle-sidebar",
+      checked: sidebarVisible(),
+    },
+    { type: "separator" },
+    { type: "item", label: "Свернуть", action: "window.minimize" },
+    { type: "item", label: "Развернуть", action: "window.zoom" },
+    { type: "item", label: "Закрыть", action: "window.close" },
+    { type: "separator" },
+    { type: "item", label: "Завершить Atlas", action: "app.quit" },
+  ];
+  const runWindowMenuAction = (action: string) => {
+    if (action === "new-note") return createOpenNote();
+    if (action === "back") return walkHistory(-1);
+    if (action === "forward") return walkHistory(1);
+    if (action === "toggle-sidebar") return toggleSidebar();
+    if (action.startsWith("role:"))
+      return Menu.perform(
+        action.slice(5) as Parameters<typeof Menu.perform>[0],
+      );
+    askEngine(action);
+  };
   // A tab's own menu, on the secondary button: what the bar offers for this
   // page, where the pointer is. Renaming puts the caret in the note's name,
   // so it is done in place rather than in a dialog.
@@ -955,19 +1082,24 @@ function App() {
       list[(((at + step) % list.length) + list.length) % list.length];
     if (next) activateTab(next.key);
   };
-  // The browser's own way between open pages: Control+Tab goes to the next
-  // one and around the last, Control+Shift+Tab the other way.
-  effect(
-    () =>
-      keymap.bind(
-        { "ctrl+tab": () => cycleTab(1), "ctrl+shift+tab": () => cycleTab(-1) },
-        { overFocused: true },
-      ),
-    // What closes a tab, as every window with tabs does: the one being read.
-    // It lives here, with the tabs, and not with the app's other keys: the bar
-    // is the window's, and so is this.
-    keymap.bind("mod+w", () => closeTab(activeTabKey()), { repeat: false }),
-  );
+  effect(() => {
+    if (recording()) return;
+    const active = shortcuts();
+    const cycle = keymap.bind(
+      {
+        [active.next]: () => cycleTab(1),
+        [active.previous]: () => cycleTab(-1),
+      },
+      { overFocused: true },
+    );
+    const close = keymap.bind(active.close, () => closeTab(activeTabKey()), {
+      repeat: false,
+    });
+    return () => {
+      cycle();
+      close();
+    };
+  });
   // A note opened anywhere — a card, the sidebar, a new one — becomes its own
   // tab beside the list's, and leaving it goes back to the list's.
   effect(() => {
@@ -1000,6 +1132,55 @@ function App() {
     if (!isRoute(target)) return;
     openPageTab(target);
   };
+  /// What the strip along the top offers while the bar is gone: the same pages
+  /// the bar lists, in the same order, with the search where it always is.
+  const stripPages = () => [
+    { id: "search", label: "Поиск" },
+    ...[
+      ...visibleNavigation(false).filter((item) => item.id === "home"),
+      ...visibleNavigation(false).filter((item) => item.id === "journal"),
+      ...visibleNavigation(false).filter((item) => item.id === "tasks"),
+      ...visibleNavigation(false).filter((item) => item.id === "notes"),
+      ...visibleNavigation(false).filter((item) => item.id === "games"),
+    ],
+  ];
+  const stripIcon = (id: string): GlyphName =>
+    id === "search" ? "search" : iconForNavigation(id);
+  const openStripPage = (id: string) => {
+    if (id === "search") searchOpen.set(true);
+    else selectSidebarPage(id);
+  };
+  /// The doors the bar keeps along its bottom edge, in the bar's own order: a
+  /// screen it lists unticked (the settings), the tracker's door, then the ones
+  /// only a dev build has. Along the top they stand at the window's right end.
+  const stripFoot = () => [
+    ...visibleNavigation(true)
+      .filter((item) => !item.devOnly)
+      .map((item) => ({
+        id: item.id,
+        label: item.label,
+        icon: iconForNavigation(item.id),
+        selected: route() === item.id,
+      })),
+    {
+      id: "report",
+      label: "Сообщить об ошибке",
+      icon: "bug" as GlyphName,
+      selected: false,
+    },
+    ...visibleNavigation(true)
+      .filter((item) => item.devOnly)
+      .map((item) => ({
+        id: item.id,
+        label: item.label,
+        icon: iconForNavigation(item.id),
+        selected: route() === item.id,
+      })),
+  ];
+  const openStripFoot = (id: string) => {
+    if (id === "report") openReport();
+    else selectSidebarPage(id);
+  };
   const selectSidebarPage = (target: string) => {
     // "Заметки" is the library, not the note last read: a note left open on the
     // way out is put away, so the page always lands on all of them.
@@ -1010,19 +1191,22 @@ function App() {
     }
     changeRoute(target);
   };
-  const activeRecentNote = () => {
-    if (route() !== "notes") return false;
-    const id = openNoteId();
-    return (
-      id !== null &&
-      recent().some((entry) => entry.kind === "note" && entry.id === id)
-    );
-  };
   const openRecentEntry = (entry: {
     kind: string;
     id: string;
     title: string;
   }) => {
+    if (entry.kind === "game") {
+      if (!offersRoute("games")) return;
+      const game = gameLibrary
+        .cards()
+        .find((item) => !item.hidden && item.id === entry.id);
+      if (game) {
+        openPageTab("games");
+        openGameDetails(game);
+      }
+      return;
+    }
     if (entry.kind !== "note") return;
     // The note's own tab is the one that becomes active — the effect that adds
     // it does that. Going through `changeRoute` would activate the list's page
@@ -1099,7 +1283,7 @@ function App() {
       // lying on it rather than as the window's edge.
       style={{
         backgroundColor: shell
-          ? shellFill(snapshot().colors, dark())
+          ? shellFill(snapshot().colors)
           : snapshot().colors.background,
       }}
     >
@@ -1246,102 +1430,151 @@ function App() {
         onReport={(value) => reportResult.set(value)}
       />
       <View class="relative h-full w-full flex-row">
-        {shell && !benchPanel() && sidebarInset() > 0 && (
-          // The bar holds its width while it hides: the page slides over it, so
-          // the rows do not move and nothing is cut off on the way out. It goes
-          // when the page has covered it — the last frame of the tween — and
-          // until then it is out of the accessibility tree and off the mouse.
-          <View
-            class="absolute top-0 bottom-0 left-0 overflow-hidden"
-            accessibilityElementsHidden={!sidebarVisible()}
-            style={{
-              width: SIDEBAR_WIDTH,
-              pointerEvents: sidebarVisible() ? "auto" : "none",
-            }}
-          >
+        {/* The navigation layer: the bar and the sidebar, under the sheet. A
+            shared element that moves between them is lifted within this layer
+            only — NSH raises the moving view and the views it leaves to the top
+            of their siblings, and a layer of its own keeps that lift from ever
+            putting them over the page. */}
+        <View
+          class="absolute inset-0"
+          style={{ zIndex: 0, pointerEvents: "box-none" }}
+        >
+          {shell && !benchPanel() && sidebarInset() > 0 && (
+            // The bar holds its width while it hides: the page slides over it, so
+            // the rows do not move and nothing is cut off on the way out. It goes
+            // when the page has covered it — the last frame of the tween — and
+            // until then it is out of the accessibility tree and off the mouse.
             <View
-              class="relative box-border h-full"
+              class="absolute top-0 bottom-0 left-0 overflow-hidden"
+              accessibilityElementsHidden={!sidebarVisible()}
               style={{
-                width: SIDEBAR_WIDTH,
-                paddingTop: TITLEBAR_HEIGHT + 8,
-                // The card's own gap and no more: the last rows of the list
-                // end on the page's bottom edge, not above it.
-                paddingBottom: CARD_GAP,
-                paddingLeft: 8,
-                // The card brings its own gap: the sidebar keeps only the
-                // window's, so the page sits as far from the rows as from the
-                // window's edge.
-                paddingRight: shell ? 0 : 8,
-                backgroundColor: shellFill(snapshot().colors, dark()),
+                width: sidebarRestingWidth(),
+                pointerEvents: sidebarVisible() ? "auto" : "none",
               }}
             >
               <View
-                onPressDown={() => askEngine("window.drag")}
-                class="absolute left-0 right-0 bottom-0"
-                style={{ top: TITLEBAR_HEIGHT }}
-              />
-              {/* The notes' trail moved to the bar, on the toggle's line. */}
-              <View style={{ gap: 1, pointerEvents: "box-none" }}>
-                {visibleNavigation(false).map((item) => (
-                  <SidebarRow
-                    compact
-                    label={item.label}
-                    icon={iconForNavigation(item.id)}
-                    selected={
-                      route() === item.id &&
-                      !(item.id === "notes" && activeRecentNote())
-                    }
-                    dark={dark()}
-                    colors={snapshot().colors}
-                    onPress={() => selectSidebarPage(item.id)}
-                  />
-                ))}
-              </View>
-              {recent().length > 0 && (
-                <View class="mt-5" style={{ pointerEvents: "box-none" }}>
-                  <Text
-                    class="mb-1 text-[11px] font-medium"
-                    style={{ color: snapshot().colors.muted, paddingLeft: 10 }}
-                  >
-                    Недавно открытые
-                  </Text>
-                  <View style={{ gap: 1 }}>
-                    {recent().map((entry) => (
-                      <RecentRow
-                        entry={entry}
-                        selected={
-                          entry.kind === "note" &&
-                          route() === "notes" &&
-                          openNoteId() === entry.id
-                        }
-                        colors={snapshot().colors}
+                class="relative box-border h-full"
+                style={{
+                  width: sidebarRestingWidth(),
+                  paddingTop: TITLEBAR_HEIGHT + 8,
+                  // The card's own gap and no more: the last rows of the list
+                  // end on the page's bottom edge, not above it.
+                  paddingBottom: CARD_GAP,
+                  paddingLeft: 8,
+                  // The card brings its own gap: the sidebar keeps only the
+                  // window's, so the page sits as far from the rows as from the
+                  // window's edge.
+                  paddingRight: shell ? 0 : 8,
+                  backgroundColor: shellFill(snapshot().colors),
+                }}
+              >
+                <View
+                  onPressDown={() => askEngine("window.drag")}
+                  class="absolute left-0 right-0 bottom-0"
+                  style={{ top: TITLEBAR_HEIGHT }}
+                />
+                <SidebarNavigation
+                  colors={snapshot().colors}
+                  dark={dark()}
+                  pages={visibleNavigation(false)}
+                  route={route()}
+                  noteId={openNoteId()}
+                  tabs={tabViews()}
+                  icon={iconForNavigation}
+                  onPage={selectSidebarPage}
+                  onSearch={() => searchOpen.set(true)}
+                  onRecent={openRecentEntry}
+                  todos={snapshot().todos}
+                  onComplete={completeTodo}
+                  onSelect={activateTab}
+                  onClose={closeTab}
+                  onMenu={tabMenu}
+                />
+                {/* The foot of the bar: icons in a row along its bottom edge,
+                  held to its left edge, the door to the tracker last. A page
+                  only a dev build has follows them, still on the left: it is
+                  here for the time of the build, and the right edge of the row
+                  is where the button for a new version goes when there is
+                  one. */}
+                <View
+                  class="mt-auto flex-row items-center"
+                  style={{
+                    gap: 4,
+                    paddingLeft: 10,
+                    paddingBottom: 2,
+                    pointerEvents: "box-none",
+                  }}
+                >
+                  {visibleNavigation(true)
+                    .filter((item) => !item.devOnly)
+                    .map((item) => (
+                      <SidebarFootButton
+                        label={item.label}
+                        icon={iconForNavigation(item.id)}
+                        selected={route() === item.id}
                         dark={dark()}
-                        onPress={() => openRecentEntry(entry)}
+                        colors={snapshot().colors}
+                        onPress={() => selectSidebarPage(item.id)}
                       />
                     ))}
-                  </View>
-                </View>
-              )}
-              <View
-                class="mt-auto"
-                style={{ gap: 1, pointerEvents: "box-none" }}
-              >
-                {visibleNavigation(true).map((item) => (
-                  <SidebarRow
-                    compact
-                    label={item.label}
-                    icon={iconForNavigation(item.id)}
-                    selected={route() === item.id}
+                  <SidebarFootButton
+                    label="Сообщить об ошибке"
+                    icon="bug"
                     dark={dark()}
                     colors={snapshot().colors}
-                    onPress={() => selectSidebarPage(item.id)}
+                    onPress={openReport}
                   />
-                ))}
+                  {visibleNavigation(true)
+                    .filter((item) => item.devOnly)
+                    .map((item) => (
+                      <SidebarFootButton
+                        label={item.label}
+                        icon={iconForNavigation(item.id)}
+                        selected={route() === item.id}
+                        dark={dark()}
+                        colors={snapshot().colors}
+                        onPress={() => selectSidebarPage(item.id)}
+                      />
+                    ))}
+                </View>
               </View>
             </View>
-          </View>
-        )}
+          )}
+          {/* The bar draws before the sheet, so a switch between layouts carries
+            the row of tabs behind it: they leave and arrive at the sheet's edge
+            instead of sliding across what a person is reading. While the tabs
+            sit beside the page the bar lifts over it again (`zIndex` below), so
+            its own controls stay pressable. */}
+          {shell && (
+            <TitlebarOverlay
+              colors={snapshot().colors}
+              dark={dark()}
+              showAddGame={route() === "games"}
+              pageInset={
+                pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP
+              }
+              pages={tabsShown() ? stripPages() : []}
+              foot={tabsShown() ? stripFoot() : []}
+              route={route()}
+              icon={stripIcon}
+              onPage={openStripPage}
+              onFoot={openStripFoot}
+              pageWidth={pageWidth()}
+              tabs={tabsShown() ? tabViews() : []}
+              onSelectTab={activateTab}
+              onCloseTab={closeTab}
+              onTabMenu={tabMenu}
+              windowMenu={windowMenuItems()}
+              onWindowMenuAction={runWindowMenuAction}
+              onToggleSidebar={toggleSidebar}
+              onAddGame={gameLibrary.openAddDialog}
+              onChrome={(command) => askEngine(command)}
+              bare={benchPanel()}
+            />
+          )}
+        </View>
         <View
+          testID="page"
           class="relative min-h-0 min-w-0 flex-1"
           // Where the page actually starts, measured rather than computed: the
           // bar's row of tabs keeps to it, so it can never run over the list.
@@ -1357,10 +1590,17 @@ function App() {
                   // The bar's inset, not its width: the page is what moves.
                   marginLeft: sidebarInset() + CARD_GAP,
                   marginRight: CARD_GAP,
-                  // MonoCode's rhythm: the bar is 48, the page starts right
-                  // under it, its own hairline border the only separator.
-                  marginTop: TITLEBAR_HEIGHT,
+                  // MonoCode's rhythm: the bar is 48 with its row of tabs,
+                  // and the page starts right under it. Without the row the
+                  // sheet runs to the top, its own gap the only margin, and
+                  // the bar's controls keep their line over it.
+                  marginTop: pageTopInset(),
                   marginBottom: CARD_GAP,
+                  // The sheet is the surface everything else passes under: the
+                  // bar and the sidebar stay below it, and the bar's own
+                  // controls, the dialogs and the window's buttons are the few
+                  // things lifted over it.
+                  zIndex: 10,
                   borderRadius: CARD_RADIUS,
                   borderWidth: 1,
                   borderColor: snapshot().colors.border,
@@ -1474,7 +1714,13 @@ function App() {
             )}
             {!benchPanel() && route() === "settings" && (
               <View class="min-h-0 flex-1">
-                <SettingsPage />
+                <SettingsPage
+                  onBack={() =>
+                    historyTarget(-1) >= 0
+                      ? walkHistory(-1)
+                      : openPageTab("journal")
+                  }
+                />
               </View>
             )}
             {!benchPanel() && route() === "developers" && (
@@ -1566,11 +1812,7 @@ function App() {
             </Modal>
           )}
           {reportComposing() && (
-            <ReportDialog
-              colors={snapshot().colors}
-              ports={reportPorts}
-              kind={reportComposing()!}
-            />
+            <ReportDialog colors={snapshot().colors} ports={reportPorts} />
           )}
           {updatePrompt() && (
             <UpdatePromptDialog
@@ -1580,31 +1822,11 @@ function App() {
           )}
         </View>
       </View>
+      {/* Beside the bar and over the page it borders: the bar's box is rebuilt
+          as its width changes, so a drag inside it would hold a view that is
+          gone, and a seam under the page would lose every press to its border. */}
       {shell && (
-        <TitlebarOverlay
-          colors={snapshot().colors}
-          dark={dark()}
-          showAddGame={route() === "games"}
-          pageInset={pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP}
-          dimmed={
-            searchOpen() ||
-            addTaskOpen() ||
-            gameLibrary.addOpen() ||
-            pickedExes().length > 1
-          }
-          canGoBack={historyTarget(-1) >= 0}
-          canGoForward={historyTarget(1) >= 0}
-          tabs={tabViews()}
-          onSelectTab={activateTab}
-          onCloseTab={closeTab}
-          onTabMenu={tabMenu}
-          onGoBack={() => walkHistory(-1)}
-          onGoForward={() => walkHistory(1)}
-          onToggleSidebar={toggleSidebar}
-          onAddGame={gameLibrary.openAddDialog}
-          onChrome={(command) => askEngine(command)}
-          bare={benchPanel()}
-        />
+        <SidebarEdge dimmed={dialogOpen} onCollapse={collapseSidebar} />
       )}
     </View>
   );

@@ -1,47 +1,136 @@
-import { signal, Storage } from "nsh";
+import { keymap, signal, Storage } from "nsh";
 
-export const shortcutNames = ["sidebar", "create", "search", "reload"] as const;
-export type ShortcutName = (typeof shortcutNames)[number];
+export const titles = {
+  sidebar: "Боковая панель — открыть/скрыть",
+  create: "Новая задача",
+  search: "Быстрый поиск",
+  note: "Новая заметка",
+  next: "Следующая вкладка",
+  previous: "Предыдущая вкладка",
+  close: "Закрыть вкладку",
+  reload: "Обновить данные",
+};
+export type ShortcutName = keyof typeof titles;
+export const names = Object.keys(titles) as ShortcutName[];
 type Shortcuts = Record<ShortcutName, string>;
-const defaultShortcuts: Shortcuts = {
-  // Plain mod+b belongs to the note editor's bold; the sidebar takes the
-  // shifted one, which no editor claims.
+const defaults: Shortcuts = {
   sidebar: "mod+shift+b",
   create: "mod+n",
   search: "mod+k",
+  note: "mod+t",
+  next: "ctrl+tab",
+  previous: "ctrl+shift+tab",
+  close: "mod+w",
   reload: "mod+r",
 };
-export const shortcutOptions: Record<ShortcutName, string[]> = {
-  sidebar: ["mod+shift+b", "mod+alt+b"],
-  create: ["mod+n", "mod+shift+n"],
-  search: ["mod+k", "mod+shift+k"],
-  reload: ["mod+r", "mod+shift+r"],
+const storageKey = "mundus.atlas.shortcuts.v1";
+export const shortcuts = signal<Shortcuts>(defaults);
+export const recording = signal<ShortcutName | null>(null);
+export const apple = () => keymap.label("mod+k").includes("⌘");
+export type Held = {
+  control: boolean;
+  alt: boolean;
+  shift: boolean;
+  platform: boolean;
 };
-export const shortcuts = signal<Shortcuts>(defaultShortcuts);
-void Storage.getItem("mundus.atlas.shortcuts.v1").then((value) => {
-  if (!value) return;
+export function heldKeys(before: string[], held: Held) {
+  const active = [
+    held.control && (apple() ? "ctrl" : "mod"),
+    held.alt && "alt",
+    held.shift && "shift",
+    held.platform && (apple() ? "mod" : "cmd"),
+  ].filter(Boolean) as string[];
+  return [
+    ...before.filter((k) => active.includes(k)),
+    ...active.filter((k) => !before.includes(k)),
+  ];
+}
+const symbols: Record<string, string> = {
+  left: "←",
+  right: "→",
+  up: "↑",
+  down: "↓",
+  escape: "ESC",
+  backspace: "⌫",
+  enter: "↵",
+};
+export function keyLabel(key: string) {
+  const mod = apple()
+    ? { mod: "⌘", ctrl: "⌃", alt: "⌥", shift: "⇧", cmd: "⌘" }
+    : { mod: "CTRL", ctrl: "CTRL", alt: "ALT", shift: "SHIFT", cmd: "WIN" };
+  return symbols[key] ?? mod[key as keyof typeof mod] ?? key.toUpperCase();
+}
+export function baseKey(raw: string) {
+  const key = raw.toLowerCase().replace(/^arrow/, "");
+  if (key === " ") return "space";
+  const shifted = '~!@#$%^&*()_+{}|:"<>?'.indexOf(key);
+  return shifted >= 0 ? "`1234567890-=[]\\;\u0027,./"[shifted] : key;
+}
+function identity(binding: string) {
+  const parts = binding.split("+");
+  const key = parts.pop();
+  const mods = parts.map((m) => (m === "mod" ? (apple() ? "cmd" : "ctrl") : m));
+  return [...mods.sort(), key].join("+");
+}
+function valid(binding: string) {
+  const parts = binding.split("+");
+  const key = parts.pop()!;
+  const fn = /^f([1-9]|1\d|2[0-4])$/.test(key);
+  if (
+    !fn &&
+    !/^(?:[a-z0-9]|enter|space|tab|backspace|delete|insert|up|down|left|right|home|end|pageup|pagedown|[-=\[\]\\;\u0027,./`])$/.test(
+      key,
+    )
+  )
+    return false;
+  if (!parts.every((m) => ["ctrl", "alt", "shift", "mod", "cmd"].includes(m)))
+    return false;
+  const id = identity(binding);
+  if (new Set(id.split("+")).size !== parts.length + 1) return false;
+  return (
+    (fn || parts.some((m) => m !== "shift")) &&
+    ![
+      "ctrl+q",
+      "cmd+q",
+      "cmd+h",
+      "cmd+m",
+      "alt+cmd+h",
+      "cmd+ctrl+f",
+      "alt+f4",
+      "f11",
+      "alt+tab",
+      "ctrl+b",
+      "cmd+b",
+    ].includes(id)
+  );
+}
+export function conflict(name: ShortcutName, binding: string) {
+  if (/^shift\+[a-z]$/.test(binding))
+    return `Shift+${binding.slice(-1).toUpperCase()} вводит букву. Добавьте ${apple() ? "⌘ или ⌥" : "Ctrl или Alt"}`;
+  if (!valid(binding)) return "Попробуйте другое сочетание";
+  const other = names.find(
+    (n) => n !== name && identity(shortcuts()[n]) === identity(binding),
+  );
+  return other ? "Уже используется: " + titles[other] : null;
+}
+let edited = false;
+void Storage.getItem(storageKey).then((value) => {
+  if (!value || edited) return;
   try {
-    const saved = JSON.parse(value) as Partial<Shortcuts>;
-    shortcuts.set(
-      Object.fromEntries(
-        shortcutNames.map((name) => [
-          name,
-          shortcutOptions[name].includes(saved[name] ?? "")
-            ? saved[name]
-            : defaultShortcuts[name],
-        ]),
-      ) as Shortcuts,
-    );
+    const saved = JSON.parse(value);
+    const loaded = { ...defaults };
+    for (const name of names) {
+      if (typeof saved[name] === "string" && valid(saved[name]))
+        loaded[name] = saved[name];
+    }
+    if (new Set(names.map((n) => identity(loaded[n]))).size === names.length)
+      shortcuts.set(loaded);
   } catch {
-    /* A damaged preference falls back to the defaults. */
+    /* Keep defaults for damaged preferences. */
   }
 });
-
-export function cycleShortcut(name: ShortcutName) {
-  const current = shortcuts();
-  const choices = shortcutOptions[name];
-  const next = choices[(choices.indexOf(current[name]) + 1) % choices.length];
-  const updated = { ...current, [name]: next };
-  shortcuts.set(updated);
-  void Storage.setItem("mundus.atlas.shortcuts.v1", JSON.stringify(updated));
+export async function saveShortcuts(next: Shortcuts = defaults) {
+  edited = true;
+  await Storage.setItem(storageKey, JSON.stringify(next));
+  shortcuts.set(next);
 }

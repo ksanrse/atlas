@@ -166,17 +166,6 @@ impl Response {
             .unwrap_or(0)
     }
 
-    pub fn accent(&self) -> Option<u32> {
-        match self.settings.accent_source {
-            AccentSource::Theme => None,
-            AccentSource::Custom => self.settings.accent_color.as_deref().and_then(hex_color),
-            AccentSource::Wallpaper if self.capabilities.wallpaper_accent => {
-                self.wallpaper_accent.as_deref().and_then(hex_color)
-            }
-            AccentSource::Wallpaper => None,
-        }
-    }
-
     /// The app's own palette, whatever theme ids Engine answered with.
     fn in_local_palette(mut self) -> Self {
         self.settings.light_theme = PALETTE.to_owned();

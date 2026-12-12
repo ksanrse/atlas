@@ -160,6 +160,7 @@ fn open_atlas_window(
         *slot.borrow_mut() = Some(agenda.clone());
         // Shell keeps the FPS meter outside Atlas's subtree; the
         // sidebar and content own their independent caches.
+        let recorder = nsh_host::Recorder::default();
         let nsh = cx.new(|cx| {
             let initial = nsh_bridge::initial_snapshot(agenda.read(cx));
             let demo = agenda.read(cx).demo;
@@ -187,6 +188,13 @@ fn open_atlas_window(
                 "atlas.toggle",
                 std::rc::Rc::new(|context| {
                     Box::new(nsh_bridge::toggle::ToggleSwitch::new(context))
+                }),
+            );
+            view.register_component(
+                "atlas.shortcut",
+                std::rc::Rc::new({
+                    let recorder = recorder.clone();
+                    move |context| Box::new(nsh_host::ShortcutListener::mount(&recorder, context))
                 }),
             );
             view.on_error(|message| eprintln!("Atlas nsh: {message}"));
@@ -219,6 +227,7 @@ fn open_atlas_window(
             view
         });
         let view = cx.new(|_| nsh_host::AtlasShell {
+            recorder,
             agenda,
             nsh,
             close_handler_installed: false,

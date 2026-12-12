@@ -3,11 +3,11 @@ fn sample() -> serde_json::Value {
     json!({"settings":{"schema_version":1,"mode":"system","light_theme":"cobalt-foundry","dark_theme":"claude","accent_source":"custom","accent_color":"#123ABC","follow_apps":true,"material":"frosted","font_family":"Inter","font_size":13,"revision":3},"capabilities":{"materials":["default","frosted"],"wallpaper_accent":true},"wallpaper_accent":"#DEAD00"})
 }
 #[test]
-fn parses_and_resolves_modes_accents_material() {
+fn parses_and_resolves_modes_and_material() {
     let r = Response::parse(&sample()).unwrap();
     assert_eq!(r.theme_index(false), 0);
     assert_eq!(crate::palettes::THEMES[r.theme_index(true)].key, "claude");
-    assert_eq!(r.accent(), Some(0x123abc));
+    assert_eq!(r.settings.material, Material::Frosted);
 }
 #[test]
 fn omitted_optional_values_use_contract_defaults() {
@@ -18,7 +18,6 @@ fn omitted_optional_values_use_contract_defaults() {
     value.as_object_mut().unwrap().remove("wallpaper_accent");
     let parsed = Response::parse(&value).unwrap();
     assert_eq!(parsed.settings.font_size, 13.0);
-    assert_eq!(parsed.accent(), None);
 }
 #[test]
 fn rejects_invalid_contract_and_falls_back_for_missing_wallpaper_accent() {
@@ -37,7 +36,7 @@ fn rejects_invalid_contract_and_falls_back_for_missing_wallpaper_accent() {
     let mut v = sample();
     v["settings"]["accent_source"] = json!("wallpaper");
     v["wallpaper_accent"] = serde_json::Value::Null;
-    assert_eq!(Response::parse(&v).unwrap().accent(), None);
+    assert!(Response::parse(&v).is_ok());
 }
 
 #[test]
@@ -47,11 +46,10 @@ fn default_material_is_opaque_and_wallpaper_accent_arrives_later() {
     value["settings"]["accent_source"] = json!("wallpaper");
     value["wallpaper_accent"] = serde_json::Value::Null;
     let pending = Response::parse(&value).unwrap();
-    assert_eq!(pending.accent(), None);
     value["wallpaper_accent"] = json!("#DEAD00");
     let sampled = Response::parse(&value).unwrap();
+    // A wallpaper accent arriving after the first read is a different response.
     assert_ne!(pending, sampled);
-    assert_eq!(sampled.accent(), Some(0xdead00));
 }
 
 #[test]

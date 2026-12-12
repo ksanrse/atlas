@@ -1,5 +1,6 @@
 import { Scroll, Text, View, signal } from "nsh";
 import { Input } from "nsh/base";
+import { Glyph } from "./glyph";
 import type { ThemeColors } from "./themes";
 import { Modal, ModalGhost } from "./modal";
 import { noteLabel, type Note, type JournalEntry } from "./state";
@@ -42,10 +43,10 @@ export function QuickSearch(props: {
   };
   return (
     <Modal
-      title="Быстрый поиск"
       colors={props.colors}
       onDismiss={props.onDismiss}
       onBack={preview() ? () => preview.set(null) : undefined}
+      width={560}
     >
       {preview() ? (
         <View class="gap-3 px-5 pb-5">
@@ -64,30 +65,68 @@ export function QuickSearch(props: {
           />
         </View>
       ) : (
-        <View class="gap-2 px-5 pb-5">
-          <Input
-            autoFocus
-            value={query()}
-            accessibilityLabel="Поисковый запрос"
-            placeholder="Заметки и дневник"
-            onChange={(event) => query.set(event.value)}
-            onSubmit={() => results()[0]?.select()}
-          />
+        <View class="pt-3">
+          <View
+            class="flex-row items-center rounded-md px-3"
+            style={{
+              height: 36,
+              gap: 8,
+              backgroundColor: props.colors.background,
+            }}
+          >
+            <Glyph name="search" size={16} color={props.colors.muted} />
+            <Input
+              autoFocus
+              value={query()}
+              accessibilityLabel="Поисковый запрос"
+              placeholder="Заметки и дневник"
+              onChange={(event) => query.set(event.value)}
+              onSubmit={() => results()[0]?.select()}
+              style={{
+                flex: 1,
+                height: 24,
+                backgroundColor: "transparent",
+                borderWidth: 0,
+                color: props.colors.foreground,
+                placeholderColor: props.colors.muted,
+              }}
+            />
+            {!!query() && (
+              <View
+                role="button"
+                accessibilityLabel="Очистить запрос"
+                class="h-6 w-6 items-center justify-center rounded-md"
+                hoverStyle={{ backgroundColor: props.colors.card }}
+                onPress={() => query.set("")}
+              >
+                <Glyph name="close" size={14} color={props.colors.muted} />
+              </View>
+            )}
+          </View>
           {!!query().trim() && (
-            <Scroll style={{ maxHeight: 300 }}>
+            <Scroll style={{ maxHeight: 320 }} class="mt-1">
               {results().length === 0 && (
-                <Text style={{ color: props.colors.muted }}>
+                <Text class="px-3 py-2" style={{ color: props.colors.muted }}>
                   Ничего не найдено
                 </Text>
               )}
               {results().map((result) => (
                 <View
-                  class="gap-1 rounded-md px-3 py-2"
+                  class="flex-row items-center rounded-md px-3 py-2"
+                  style={{ gap: 8 }}
                   role="button"
                   onPress={result.select}
                   hoverStyle={{ backgroundColor: props.colors.background }}
                 >
-                  <Text style={{ color: props.colors.foreground }}>
+                  <Glyph
+                    name={result.kind === "Заметка" ? "note" : "journal"}
+                    size={14}
+                    color={props.colors.muted}
+                  />
+                  <Text
+                    class="flex-1"
+                    style={{ color: props.colors.foreground }}
+                  >
                     {result.label}
                   </Text>
                   <Text

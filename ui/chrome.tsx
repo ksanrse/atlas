@@ -1,4 +1,5 @@
-import { LayoutAnimation, Text, View, signal } from "nsh";
+import { LayoutAnimation, Storage, Text, View, signal } from "nsh";
+import { Popover } from "nsh/base";
 import type { Point } from "nsh";
 import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
@@ -7,6 +8,22 @@ import type { ThemeColors } from "./themes";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import { interfaceSize, navLine, navSize } from "./reading-size";
+import { layoutGlide, tabsShown } from "./interface-layout";
+
+/// One row of the burger's menu: a section header, a hairline, or an item
+/// that reports its `action` to the app when pressed.
+export type WindowMenuItem =
+  | { type: "header"; label: string }
+  | { type: "separator" }
+  | { type: "submenu"; label: string; items: WindowMenuItem[] }
+  | {
+      type: "item";
+      label: string;
+      action: string;
+      shortcut?: string;
+      disabled?: boolean;
+      checked?: boolean;
+    };
 
 /// The window bar is 48. The tab plate inside it is 32 tall; the icon tile is
 /// 28 wide and 22 tall, so five pixels of the plate show above and below it.
@@ -18,9 +35,15 @@ export const CARD_RADIUS = 14;
 /// How far the bar's controls sit below its top edge. Zero centres a control
 /// of any height in the bar; a positive pad pushed everything down by half of it.
 export const TITLEBAR_TOP_PAD = 0;
-/// The bar keeps this width whether it shows or not: hiding slides the page
-/// over it, so nothing squeezes and the rows stay where the eye left them.
+/// The bar's width until a person drags its edge: what a window opens with.
+/// The bar keeps its width whether it shows or not — hiding slides the page
+/// over it — so nothing squeezes and the rows stay where the eye left them.
 export const SIDEBAR_WIDTH = 240;
+/// The edge a person drags moves the bar between these, and no further: below
+/// the narrower one the page's names stop fitting, above the wider one the page
+/// is left too little.
+export const SIDEBAR_MIN_WIDTH = 200;
+export const SIDEBAR_MAX_WIDTH = 420;
 export const ROW_HEIGHT = 32;
 // Sidebar rows follow the reference layout: 40pt tall, 10pt radius.
 export const NAV_ROW_HEIGHT = 40;
@@ -28,14 +51,37 @@ const CONTROL_RADIUS = 6;
 const ROW_RADIUS = 8;
 const NAV_ROW_RADIUS = 10;
 const CLUSTER_START_MACOS = 88;
-const CLUSTER_START = 8;
-const TRAILING_INSET = 8;
-/// MonoCode's caption buttons: 30 wide, 24 tall, glyph 14, in a 106 cluster.
-const CAPTION_BUTTON_WIDTH = 30;
-const CAPTION_BUTTON_HEIGHT = 24;
+/// Where the bar's own controls begin: a card gap in from the window's edge, so
+/// the toggle clears the sheet's rounded corner when the sheet runs to the top.
+const CLUSTER_START = 16;
+/// The same air on the far side: the caption buttons stop a card gap short of
+/// the sheet's right edge.
+const TRAILING_INSET = 16;
+/// Between the toggle and the trail beside it: one cluster, read at a glance.
+const CLUSTER_GAP = 8;
+/// The caption buttons are the toggle's own square, glyph 14: the plate that
+/// lights under the pointer is the one the toggle draws, not a wider rectangle
+/// that reads as a different kind of control.
+const CAPTION_BUTTON_SIZE = 24;
+/// The foot of the bar: the glyph sits a step above the row icons beside it, and
+/// the plate around it is a target a hand finds without aiming — it shows only
+/// on hover and when the screen it names is the one open.
+/// How far past the narrowest width a hand must pull before the bar gives up and
+/// hides, the way the toggle hides it: the width stops at its floor for a hand
+/// that only meant to narrow it, and a hand that keeps pulling means to close it.
+const SIDEBAR_COLLAPSE_BELOW = SIDEBAR_MIN_WIDTH - 50;
+
+/// How far the bar's seam reaches into the bar: two points, so the edge a hand
+/// aims at is not a hairline it can miss. `REACH` is how far past the page's own
+/// left border it goes — the border is what a hand grabs, and a seam that stops
+/// at it is a seam the page takes every press from.
+const HAIR = 2;
+const REACH = 3;
+const FOOT_BUTTON_SIZE = 40;
+const FOOT_GLYPH_SIZE = 20;
 const TOGGLE_SIZE = 24;
-/// The two trail arrows and the gap between them.
-const TRAIL_WIDTH = 24 + 2 + 24;
+/// Between the pages along the top: one cluster, read at a glance.
+const PAGE_GAP = 4;
 
 const closeHovered = signal(false);
 
@@ -72,6 +118,13 @@ export function sidebarMotionMs(open: boolean) {
 }
 
 const sidebarWidth = signal(SIDEBAR_WIDTH);
+/// The width the bar takes when it shows: the person's own, dragged by its
+/// edge. The width above is the page's inset, which the toggle animates; this
+/// one is where the bar rests, so a resize survives a hide and a show.
+const sidebarRest = signal(SIDEBAR_WIDTH);
+/// Where the person's width is kept: the app's own storage, as the reading
+/// sizes are, so it outlasts a restart without an Engine write.
+const SIDEBAR_WIDTH_KEY = "mundus.atlas.sidebar-width.v1";
 let sidebarTween: {
   from: number;
   to: number;
@@ -79,6 +132,46 @@ let sidebarTween: {
   duration: number;
 } | null = null;
 let sidebarScheduled = false;
+
+function clampedSidebarWidth(px: number) {
+  if (!Number.isFinite(px)) return SIDEBAR_WIDTH;
+  return Math.min(
+    SIDEBAR_MAX_WIDTH,
+    Math.max(SIDEBAR_MIN_WIDTH, Math.round(px)),
+  );
+}
+
+/// The width the bar takes while it shows, and the edge it is drawn at.
+export function sidebarRestingWidth() {
+  return sidebarRest();
+}
+
+/// Follows the pointer on the edge: the bar's width and the page's inset move
+/// together, and the tween a toggle may be running gives up to the hand.
+export function resizeSidebar(px: number) {
+  // A hide in flight keeps the page sliding over a bar that is leaving: a hand
+  // on the edge then would pin the page inset behind a bar nobody can press.
+  if (sidebarTween && sidebarTween.to === 0) return;
+  const width = clampedSidebarWidth(px);
+  sidebarTween = null;
+  sidebarRest.set(width);
+  sidebarWidth.set(width);
+}
+
+/// What the drag left: the setting, read again on the next start.
+export function saveSidebarWidth() {
+  void Storage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarRest()));
+}
+
+void Storage.getItem(SIDEBAR_WIDTH_KEY).then((value) => {
+  const px = Number(value);
+  if (!value || !Number.isFinite(px)) return;
+  const width = clampedSidebarWidth(px);
+  sidebarRest.set(width);
+  // The bar opens showing, so the page begins where the hand left it; a
+  // toggle running meanwhile owns the inset, and keeps it.
+  if (!sidebarTween) sidebarWidth.set(width);
+});
 
 function easeOut(t: number) {
   const x2 = 0.58;
@@ -132,7 +225,7 @@ function scheduleSidebar() {
 }
 
 export function animateSidebar(open: boolean, now?: number) {
-  const to = open ? SIDEBAR_WIDTH : 0;
+  const to = open ? sidebarRest() : 0;
   const from = sidebarWidth();
   if (from === to) {
     sidebarTween = null;
@@ -148,9 +241,68 @@ export function animateSidebar(open: boolean, now?: number) {
 }
 
 /// How far the page stands from the window's left edge: the bar's width while
-/// it shows, nothing while the page covers it.
+/// it shows, nothing while the page covers it. Tabs along the top replace the
+/// bar outright (as Rune's do), so that layout has none at any width.
 export function sidebarInset() {
-  return sidebarWidth();
+  return tabsShown() ? 0 : sidebarWidth();
+}
+
+/**
+ * The seam between the bar and the page: a drag on it sets the bar's width and
+ * the page follows, the way a pane's divider does. It covers the gap the page
+ * keeps from the bar, and a hair on either side of it, so the place a hand
+ * reaches for — the page's own left edge — is the place that answers; it draws
+ * nothing, and the pointer alone says it is there (`col-resize`).
+ *
+ * It belongs beside the bar, not inside it: a drag is the view it started on,
+ * and the bar's box is rebuilt whenever its width changes, which would leave
+ * the hand holding a view that is gone. Nothing of its own changes with the
+ * width but the `left` it keeps to.
+ */
+export function SidebarEdge(props: {
+  dimmed: () => boolean;
+  onCollapse: () => void;
+}) {
+  let grabbed = 0;
+  // A drag that closed the bar: what is left of it is the hand still moving.
+  let closed = false;
+  return (
+    <View
+      role="adjustable"
+      accessibilityLabel="Ширина боковой панели"
+      class="absolute top-0 bottom-0"
+      style={{
+        left: sidebarInset() - HAIR,
+        // Over the sheet: the seam takes the presses on the sheet's own left
+        // border, which is the edge a hand grabs.
+        zIndex: 15,
+        width: CARD_GAP + HAIR + REACH,
+        cursor: "col-resize",
+        pointerEvents: sidebarInset() > 0 && !props.dimmed() ? "auto" : "none",
+      }}
+      onStartShouldSetResponder={(event) => {
+        grabbed = sidebarRestingWidth() - event.pageX;
+        closed = false;
+        return true;
+      }}
+      onResponderMove={(event) => {
+        if (closed) return;
+        const width = event.pageX + grabbed;
+        if (width < SIDEBAR_COLLAPSE_BELOW) {
+          closed = true;
+          props.onCollapse();
+          return;
+        }
+        resizeSidebar(width);
+      }}
+      onResponderRelease={() => {
+        if (!closed) saveSidebarWidth();
+      }}
+      onResponderTerminate={() => {
+        if (!closed) saveSidebarWidth();
+      }}
+    />
+  );
 }
 
 export function surfaceWash(dark: boolean, alpha = 0.05) {
@@ -161,32 +313,38 @@ export function hoverWash(dark: boolean) {
   return surfaceWash(dark, dark ? 0.11 : 0.06);
 }
 
-/** The window shell: a step away from the page background, the sidebar's fill. */
-export function shellFill(colors: { background: string }, dark: boolean) {
-  return mixHex(colors.background, dark ? "#ffffff" : "#000000", 0.03);
-}
-
-/** A raised surface: the selected sidebar row, a card above the page. */
-export function raisedFill(colors: { background: string }, dark: boolean) {
-  return mixHex(
-    colors.background,
-    dark ? "#ffffff" : "#000000",
-    dark ? 0.065 : 0.04,
-  );
-}
-
-export function titlebarControlTop(size: number) {
-  return (TITLEBAR_HEIGHT + TITLEBAR_TOP_PAD) / 2 - size / 2;
+/**
+ * The window shell: the ground the page lies on, and the sidebar's fill. It is
+ * the palette's own colour, not a mix worked out here: a ground derived from the
+ * page kept the page's hue at full strength and read ginger against the
+ * reference, whose sidebar is a desaturated brown.
+ */
+export function shellFill(colors: { sidebar: string }) {
+  return colors.sidebar;
 }
 
 /**
- * Where the notes' arrows stand: against the pane's right edge, on the
- * toggle's own line — and after the toggle when there is no pane to hold them.
+ * A plate raised over the shell: the row being read, a foot button that is lit.
+ * A small step, taken from the ground rather than from the page, so a selected
+ * row reads as a shade of the sidebar and not as a card lying on it.
  */
-export function noteBackLeft(pageInset: number, toggleLeft: number) {
-  const afterToggle = toggleLeft + TOGGLE_SIZE + 6;
-  const againstPane = pageInset - TRAIL_WIDTH;
-  return Math.max(afterToggle, againstPane);
+export function raisedFill(colors: { sidebar: string }, dark: boolean) {
+  return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", 0.03);
+}
+
+/// Where a control of `size` starts: on the bar's own line, a card gap in from
+/// the window's top edge — the same air the cluster keeps at the sides, so the
+/// sheet's corner is framed by one margin rather than by two different ones.
+/// Every control centres on that line, whatever its height.
+export function titlebarControlTop(size: number) {
+  return CLUSTER_START + (TOGGLE_SIZE - size) / 2 + TITLEBAR_TOP_PAD / 2;
+}
+
+/// The page's own top edge: right under the bar while it carries the row of
+/// tabs, and the card's own gap from the window's edge without it — the sheet
+/// runs to the top under a bar that keeps the height it always had.
+export function pageTopInset() {
+  return tabsShown() ? TITLEBAR_HEIGHT : CARD_GAP;
 }
 
 /// What a tab stands for: a page, or one note beside the list it came from.
@@ -296,7 +454,7 @@ function recentIcon(kind: string): "note" | "gamepad" {
 /// One chip of the bar's row, the way MonoCode's title tabs are built: a flat
 /// plate on the bar, a small gradient tile under the icon, and room for the
 /// close button kept on every chip so nothing moves when it appears.
-function TabChip(props: {
+export function TabChip(props: {
   tab: TabView;
   colors: ThemeColors;
   dark: boolean;
@@ -312,7 +470,7 @@ function TabChip(props: {
   const over = signal(false);
   const closeOver = signal(false);
   const colors = props.colors;
-  const base = shellFill(colors, props.dark);
+  const base = shellFill(colors);
   const ink = (t: number) => mixHex(base, colors.foreground, t);
   // The plate is the bar's own tone lifted a step: 4% of the ink at rest,
   // 10% on the page being read, and 7% — halfway — under the pointer. Read
@@ -336,6 +494,8 @@ function TabChip(props: {
     <View
       onPress={props.onSelect}
       onContextMenu={(event) => props.onMenu?.(event.pagePosition)}
+      sharedBounds={`tab-${props.tab.key}`}
+      sharedTransition={layoutGlide}
       testID={`tab-${props.tab.key}`}
       role="button"
       accessibilityLabel={props.tab.label}
@@ -492,55 +652,6 @@ function TabChip(props: {
   );
 }
 
-/// One of the two arrows that walk the notes' trail: quiet when there is
-/// nowhere to go, and it only takes a press when there is.
-function TrailArrow(props: {
-  dir: "back" | "forward";
-  label: string;
-  colors: ThemeColors;
-  dark: boolean;
-  enabled?: boolean;
-  onPress?: () => void;
-}) {
-  const enabled = () => props.enabled === true;
-  return (
-    <View
-      onPress={() => {
-        if (enabled()) props.onPress?.();
-      }}
-      role="button"
-      accessibilityLabel={props.label}
-      accessibilityState={{ disabled: !enabled() }}
-      class="items-center justify-center"
-      hoverStyle={
-        enabled() ? { backgroundColor: hoverWash(props.dark) } : undefined
-      }
-      activeStyle={
-        enabled()
-          ? { backgroundColor: surfaceWash(props.dark, 0.12) }
-          : undefined
-      }
-      desktop={{ windowDrag: false }}
-      style={{
-        width: 24,
-        height: 24,
-        borderRadius: CONTROL_RADIUS,
-        cursor: enabled() ? "pointer" : "default",
-      }}
-    >
-      <Glyph
-        name={props.dir === "back" ? "arrowLeft" : "arrowRight"}
-        size={16}
-        color={
-          enabled()
-            ? props.colors.foreground
-            : colorAlpha(props.colors.muted, 0.5)
-        }
-      />
-    </View>
-  );
-}
-
 function channel(hex: string, shift: number) {
   const h = hex.trim().replace("#", "");
   if (h.length !== 6) return null;
@@ -599,29 +710,187 @@ export function drawsCaptionButtons(os: string, reservedRight: number) {
   return (os === "windows" || os === "linux") && reservedRight === 0;
 }
 
+/// The rows of the burger's menu, drawn like the settings' dropdowns: a
+/// header, a hairline, an item, or a submenu that opens beside its own row.
+function WindowMenuRows(props: {
+  items: WindowMenuItem[];
+  colors: ThemeColors;
+  dark: boolean;
+  onAction: (action: string) => void;
+  onCloseAll: () => void;
+}) {
+  const wash = hoverWash(props.dark);
+  return (
+    <View class="flex-col">
+      {props.items.map((item) =>
+        item.type === "header" ? (
+          <Text
+            class="px-2 pb-1 pt-1 text-[11px] font-medium"
+            style={{ color: props.colors.muted }}
+          >
+            {item.label}
+          </Text>
+        ) : item.type === "separator" ? (
+          <View
+            class="mx-1 my-1"
+            style={{ height: 1, backgroundColor: props.colors.border }}
+          />
+        ) : item.type === "submenu" ? (
+          <WindowMenuSubmenu
+            label={item.label}
+            items={item.items}
+            colors={props.colors}
+            dark={props.dark}
+            onAction={props.onAction}
+            onCloseAll={props.onCloseAll}
+          />
+        ) : (
+          <View
+            onPress={() => {
+              if (item.disabled) return;
+              props.onCloseAll();
+              props.onAction(item.action);
+            }}
+            role="menuitem"
+            accessibilityLabel={item.label}
+            accessibilityState={{
+              disabled: !!item.disabled,
+              checked: !!item.checked,
+            }}
+            class="flex-row items-center rounded-md px-2"
+            hoverStyle={item.disabled ? undefined : { backgroundColor: wash }}
+            style={{
+              height: interfaceSize() + 15,
+              opacity: item.disabled ? 0.45 : 1,
+              cursor: item.disabled ? "default" : "pointer",
+              gap: 8,
+            }}
+          >
+            <Text
+              class="flex-1"
+              style={{
+                color: props.colors.foreground,
+                fontSize: interfaceSize(),
+              }}
+            >
+              {item.label}
+            </Text>
+            {item.checked ? (
+              <Glyph name="check" size={14} color={props.colors.foreground} />
+            ) : item.shortcut ? (
+              <Text class="text-[11px]" style={{ color: props.colors.muted }}>
+                {item.shortcut}
+              </Text>
+            ) : null}
+          </View>
+        ),
+      )}
+    </View>
+  );
+}
+
+/// A submenu of the burger's menu: its row opens the next level beside it, on
+/// a press or on the pointer resting on the row, as the system's menus do.
+function WindowMenuSubmenu(props: {
+  label: string;
+  items: WindowMenuItem[];
+  colors: ThemeColors;
+  dark: boolean;
+  onAction: (action: string) => void;
+  onCloseAll: () => void;
+}) {
+  const open = signal(false);
+  const wash = hoverWash(props.dark);
+  return (
+    <Popover
+      trigger={
+        <View
+          onMouseEnter={() => open.set(true)}
+          role="menuitem"
+          accessibilityLabel={props.label}
+          class="flex-row items-center rounded-md px-2"
+          hoverStyle={{ backgroundColor: wash }}
+          style={{
+            height: interfaceSize() + 15,
+            gap: 8,
+            cursor: "pointer",
+          }}
+        >
+          <Text
+            class="flex-1"
+            style={{
+              color: props.colors.foreground,
+              fontSize: interfaceSize(),
+            }}
+          >
+            {props.label}
+          </Text>
+          <Glyph name="arrowRight" size={11} color={props.colors.muted} />
+        </View>
+      }
+      open={open()}
+      onOpenChange={({ open: next }) => open.set(next)}
+      placement="right"
+      align="start"
+      offset={-4}
+      margin={8}
+      popupClass="rounded-lg border p-1"
+      popupStyle={{
+        width: 220,
+        backgroundColor: props.colors.card,
+        borderColor: props.colors.border,
+        boxShadow: props.dark
+          ? "0 5px 14px rgba(0,0,0,0.42)"
+          : "0 5px 14px rgba(0,0,0,0.14)",
+      }}
+    >
+      <WindowMenuRows
+        items={props.items}
+        colors={props.colors}
+        dark={props.dark}
+        onAction={props.onAction}
+        onCloseAll={() => {
+          open.set(false);
+          props.onCloseAll();
+        }}
+      />
+    </Popover>
+  );
+}
+
 export function TitlebarOverlay(props: {
   colors: ThemeColors;
   dark: boolean;
   showAddGame?: boolean;
-  dimmed?: boolean;
-  /// Benchmark checklist: no sidebar toggle, no trail, no tabs.
+  /// Benchmark checklist: no burger, no tabs.
   bare?: boolean;
   pageInset?: number;
   /// The page's own width: the row of tabs fits itself into it.
   pageWidth?: number;
+  /// The pages the strip opens while the bar is gone.
+  pages?: { id: string; label: string; devOnly?: boolean }[];
+  /// The foot of the bar: the doors the sidebar keeps along its bottom edge.
+  /// Along the top they stand at the window's right end, beside its own
+  /// controls, as Rune's update button does.
+  foot?: { id: string; label: string; icon: GlyphName; selected?: boolean }[];
+  route?: string;
+  icon?: (id: string) => GlyphName;
+  onPage?: (id: string) => void;
+  onFoot?: (id: string) => void;
   /// The page's tabs: what is open, in the order it was opened.
   tabs?: readonly TabView[];
   onSelectTab?: (key: string) => void;
   onCloseTab?: (key: string) => void;
   /// The secondary button over a tab: its menu, at that point of the window.
   onTabMenu?: (key: string, at: Point) => void;
-  /// The notes' trail: the arrows walk it, on the toggle's own line.
-  canGoBack?: boolean;
-  canGoForward?: boolean;
-  onToggleSidebar: () => void;
+  /// The burger at the bar's left end opens the window's own menu, drawn in
+  /// the app like the settings' dropdowns.
+  windowMenu?: WindowMenuItem[];
+  onWindowMenuAction?: (action: string) => void;
+  /// The sidebar's own toggle beside the burger; hidden where there is no
+  /// sidebar (the tabs along the top).
+  onToggleSidebar?: () => void;
   onAddGame?: () => void;
-  onGoBack?: () => void;
-  onGoForward?: () => void;
   onChrome: (command: string) => void;
 }) {
   // NSH 0.7: an inline root (a host's window, not the app's own) has no
@@ -633,10 +902,11 @@ export function TitlebarOverlay(props: {
     left: 0,
     right: 0,
   };
+  const menuOpen = signal(false);
   const os = hostOs();
   const macos = os === "macos";
   const drawCaptions = drawsCaptionButtons(os, controls.right);
-  const captionWidth = drawCaptions ? CAPTION_BUTTON_WIDTH * 3 : controls.right;
+  const captionWidth = drawCaptions ? CAPTION_BUTTON_SIZE * 3 : controls.right;
   const sidebarLeft = macos
     ? Math.max(controls.left, CLUSTER_START_MACOS)
     : Math.max(controls.left, CLUSTER_START);
@@ -645,80 +915,148 @@ export function TitlebarOverlay(props: {
   const wash = hoverWash(props.dark);
   const barHeight = controls.height || TITLEBAR_HEIGHT;
   const dragLeft = macos ? Math.max(controls.left, 78) : 0;
-  // The chips share the strip: one width for all of them, `TAB_WIDTH` at most
-  // and the icon's plate at least. Its room comes from the window's own size
-  // and the two ends the strip keeps to, not from its own layout pass: a
-  // measured box is a frame behind the window, and a strip that thinks it has
-  // room runs over the list. A window that cannot say its size — a headless
-  // run — leaves the chips at their full width.
-  const trailLeft = () => noteBackLeft(props.pageInset ?? 0, sidebarLeft);
-  const stripLeft = () => trailLeft() + TRAIL_WIDTH + CARD_GAP;
-  const controlsRoom = controlsRight + 44;
-  const windowWidth =
-    windows()[0]?.state()?.contentBounds.size.width ??
-    windows()[0]?.state()?.bounds.size.width ??
-    0;
-  const chipWidth = () => {
-    const pageRight =
-      props.pageWidth && props.pageWidth > 0
-        ? (props.pageInset ?? CARD_GAP) + props.pageWidth
-        : windowWidth;
-    return tabChipWidth(
-      Math.max(0, pageRight - stripLeft() - controlsRoom),
-      props.tabs?.length ?? 0,
-    );
-  };
+  // The burger keeps its slot whatever the sidebar and the row of tabs do: a
+  // control that read the page's edge would slide every time the bar hid, and
+  // a switch between layouts must not move the button a hand aims at.
+  /// The bar's empty middle: past the tabs, short of the foot and the window's
+  /// own buttons. Without a strip the whole bar drags the window.
+  const stripRoom = () =>
+    tabsShown() && props.pages && props.pages.length > 0
+      ? tabStripRoom(
+          props.pageInset,
+          props.pageWidth,
+          props.pages.length,
+          props.tabs?.length ?? 0,
+          props.foot?.length ?? 0,
+        )
+      : null;
   return (
     <View
-      class="absolute left-0 right-0 top-0 z-20"
+      class="absolute left-0 right-0 top-0"
       style={{ height: barHeight }}
       desktop={{ windowDrag: true }}
     >
-      {props.dimmed && (
-        <View
-          class="absolute top-0 bottom-0"
-          style={{
-            left: props.pageInset ?? 0,
-            right: 0,
-            backgroundColor: "#00000080",
-            pointerEvents: "none",
-          }}
+      {/* The row of pages and tabs rides under the sheet: it is drawn here,
+          before the sheet, and the sheet is what moves over it as layouts
+          switch. A tab travelling between the bar and the list beside the page
+          therefore goes behind the sheet, never across it. */}
+      {!props.bare && props.pages && props.pages.length > 0 && (
+        <TitlebarTabs
+          colors={props.colors}
+          dark={props.dark}
+          pages={props.pages}
+          foot={props.foot}
+          route={props.route ?? ""}
+          icon={props.icon ?? (() => "note")}
+          onPage={(id) => props.onPage?.(id)}
+          onFoot={(id) => props.onFoot?.(id)}
+          pageInset={props.pageInset}
+          pageWidth={props.pageWidth}
+          tabs={props.tabs}
+          onSelectTab={props.onSelectTab}
+          onCloseTab={props.onCloseTab}
+          onTabMenu={props.onTabMenu}
         />
       )}
-      <View
-        onPressDown={(event) =>
-          props.onChrome(
-            (event?.clickCount ?? 1) >= 2
-              ? "window.titlebar-double-click"
-              : "window.drag",
-          )
-        }
-        class="absolute right-0 top-0 bottom-0"
-        style={{ left: dragLeft }}
-      />
       {!props.bare && (
         <View
-          class="absolute left-0 right-0 top-0 bottom-0"
-          style={{ pointerEvents: "box-none" }}
+          style={{
+            // The bar's own band, lifted over the sheet: its controls answer
+            // presses where the sheet runs to the window's top, and the drag
+            // area stays the strip it always was, not the whole window.
+            position: "fixed",
+            zIndex: 25,
+            left: 0,
+            right: 0,
+            top: 0,
+            height: barHeight,
+            pointerEvents: "box-none",
+          }}
         >
           <View
-            onPress={props.onToggleSidebar}
-            role="button"
-            accessibilityLabel="Боковая панель"
-            class="absolute items-center justify-center"
-            desktop={{ windowDrag: false }}
-            hoverStyle={{ backgroundColor: wash }}
+            onPressDown={(event) =>
+              props.onChrome(
+                (event?.clickCount ?? 1) >= 2
+                  ? "window.titlebar-double-click"
+                  : "window.drag",
+              )
+            }
+            class="absolute top-0 bottom-0"
+            // Clear of the row of tabs and of the foot at the window's right
+            // end: a drag area over either would take the presses meant for
+            // them. What is left is the empty middle of the bar.
             style={{
-              top: titlebarControlTop(TOGGLE_SIZE),
-              left: sidebarLeft,
-              width: TOGGLE_SIZE,
-              height: TOGGLE_SIZE,
-              borderRadius: CONTROL_RADIUS,
-              cursor: "pointer",
+              left: stripRoom() ? stripRoom()!.end + TAB_GAP : dragLeft,
+              right: stripRoom() ? stripRoom()!.inset : 0,
+            }}
+          />
+          <Popover
+            trigger={
+              <View
+                role="button"
+                accessibilityLabel="Меню"
+                class="absolute items-center justify-center"
+                desktop={{ windowDrag: false }}
+                hoverStyle={{ backgroundColor: wash }}
+                style={{
+                  top: titlebarControlTop(TOGGLE_SIZE),
+                  left: sidebarLeft,
+                  width: TOGGLE_SIZE,
+                  height: TOGGLE_SIZE,
+                  borderRadius: CONTROL_RADIUS,
+                  cursor: "pointer",
+                }}
+              >
+                <Glyph name="menu" size={14} color={props.colors.muted} />
+              </View>
+            }
+            open={menuOpen()}
+            onOpenChange={({ open }) => menuOpen.set(open)}
+            placement="bottom"
+            align="start"
+            offset={4}
+            margin={8}
+            popupClass="rounded-lg border p-1"
+            popupStyle={{
+              width: 248,
+              backgroundColor: props.colors.card,
+              borderColor: props.colors.border,
+              boxShadow: props.dark
+                ? "0 5px 14px rgba(0,0,0,0.42)"
+                : "0 5px 14px rgba(0,0,0,0.14)",
             }}
           >
-            <Glyph name="sidebar" size={14} color={props.colors.muted} />
-          </View>
+            <WindowMenuRows
+              items={props.windowMenu ?? []}
+              colors={props.colors}
+              dark={props.dark}
+              onAction={(action) => {
+                menuOpen.set(false);
+                props.onWindowMenuAction?.(action);
+              }}
+              onCloseAll={() => menuOpen.set(false)}
+            />
+          </Popover>
+          {!tabsShown() && (
+            <View
+              onPress={props.onToggleSidebar}
+              role="button"
+              accessibilityLabel="Боковая панель"
+              class="absolute items-center justify-center"
+              desktop={{ windowDrag: false }}
+              hoverStyle={{ backgroundColor: wash }}
+              style={{
+                top: titlebarControlTop(TOGGLE_SIZE),
+                left: sidebarLeft + TOGGLE_SIZE + CLUSTER_GAP,
+                width: TOGGLE_SIZE,
+                height: TOGGLE_SIZE,
+                borderRadius: CONTROL_RADIUS,
+                cursor: "pointer",
+              }}
+            >
+              <Glyph name="sidebar" size={14} color={props.colors.muted} />
+            </View>
+          )}
           {props.showAddGame && (
             <View
               onPress={() => props.onAddGame?.()}
@@ -739,73 +1077,19 @@ export function TitlebarOverlay(props: {
               <Glyph name="plus" size={16} color={props.colors.muted} />
             </View>
           )}
-          <View
-            class="absolute flex-row items-center"
-            desktop={{ windowDrag: false }}
-            style={{
-              left: trailLeft(),
-              top: titlebarControlTop(24),
-              height: 24,
-              gap: 2,
-            }}
-          >
-            <TrailArrow
-              dir="back"
-              label="Назад"
-              dark={props.dark}
-              colors={props.colors}
-              enabled={props.canGoBack}
-              onPress={props.onGoBack}
-            />
-            <TrailArrow
-              dir="forward"
-              label="Вперёд"
-              dark={props.dark}
-              colors={props.colors}
-              enabled={props.canGoForward}
-              onPress={props.onGoForward}
-            />
-          </View>
-          {/* The tabs line up with the page and clear the navigation controls. */}
-          {props.tabs && props.tabs.length > 0 && (
-            <View
-              class="absolute flex-row items-center"
-              desktop={{ windowDrag: false }}
-              style={{
-                left: stripLeft(),
-                right: controlsRoom,
-                top: titlebarControlTop(TAB_HEIGHT),
-                height: TAB_HEIGHT,
-                gap: TAB_GAP,
-                pointerEvents: "box-none",
-              }}
-            >
-              {props.tabs.map((tab) => (
-                <TabChip
-                  key={tab.key}
-                  tab={tab}
-                  colors={props.colors}
-                  dark={props.dark}
-                  // A chip that loses its name does not stay wide: it becomes the
-                  // plate itself, so the row fits more of them.
-                  width={
-                    chipWidth() < TAB_NAME_FITS ? TAB_ICON_ONLY : chipWidth()
-                  }
-                  compact={chipWidth() < TAB_NAME_FITS}
-                  onSelect={() => props.onSelectTab?.(tab.key)}
-                  onClose={() => props.onCloseTab?.(tab.key)}
-                  onMenu={(at) => props.onTabMenu?.(tab.key, at)}
-                />
-              ))}
-            </View>
-          )}
         </View>
       )}
       {drawCaptions && (
         <View
-          class="absolute right-0 top-0 flex-row items-center"
+          class="right-0 flex-row"
           desktop={{ windowDrag: false }}
-          style={{ height: TITLEBAR_HEIGHT, paddingRight: TRAILING_INSET }}
+          style={{
+            position: "fixed",
+            zIndex: 40,
+            top: titlebarControlTop(CAPTION_BUTTON_SIZE),
+            height: CAPTION_BUTTON_SIZE,
+            paddingRight: TRAILING_INSET,
+          }}
         >
           <View
             onPress={() => props.onChrome("window.minimize")}
@@ -815,8 +1099,8 @@ export function TitlebarOverlay(props: {
             desktop={{ windowDrag: false }}
             hoverStyle={{ backgroundColor: wash }}
             style={{
-              width: CAPTION_BUTTON_WIDTH,
-              height: CAPTION_BUTTON_HEIGHT,
+              width: CAPTION_BUTTON_SIZE,
+              height: CAPTION_BUTTON_SIZE,
               borderRadius: CONTROL_RADIUS,
               cursor: "pointer",
             }}
@@ -831,8 +1115,8 @@ export function TitlebarOverlay(props: {
             desktop={{ windowDrag: false }}
             hoverStyle={{ backgroundColor: wash }}
             style={{
-              width: CAPTION_BUTTON_WIDTH,
-              height: CAPTION_BUTTON_HEIGHT,
+              width: CAPTION_BUTTON_SIZE,
+              height: CAPTION_BUTTON_SIZE,
               borderRadius: CONTROL_RADIUS,
               cursor: "pointer",
             }}
@@ -849,8 +1133,8 @@ export function TitlebarOverlay(props: {
             desktop={{ windowDrag: false }}
             hoverStyle={{ backgroundColor: "#e81123" }}
             style={{
-              width: CAPTION_BUTTON_WIDTH,
-              height: CAPTION_BUTTON_HEIGHT,
+              width: CAPTION_BUTTON_SIZE,
+              height: CAPTION_BUTTON_SIZE,
               borderRadius: CONTROL_RADIUS,
               cursor: "pointer",
             }}
@@ -867,8 +1151,239 @@ export function TitlebarOverlay(props: {
   );
 }
 
+/// Where the bar's own controls begin: the system's inset on macOS, a card gap
+/// in from the window's edge everywhere else.
+function leadingClusterLeft() {
+  const controls = windows()[0]?.titleBar();
+  const left = controls?.left ?? 0;
+  return hostOs() === "macos"
+    ? Math.max(left, CLUSTER_START_MACOS)
+    : Math.max(left, CLUSTER_START);
+}
+
+/// How much of the bar's right end the window's own caption buttons keep.
+function captionRoom() {
+  const controls = windows()[0]?.titleBar();
+  const right = controls?.right ?? 0;
+  return (
+    (drawsCaptionButtons(hostOs(), right) ? CAPTION_BUTTON_SIZE * 3 : right) +
+    TRAILING_INSET
+  );
+}
+
+/// The row of pages and tabs along the top: where its first chip stands, where
+/// the row ends, and the width one chip gets. `pages` is how many page buttons
+/// stand in front of the chips, and the bar keeps its drag clear of the row
+/// this returns.
+export function tabStripRoom(
+  pageInset: number | undefined,
+  pageWidth: number | undefined,
+  pages: number,
+  tabs: number,
+  foot = 0,
+) {
+  const pagesWidth =
+    pages > 0 ? pages * TOGGLE_SIZE + (pages - 1) * PAGE_GAP : 0;
+  const left = Math.max(
+    leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP + pagesWidth + CARD_GAP,
+    (pageInset ?? CARD_GAP) + CARD_GAP,
+  );
+  // A chip's room comes from the window's own size, not from a measured box: a
+  // measurement is a frame behind the window.
+  const windowWidth =
+    windows()[0]?.state()?.contentBounds.size.width ??
+    windows()[0]?.state()?.bounds.size.width ??
+    0;
+  const inset =
+    captionRoom() +
+    44 +
+    (foot > 0 ? foot * TOGGLE_SIZE + (foot - 1) * PAGE_GAP + CARD_GAP : 0);
+  const pageRight =
+    pageWidth && pageWidth > 0
+      ? (pageInset ?? CARD_GAP) + pageWidth
+      : windowWidth;
+  const chipWidth = tabChipWidth(Math.max(0, pageRight - left - inset), tabs);
+  return {
+    left,
+    // What the row keeps clear at the window's right end: the caption buttons.
+    inset,
+    // Where the chips actually end: whatever has to stand clear of the row
+    // reads this, and a window that cannot say its size still gets a right edge.
+    end: left + (tabs > 0 ? tabs * chipWidth + (tabs - 1) * TAB_GAP : 0),
+    chipWidth,
+  };
+}
+
+/// The row of pages and tabs along the top, in the layout that has no sidebar.
+/// It rides in the bar, and the bar is what the shell draws before the sheet
+/// while the tabs are along the top: so a switch between layouts carries the
+/// chips behind the sheet instead of across it. They come out of the sheet's
+/// edge, never over what a person is reading.
+export function TitlebarTabs(props: {
+  colors: ThemeColors;
+  dark: boolean;
+  /// The pages the strip opens: what the sidebar would have listed.
+  pages: { id: string; label: string; devOnly?: boolean }[];
+  /// The bar's foot, at the window's right end while the strip is up.
+  foot?: { id: string; label: string; icon: GlyphName; selected?: boolean }[];
+  route: string;
+  icon: (id: string) => GlyphName;
+  onPage: (id: string) => void;
+  onFoot?: (id: string) => void;
+  pageInset?: number;
+  /// The page's own width: the row of tabs fits itself into it.
+  pageWidth?: number;
+  tabs?: readonly TabView[];
+  onSelectTab?: (key: string) => void;
+  onCloseTab?: (key: string) => void;
+  onTabMenu?: (key: string, at: Point) => void;
+}) {
+  const controls: TitleBarArea = windows()[0]?.titleBar() ?? {
+    height: 0,
+    left: 0,
+    right: 0,
+  };
+  const barHeight = controls.height || TITLEBAR_HEIGHT;
+  const wash = hoverWash(props.dark);
+  const room = () =>
+    tabStripRoom(
+      props.pageInset,
+      props.pageWidth,
+      props.pages.length,
+      props.tabs?.length ?? 0,
+      props.foot?.length ?? 0,
+    );
+  const pagesLeft = () => leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP;
+  return (
+    <View
+      class="absolute left-0 right-0 top-0"
+      style={{ height: barHeight, pointerEvents: "box-none" }}
+    >
+      <View
+        class="absolute flex-row items-center"
+        desktop={{ windowDrag: false }}
+        style={{
+          left: pagesLeft(),
+          top: titlebarControlTop(TOGGLE_SIZE),
+          height: TOGGLE_SIZE,
+          gap: PAGE_GAP,
+        }}
+      >
+        {props.pages.map((item) => (
+          <View
+            key={"page:" + item.id}
+            sharedBounds={"page:" + item.id}
+            sharedTransition={layoutGlide}
+            onPress={() => props.onPage(item.id)}
+            role="button"
+            testID={"strip-page:" + item.id}
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected: props.route === item.id }}
+            class="items-center justify-center"
+            hoverStyle={{ backgroundColor: wash }}
+            style={{
+              width: TOGGLE_SIZE,
+              height: TOGGLE_SIZE,
+              borderRadius: CONTROL_RADIUS,
+              backgroundColor: props.route === item.id ? wash : "transparent",
+              cursor: "pointer",
+            }}
+          >
+            <Glyph
+              name={props.icon(item.id)}
+              size={14}
+              color={
+                props.route === item.id
+                  ? props.colors.foreground
+                  : props.colors.muted
+              }
+            />
+          </View>
+        ))}
+      </View>
+      {props.foot && props.foot.length > 0 && (
+        <View
+          class="absolute flex-row items-center"
+          desktop={{ windowDrag: false }}
+          style={{
+            right: captionRoom() + 8,
+            top: titlebarControlTop(TOGGLE_SIZE),
+            height: TOGGLE_SIZE,
+            gap: PAGE_GAP,
+          }}
+        >
+          {props.foot.map((item) => (
+            <View
+              onPress={() => props.onFoot?.(item.id)}
+              role="button"
+              testID={"strip-foot:" + item.id}
+              accessibilityLabel={item.label}
+              accessibilityState={{ selected: !!item.selected }}
+              class="items-center justify-center"
+              hoverStyle={{ backgroundColor: wash }}
+              style={{
+                width: TOGGLE_SIZE,
+                height: TOGGLE_SIZE,
+                borderRadius: CONTROL_RADIUS,
+                backgroundColor: item.selected ? wash : "transparent",
+                cursor: "pointer",
+              }}
+            >
+              <Glyph
+                name={item.icon}
+                size={14}
+                color={
+                  item.selected ? props.colors.foreground : props.colors.muted
+                }
+              />
+            </View>
+          ))}
+        </View>
+      )}
+      {props.tabs && props.tabs.length > 0 && (
+        <View
+          class="absolute flex-row items-center"
+          desktop={{ windowDrag: false }}
+          style={{
+            left: room().left,
+            right: room().inset,
+            top: titlebarControlTop(TAB_HEIGHT),
+            height: TAB_HEIGHT,
+            gap: TAB_GAP,
+            pointerEvents: "box-none",
+          }}
+        >
+          {props.tabs.map((tab) => (
+            <TabChip
+              key={tab.key}
+              tab={tab}
+              colors={props.colors}
+              dark={props.dark}
+              // A chip that loses its name does not stay wide: it becomes the
+              // plate itself, so the row fits more of them.
+              width={
+                room().chipWidth < TAB_NAME_FITS
+                  ? TAB_ICON_ONLY
+                  : room().chipWidth
+              }
+              compact={room().chipWidth < TAB_NAME_FITS}
+              onSelect={() => props.onSelectTab?.(tab.key)}
+              onClose={() => props.onCloseTab?.(tab.key)}
+              onMenu={(at) => props.onTabMenu?.(tab.key, at)}
+            />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function SidebarRow(props: {
   label: string;
+  tabKey?: string;
+  /// A key shared with the same control drawn elsewhere (along the top): the
+  /// two are one container whose bounds move between the places.
+  sharedKey?: string;
   icon: GlyphName;
   selected: boolean;
   dark: boolean;
@@ -880,8 +1395,13 @@ export function SidebarRow(props: {
   const wash = hoverWash(props.dark);
   return (
     <View
+      sharedBounds={
+        props.tabKey ? `tab-${props.tabKey}` : (props.sharedKey ?? undefined)
+      }
+      sharedTransition={layoutGlide}
       onPress={props.onPress}
       role="button"
+      accessibilityLabel={props.label}
       accessibilityState={{ selected: props.selected }}
       desktop={{ windowDrag: false }}
       class="flex-row items-center"
@@ -904,6 +1424,7 @@ export function SidebarRow(props: {
         color={navInk(props.selected, false, props.colors)}
       />
       <Text
+        class="min-w-0 flex-1 truncate"
         style={{
           color: navInk(props.selected, false, props.colors),
           fontSize: navSize(),
@@ -917,6 +1438,63 @@ export function SidebarRow(props: {
   );
 }
 
+/**
+ * The foot of the bar: the screens opened rarely and the door to the tracker,
+ * as icons in a row. A name would be three names wide and the bar is not; it
+ * stays in the accessibility tree and comes back as a tooltip under the
+ * pointer, so a person who does not know the glyph still reads the word.
+ */
+export function SidebarFootButton(props: {
+  label: string;
+  icon: GlyphName;
+  colors: ThemeColors;
+  dark: boolean;
+  selected?: boolean;
+  onPress: () => void;
+}) {
+  const ink = navInk(!!props.selected, false, props.colors);
+  return (
+    <View
+      onPress={props.onPress}
+      role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ selected: !!props.selected }}
+      desktop={{ windowDrag: false }}
+      class="items-center justify-center"
+      hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
+      tooltip={
+        <View
+          class="rounded-md border px-2 py-1"
+          style={{
+            backgroundColor: props.colors.card,
+            borderColor: props.colors.border,
+          }}
+        >
+          <Text
+            style={{
+              color: props.colors.foreground,
+              fontSize: interfaceSize() - 1,
+            }}
+          >
+            {props.label}
+          </Text>
+        </View>
+      }
+      style={{
+        width: FOOT_BUTTON_SIZE,
+        height: FOOT_BUTTON_SIZE,
+        borderRadius: NAV_ROW_RADIUS,
+        backgroundColor: props.selected
+          ? raisedFill(props.colors, props.dark)
+          : "transparent",
+        cursor: "pointer",
+      }}
+    >
+      <Glyph name={props.icon} size={FOOT_GLYPH_SIZE} color={ink} />
+    </View>
+  );
+}
+
 /// A row under the widgets: something opened not long ago. Quieter than a
 /// widget: smaller text and no icon, lit with the same raised fill when active.
 export function RecentRow(props: {
@@ -926,45 +1504,16 @@ export function RecentRow(props: {
   dark: boolean;
   onPress: () => void;
 }) {
-  const wash = hoverWash(props.dark);
   return (
-    <View
+    <SidebarRow
+      compact
+      label={props.entry.title}
+      icon={recentIcon(props.entry.kind)}
+      selected={!!props.selected}
+      dark={props.dark}
+      colors={props.colors}
       onPress={props.onPress}
-      role="button"
-      accessibilityLabel={props.entry.title}
-      accessibilityState={{ selected: Boolean(props.selected) }}
-      desktop={{ windowDrag: false }}
-      class="flex-row items-center"
-      hoverStyle={{ backgroundColor: wash }}
-      style={{
-        height: NAV_ROW_HEIGHT - 6,
-        gap: 10,
-        paddingLeft: 10,
-        paddingRight: 10,
-        borderRadius: NAV_ROW_RADIUS,
-        backgroundColor: props.selected
-          ? raisedFill(props.colors, props.dark)
-          : "transparent",
-        cursor: "pointer",
-      }}
-    >
-      <Glyph
-        name={recentIcon(props.entry.kind)}
-        size={16}
-        color={navInk(Boolean(props.selected), false, props.colors)}
-      />
-      <Text
-        class="truncate"
-        style={{
-          color: navInk(Boolean(props.selected), false, props.colors),
-          fontSize: navSize(),
-          fontWeight: 500,
-          lineHeight: navLine(),
-        }}
-      >
-        {props.entry.title}
-      </Text>
-    </View>
+    />
   );
 }
 

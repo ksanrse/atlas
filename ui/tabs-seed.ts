@@ -21,12 +21,19 @@ const library: Note[] = [
   note("seed:long", "Долгая заметка", "Тело заметки, открытой из недавних."),
   note("seed:other", "Другая заметка", "Другое тело."),
 ];
-setNotes(library);
-bindNoteCommands({
-  create() {},
-  save() {},
-  remove() {},
-  reload() {
-    setNotes(library);
-  },
-});
+/// Answers the notes page's own read, which `App.tsx` binds to the host: these
+/// screens stand in for the host, and without an answer the library waits on a
+/// reply that never comes. Called again once the app is mounted.
+export function bindLibrary() {
+  setNotes(library);
+  bindNoteCommands({
+    create() {},
+    save() {},
+    remove() {},
+    reload() {
+      setNotes(library);
+    },
+  });
+}
+
+bindLibrary();

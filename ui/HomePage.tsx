@@ -1,15 +1,10 @@
-import { Scroll, Storage, Text, View, effect, signal } from "nsh";
+import { Scroll, Text, View, effect, signal } from "nsh";
 import { Input } from "nsh/base";
 import { CARD_RADIUS, SolidButton, colorAlpha } from "./chrome";
 import { EngineBanner } from "./engine-banner";
 import { SectionTitle } from "./kit";
 import type { ActivityDay } from "./home-model";
-import {
-  HOME_NAME_KEY,
-  activityWeeks,
-  greetingLine,
-  tasksTodayLabel,
-} from "./home-model";
+import { activityWeeks, greetingWord, tasksTodayLabel } from "./home-model";
 import type { ThemeColors } from "./themes";
 
 const CELL = 11;
@@ -24,7 +19,7 @@ const CARD = {
   gap: 10,
 };
 
-/// The landing screen: a greeting by name and hour, the day's tasks, a line that
+/// The landing screen: a greeting by the hour, the day's tasks, a line that
 /// writes to the journal, and one activity heatmap over what Atlas holds.
 ///
 /// Meetings come from Google Calendar through the Engine and nowhere else — the
@@ -46,12 +41,10 @@ export function HomePage(props: {
 }) {
   const colors = props.colors;
   const draft = signal("");
-  const name = signal("");
   /// The words of the create still on its way to the Engine, and the count of
   /// confirmed entries when it went out.
   let sent = "";
   let seen = props.saved();
-  void Storage.getItem(HOME_NAME_KEY).then((value) => name.set(value ?? ""));
   const today = new Date();
   const hour = today.getHours();
   const grid = () => activityWeeks(props.activity(), today, WEEKS);
@@ -92,7 +85,7 @@ export function HomePage(props: {
             class="text-[26px] font-semibold"
             style={{ color: colors.foreground }}
           >
-            {greetingLine(hour, name())}
+            {greetingWord(hour)}
           </Text>
           <Text class="text-[13px]" style={{ color: colors.muted }}>
             {tasksTodayLabel(props.today())}

@@ -1,4 +1,5 @@
 import { Text, View } from "nsh";
+import { interfaceSize } from "./reading-size";
 import type { ThemeColors } from "./themes";
 import { SettingsRow, SettingsSection } from "./settings";
 import { surfaceWash } from "./chrome";
@@ -85,7 +86,12 @@ function DevButton(props: {
         cursor: "pointer",
       }}
     >
-      <Text class="text-[12px]" style={{ color: props.colors.foreground }}>
+      <Text
+        style={{
+          color: props.colors.foreground,
+          fontSize: interfaceSize() - 1,
+        }}
+      >
         {props.label}
       </Text>
     </View>

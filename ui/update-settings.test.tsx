@@ -35,6 +35,7 @@ test("a failed check says so in Russian and leaves the section usable", async ()
 test("the settings page offers the update check", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 900 });
   await app.press("Настройки");
+  await app.press("label:Обновления");
   const shown = app.texts().join("\n");
   expect(shown).toContain("Обновления");
   expect(shown).toContain("Проверка обновлений");

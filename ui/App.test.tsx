@@ -9,7 +9,8 @@ import {
   animateSidebar,
   drawsCaptionButtons,
   navInk,
-  noteBackLeft,
+  raisedFill,
+  shellFill,
   sidebarFrame,
   sidebarWidthAt,
 } from "./chrome";
@@ -25,7 +26,6 @@ import {
   formatJournalStamp,
 } from "./journal-model";
 import { fallback, resolveAppearanceColors } from "./state";
-import { journalBubble } from "./themes";
 
 /// The window opens on «Сегодня» now, so a test that drives the journal's
 /// composer walks to the page first, as a person does.
@@ -39,13 +39,33 @@ test("shows the shared Atlas navigation and the day's own screen", async () => {
   const app = await open("./App.tsx", {
     clock: { time: new Date(2026, 11, 11, 9) },
   });
-  expect(app.texts()).toContain("Сегодня");
-  expect(app.texts()).toContain("Дневник");
-  expect(app.texts()).toContain("Заметки");
-  expect(app.texts()).toContain("Задачи");
-  expect(app.texts()).toContain("Игры");
-  expect(app.texts()).toContain("Для разработчиков");
-  expect(app.texts()).toContain("Настройки");
+  // The pages are icons along the top, where the tabs sit: they answer to
+  // their names in the accessibility tree and the words stay out of the row.
+  const named = [
+    "Поиск",
+    "Дневник",
+    "Задачи",
+    "Сегодня",
+    "Заметки",
+    "Игры",
+    "Для разработчиков",
+    "Настройки",
+  ];
+  for (const name of named) expect(app.texts()).not.toContain(name);
+  // The main page stands right under the search, then the rest of the bar.
+  const pages = ["search", "home", "journal", "tasks", "notes", "games"];
+  for (const id of pages) expect(app.count("id:strip-page:" + id)).toEqual(1);
+  // They stand in one row, each a control wide, hard against the trail.
+  const at = (id: string) => app.layout("id:strip-page:" + id)!;
+  for (let i = 1; i < pages.length; i += 1) {
+    expect(at(pages[i]).y).toEqual(at(pages[0]).y);
+    expect(at(pages[i]).x - at(pages[i - 1]).x).toEqual(24 + 4);
+  }
+  // The bar's foot stands at the window's right end, the same row of controls.
+  for (const id of ["settings", "report", "developers"]) {
+    expect(app.count("id:strip-foot:" + id)).toEqual(1);
+    expect(at(pages[0]).y).toEqual(app.layout("id:strip-foot:" + id)!.y);
+  }
   expect(app.texts()).not.toContain("О приложении");
   // The landing screen: a greeting, the day's tasks and the line that writes.
   expect(app.texts()).toContain("Доброе утро");
@@ -66,13 +86,13 @@ test("a shipped app keeps the screens it is not ready to ship out of the sidebar
     // not shipped, and the window lands on the journal instead of «Сегодня».
     host: { params: { atlas: { ...fallback, devPages: false } } },
   });
-  expect(app.texts()).toContain("Дневник");
-  expect(app.texts()).toContain("Заметки");
-  expect(app.texts()).toContain("Настройки");
-  expect(app.texts()).not.toContain("Сегодня");
-  expect(app.texts()).not.toContain("Задачи");
+  expect(app.count("label:Дневник")).toBeGreaterThanOrEqual(1);
+  expect(app.count("label:Заметки")).toBeGreaterThanOrEqual(1);
+  expect(app.count("label:Настройки")).toEqual(1);
+  expect(app.shows("label:Сегодня")).toBe(false);
+  expect(app.shows("label:Задачи")).toBe(false);
   expect(app.texts()).not.toContain("Игры");
-  expect(app.texts()).not.toContain("Для разработчиков");
+  expect(app.count("label:Для разработчиков")).toEqual(0);
 });
 
 test("groups journal bubbles by date and omits the current year", () => {
@@ -193,7 +213,7 @@ test("types into the journal composer from the keyboard", async () => {
   await app.keyboard.press("a");
   expect(app.value("Новая запись в дневник")).toEqual("a");
   await app.press("Заметки");
-  await app.press("Дневник");
+  await app.press("id:tab-page:journal");
   await app.keyboard.press("b");
   expect(app.value("Новая запись в дневник")).toEqual("ab");
 });
@@ -294,42 +314,6 @@ test("routes to the all-tasks screen", async () => {
   expect(app.texts()).toContain("Задач пока нет");
 });
 
-test("keeps appearance settings and configurable keyboard shortcuts", async () => {
-  const app = await open("./App.tsx", {
-    platform: "macos",
-    width: 1200,
-    height: 800,
-  });
-  await app.press("Настройки");
-  expect(app.texts()).toContain("Размер текста");
-  expect(app.texts()).not.toContain("Светлая тема");
-  expect(app.texts()).toContain("Акцент");
-  expect(app.texts()).not.toContain("Материал окна");
-  expect(app.texts()).not.toContain("Виджеты");
-  await app.press("Акцент Красный");
-  await app.press("Светлая");
-  await app.waitUntil(
-    () =>
-      app
-        .storage()
-        ["mundus.atlas.appearance.v1"]?.includes('"mode":"light"') === true,
-  );
-  const step = async () =>
-    app.press("Изменить сочетание: Боковая панель — открыть/скрыть");
-  await step();
-  await app.waitUntil(
-    () =>
-      app.storage()["mundus.atlas.shortcuts.v1"]?.includes("mod+alt+b") ===
-      true,
-  );
-  await step();
-  await app.waitUntil(
-    () =>
-      app.storage()["mundus.atlas.shortcuts.v1"]?.includes("mod+shift+b") ===
-      true,
-  );
-});
-
 test("keeps every sidebar row on the same ink", () => {
   const colors = { foreground: "#e7e5ea", muted: "#8d8a94" };
   expect(navInk(true, false, colors)).toEqual("#b1aeb6");
@@ -337,7 +321,16 @@ test("keeps every sidebar row on the same ink", () => {
   expect(navInk(false, true, colors)).toEqual("#b1aeb6");
 });
 
-test("one theme keeps Apple accents saturated in both modes", () => {
+test("the shell is the palette's ground, and a plate is a step over it", () => {
+  const colors = { sidebar: "#1b1a14" };
+  // No mix of our own: the ground is the colour the palette names, so the
+  // sidebar cannot drift from the theme the host paints.
+  expect(shellFill(colors)).toEqual("#1b1a14");
+  // A selected row is a shade of that ground, not a card on top of it.
+  expect(raisedFill(colors, true)).toEqual("#22211b");
+});
+
+test("the palette names its own accent in both modes", () => {
   expect(fallback.themes.map((theme) => theme.key).join(",")).toEqual(
     "cobalt-foundry",
   );
@@ -353,10 +346,10 @@ test("one theme keeps Apple accents saturated in both modes", () => {
     fallback.themes,
     fallback.colors,
   );
-  expect(dark.background).toEqual("#090c15");
+  expect(dark.background).toEqual("#222118");
   expect(light.background).toEqual("#f7f8fa");
-  expect(dark.accent).toEqual("#1784fc");
-  expect(light.accent).toEqual("#1f6df5");
+  expect(dark.accent).toEqual("#cc9630");
+  expect(light.accent).toEqual("#96631a");
   // A palette the app does not ship — an Engine theme id, or one left by a
   // build that had a picker — paints the one it has.
   const elsewhere = resolveAppearanceColors(
@@ -368,48 +361,21 @@ test("one theme keeps Apple accents saturated in both modes", () => {
     fallback.colors,
   );
   expect(elsewhere.background).toEqual(dark.background);
-  const red = {
-    ...appearance,
-    settings: {
-      ...appearance.settings,
-      accent_source: "custom" as const,
-      accent_color: "#e74347",
+  // An accent left in Engine's settings by a build that had a picker is read
+  // and ignored: the palette's accent is the one that paints.
+  const stored = resolveAppearanceColors(
+    {
+      ...appearance,
+      settings: {
+        ...appearance.settings,
+        accent_source: "custom",
+        accent_color: "#1784fc",
+      },
     },
-  };
-  expect(
-    resolveAppearanceColors(red, fallback.themes, fallback.colors).accent,
-  ).toEqual("#fc2d3e");
-  expect(
-    resolveAppearanceColors(
-      { ...red, settings: { ...red.settings, mode: "light" } },
-      fallback.themes,
-      fallback.colors,
-    ).accent,
-  ).toEqual("#fb2c3f");
-  const green = {
-    ...appearance,
-    settings: {
-      ...appearance.settings,
-      accent_source: "custom" as const,
-      accent_color: "#59be77",
-    },
-  };
-  const greenDark = resolveAppearanceColors(
-    green,
     fallback.themes,
     fallback.colors,
-  ).accent;
-  expect(greenDark).toEqual("#13c370");
-  expect(journalBubble(greenDark)).toEqual("#169f5c");
-  expect(
-    journalBubble(
-      resolveAppearanceColors(
-        { ...green, settings: { ...green.settings, mode: "light" } },
-        fallback.themes,
-        fallback.colors,
-      ).accent,
-    ),
-  ).toEqual("#13c16f");
+  );
+  expect(stored.accent).toEqual(dark.accent);
 });
 
 test("reverses the sidebar from wherever the width is", () => {
@@ -433,18 +399,6 @@ test("reverses the sidebar from wherever the width is", () => {
   ).toEqual(SIDEBAR_WIDTH);
 });
 
-test("stands the notes' arrows against the pane's edge, on the toggle's line", () => {
-  // Two arrows and their gap keep to the right edge of the pane; a hidden pane
-  // leaves nothing to hold them, so they fall back beside the toggle instead of
-  // landing on top of it.
-  const toggleLeft = 8;
-  const trail = 24 + 2 + 24;
-  expect(noteBackLeft(0, toggleLeft)).toEqual(toggleLeft + 24 + 6);
-  expect(noteBackLeft(SIDEBAR_WIDTH, toggleLeft)).toEqual(
-    SIDEBAR_WIDTH - trail,
-  );
-});
-
 test("lifts a recorded bar with the voice", () => {
   expect(voiceBarHeight(0)).toEqual(3);
   expect(voiceBarHeight(20)).toBeGreaterThanOrEqual(9);
@@ -464,16 +418,22 @@ test("toggles the sidebar from the keyboard without the engine", async () => {
     platform: "macos",
     width: 1200,
     height: 800,
+    // Tabs along the top replace the bar outright: only the layout beside the
+    // page has one to hide.
+    storage: { "mundus.atlas.layout.v1": "side" },
   });
   // The row and the page's tab both carry the name, so hiding the pane takes
   // one away and the tab stays.
   expect(app.texts().filter((text) => text === "Сегодня").length).toEqual(2);
   // Shifted: plain mod+b is the note editor's bold, so the sidebar takes the
   // shifted key everywhere.
+  // The pane slides over 150 ms: the count is read once it has landed, not on
+  // the frame the key was pressed.
+  const rows = () => app.texts().filter((text) => text === "Сегодня").length;
   await app.keyboard.press("mod+shift+b");
-  expect(app.texts().filter((text) => text === "Сегодня").length).toEqual(1);
+  await app.waitUntil(() => rows() === 0);
   await app.keyboard.press("mod+shift+b");
-  expect(app.texts().filter((text) => text === "Сегодня").length).toEqual(2);
+  await app.waitUntil(() => rows() === 2);
 });
 
 test("keeps appearance controls usable in a narrow window", async () => {
@@ -483,7 +443,8 @@ test("keeps appearance controls usable in a narrow window", async () => {
     height: 700,
   });
   await app.press("Настройки");
-  await app.press("Выбрать размер текста");
+  await app.press("label:Внешний вид");
+  await app.press("Интерфейс");
   // The reading-size rows show their own "14 px" values: the option list is
   // the only place a press there means the interface size.
   await app.press("Варианты выбора >> 14 px");
@@ -494,6 +455,6 @@ test("keeps appearance controls usable in a narrow window", async () => {
 test("mod+t opens the notes page", async () => {
   const app = await open("./App.tsx");
   await app.keyboard.press("mod+t");
-  expect(app.texts()).toContain("Заметки");
+  expect(app.accessibility("label:Заметки")?.selected).toBe(true);
   expect(app.texts()).toContain("Новая заметка");
 });

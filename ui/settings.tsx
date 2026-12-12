@@ -1,5 +1,6 @@
-import { Scroll, Text, View, signal, nativeComponent } from "nsh";
 import { Popover } from "nsh/base";
+import { Glyph } from "./glyph";
+import { type ViewRef, Text, View, signal, nativeComponent } from "nsh";
 import { PageScroll, SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
 import { hoverWash } from "./chrome";
@@ -50,20 +51,29 @@ export function SettingsPage(props: { colors: ThemeColors; children: any }) {
 /** A titled group of rows: the rounded card a settings page is built from. */
 export function SettingsSection(props: {
   colors: ThemeColors;
-  title: string;
+  title?: string;
   note?: string;
   children: any;
 }) {
   return (
     <View style={{ marginBottom: 22 }}>
-      <SectionTitle colors={props.colors}>{props.title}</SectionTitle>
+      {props.title && (
+        <SectionTitle colors={props.colors}>{props.title}</SectionTitle>
+      )}
       {props.note ? (
-        <Text class="mb-2 text-[12px]" style={{ color: props.colors.muted }}>
+        <Text
+          style={{
+            marginBottom: 8,
+            color: props.colors.muted,
+            fontSize: interfaceSize() - 1,
+            lineHeight: interfaceSize() + 4,
+          }}
+        >
           {props.note}
         </Text>
       ) : null}
       <View
-        class="rounded-xl border"
+        class="rounded-xl border overflow-hidden"
         style={{
           backgroundColor: props.colors.card,
           borderColor: props.colors.border,
@@ -86,6 +96,7 @@ export function SettingsRow(props: {
   first?: boolean;
   onPress?: () => void;
   accessibilityLabel?: string;
+  flush?: boolean;
   leading?: any;
   children?: any;
 }) {
@@ -95,23 +106,33 @@ export function SettingsRow(props: {
       class="flex-row items-center"
       style={{
         gap: 16,
-        paddingLeft: 14,
-        paddingRight: 14,
-        paddingTop: 11,
-        paddingBottom: 11,
+        paddingHorizontal: props.flush ? 0 : 16,
+        paddingTop: 13,
+        paddingBottom: 13,
         borderTopWidth: props.first ? 0 : 1,
         borderColor: colors.border,
       }}
     >
       {props.leading}
       <View class="min-w-0 flex-1">
-        <Text style={{ color: colors.foreground, fontSize: interfaceSize() }}>
+        <Text
+          style={{
+            color: colors.foreground,
+            fontSize: interfaceSize(),
+            fontWeight: 500,
+            lineHeight: interfaceSize() + 7,
+          }}
+        >
           {props.title}
         </Text>
         {props.description ? (
           <Text
-            class="text-[12px]"
-            style={{ color: colors.muted, marginTop: 2 }}
+            style={{
+              color: colors.muted,
+              fontSize: interfaceSize() - 1,
+              lineHeight: interfaceSize() + 4,
+              marginTop: 3,
+            }}
           >
             {props.description}
           </Text>
@@ -127,7 +148,7 @@ export function SettingsRow(props: {
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? props.title}
       hoverStyle={{ backgroundColor: hoverWash(darkColors(colors)) }}
-      style={{ cursor: "pointer" }}
+      style={{ cursor: "pointer", borderRadius: 10 }}
     >
       {body}
     </View>
@@ -165,134 +186,130 @@ export function Toggle(props: {
   );
 }
 
-/** A drop-down: the trigger is a row, the list opens under it. */
-export function SettingsSelect(props: {
+// Read the signal in JSX and at press time. The dev runtime can keep
+// the same row mounted across multiple presses.
+export function SelectRow(props: {
+  flush?: boolean;
   id: string;
   colors: ThemeColors;
+  title: string;
+  description?: string;
+  first?: boolean;
   label: string;
   value: string;
   options: { value: string; label: string }[];
   onSelect: (value: string) => void;
-  width?: number;
   disabled?: boolean;
 }) {
   const colors = props.colors;
-  const width = props.width ?? 140;
-  const expanded = openSelect() === props.id;
-  const trigger = (
+  let anchor: ViewRef | null = null;
+  const expanded = () => openSelect() === props.id;
+  const wash = hoverWash(darkColors(colors));
+  const row = (
     <View
       role="button"
-      accessibilityLabel={props.label}
-      accessibilityState={{ expanded, disabled: !!props.disabled }}
-      class="h-8 flex-row items-center justify-between rounded-lg border"
-      hoverStyle={{ backgroundColor: hoverWash(darkColors(colors)) }}
-      style={{
-        width,
-        paddingLeft: 10,
-        paddingRight: 9,
-        backgroundColor: colors.background,
-        borderColor: expanded ? colors.accent : colors.border,
-        opacity: props.disabled ? 0.6 : 1,
-        cursor: props.disabled ? "default" : "pointer",
-      }}
+      accessibilityLabel={props.title}
+      accessibilityState={{ disabled: !!props.disabled }}
+      style={{ cursor: props.disabled ? "default" : "pointer" }}
     >
-      <Text class="text-[12px]" style={{ color: colors.foreground }}>
-        {props.options.find((option) => option.value === props.value)?.label ??
-          props.value}
-      </Text>
-      <Text class="text-[9px]" style={{ color: colors.muted }}>
-        {expanded ? "▲" : "▼"}
-      </Text>
-    </View>
-  );
-  if (props.disabled) return <View style={{ width }}>{trigger}</View>;
-  return (
-    <View style={{ width }}>
-      <Popover
-        open={expanded}
-        onOpenChange={(next) => openSelect.set(next ? props.id : null)}
-        placement="bottom"
-        align="end"
-        offset={4}
-        margin={8}
-        trigger={trigger}
-        popupClass="rounded-xl border p-1"
-        popupStyle={{
-          width,
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-        }}
+      <SettingsRow
+        colors={colors}
+        title={props.title}
+        description={props.description}
+        first={props.first}
+        flush={props.flush}
       >
-        <Scroll
-          accessibilityLabel="Варианты выбора"
-          style={{ height: Math.min(props.options.length * 30, 240) }}
+        <View
+          ref={(node) => {
+            anchor = node;
+          }}
+          accessibilityLabel={props.label}
+          class="flex-row items-center rounded-md"
+          hoverStyle={props.disabled ? undefined : { backgroundColor: wash }}
+          style={{
+            gap: 8,
+            paddingHorizontal: 8,
+            // A flush row sits on a card's own padding (a modal), so the
+            // control's pill hangs back out over it and its text ends on the
+            // line the fields above it end on.
+            marginRight: props.flush ? -8 : 0,
+            height: interfaceSize() + 12,
+            opacity: props.disabled ? 0.6 : 1,
+            backgroundColor: expanded() ? wash : "transparent",
+          }}
         >
-          {props.options.map((option) => (
-            <View
-              onPress={() => {
-                props.onSelect(option.value);
-                openSelect.set(null);
-              }}
-              role="option"
-              accessibilityState={{ selected: option.value === props.value }}
-              class="h-8 flex-row items-center gap-2 rounded-lg px-2"
-              hoverStyle={{ backgroundColor: hoverWash(darkColors(colors)) }}
-              style={{ cursor: "pointer" }}
-            >
-              <Text
-                class="flex-1 text-[12px]"
-                style={{ color: colors.foreground }}
-              >
-                {option.label}
-              </Text>
-              {option.value === props.value ? (
-                <Text class="text-[12px]" style={{ color: colors.accent }}>
-                  ✓
-                </Text>
-              ) : null}
-            </View>
-          ))}
-        </Scroll>
-      </Popover>
+          <Text
+            style={{
+              color: colors.foreground,
+              fontWeight: 500,
+              fontSize: interfaceSize(),
+            }}
+          >
+            {props.options.find((option) => option.value === props.value)
+              ?.label ?? props.value}
+          </Text>
+          <View
+            style={{ transform: [{ rotate: expanded() ? "-90deg" : "90deg" }] }}
+          >
+            <Glyph name="arrowRight" size={11} color={colors.muted} />
+          </View>
+        </View>
+      </SettingsRow>
     </View>
   );
-}
-
-/** A key binding, drawn as the chip a user presses to rebind it. */
-export function KeyChip(props: {
-  colors: ThemeColors;
-  label: string;
-  accessibilityLabel?: string;
-  onPress?: () => void;
-  muted?: boolean;
-}) {
-  const colors = props.colors;
-  const pressable = !!props.onPress;
+  if (props.disabled) return row;
   return (
-    <View
-      onPress={pressable ? props.onPress : undefined}
-      role={pressable ? "button" : undefined}
-      accessibilityLabel={pressable ? props.accessibilityLabel : undefined}
-      class="h-7 shrink-0 flex-row items-center justify-center rounded-md border"
-      hoverStyle={
-        pressable
-          ? { backgroundColor: hoverWash(darkColors(colors)) }
-          : undefined
-      }
-      style={{
-        paddingLeft: 9,
-        paddingRight: 9,
-        backgroundColor: colors.background,
+    <Popover
+      trigger={row}
+      anchor={expanded() ? anchor : undefined}
+      open={expanded()}
+      onOpenChange={({ open }: { open: boolean }) => {
+        if (open || expanded()) openSelect.set(open ? props.id : null);
+      }}
+      placement="bottom"
+      align="end"
+      offset={4}
+      margin={8}
+      popupClass="rounded-lg border p-1"
+      popupStyle={{
+        width: 164,
+        backgroundColor: colors.card,
         borderColor: colors.border,
-        cursor: pressable ? "pointer" : "default",
+        boxShadow: darkColors(colors)
+          ? "0 5px 14px rgba(0,0,0,0.42)"
+          : "0 5px 14px rgba(0,0,0,0.14)",
       }}
     >
-      <Text
-        class="text-[12px]"
-        style={{ color: props.muted ? colors.muted : colors.accent }}
-      >
-        {props.label}
-      </Text>
-    </View>
+      <View accessibilityLabel="Варианты выбора" class="flex-col">
+        {props.options.map((option) => (
+          <View
+            onPress={() => {
+              openSelect.set(null);
+              props.onSelect(option.value);
+            }}
+            role="option"
+            accessibilityState={{ selected: option.value === props.value }}
+            class="flex-row items-center gap-2 rounded-md px-2"
+            hoverStyle={{ backgroundColor: wash }}
+            style={{
+              backgroundColor:
+                option.value === props.value ? wash : "transparent",
+              height: interfaceSize() + 15,
+              cursor: "pointer",
+            }}
+          >
+            <Text
+              class="flex-1"
+              style={{ color: colors.foreground, fontSize: interfaceSize() }}
+            >
+              {option.label}
+            </Text>
+            {option.value === props.value ? (
+              <Glyph name="check" size={14} color={colors.foreground} />
+            ) : null}
+          </View>
+        ))}
+      </View>
+    </Popover>
   );
 }

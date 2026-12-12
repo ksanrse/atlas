@@ -63,9 +63,7 @@ mount(() => {
         <Text>Режим: сбой</Text>
       </View>
       <ReportIssueSection colors={colors} ports={ports} />
-      {reportComposing() && (
-        <ReportDialog colors={colors} ports={ports} kind={reportComposing()!} />
-      )}
+      {reportComposing() && <ReportDialog colors={colors} ports={ports} />}
       <Text>Сбои: {crashReports() ? "вкл" : "выкл"}</Text>
       <Text>Actions: {actions().join("|")}</Text>
     </View>
