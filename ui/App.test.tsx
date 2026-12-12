@@ -437,7 +437,7 @@ test("keeps appearance controls usable in a narrow window", async () => {
     height: 700,
   });
   await app.press("Настройки");
-  await app.press("Выбрать размер текста");
+  await app.press("Интерфейс");
   // The reading-size rows show their own "14 px" values: the option list is
   // the only place a press there means the interface size.
   await app.press("Варианты выбора >> 14 px");

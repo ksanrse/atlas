@@ -1,17 +1,10 @@
-import { Scroll, Text, View, signal, nativeComponent } from "nsh";
-import { Popover } from "nsh/base";
+import { Text, View, signal, nativeComponent } from "nsh";
 import { PageScroll, SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
 import { hoverWash } from "./chrome";
 import { interfaceSize } from "./reading-size";
 
 const openSelect = signal<string | null>(null);
-
-/// The list a press outside has just shut. That press goes on to the row under
-/// it, and a row that toggled there would open the list again in the same
-/// gesture: the row named here does nothing on that one press. The mark is
-/// dropped as soon as the press is over, so a later press finds it clear.
-let shutByOutside: string | null = null;
 
 /// Imago's own settings switch: geometry, travel, marks and the macOS haptic
 /// tick come from the host, the palette from the props below.
@@ -189,23 +182,21 @@ export function Toggle(props: {
   );
 }
 
-/** A drop-down: the trigger is a row, the list opens under it. */
+/** A drop-down: the box is the trigger, the list opens under the row. */
 export function SettingsSelect(props: {
   id: string;
   colors: ThemeColors;
   label: string;
   value: string;
   options: { value: string; label: string }[];
-  onSelect: (value: string) => void;
   width?: number;
   disabled?: boolean;
 }) {
   const colors = props.colors;
   const width = props.width ?? 140;
   const expanded = openSelect() === props.id;
-  const trigger = (
+  return (
     <View
-      role="button"
       accessibilityLabel={props.label}
       accessibilityState={{ expanded, disabled: !!props.disabled }}
       class="flex-row items-center justify-between rounded-lg border"
@@ -230,42 +221,60 @@ export function SettingsSelect(props: {
       </Text>
     </View>
   );
-  if (props.disabled) return <View style={{ width }}>{trigger}</View>;
+}
+
+/**
+ * A row that carries a drop-down. The whole row is the way in: a press on the
+ * title or the description opens the same list the box on the right does, so
+ * nothing depends on hitting a 32-point box.
+ *
+ * The list is drawn here, in the card, not in a popup. A popup shut itself on a
+ * press outside and told the app nothing, so the box went on reading as open
+ * and the next press toggled a list that was no longer there: a click that did
+ * nothing at all. Drawn here the list opens and shuts exactly as this state
+ * says, and the press always answers.
+ */
+export function SelectRow(props: {
+  id: string;
+  colors: ThemeColors;
+  title: string;
+  description?: string;
+  first?: boolean;
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onSelect: (value: string) => void;
+  width?: number;
+  disabled?: boolean;
+}) {
+  const colors = props.colors;
+  const expanded = openSelect() === props.id;
+  const toggle = () => {
+    if (props.disabled) return;
+    openSelect.set(expanded ? null : props.id);
+  };
   return (
-    <View style={{ width }}>
-      <Popover
-        open={expanded}
-        // The event carries why it opened or shut: the trigger's press, a press
-        // outside, Escape. Read `open` from it; the event itself is truthy, so a
-        // handler that took it for the value would never let the list shut.
-        onOpenChange={(change: { open: boolean; reason: string }) => {
-          if (!change.open && change.reason === "pressOutside") {
-            shutByOutside = props.id;
-            setTimeout(() => {
-              if (shutByOutside === props.id) shutByOutside = null;
-            }, 0);
-          }
-          openSelect.set(change.open ? props.id : null);
-        }}
-        placement="bottom"
-        align="end"
-        offset={4}
-        margin={8}
-        trigger={trigger}
-        popupClass="rounded-xl border p-1"
-        popupStyle={{
-          width,
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-        }}
+    <View class="flex-col">
+      <SettingsRow
+        colors={colors}
+        title={props.title}
+        description={props.description}
+        first={props.first}
+        onPress={props.disabled ? undefined : toggle}
       >
-        <Scroll
+        {SettingsSelect(props)}
+      </SettingsRow>
+      {expanded && (
+        <View
           accessibilityLabel="Варианты выбора"
+          class="flex-col"
           style={{
-            height: Math.min(
-              props.options.length * (interfaceSize() + 19),
-              interfaceSize() + 19 + 240,
-            ),
+            gap: 1,
+            paddingLeft: 16,
+            paddingRight: 16,
+            paddingBottom: 6,
+            borderTopWidth: 1,
+            borderColor: colors.border,
           }}
         >
           {props.options.map((option) => (
@@ -293,49 +302,9 @@ export function SettingsSelect(props: {
               ) : null}
             </View>
           ))}
-        </Scroll>
-      </Popover>
+        </View>
+      )}
     </View>
-  );
-}
-
-/**
- * A row that carries a drop-down. The whole row is the way in: a press on the
- * title or the description opens the same list the control on the right does,
- * so nothing depends on hitting a 32-point box.
- */
-export function SelectRow(props: {
-  id: string;
-  colors: ThemeColors;
-  title: string;
-  description?: string;
-  first?: boolean;
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onSelect: (value: string) => void;
-  width?: number;
-  disabled?: boolean;
-}) {
-  const open = () => {
-    if (props.disabled) return;
-    // The press that shut this list on its way out is not a press that opens it.
-    if (shutByOutside === props.id) {
-      shutByOutside = null;
-      return;
-    }
-    openSelect.set(openSelect() === props.id ? null : props.id);
-  };
-  return (
-    <SettingsRow
-      colors={props.colors}
-      title={props.title}
-      description={props.description}
-      first={props.first}
-      onPress={open}
-    >
-      {SettingsSelect(props)}
-    </SettingsRow>
   );
 }
 

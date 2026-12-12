@@ -3,7 +3,7 @@ import { append, bindProp, component, each, element, font, insert, list, prop, s
 import { Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, windows } from "nsh/desktop";
 import { platform } from "os";
-import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
+import { RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
 import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/updater";
 
 //#region \0nsh-app
@@ -6331,7 +6331,6 @@ function HomePage(props) {
 //#endregion
 //#region settings.tsx
 const openSelect = signal(null);
-let shutByOutside = null;
 const NativeToggle = nativeComponent("atlas.toggle", {
 	props: [
 		"checked",
@@ -6494,14 +6493,13 @@ function Toggle(props) {
 		return __nsh_hv9;
 	})();
 }
-/** A drop-down: the trigger is a row, the list opens under it. */
+/** A drop-down: the box is the trigger, the list opens under the row. */
 function SettingsSelect(props) {
 	const colors = props.colors;
 	const width = props.width ?? 140;
 	const expanded = openSelect() === props.id;
-	const trigger = (() => {
+	return (() => {
 		const __nsh_hv10 = element("view");
-		prop(__nsh_hv10, "role", "button");
 		bindProp(__nsh_hv10, "accessibilityLabel", () => props.label);
 		bindProp(__nsh_hv10, "accessibilityState", () => ({
 			expanded,
@@ -6533,129 +6531,107 @@ function SettingsSelect(props) {
 		append(__nsh_hv10, __nsh_hv12);
 		return __nsh_hv10;
 	})();
-	if (props.disabled) return (() => {
-		const __nsh_hv13 = element("view");
-		prop(__nsh_hv13, "style", { width });
-		insert(__nsh_hv13, trigger);
-		return __nsh_hv13;
-	})();
-	return (() => {
-		const __nsh_hv14 = element("view");
-		prop(__nsh_hv14, "style", { width });
-		insert(__nsh_hv14, component(Popover, {
-			open: expanded,
-			onOpenChange: (change) => {
-				if (!change.open && change.reason === "pressOutside") {
-					shutByOutside = props.id;
-					setTimeout(() => {
-						if (shutByOutside === props.id) shutByOutside = null;
-					}, 0);
-				}
-				openSelect.set(change.open ? props.id : null);
-			},
-			placement: "bottom",
-			align: "end",
-			offset: 4,
-			margin: 8,
-			trigger,
-			popupClass: "rounded-xl border p-1",
-			get popupStyle() {
-				return {
-					width,
-					backgroundColor: colors.card,
-					borderColor: colors.border
-				};
-			},
-			get children() {
-				return (() => {
-					const __nsh_hv15 = element("scroll");
-					prop(__nsh_hv15, "accessibilityLabel", "Варианты выбора");
-					bindProp(__nsh_hv15, "style", () => ({ height: Math.min(props.options.length * (interfaceSize() + 19), interfaceSize() + 19 + 240) }));
-					insert(__nsh_hv15, () => props.options.map((option) => (() => {
-						const __nsh_hv16 = element("view");
-						prop(__nsh_hv16, "onPress", () => {
-							props.onSelect(option.value);
-							openSelect.set(null);
-						});
-						prop(__nsh_hv16, "role", "option");
-						bindProp(__nsh_hv16, "accessibilityState", () => ({ selected: option.value === props.value }));
-						prop(__nsh_hv16, "class", "flex-row items-center gap-2 rounded-lg px-2");
-						bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: hoverWash(darkColors(colors)) }));
-						bindProp(__nsh_hv16, "style", () => ({
-							height: interfaceSize() + 19,
-							cursor: "pointer"
-						}));
-						const __nsh_hv17 = element("text");
-						prop(__nsh_hv17, "class", "flex-1");
-						bindProp(__nsh_hv17, "style", () => ({
-							color: colors.foreground,
-							fontSize: interfaceSize()
-						}));
-						insert(__nsh_hv17, () => option.label);
-						append(__nsh_hv16, __nsh_hv17);
-						insert(__nsh_hv16, () => option.value === props.value ? (() => {
-							const __nsh_hv18 = element("text");
-							bindProp(__nsh_hv18, "style", () => ({
-								color: colors.accent,
-								fontSize: interfaceSize()
-							}));
-							const __nsh_hv19 = text("✓");
-							append(__nsh_hv18, __nsh_hv19);
-							return __nsh_hv18;
-						})() : null);
-						return __nsh_hv16;
-					})()));
-					return __nsh_hv15;
-				})();
-			}
-		}));
-		return __nsh_hv14;
-	})();
 }
 /**
 * A row that carries a drop-down. The whole row is the way in: a press on the
-* title or the description opens the same list the control on the right does,
-* so nothing depends on hitting a 32-point box.
+* title or the description opens the same list the box on the right does, so
+* nothing depends on hitting a 32-point box.
+*
+* The list is drawn here, in the card, not in a popup. A popup shut itself on a
+* press outside and told the app nothing, so the box went on reading as open
+* and the next press toggled a list that was no longer there: a click that did
+* nothing at all. Drawn here the list opens and shuts exactly as this state
+* says, and the press always answers.
 */
 function SelectRow(props) {
-	const open = () => {
+	const colors = props.colors;
+	const expanded = openSelect() === props.id;
+	const toggle = () => {
 		if (props.disabled) return;
-		if (shutByOutside === props.id) {
-			shutByOutside = null;
-			return;
-		}
-		openSelect.set(openSelect() === props.id ? null : props.id);
+		openSelect.set(expanded ? null : props.id);
 	};
-	return component(SettingsRow, {
-		get colors() {
-			return props.colors;
-		},
-		get title() {
-			return props.title;
-		},
-		get description() {
-			return props.description;
-		},
-		get first() {
-			return props.first;
-		},
-		onPress: open,
-		get children() {
-			return SettingsSelect(props);
-		}
-	});
+	return (() => {
+		const __nsh_hv13 = element("view");
+		prop(__nsh_hv13, "class", "flex-col");
+		insert(__nsh_hv13, [component(SettingsRow, {
+			colors,
+			get title() {
+				return props.title;
+			},
+			get description() {
+				return props.description;
+			},
+			get first() {
+				return props.first;
+			},
+			get onPress() {
+				return props.disabled ? void 0 : toggle;
+			},
+			get children() {
+				return SettingsSelect(props);
+			}
+		}), () => expanded && (() => {
+			const __nsh_hv14 = element("view");
+			prop(__nsh_hv14, "accessibilityLabel", "Варианты выбора");
+			prop(__nsh_hv14, "class", "flex-col");
+			bindProp(__nsh_hv14, "style", () => ({
+				gap: 1,
+				paddingLeft: 16,
+				paddingRight: 16,
+				paddingBottom: 6,
+				borderTopWidth: 1,
+				borderColor: colors.border
+			}));
+			insert(__nsh_hv14, () => props.options.map((option) => (() => {
+				const __nsh_hv15 = element("view");
+				prop(__nsh_hv15, "onPress", () => {
+					props.onSelect(option.value);
+					openSelect.set(null);
+				});
+				prop(__nsh_hv15, "role", "option");
+				bindProp(__nsh_hv15, "accessibilityState", () => ({ selected: option.value === props.value }));
+				prop(__nsh_hv15, "class", "flex-row items-center gap-2 rounded-lg px-2");
+				bindProp(__nsh_hv15, "hoverStyle", () => ({ backgroundColor: hoverWash(darkColors(colors)) }));
+				bindProp(__nsh_hv15, "style", () => ({
+					height: interfaceSize() + 19,
+					cursor: "pointer"
+				}));
+				const __nsh_hv16 = element("text");
+				prop(__nsh_hv16, "class", "flex-1");
+				bindProp(__nsh_hv16, "style", () => ({
+					color: colors.foreground,
+					fontSize: interfaceSize()
+				}));
+				insert(__nsh_hv16, () => option.label);
+				append(__nsh_hv15, __nsh_hv16);
+				insert(__nsh_hv15, () => option.value === props.value ? (() => {
+					const __nsh_hv17 = element("text");
+					bindProp(__nsh_hv17, "style", () => ({
+						color: colors.accent,
+						fontSize: interfaceSize()
+					}));
+					const __nsh_hv18 = text("✓");
+					append(__nsh_hv17, __nsh_hv18);
+					return __nsh_hv17;
+				})() : null);
+				return __nsh_hv15;
+			})()));
+			return __nsh_hv14;
+		})()]);
+		return __nsh_hv13;
+	})();
 }
 /** A key binding, drawn as the chip a user presses to rebind it. */ function KeyChip(props) {
 	const colors = props.colors;
 	const pressable = !!props.onPress;
 	return (() => {
-		const __nsh_hv20 = element("view");
-		bindProp(__nsh_hv20, "onPress", () => pressable ? props.onPress : void 0);
-		prop(__nsh_hv20, "role", pressable ? "button" : void 0);
-		bindProp(__nsh_hv20, "accessibilityLabel", () => pressable ? props.accessibilityLabel : void 0);
-		prop(__nsh_hv20, "class", "shrink-0 flex-row items-center justify-center rounded-md border");
-		bindProp(__nsh_hv20, "hoverStyle", () => pressable ? { backgroundColor: hoverWash(darkColors(colors)) } : void 0);
-		bindProp(__nsh_hv20, "style", () => ({
+		const __nsh_hv19 = element("view");
+		bindProp(__nsh_hv19, "onPress", () => pressable ? props.onPress : void 0);
+		prop(__nsh_hv19, "role", pressable ? "button" : void 0);
+		bindProp(__nsh_hv19, "accessibilityLabel", () => pressable ? props.accessibilityLabel : void 0);
+		prop(__nsh_hv19, "class", "shrink-0 flex-row items-center justify-center rounded-md border");
+		bindProp(__nsh_hv19, "hoverStyle", () => pressable ? { backgroundColor: hoverWash(darkColors(colors)) } : void 0);
+		bindProp(__nsh_hv19, "style", () => ({
 			height: interfaceSize() + 15,
 			paddingLeft: 9,
 			paddingRight: 9,
@@ -6663,14 +6639,14 @@ function SelectRow(props) {
 			borderColor: colors.border,
 			cursor: pressable ? "pointer" : "default"
 		}));
-		const __nsh_hv21 = element("text");
-		bindProp(__nsh_hv21, "style", () => ({
+		const __nsh_hv20 = element("text");
+		bindProp(__nsh_hv20, "style", () => ({
 			color: props.muted ? colors.muted : colors.accent,
 			fontSize: interfaceSize() - 1
 		}));
-		insert(__nsh_hv21, () => props.label);
-		append(__nsh_hv20, __nsh_hv21);
-		return __nsh_hv20;
+		insert(__nsh_hv20, () => props.label);
+		append(__nsh_hv19, __nsh_hv20);
+		return __nsh_hv19;
 	})();
 }
 

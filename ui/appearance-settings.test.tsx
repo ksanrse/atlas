@@ -28,7 +28,7 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
   );
   // The size a person picks is the size the settings keep: the list opens, the
   // choice lands in the stored appearance.
-  await app.press("Выбрать размер текста");
+  await app.press("Интерфейс");
   await app.press("Варианты выбора >> 16 px");
   await app.waitUntil(
     () =>
@@ -37,18 +37,11 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
         ["mundus.atlas.appearance.v1"]?.includes('"font_size":16') === true,
   );
   await app.waitUntil(() => app.texts().includes("16 px"));
-  // The row itself is a way in, not only the box on its right: the press that
-  // misses the box still opens the list, and the second one shuts it.
+  // A press on the box on the right is a press on the row: it opens the list
+  // and shuts it again, never a press that lands nowhere.
   await app.press("Интерфейс");
   await app.waitUntil(() => app.count("text:12 px") > 0);
   await app.press("Интерфейс");
-  await app.waitUntil(() => app.count("text:12 px") === 0);
-  // The box on the right opens the list, and a press past it shuts the list
-  // again: the popover reports why it changed, and a handler that read that
-  // report itself for the new value left the list open on every such press.
-  await app.press("Выбрать размер текста");
-  await app.waitUntil(() => app.count("text:12 px") > 0);
-  await app.press("Боковая панель");
   await app.waitUntil(() => app.count("text:12 px") === 0);
   const step = async () =>
     app.press("Изменить сочетание: Боковая панель — открыть/скрыть");
