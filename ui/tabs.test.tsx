@@ -69,6 +69,23 @@ test("window history walks across pages and truncates forward after a new visit"
   expect(app.texts()).toContain("Другое тело.");
 });
 
+// The burger's menu is the app's own dropdown: the edit commands sit one
+// level down, under «Правка», not in the same list.
+test("the burger's menu keeps edit commands under Правка", async () => {
+  const app = await open("./App.tsx", {
+    platform: "windows",
+    width: 1200,
+    height: 800,
+  });
+  await app.press("label:Меню");
+  expect(app.shows("label:Правка")).toBe(true);
+  expect(app.shows("label:Вырезать")).toBe(false);
+  await app.press("label:Правка");
+  await app.waitFor("label:Вырезать", { timeout: 3000 });
+  await app.press("label:Вырезать");
+  await app.waitUntil(() => !app.shows("label:Правка"));
+});
+
 /// The bar's row of tabs: what a page or a note looks like up there, how wide
 /// it is, and what its own menu offers. Split from `App.test.tsx` to keep both
 /// files under the size gate.

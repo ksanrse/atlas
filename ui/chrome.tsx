@@ -15,6 +15,7 @@ import { layoutGlide, tabsShown } from "./interface-layout";
 export type WindowMenuItem =
   | { type: "header"; label: string }
   | { type: "separator" }
+  | { type: "submenu"; label: string; items: WindowMenuItem[] }
   | {
       type: "item";
       label: string;
@@ -709,6 +710,157 @@ export function drawsCaptionButtons(os: string, reservedRight: number) {
   return (os === "windows" || os === "linux") && reservedRight === 0;
 }
 
+/// The rows of the burger's menu, drawn like the settings' dropdowns: a
+/// header, a hairline, an item, or a submenu that opens beside its own row.
+function WindowMenuRows(props: {
+  items: WindowMenuItem[];
+  colors: ThemeColors;
+  dark: boolean;
+  onAction: (action: string) => void;
+  onCloseAll: () => void;
+}) {
+  const wash = hoverWash(props.dark);
+  return (
+    <View class="flex-col">
+      {props.items.map((item) =>
+        item.type === "header" ? (
+          <Text
+            class="px-2 pb-1 pt-1 text-[11px] font-medium"
+            style={{ color: props.colors.muted }}
+          >
+            {item.label}
+          </Text>
+        ) : item.type === "separator" ? (
+          <View
+            class="mx-1 my-1"
+            style={{ height: 1, backgroundColor: props.colors.border }}
+          />
+        ) : item.type === "submenu" ? (
+          <WindowMenuSubmenu
+            label={item.label}
+            items={item.items}
+            colors={props.colors}
+            dark={props.dark}
+            onAction={props.onAction}
+            onCloseAll={props.onCloseAll}
+          />
+        ) : (
+          <View
+            onPress={() => {
+              if (item.disabled) return;
+              props.onCloseAll();
+              props.onAction(item.action);
+            }}
+            role="menuitem"
+            accessibilityLabel={item.label}
+            accessibilityState={{
+              disabled: !!item.disabled,
+              checked: !!item.checked,
+            }}
+            class="flex-row items-center rounded-md px-2"
+            hoverStyle={item.disabled ? undefined : { backgroundColor: wash }}
+            style={{
+              height: interfaceSize() + 15,
+              opacity: item.disabled ? 0.45 : 1,
+              cursor: item.disabled ? "default" : "pointer",
+              gap: 8,
+            }}
+          >
+            <Text
+              class="flex-1"
+              style={{
+                color: props.colors.foreground,
+                fontSize: interfaceSize(),
+              }}
+            >
+              {item.label}
+            </Text>
+            {item.checked ? (
+              <Glyph name="check" size={14} color={props.colors.foreground} />
+            ) : item.shortcut ? (
+              <Text
+                class="text-[11px]"
+                style={{ color: props.colors.muted }}
+              >
+                {item.shortcut}
+              </Text>
+            ) : null}
+          </View>
+        ),
+      )}
+    </View>
+  );
+}
+
+/// A submenu of the burger's menu: its row opens the next level beside it, on
+/// a press or on the pointer resting on the row, as the system's menus do.
+function WindowMenuSubmenu(props: {
+  label: string;
+  items: WindowMenuItem[];
+  colors: ThemeColors;
+  dark: boolean;
+  onAction: (action: string) => void;
+  onCloseAll: () => void;
+}) {
+  const open = signal(false);
+  const wash = hoverWash(props.dark);
+  return (
+    <Popover
+      trigger={
+        <View
+          onMouseEnter={() => open.set(true)}
+          role="menuitem"
+          accessibilityLabel={props.label}
+          class="flex-row items-center rounded-md px-2"
+          hoverStyle={{ backgroundColor: wash }}
+          style={{
+            height: interfaceSize() + 15,
+            gap: 8,
+            cursor: "pointer",
+          }}
+        >
+          <Text
+            class="flex-1"
+            style={{
+              color: props.colors.foreground,
+              fontSize: interfaceSize(),
+            }}
+          >
+            {props.label}
+          </Text>
+          <Glyph name="arrowRight" size={11} color={props.colors.muted} />
+        </View>
+      }
+      open={open()}
+      onOpenChange={({ open: next }) => open.set(next)}
+      placement="right"
+      align="start"
+      offset={-4}
+      margin={8}
+      popupClass="rounded-lg border p-1"
+      popupStyle={{
+        width: 220,
+        backgroundColor: props.colors.card,
+        borderColor: props.colors.border,
+        boxShadow: props.dark
+          ? "0 5px 14px rgba(0,0,0,0.42)"
+          : "0 5px 14px rgba(0,0,0,0.14)",
+      }}
+    >
+      <WindowMenuRows
+        items={props.items}
+        colors={props.colors}
+        dark={props.dark}
+        onAction={props.onAction}
+        onCloseAll={() => {
+          open.set(false);
+          props.onCloseAll();
+        }}
+      />
+    </Popover>
+  );
+}
+
 export function TitlebarOverlay(props: {
   colors: ThemeColors;
   dark: boolean;
@@ -877,69 +1029,16 @@ export function TitlebarOverlay(props: {
                 : "0 5px 14px rgba(0,0,0,0.14)",
             }}
           >
-            <View accessibilityLabel="Меню окна" class="flex-col">
-              {(props.windowMenu ?? []).map((item) =>
-                item.type === "header" ? (
-                  <Text
-                    class="px-2 pb-1 pt-1 text-[11px] font-medium"
-                    style={{ color: props.colors.muted }}
-                  >
-                    {item.label}
-                  </Text>
-                ) : item.type === "separator" ? (
-                  <View
-                    class="mx-1 my-1"
-                    style={{ height: 1, backgroundColor: props.colors.border }}
-                  />
-                ) : (
-                  <View
-                    onPress={() => {
-                      if (item.disabled) return;
-                      menuOpen.set(false);
-                      props.onWindowMenuAction?.(item.action);
-                    }}
-                    role="menuitem"
-                    accessibilityLabel={item.label}
-                    accessibilityState={{
-                      disabled: !!item.disabled,
-                      checked: !!item.checked,
-                    }}
-                    class="flex-row items-center rounded-md px-2"
-                    hoverStyle={
-                      item.disabled
-                        ? undefined
-                        : { backgroundColor: wash }
-                    }
-                    style={{
-                      height: interfaceSize() + 15,
-                      opacity: item.disabled ? 0.45 : 1,
-                      cursor: item.disabled ? "default" : "pointer",
-                      gap: 8,
-                    }}
-                  >
-                    <Text
-                      class="flex-1"
-                      style={{
-                        color: props.colors.foreground,
-                        fontSize: interfaceSize(),
-                      }}
-                    >
-                      {item.label}
-                    </Text>
-                    {item.checked ? (
-                      <Glyph name="check" size={14} color={props.colors.foreground} />
-                    ) : item.shortcut ? (
-                      <Text
-                        class="text-[11px]"
-                        style={{ color: props.colors.muted }}
-                      >
-                        {item.shortcut}
-                      </Text>
-                    ) : null}
-                  </View>
-                ),
-              )}
-            </View>
+            <WindowMenuRows
+              items={props.windowMenu ?? []}
+              colors={props.colors}
+              dark={props.dark}
+              onAction={(action) => {
+                menuOpen.set(false);
+                props.onWindowMenuAction?.(action);
+              }}
+              onCloseAll={() => menuOpen.set(false)}
+            />
           </Popover>
           {!tabsShown() && (
             <View
