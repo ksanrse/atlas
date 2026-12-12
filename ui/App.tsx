@@ -923,6 +923,48 @@ function App() {
     }
     tabs.set(rest);
   };
+  // The burger's menu at the bar's left end: the app's name, a new note, the
+  // page's own trail, the edit roles, the view, and the window's controls —
+  // what a right click on a native title bar would have shown.
+  const openWindowMenu = (at: Point) => {
+    void Menu.popup([
+      { label: "Atlas", disabled: true },
+      { label: "Новая заметка", onSelect: () => createOpenNote() },
+      { type: "separator" },
+      {
+        label: "Назад",
+        disabled: historyTarget(-1) < 0,
+        onSelect: () => walkHistory(-1),
+      },
+      {
+        label: "Вперёд",
+        disabled: historyTarget(1) < 0,
+        onSelect: () => walkHistory(1),
+      },
+      { type: "separator" },
+      { label: "Отменить", role: "undo" },
+      { label: "Повторить", role: "redo" },
+      { type: "separator" },
+      { label: "Вырезать", role: "cut" },
+      { label: "Скопировать", role: "copy" },
+      { label: "Вставить", role: "paste" },
+      { label: "Выбрать всё", role: "selectAll" },
+      { type: "separator" },
+      { label: "Обновить", onSelect: () => askEngine("reload") },
+      { label: "Во весь экран", role: "toggleFullScreen" },
+      {
+        label: "Боковая панель",
+        checked: sidebarVisible(),
+        onSelect: () => toggleSidebar(),
+      },
+      { type: "separator" },
+      { label: "Свернуть", onSelect: () => askEngine("window.minimize") },
+      { label: "Развернуть", onSelect: () => askEngine("window.zoom") },
+      { label: "Закрыть", onSelect: () => askEngine("window.close") },
+      { type: "separator" },
+      { label: "Завершить Atlas", onSelect: () => askEngine("app.quit") },
+    ], at);
+  };
   // A tab's own menu, on the secondary button: what the bar offers for this
   // page, where the pointer is. Renaming puts the caret in the note's name,
   // so it is done in place rather than in a dialog.
@@ -1412,7 +1454,6 @@ function App() {
                   .filter((item) => !item.devOnly)
                   .map((item) => (
                     <SidebarFootButton
-                      sharedKey={"foot:" + item.id}
                       label={item.label}
                       icon={iconForNavigation(item.id)}
                       selected={route() === item.id}
@@ -1422,7 +1463,6 @@ function App() {
                     />
                   ))}
                 <SidebarFootButton
-                  sharedKey="foot:report"
                   label="Сообщить об ошибке"
                   icon="bug"
                   dark={dark()}
@@ -1433,7 +1473,6 @@ function App() {
                   .filter((item) => item.devOnly)
                   .map((item) => (
                     <SidebarFootButton
-                      sharedKey={"foot:" + item.id}
                       label={item.label}
                       icon={iconForNavigation(item.id)}
                       selected={route() === item.id}
@@ -1456,8 +1495,6 @@ function App() {
           colors={snapshot().colors}
           dark={dark()}
           showAddGame={route() === "games"}
-          canGoBack={historyTarget(-1) >= 0}
-          canGoForward={historyTarget(1) >= 0}
           pageInset={pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP}
           pages={tabsShown() ? stripPages() : []}
           foot={tabsShown() ? stripFoot() : []}
@@ -1470,9 +1507,7 @@ function App() {
           onSelectTab={activateTab}
           onCloseTab={closeTab}
           onTabMenu={tabMenu}
-          onGoBack={() => walkHistory(-1)}
-          onGoForward={() => walkHistory(1)}
-          onToggleSidebar={toggleSidebar}
+          onWindowMenu={openWindowMenu}
           onAddGame={gameLibrary.openAddDialog}
           onChrome={(command) => askEngine(command)}
           bare={benchPanel()}

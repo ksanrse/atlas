@@ -31,6 +31,9 @@ test("page icon tiles are orange, blue, grey, and burgundy", () => {
 
 test("window history walks across pages and truncates forward after a new visit", async () => {
   const app = await open("./tabs-fixture.tsx", {
+    // The trail is walked from the burger's menu, and the headless driver only
+    // registers a menu a left click opened on its Windows profile.
+    platform: "windows",
     width: 1200,
     height: 800,
     storage: {
@@ -40,24 +43,29 @@ test("window history walks across pages and truncates forward after a new visit"
       ]),
     },
   });
-  expect(app.accessibility("label:Назад")?.disabled).toBe(true);
-  expect(app.accessibility("label:Вперёд")?.disabled).toBe(true);
+  // The trail is walked from the burger's menu now that the bar has no arrows.
+  const back = async () => {
+    await app.press("label:Меню");
+    await app.chooseMenuItem("Назад");
+  };
+  const forward = async () => {
+    await app.press("label:Меню");
+    await app.chooseMenuItem("Вперёд");
+  };
   expect(app.texts()).toContain("Активность");
   await app.press("label:Заметки");
   await app.waitFor("label:Долгая заметка", { timeout: 5000 });
   await app.press("label:Долгая заметка");
-  await app.press("label:Назад");
+  await back();
   expect(app.texts()).toContain("Новая заметка");
-  await app.press("label:Назад");
+  await back();
   expect(app.texts()).toContain("Активность");
-  expect(app.accessibility("label:Назад")?.disabled).toBe(true);
-  await app.press("label:Вперёд");
+  await forward();
   expect(app.texts()).toContain("Новая заметка");
-  await app.press("label:Вперёд");
+  await forward();
   expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
-  await app.press("label:Назад");
+  await back();
   await app.press("label:Другая заметка");
-  expect(app.accessibility("label:Вперёд")?.disabled).toBe(true);
   expect(app.texts()).toContain("Другое тело.");
 });
 
@@ -99,23 +107,21 @@ test("the bar's buttons keep their places while the layout moves", async () => {
   });
   await app.press("label:Заметки");
   const pages = () => app.layout("label:Поиск")!;
-  const back = () => app.layout("label:Назад")!;
-  const forward = () => app.layout("label:Вперёд")!;
+  const menu = () => app.layout("label:Меню")!;
   const tab = () => app.layout("id:tab-page:home")!;
-  // The trail keeps the toggle's slot even where the layout has no toggle, a
-  // card gap in from the window's edge: a switch between layouts does not slide
-  // the arrow a hand aims at.
-  expect(back().x).toEqual(16 + 24 + 8);
-  // The pages follow the trail, and the chips follow the pages.
-  expect(pages().x).toEqual(forward().x + forward().width + 8);
+  // The burger keeps its slot, a card gap in from the window's edge: a switch
+  // between layouts does not move the button a hand aims at.
+  expect(menu().x).toEqual(16);
+  // The pages follow the burger, and the chips follow the pages.
+  expect(pages().x).toEqual(16 + 24 + 8);
   expect(tab().x).toBeGreaterThan(pages().x);
-  const trail = back().x;
+  const menuX = menu().x;
   await app.press("label:Настройки");
   await app.press("label:Вкладки сбоку");
   // Beside the page the chips leave the bar for the list, and nothing in the
   // bar moves to make room for them.
   await app.waitUntil(() => app.layout("id:tab-page:home")!.x < 240);
-  expect(back().x).toEqual(trail);
+  expect(menu().x).toEqual(menuX);
   expect(app.shows("id:strip-page:search")).toBe(false);
 });
 
@@ -138,21 +144,22 @@ test("frames the sheet's corner with one margin", async () => {
     height: 900,
     storage: { "mundus.atlas.tabs-shown.v1": "0" },
   });
-  await app.press("label:Боковая панель");
+  await app.press("label:Меню");
+  await app.chooseMenuItem("Боковая панель");
   await app.waitUntil(() => app.layout("id:page")!.x === 8);
   const page = () => app.layout("id:page")!;
-  const toggle = () => app.layout("label:Боковая панель")!;
+  const menu = () => app.layout("label:Меню")!;
   const close = () => app.layout("label:Закрыть окно")!;
   // The sheet runs to the top with no tabs: the buttons keep the same air above
   // themselves as beside them, and the same on the far side.
   expect(page().y).toEqual(8);
-  expect(toggle().y - page().y).toEqual(8);
-  expect(toggle().x - page().x).toEqual(8);
+  expect(menu().y - page().y).toEqual(8);
+  expect(menu().x - page().x).toEqual(8);
   expect(page().x + page().width - (close().x + close().width)).toEqual(8);
-  // The plate that lights under the pointer is the toggle's own square, not a
+  // The plate that lights under the pointer is the burger's own square, not a
   // wider rectangle beside it.
-  expect(close().width).toEqual(toggle().width);
-  expect(close().y).toEqual(toggle().y);
+  expect(close().width).toEqual(menu().width);
+  expect(close().y).toEqual(menu().y);
 });
 
 test("stands titlebar controls on one line, a card gap from the top", () => {

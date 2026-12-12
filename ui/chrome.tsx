@@ -64,8 +64,6 @@ const REACH = 3;
 const FOOT_BUTTON_SIZE = 40;
 const FOOT_GLYPH_SIZE = 20;
 const TOGGLE_SIZE = 24;
-/// The two trail arrows and the gap between them.
-const TRAIL_WIDTH = 24 + 2 + 24;
 /// Between the pages along the top: one cluster, read at a glance.
 const PAGE_GAP = 4;
 
@@ -638,55 +636,6 @@ export function TabChip(props: {
   );
 }
 
-/// One of the two arrows that walk the notes' trail: quiet when there is
-/// nowhere to go, and it only takes a press when there is.
-function TrailArrow(props: {
-  dir: "back" | "forward";
-  label: string;
-  colors: ThemeColors;
-  dark: boolean;
-  enabled?: boolean;
-  onPress?: () => void;
-}) {
-  const enabled = () => props.enabled === true;
-  return (
-    <View
-      onPress={() => {
-        if (enabled()) props.onPress?.();
-      }}
-      role="button"
-      accessibilityLabel={props.label}
-      accessibilityState={{ disabled: !enabled() }}
-      class="items-center justify-center"
-      hoverStyle={
-        enabled() ? { backgroundColor: hoverWash(props.dark) } : undefined
-      }
-      activeStyle={
-        enabled()
-          ? { backgroundColor: surfaceWash(props.dark, 0.12) }
-          : undefined
-      }
-      desktop={{ windowDrag: false }}
-      style={{
-        width: 24,
-        height: 24,
-        borderRadius: CONTROL_RADIUS,
-        cursor: enabled() ? "pointer" : "default",
-      }}
-    >
-      <Glyph
-        name={props.dir === "back" ? "arrowLeft" : "arrowRight"}
-        size={16}
-        color={
-          enabled()
-            ? props.colors.foreground
-            : colorAlpha(props.colors.muted, 0.5)
-        }
-      />
-    </View>
-  );
-}
-
 function channel(hex: string, shift: number) {
   const h = hex.trim().replace("#", "");
   if (h.length !== 6) return null;
@@ -749,7 +698,7 @@ export function TitlebarOverlay(props: {
   colors: ThemeColors;
   dark: boolean;
   showAddGame?: boolean;
-  /// Benchmark checklist: no sidebar toggle, no trail, no tabs.
+  /// Benchmark checklist: no burger, no tabs.
   bare?: boolean;
   pageInset?: number;
   /// The page's own width: the row of tabs fits itself into it.
@@ -770,13 +719,10 @@ export function TitlebarOverlay(props: {
   onCloseTab?: (key: string) => void;
   /// The secondary button over a tab: its menu, at that point of the window.
   onTabMenu?: (key: string, at: Point) => void;
-  /// The notes' trail: the arrows walk it, on the toggle's own line.
-  canGoBack?: boolean;
-  canGoForward?: boolean;
-  onToggleSidebar: () => void;
+  /// The burger at the bar's left end opens the window's own menu, at the
+  /// pointer's place in the window.
+  onWindowMenu?: (at: Point) => void;
   onAddGame?: () => void;
-  onGoBack?: () => void;
-  onGoForward?: () => void;
   onChrome: (command: string) => void;
 }) {
   // NSH 0.7: an inline root (a host's window, not the app's own) has no
@@ -800,13 +746,9 @@ export function TitlebarOverlay(props: {
   const wash = hoverWash(props.dark);
   const barHeight = controls.height || TITLEBAR_HEIGHT;
   const dragLeft = macos ? Math.max(controls.left, 78) : 0;
-  // The bar's controls keep their places whatever the sidebar and the row of
-  // tabs do: the toggle opens the cluster and the trail follows it. A control
-  // that read the page's edge would slide every time the bar hid.
-  // The toggle gives its place up to nothing while the tabs are along the top,
-  // but the slot it leaves is kept: the trail beside it holds its line, so a
-  // switch between layouts does not slide the arrows a hand aims at.
-  const trailLeft = () => sidebarLeft + TOGGLE_SIZE + CLUSTER_GAP;
+  // The burger keeps its slot whatever the sidebar and the row of tabs do: a
+  // control that read the page's edge would slide every time the bar hid, and
+  // a switch between layouts must not move the button a hand aims at.
   /// The bar's empty middle: past the tabs, short of the foot and the window's
   /// own buttons. Without a strip the whole bar drags the window.
   const stripRoom = () =>
@@ -879,26 +821,24 @@ export function TitlebarOverlay(props: {
               right: stripRoom() ? stripRoom()!.inset : 0,
             }}
           />
-          {!tabsShown() && (
-            <View
-              onPress={props.onToggleSidebar}
-              role="button"
-              accessibilityLabel="Боковая панель"
-              class="absolute items-center justify-center"
-              desktop={{ windowDrag: false }}
-              hoverStyle={{ backgroundColor: wash }}
-              style={{
-                top: titlebarControlTop(TOGGLE_SIZE),
-                left: sidebarLeft,
-                width: TOGGLE_SIZE,
-                height: TOGGLE_SIZE,
-                borderRadius: CONTROL_RADIUS,
-                cursor: "pointer",
-              }}
-            >
-              <Glyph name="sidebar" size={14} color={props.colors.muted} />
-            </View>
-          )}
+          <View
+            onPress={(event) => props.onWindowMenu?.(event.pagePosition)}
+            role="button"
+            accessibilityLabel="Меню"
+            class="absolute items-center justify-center"
+            desktop={{ windowDrag: false }}
+            hoverStyle={{ backgroundColor: wash }}
+            style={{
+              top: titlebarControlTop(TOGGLE_SIZE),
+              left: sidebarLeft,
+              width: TOGGLE_SIZE,
+              height: TOGGLE_SIZE,
+              borderRadius: CONTROL_RADIUS,
+              cursor: "pointer",
+            }}
+          >
+            <Glyph name="menu" size={14} color={props.colors.muted} />
+          </View>
           {props.showAddGame && (
             <View
               onPress={() => props.onAddGame?.()}
@@ -919,33 +859,6 @@ export function TitlebarOverlay(props: {
               <Glyph name="plus" size={16} color={props.colors.muted} />
             </View>
           )}
-          <View
-            class="absolute flex-row items-center"
-            desktop={{ windowDrag: false }}
-            style={{
-              left: trailLeft(),
-              top: titlebarControlTop(24),
-              height: 24,
-              gap: 2,
-            }}
-          >
-            <TrailArrow
-              dir="back"
-              label="Назад"
-              dark={props.dark}
-              colors={props.colors}
-              enabled={props.canGoBack}
-              onPress={props.onGoBack}
-            />
-            <TrailArrow
-              dir="forward"
-              label="Вперёд"
-              dark={props.dark}
-              colors={props.colors}
-              enabled={props.canGoForward}
-              onPress={props.onGoForward}
-            />
-          </View>
         </View>
       )}
       {drawCaptions && (
@@ -1051,13 +964,7 @@ export function tabStripRoom(
 ) {
   const pagesWidth = pages > 0 ? pages * TOGGLE_SIZE + (pages - 1) * PAGE_GAP : 0;
   const left = Math.max(
-    leadingClusterLeft() +
-      TOGGLE_SIZE +
-      CLUSTER_GAP +
-      TRAIL_WIDTH +
-      CLUSTER_GAP +
-      pagesWidth +
-      CARD_GAP,
+    leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP + pagesWidth + CARD_GAP,
     (pageInset ?? CARD_GAP) + CARD_GAP,
   );
   // A chip's room comes from the window's own size, not from a measured box: a
@@ -1121,7 +1028,7 @@ export function TitlebarTabs(props: {
       props.foot?.length ?? 0,
     );
   const pagesLeft = () =>
-    leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP + TRAIL_WIDTH + CLUSTER_GAP;
+    leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP;
   return (
     <View
       class="absolute left-0 right-0 top-0"
@@ -1182,9 +1089,6 @@ export function TitlebarTabs(props: {
         >
           {props.foot.map((item) => (
             <View
-              key={"foot:" + item.id}
-              sharedBounds={"foot:" + item.id}
-              sharedTransition={layoutGlide}
               onPress={() => props.onFoot?.(item.id)}
               role="button"
               testID={"strip-foot:" + item.id}
@@ -1317,7 +1221,6 @@ export function SidebarRow(props: {
  */
 export function SidebarFootButton(props: {
   label: string;
-  sharedKey?: string;
   icon: GlyphName;
   colors: ThemeColors;
   dark: boolean;
@@ -1332,8 +1235,6 @@ export function SidebarFootButton(props: {
       accessibilityLabel={props.label}
       accessibilityState={{ selected: !!props.selected }}
       desktop={{ windowDrag: false }}
-      sharedBounds={props.sharedKey}
-      sharedTransition={props.sharedKey ? layoutGlide : undefined}
       class="items-center justify-center"
       hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
       tooltip={

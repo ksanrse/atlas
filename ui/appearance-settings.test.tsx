@@ -145,13 +145,13 @@ test("moves the same tabs between layouts", async () => {
 test("the page runs to the top once the strip is gone", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 800 });
   expect(app.layout("id:page")!.y).toEqual(48);
-  const trail = app.layout("label:Назад")!.x;
+  const burger = app.layout("label:Меню")!.x;
   const close = app.layout("label:Закрыть окно")!.x;
   await app.press("Настройки");
   await app.press("label:Входящие");
   await app.waitUntil(() => !app.shows("id:tab-page:settings"));
   // The bar keeps its buttons where they were: only the page moves.
-  expect(app.layout("label:Назад")!.x).toEqual(trail);
+  expect(app.layout("label:Меню")!.x).toEqual(burger);
   expect(app.layout("label:Закрыть окно")!.x).toEqual(close);
   // The sheet takes the bar's room: its own gap from the window's edge is the
   // only margin left, and the bar's controls keep their line over it.
