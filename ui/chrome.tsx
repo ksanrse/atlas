@@ -318,6 +318,13 @@ export function titlebarControlTop(size: number) {
   return (titleBarHeight() + TITLEBAR_TOP_PAD) / 2 - size / 2;
 }
 
+/// The page's own top edge: right under the bar while it carries the row of
+/// tabs, and the card's own gap from the window's edge without it — the sheet
+/// runs to the top and the controls keep their line over it.
+export function pageTopInset() {
+  return tabsShown() ? TITLEBAR_HEIGHT : CARD_GAP;
+}
+
 /**
  * Where the notes' arrows stand: against the pane's right edge, on the
  * toggle's own line — and after the toggle when there is no pane to hold them.

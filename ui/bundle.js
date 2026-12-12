@@ -647,6 +647,9 @@ function titleBarHeight() {
 function titlebarControlTop(size) {
 	return (titleBarHeight() + 0) / 2 - size / 2;
 }
+function pageTopInset() {
+	return tabsShown() ? 48 : 8;
+}
 /**
 * Where the notes' arrows stand: against the pane's right edge, on the
 * toggle's own line — and after the toggle when there is no pane to hold them.
@@ -11084,6 +11087,7 @@ function App() {
 		const __nsh_hv12 = element("view");
 		prop(__nsh_hv12, "class", "relative h-full w-full flex-row");
 		const __nsh_hv22 = element("view");
+		prop(__nsh_hv22, "testID", "page");
 		prop(__nsh_hv22, "class", "relative min-h-0 min-w-0 flex-1");
 		prop(__nsh_hv22, "onLayout", (event) => {
 			pageLeft.set(event.bounds.origin.x);
@@ -11092,7 +11096,7 @@ function App() {
 		bindProp(__nsh_hv22, "style", () => ({ ...shell ? {
 			marginLeft: sidebarInset() + 8,
 			marginRight: 8,
-			marginTop: titleBarHeight(),
+			marginTop: pageTopInset(),
 			marginBottom: 8,
 			borderRadius: 14,
 			borderWidth: 1,

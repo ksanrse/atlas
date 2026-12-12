@@ -108,6 +108,7 @@ import {
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
   titleBarHeight,
+  pageTopInset,
   animateSidebar,
   animateTabs,
   sidebarInset,
@@ -1386,6 +1387,7 @@ function App() {
           </View>
         )}
         <View
+          testID="page"
           class="relative min-h-0 min-w-0 flex-1"
           // Where the page actually starts, measured rather than computed: the
           // bar's row of tabs keeps to it, so it can never run over the list.
@@ -1401,10 +1403,11 @@ function App() {
                   // The bar's inset, not its width: the page is what moves.
                   marginLeft: sidebarInset() + CARD_GAP,
                   marginRight: CARD_GAP,
-                  // MonoCode's rhythm: the bar is 48 with its row of tabs and
-                  // 32 without, and the page starts right under it, its own
-                  // hairline border the only separator.
-                  marginTop: titleBarHeight(),
+                  // MonoCode's rhythm: the bar is 48 with its row of tabs,
+                  // and the page starts right under it. Without the row the
+                  // sheet runs to the top, its own gap the only margin, and
+                  // the bar's controls keep their line over it.
+                  marginTop: pageTopInset(),
                   marginBottom: CARD_GAP,
                   borderRadius: CARD_RADIUS,
                   borderWidth: 1,
