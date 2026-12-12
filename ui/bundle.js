@@ -6331,6 +6331,7 @@ function HomePage(props) {
 //#endregion
 //#region settings.tsx
 const openSelect = signal(null);
+let shutByOutside = null;
 const NativeToggle = nativeComponent("atlas.toggle", {
 	props: [
 		"checked",
@@ -6543,7 +6544,15 @@ function SettingsSelect(props) {
 		prop(__nsh_hv14, "style", { width });
 		insert(__nsh_hv14, component(Popover, {
 			open: expanded,
-			onOpenChange: (next) => openSelect.set(next ? props.id : null),
+			onOpenChange: (change) => {
+				if (!change.open && change.reason === "pressOutside") {
+					shutByOutside = props.id;
+					setTimeout(() => {
+						if (shutByOutside === props.id) shutByOutside = null;
+					}, 0);
+				}
+				openSelect.set(change.open ? props.id : null);
+			},
 			placement: "bottom",
 			align: "end",
 			offset: 4,
@@ -6611,6 +6620,10 @@ function SettingsSelect(props) {
 function SelectRow(props) {
 	const open = () => {
 		if (props.disabled) return;
+		if (shutByOutside === props.id) {
+			shutByOutside = null;
+			return;
+		}
 		openSelect.set(openSelect() === props.id ? null : props.id);
 	};
 	return component(SettingsRow, {

@@ -43,6 +43,13 @@ test("keeps appearance settings and configurable keyboard shortcuts", async () =
   await app.waitUntil(() => app.count("text:12 px") > 0);
   await app.press("Интерфейс");
   await app.waitUntil(() => app.count("text:12 px") === 0);
+  // The box on the right opens the list, and a press past it shuts the list
+  // again: the popover reports why it changed, and a handler that read that
+  // report itself for the new value left the list open on every such press.
+  await app.press("Выбрать размер текста");
+  await app.waitUntil(() => app.count("text:12 px") > 0);
+  await app.press("Боковая панель");
+  await app.waitUntil(() => app.count("text:12 px") === 0);
   const step = async () =>
     app.press("Изменить сочетание: Боковая панель — открыть/скрыть");
   await step();

@@ -7,6 +7,12 @@ import { interfaceSize } from "./reading-size";
 
 const openSelect = signal<string | null>(null);
 
+/// The list a press outside has just shut. That press goes on to the row under
+/// it, and a row that toggled there would open the list again in the same
+/// gesture: the row named here does nothing on that one press. The mark is
+/// dropped as soon as the press is over, so a later press finds it clear.
+let shutByOutside: string | null = null;
+
 /// Imago's own settings switch: geometry, travel, marks and the macOS haptic
 /// tick come from the host, the palette from the props below.
 const NativeToggle = nativeComponent<
@@ -229,7 +235,18 @@ export function SettingsSelect(props: {
     <View style={{ width }}>
       <Popover
         open={expanded}
-        onOpenChange={(next) => openSelect.set(next ? props.id : null)}
+        // The event carries why it opened or shut: the trigger's press, a press
+        // outside, Escape. Read `open` from it; the event itself is truthy, so a
+        // handler that took it for the value would never let the list shut.
+        onOpenChange={(change: { open: boolean; reason: string }) => {
+          if (!change.open && change.reason === "pressOutside") {
+            shutByOutside = props.id;
+            setTimeout(() => {
+              if (shutByOutside === props.id) shutByOutside = null;
+            }, 0);
+          }
+          openSelect.set(change.open ? props.id : null);
+        }}
         placement="bottom"
         align="end"
         offset={4}
@@ -302,6 +319,11 @@ export function SelectRow(props: {
 }) {
   const open = () => {
     if (props.disabled) return;
+    // The press that shut this list on its way out is not a press that opens it.
+    if (shutByOutside === props.id) {
+      shutByOutside = null;
+      return;
+    }
     openSelect.set(openSelect() === props.id ? null : props.id);
   };
   return (
