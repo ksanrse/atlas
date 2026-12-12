@@ -128,7 +128,9 @@ impl AtlasBridge {
 }
 
 pub(crate) fn initial_snapshot(agenda: &Atlas) -> Value {
-    snapshot(agenda, &start_route())
+    let route = start_route();
+    crate::win_chrome::trace(&format!("initial route {route}"));
+    snapshot(agenda, &route)
 }
 
 /// The note a demo run opens on: `ATLAS_NOTE` names it, so a screenshot can be
