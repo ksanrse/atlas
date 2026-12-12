@@ -51,13 +51,15 @@ export function SettingsPage(props: { colors: ThemeColors; children: any }) {
 /** A titled group of rows: the rounded card a settings page is built from. */
 export function SettingsSection(props: {
   colors: ThemeColors;
-  title: string;
+  title?: string;
   note?: string;
   children: any;
 }) {
   return (
     <View style={{ marginBottom: 22 }}>
-      <SectionTitle colors={props.colors}>{props.title}</SectionTitle>
+      {props.title && (
+        <SectionTitle colors={props.colors}>{props.title}</SectionTitle>
+      )}
       {props.note ? (
         <Text
           style={{
@@ -71,7 +73,7 @@ export function SettingsSection(props: {
         </Text>
       ) : null}
       <View
-        class="rounded-xl border"
+        class="rounded-xl border overflow-hidden"
         style={{
           backgroundColor: props.colors.card,
           borderColor: props.colors.border,
@@ -146,7 +148,7 @@ export function SettingsRow(props: {
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? props.title}
       hoverStyle={{ backgroundColor: hoverWash(darkColors(colors)) }}
-      style={{ cursor: "pointer" }}
+      style={{ cursor: "pointer", borderRadius: 10 }}
     >
       {body}
     </View>

@@ -105,6 +105,8 @@ function valid(binding: string) {
   );
 }
 export function conflict(name: ShortcutName, binding: string) {
+  if (/^shift\+[a-z]$/.test(binding))
+    return `Shift+${binding.slice(-1).toUpperCase()} вводит букву. Добавьте ${apple() ? "⌘ или ⌥" : "Ctrl или Alt"}`;
   if (!valid(binding)) return "Попробуйте другое сочетание";
   const other = names.find(
     (n) => n !== name && identity(shortcuts()[n]) === identity(binding),

@@ -18,11 +18,13 @@ export function Button(props: {
   className?: string;
   style?: Record<string, unknown>;
   textColor?: string;
+  primary?: boolean;
 }) {
   return (
     <View
       onPress={props.disabled ? undefined : props.onPress}
       role="button"
+      accessibilityLabel={props.primary ? props.label : undefined}
       accessibilityState={{
         selected: !!props.selected,
         disabled: !!props.disabled,
@@ -40,6 +42,7 @@ export function Button(props: {
       <Text
         class="text-[13px]"
         style={{
+          fontWeight: props.primary ? 600 : 400,
           color:
             props.textColor ??
             (props.selected ? props.colors.foreground : props.colors.muted),

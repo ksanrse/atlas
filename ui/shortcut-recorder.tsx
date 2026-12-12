@@ -144,148 +144,163 @@ export function ShortcutRow(props: {
   }
   const wash = mixHex(c.card, c.foreground, 0.055);
   return (
-    <Popover
-      open={active()}
-      placement="top"
-      align="end"
-      margin={10}
-      offset={6}
-      onOpenChange={({ open: show }: { open: boolean }) =>
-        show ? open() : close()
-      }
-      onOpen={() => focus?.focus()}
-      onPosition={({ placement }: { placement: string }) =>
-        below.set(placement === "bottom")
-      }
-      popupClass="rounded-2xl border"
-      popupStyle={{
-        width: 310,
-        backgroundColor: c.card,
-        borderColor: mixHex(c.card, c.foreground, 0.23),
-        boxShadow: "0 8px 26px rgba(0,0,0,0.28)",
+    <View
+      class="flex-row items-center"
+      style={{
+        gap: 8,
+        paddingLeft: 15,
+        paddingRight: 10,
+        paddingVertical: 12,
+        borderTopWidth: props.first ? 0 : 1,
+        borderColor: c.border,
       }}
-      trigger={
-        <View
-          focusable
-          ref={(node) => {
-            trigger = node;
-          }}
-          role="button"
-          accessibilityLabel={`Изменить сочетание: ${titles[name]}`}
-          class="flex-row items-center"
-          hoverStyle={{ backgroundColor: wash }}
-          style={{
-            gap: 8,
-            paddingHorizontal: 15,
-            paddingVertical: 17,
-            borderTopWidth: props.first ? 0 : 1,
-            borderColor: c.border,
-            cursor: "pointer",
-            backgroundColor: active() ? wash : "transparent",
-          }}
-        >
-          <Text
-            class="min-w-0 flex-1"
+    >
+      <Text
+        class="min-w-0 flex-1"
+        style={{
+          color: c.foreground,
+          fontSize: interfaceSize(),
+          fontWeight: 500,
+        }}
+      >
+        {titles[name]}
+      </Text>
+      <Popover
+        open={active()}
+        placement="top"
+        align="end"
+        margin={10}
+        offset={6}
+        onOpenChange={({ open: show }: { open: boolean }) =>
+          show ? open() : close()
+        }
+        onOpen={() => focus?.focus()}
+        onPosition={({ placement }: { placement: string }) =>
+          below.set(placement === "bottom")
+        }
+        popupClass="rounded-2xl border"
+        popupStyle={{
+          width: 310,
+          backgroundColor: c.card,
+          borderColor: mixHex(c.card, c.foreground, 0.23),
+          boxShadow: "0 8px 26px rgba(0,0,0,0.28)",
+        }}
+        trigger={
+          <View
+            focusable
+            ref={(node) => {
+              trigger = node;
+            }}
+            role="button"
+            accessibilityLabel={`Изменить сочетание: ${titles[name]}`}
+            class="flex-row items-center"
+            hoverStyle={{ backgroundColor: wash }}
             style={{
-              color: c.foreground,
-              fontSize: interfaceSize(),
-              fontWeight: 500,
+              borderRadius: 6,
+              padding: 5,
+              cursor: "pointer",
+              backgroundColor: active() ? wash : "transparent",
             }}
           >
-            {titles[name]}
-          </Text>
-          <Keycaps keys={shortcuts()[name].split("+")} colors={c} />
-        </View>
-      }
-    >
-      <View
-        focusable
-        captureKeys="all"
-        ref={(node) => {
-          focus = node;
-        }}
-        onKeyDown={stroke}
-        class="items-center"
-        style={{ paddingTop: 30 }}
+            <Keycaps keys={shortcuts()[name].split("+")} colors={c} />
+          </View>
+        }
       >
-        {active() && (
-          <Listener
-            style={{ position: "absolute", width: 1, height: 1 }}
-            onHeld={held}
-            onStroke={stroke}
-          />
-        )}
         <View
-          class="absolute"
-          style={{
-            right: 42,
-            top: below() ? -6 : undefined,
-            bottom: below() ? undefined : -6,
-            width: 12,
-            height: 12,
-            backgroundColor: c.card,
-            transform: [{ rotate: "45deg" }],
-            pointerEvents: "none",
+          focusable
+          captureKeys="all"
+          ref={(node) => {
+            focus = node;
           }}
-        />
-        <View
-          role="button"
-          accessibilityLabel="Отменить запись"
-          onPress={close}
-          class="absolute items-center justify-center rounded-md"
-          hoverStyle={{ backgroundColor: wash }}
-          style={{ right: 6, top: 6, width: 23, height: 23, cursor: "pointer" }}
+          onKeyDown={stroke}
+          class="items-center"
+          style={{ paddingTop: 30 }}
         >
-          <Glyph name="close" size={13} color={c.muted} />
-        </View>
-        <View style={{ opacity: keys().length ? 1 : 0.52 }}>
-          <Keycaps
-            colors={c}
-            keys={keys().length ? keys() : ["mod", "shift", "space"]}
-            large
-            lit={keys().length > 0}
-          />
-        </View>
-        <Text
-          style={{
-            marginTop: 12,
-            marginBottom: 20,
-            fontSize: error() ? 13 : 16,
-            fontWeight: 500,
-            color: error() || saved() ? c.accent : c.foreground,
-            textAlign: "center",
-          }}
-        >
-          {error() ||
-            (saved()
-              ? "Сочетание сохранено"
-              : keys().length
-                ? "Запись…"
-                : "Нажмите сочетание")}
-        </Text>
-        <View
-          class="w-full flex-row items-center"
-          style={{
-            padding: 13,
-            gap: 8,
-            borderTopWidth: 1,
-            borderColor: c.border,
-          }}
-        >
-          <Glyph name="keyboard" size={16} color={c.accent} />
-          <Text
-            class="flex-1 truncate"
-            style={{ color: c.foreground, fontSize: 12 }}
-          >
-            {name === "sidebar" ? "Боковая панель" : titles[name]}
-          </Text>
-          {saved() ? (
-            <Glyph name="check" size={16} color={c.accent} />
-          ) : (
-            <Text style={{ fontSize: 11, color: c.muted }}>Esc · Отмена</Text>
+          {active() && (
+            <Listener
+              style={{ position: "absolute", width: 1, height: 1 }}
+              onHeld={held}
+              onStroke={stroke}
+            />
           )}
+          <View
+            class="absolute"
+            style={{
+              right: 42,
+              top: below() ? -6 : undefined,
+              bottom: below() ? undefined : -6,
+              width: 12,
+              height: 12,
+              backgroundColor: c.card,
+              transform: [{ rotate: "45deg" }],
+              pointerEvents: "none",
+            }}
+          />
+          <View
+            role="button"
+            accessibilityLabel="Отменить запись"
+            onPress={close}
+            class="absolute items-center justify-center rounded-md"
+            hoverStyle={{ backgroundColor: wash }}
+            style={{
+              right: 6,
+              top: 6,
+              width: 23,
+              height: 23,
+              cursor: "pointer",
+            }}
+          >
+            <Glyph name="close" size={13} color={c.muted} />
+          </View>
+          <View style={{ opacity: keys().length ? 1 : 0.52 }}>
+            <Keycaps
+              colors={c}
+              keys={keys().length ? keys() : ["mod", "shift", "space"]}
+              large
+              lit={keys().length > 0}
+            />
+          </View>
+          <Text
+            style={{
+              marginTop: 12,
+              marginBottom: 20,
+              fontSize: error() ? 13 : 16,
+              fontWeight: 500,
+              color: error() || saved() ? c.accent : c.foreground,
+              textAlign: "center",
+            }}
+          >
+            {error() ||
+              (saved()
+                ? "Сочетание сохранено"
+                : keys().length
+                  ? "Запись…"
+                  : "Нажмите сочетание")}
+          </Text>
+          <View
+            class="w-full flex-row items-center"
+            style={{
+              padding: 13,
+              gap: 8,
+              borderTopWidth: 1,
+              borderColor: c.border,
+            }}
+          >
+            <Glyph name="keyboard" size={16} color={c.accent} />
+            <Text
+              class="flex-1 truncate"
+              style={{ color: c.foreground, fontSize: 12 }}
+            >
+              {name === "sidebar" ? "Боковая панель" : titles[name]}
+            </Text>
+            {saved() ? (
+              <Glyph name="check" size={16} color={c.accent} />
+            ) : (
+              <Text style={{ fontSize: 11, color: c.muted }}>Esc · Отмена</Text>
+            )}
+          </View>
         </View>
-      </View>
-    </Popover>
+      </Popover>
+    </View>
   );
 }

@@ -15,13 +15,19 @@ export function Modal(props: {
   width?: number;
 }) {
   return (
-    <View class="absolute inset-0 items-center justify-center px-6">
+    <View
+      class="inset-0 items-center justify-center px-6"
+      style={{ position: "fixed", zIndex: 30 }}
+    >
       <View
         onPress={props.onDismiss}
-        accessibilityLabel="Закрыть окно"
+        accessibilityLabel="Закрыть диалог"
         role="button"
         class="absolute inset-0"
-        style={{ backgroundColor: "#00000059" }}
+        style={{
+          backdropFilter: "blur(7px)",
+          backgroundColor: props.colors.foreground + "0A",
+        }}
       />
       <View
         class="z-10 flex-col rounded-[16px] border"
@@ -121,6 +127,7 @@ export function ModalPrimary(props: {
       colors={props.colors}
       onPress={props.onPress}
       selected
+      primary
       className={`h-9 items-center justify-center px-3 py-0 ${props.className ?? ""}`}
       style={{
         backgroundColor: props.colors.accent,

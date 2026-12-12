@@ -743,7 +743,6 @@ export function TitlebarOverlay(props: {
   colors: ThemeColors;
   dark: boolean;
   showAddGame?: boolean;
-  dimmed?: boolean;
   /// Benchmark checklist: no sidebar toggle, no trail, no tabs.
   bare?: boolean;
   pageInset?: number;
@@ -823,17 +822,6 @@ export function TitlebarOverlay(props: {
       style={{ height: barHeight }}
       desktop={{ windowDrag: true }}
     >
-      {props.dimmed && (
-        <View
-          class="absolute top-0 bottom-0"
-          style={{
-            left: props.pageInset ?? 0,
-            right: 0,
-            backgroundColor: "#00000080",
-            pointerEvents: "none",
-          }}
-        />
-      )}
       <View
         onPressDown={(event) =>
           props.onChrome(
@@ -952,9 +940,11 @@ export function TitlebarOverlay(props: {
       )}
       {drawCaptions && (
         <View
-          class="absolute right-0 flex-row"
+          class="right-0 flex-row"
           desktop={{ windowDrag: false }}
           style={{
+            position: "fixed",
+            zIndex: 40,
             top: titlebarControlTop(CAPTION_BUTTON_SIZE),
             height: CAPTION_BUTTON_SIZE,
             paddingRight: TRAILING_INSET,

@@ -1640,12 +1640,6 @@ function App() {
           dark={dark()}
           showAddGame={route() === "games"}
           pageInset={pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP}
-          dimmed={
-            searchOpen() ||
-            addTaskOpen() ||
-            gameLibrary.addOpen() ||
-            pickedExes().length > 1
-          }
           canGoBack={historyTarget(-1) >= 0}
           canGoForward={historyTarget(1) >= 0}
           tabs={tabsShown() ? tabViews() : []}

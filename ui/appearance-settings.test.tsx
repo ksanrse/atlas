@@ -77,6 +77,8 @@ test("records a configurable keyboard shortcut and rejects conflicts", async () 
   await record();
   await app.waitFor("text:Нажмите сочетание");
 
+  await app.keyboard.press("shift+b");
+  await app.waitFor("text:Shift+B вводит букву. Добавьте Ctrl или Alt");
   await app.keyboard.press("mod+k");
   await app.waitFor("text:Уже используется: Быстрый поиск", { timeout: 500 });
   await app.keyboard.press("mod+alt+j");

@@ -37,6 +37,7 @@ function Button(props) {
 		const __nsh_hv0 = element("view");
 		bindProp(__nsh_hv0, "onPress", () => props.disabled ? void 0 : props.onPress);
 		prop(__nsh_hv0, "role", "button");
+		bindProp(__nsh_hv0, "accessibilityLabel", () => props.primary ? props.label : void 0);
 		bindProp(__nsh_hv0, "accessibilityState", () => ({
 			selected: !!props.selected,
 			disabled: !!props.disabled
@@ -50,7 +51,10 @@ function Button(props) {
 		}));
 		const __nsh_hv1 = element("text");
 		prop(__nsh_hv1, "class", "text-[13px]");
-		bindProp(__nsh_hv1, "style", () => ({ color: props.textColor ?? (props.selected ? props.colors.foreground : props.colors.muted) }));
+		bindProp(__nsh_hv1, "style", () => ({
+			fontWeight: props.primary ? 600 : 400,
+			color: props.textColor ?? (props.selected ? props.colors.foreground : props.colors.muted)
+		}));
 		insert(__nsh_hv1, () => props.label);
 		append(__nsh_hv0, __nsh_hv1);
 		return __nsh_hv0;
@@ -389,6 +393,7 @@ function valid(binding) {
 	].includes(id);
 }
 function conflict(name, binding) {
+	if (/^shift\+[a-z]$/.test(binding)) return `Shift+${binding.slice(-1).toUpperCase()} вводит букву. Добавьте ${apple() ? "⌘ или ⌥" : "Ctrl или Alt"}`;
 	if (!valid(binding)) return "Попробуйте другое сочетание";
 	const other = names.find((n) => n !== name && identity(shortcuts()[n]) === identity(binding));
 	return other ? "Уже используется: " + titles[other] : null;
@@ -1031,34 +1036,23 @@ function TitlebarOverlay(props) {
 		prop(__nsh_hv11, "class", "absolute left-0 right-0 top-0 z-20");
 		prop(__nsh_hv11, "style", { height: barHeight });
 		prop(__nsh_hv11, "desktop", { windowDrag: true });
-		const __nsh_hv13 = element("view");
-		prop(__nsh_hv13, "onPressDown", (event) => props.onChrome((event?.clickCount ?? 1) >= 2 ? "window.titlebar-double-click" : "window.drag"));
-		prop(__nsh_hv13, "class", "absolute right-0 top-0 bottom-0");
-		prop(__nsh_hv13, "style", { left: dragLeft });
-		append(__nsh_hv11, __nsh_hv13);
-		insert(__nsh_hv11, () => props.dimmed && (() => {
-			const __nsh_hv12 = element("view");
-			prop(__nsh_hv12, "class", "absolute top-0 bottom-0");
-			bindProp(__nsh_hv12, "style", () => ({
-				left: props.pageInset ?? 0,
-				right: 0,
-				backgroundColor: "#00000080",
-				pointerEvents: "none"
-			}));
-			return __nsh_hv12;
-		})(), __nsh_hv13);
+		const __nsh_hv12 = element("view");
+		prop(__nsh_hv12, "onPressDown", (event) => props.onChrome((event?.clickCount ?? 1) >= 2 ? "window.titlebar-double-click" : "window.drag"));
+		prop(__nsh_hv12, "class", "absolute right-0 top-0 bottom-0");
+		prop(__nsh_hv12, "style", { left: dragLeft });
+		append(__nsh_hv11, __nsh_hv12);
 		insert(__nsh_hv11, [() => !props.bare && (() => {
+			const __nsh_hv13 = element("view");
+			prop(__nsh_hv13, "class", "absolute left-0 right-0 top-0 bottom-0");
+			prop(__nsh_hv13, "style", { pointerEvents: "box-none" });
 			const __nsh_hv14 = element("view");
-			prop(__nsh_hv14, "class", "absolute left-0 right-0 top-0 bottom-0");
-			prop(__nsh_hv14, "style", { pointerEvents: "box-none" });
-			const __nsh_hv15 = element("view");
-			bindProp(__nsh_hv15, "onPress", () => props.onToggleSidebar);
-			prop(__nsh_hv15, "role", "button");
-			prop(__nsh_hv15, "accessibilityLabel", "Боковая панель");
-			prop(__nsh_hv15, "class", "absolute items-center justify-center");
-			prop(__nsh_hv15, "desktop", { windowDrag: false });
-			prop(__nsh_hv15, "hoverStyle", { backgroundColor: wash });
-			bindProp(__nsh_hv15, "style", () => ({
+			bindProp(__nsh_hv14, "onPress", () => props.onToggleSidebar);
+			prop(__nsh_hv14, "role", "button");
+			prop(__nsh_hv14, "accessibilityLabel", "Боковая панель");
+			prop(__nsh_hv14, "class", "absolute items-center justify-center");
+			prop(__nsh_hv14, "desktop", { windowDrag: false });
+			prop(__nsh_hv14, "hoverStyle", { backgroundColor: wash });
+			bindProp(__nsh_hv14, "style", () => ({
 				top: titlebarControlTop(TOGGLE_SIZE),
 				left: sidebarLeft,
 				width: TOGGLE_SIZE,
@@ -1066,23 +1060,23 @@ function TitlebarOverlay(props) {
 				borderRadius: CONTROL_RADIUS,
 				cursor: "pointer"
 			}));
-			insert(__nsh_hv15, component(Glyph, {
+			insert(__nsh_hv14, component(Glyph, {
 				name: "sidebar",
 				size: 14,
 				get color() {
 					return props.colors.muted;
 				}
 			}));
-			const __nsh_hv17 = element("view");
-			prop(__nsh_hv17, "class", "absolute flex-row items-center");
-			prop(__nsh_hv17, "desktop", { windowDrag: false });
-			bindProp(__nsh_hv17, "style", () => ({
+			const __nsh_hv16 = element("view");
+			prop(__nsh_hv16, "class", "absolute flex-row items-center");
+			prop(__nsh_hv16, "desktop", { windowDrag: false });
+			bindProp(__nsh_hv16, "style", () => ({
 				left: trailLeft(),
 				top: titlebarControlTop(24),
 				height: 24,
 				gap: 2
 			}));
-			insert(__nsh_hv17, [component(TrailArrow, {
+			insert(__nsh_hv16, [component(TrailArrow, {
 				dir: "back",
 				label: "Назад",
 				get dark() {
@@ -1113,17 +1107,17 @@ function TitlebarOverlay(props) {
 					return props.onGoForward;
 				}
 			})]);
-			append(__nsh_hv14, __nsh_hv15);
-			append(__nsh_hv14, __nsh_hv17);
-			insert(__nsh_hv14, () => props.showAddGame && (() => {
-				const __nsh_hv16 = element("view");
-				prop(__nsh_hv16, "onPress", () => props.onAddGame?.());
-				prop(__nsh_hv16, "role", "button");
-				prop(__nsh_hv16, "accessibilityLabel", "Добавить игру");
-				prop(__nsh_hv16, "class", "absolute items-center justify-center");
-				prop(__nsh_hv16, "desktop", { windowDrag: false });
-				prop(__nsh_hv16, "hoverStyle", { backgroundColor: wash });
-				bindProp(__nsh_hv16, "style", () => ({
+			append(__nsh_hv13, __nsh_hv14);
+			append(__nsh_hv13, __nsh_hv16);
+			insert(__nsh_hv13, () => props.showAddGame && (() => {
+				const __nsh_hv15 = element("view");
+				prop(__nsh_hv15, "onPress", () => props.onAddGame?.());
+				prop(__nsh_hv15, "role", "button");
+				prop(__nsh_hv15, "accessibilityLabel", "Добавить игру");
+				prop(__nsh_hv15, "class", "absolute items-center justify-center");
+				prop(__nsh_hv15, "desktop", { windowDrag: false });
+				prop(__nsh_hv15, "hoverStyle", { backgroundColor: wash });
+				bindProp(__nsh_hv15, "style", () => ({
 					top: titlebarControlTop(28),
 					right: addGameRight,
 					width: 28,
@@ -1131,20 +1125,20 @@ function TitlebarOverlay(props) {
 					borderRadius: CONTROL_RADIUS,
 					cursor: "pointer"
 				}));
-				insert(__nsh_hv16, component(Glyph, {
+				insert(__nsh_hv15, component(Glyph, {
 					name: "plus",
 					size: 16,
 					get color() {
 						return props.colors.muted;
 					}
 				}));
-				return __nsh_hv16;
-			})(), __nsh_hv17);
-			insert(__nsh_hv14, () => props.tabs && props.tabs.length > 0 && (() => {
-				const __nsh_hv18 = element("view");
-				prop(__nsh_hv18, "class", "absolute flex-row items-center");
-				prop(__nsh_hv18, "desktop", { windowDrag: false });
-				bindProp(__nsh_hv18, "style", () => ({
+				return __nsh_hv15;
+			})(), __nsh_hv16);
+			insert(__nsh_hv13, () => props.tabs && props.tabs.length > 0 && (() => {
+				const __nsh_hv17 = element("view");
+				prop(__nsh_hv17, "class", "absolute flex-row items-center");
+				prop(__nsh_hv17, "desktop", { windowDrag: false });
+				bindProp(__nsh_hv17, "style", () => ({
 					left: stripLeft(),
 					right: controlsRoom,
 					top: titlebarControlTop(TAB_HEIGHT),
@@ -1152,7 +1146,7 @@ function TitlebarOverlay(props) {
 					gap: TAB_GAP,
 					pointerEvents: "box-none"
 				}));
-				insert(__nsh_hv18, () => props.tabs.map((tab) => component(TabChip, {
+				insert(__nsh_hv17, () => props.tabs.map((tab) => component(TabChip, {
 					get key() {
 						return tab.key;
 					},
@@ -1173,22 +1167,44 @@ function TitlebarOverlay(props) {
 					onClose: () => props.onCloseTab?.(tab.key),
 					onMenu: (at) => props.onTabMenu?.(tab.key, at)
 				})));
-				return __nsh_hv18;
+				return __nsh_hv17;
 			})());
-			return __nsh_hv14;
+			return __nsh_hv13;
 		})(), () => drawCaptions && (() => {
-			const __nsh_hv19 = element("view");
-			prop(__nsh_hv19, "class", "absolute right-0 flex-row");
-			prop(__nsh_hv19, "desktop", { windowDrag: false });
-			bindProp(__nsh_hv19, "style", () => ({
+			const __nsh_hv18 = element("view");
+			prop(__nsh_hv18, "class", "right-0 flex-row");
+			prop(__nsh_hv18, "desktop", { windowDrag: false });
+			bindProp(__nsh_hv18, "style", () => ({
+				position: "fixed",
+				zIndex: 40,
 				top: titlebarControlTop(CAPTION_BUTTON_SIZE),
 				height: CAPTION_BUTTON_SIZE,
 				paddingRight: TRAILING_INSET
 			}));
+			const __nsh_hv19 = element("view");
+			prop(__nsh_hv19, "onPress", () => props.onChrome("window.minimize"));
+			prop(__nsh_hv19, "role", "button");
+			prop(__nsh_hv19, "accessibilityLabel", "Свернуть окно");
+			prop(__nsh_hv19, "class", "items-center justify-center");
+			prop(__nsh_hv19, "desktop", { windowDrag: false });
+			prop(__nsh_hv19, "hoverStyle", { backgroundColor: wash });
+			prop(__nsh_hv19, "style", {
+				width: CAPTION_BUTTON_SIZE,
+				height: CAPTION_BUTTON_SIZE,
+				borderRadius: CONTROL_RADIUS,
+				cursor: "pointer"
+			});
+			insert(__nsh_hv19, component(Glyph, {
+				name: "windowMin",
+				get color() {
+					return props.colors.muted;
+				},
+				size: 14
+			}));
 			const __nsh_hv20 = element("view");
-			prop(__nsh_hv20, "onPress", () => props.onChrome("window.minimize"));
+			prop(__nsh_hv20, "onPress", () => props.onChrome("window.zoom"));
 			prop(__nsh_hv20, "role", "button");
-			prop(__nsh_hv20, "accessibilityLabel", "Свернуть окно");
+			prop(__nsh_hv20, "accessibilityLabel", "Развернуть окно");
 			prop(__nsh_hv20, "class", "items-center justify-center");
 			prop(__nsh_hv20, "desktop", { windowDrag: false });
 			prop(__nsh_hv20, "hoverStyle", { backgroundColor: wash });
@@ -1199,19 +1215,21 @@ function TitlebarOverlay(props) {
 				cursor: "pointer"
 			});
 			insert(__nsh_hv20, component(Glyph, {
-				name: "windowMin",
+				name: "windowMax",
 				get color() {
 					return props.colors.muted;
 				},
 				size: 14
 			}));
 			const __nsh_hv21 = element("view");
-			prop(__nsh_hv21, "onPress", () => props.onChrome("window.zoom"));
+			prop(__nsh_hv21, "onPress", () => props.onChrome("window.close"));
+			prop(__nsh_hv21, "onMouseEnter", () => closeHovered.set(true));
+			prop(__nsh_hv21, "onMouseLeave", () => closeHovered.set(false));
 			prop(__nsh_hv21, "role", "button");
-			prop(__nsh_hv21, "accessibilityLabel", "Развернуть окно");
+			prop(__nsh_hv21, "accessibilityLabel", "Закрыть окно");
 			prop(__nsh_hv21, "class", "items-center justify-center");
 			prop(__nsh_hv21, "desktop", { windowDrag: false });
-			prop(__nsh_hv21, "hoverStyle", { backgroundColor: wash });
+			prop(__nsh_hv21, "hoverStyle", { backgroundColor: "#e81123" });
 			prop(__nsh_hv21, "style", {
 				width: CAPTION_BUTTON_SIZE,
 				height: CAPTION_BUTTON_SIZE,
@@ -1219,38 +1237,16 @@ function TitlebarOverlay(props) {
 				cursor: "pointer"
 			});
 			insert(__nsh_hv21, component(Glyph, {
-				name: "windowMax",
-				get color() {
-					return props.colors.muted;
-				},
-				size: 14
-			}));
-			const __nsh_hv22 = element("view");
-			prop(__nsh_hv22, "onPress", () => props.onChrome("window.close"));
-			prop(__nsh_hv22, "onMouseEnter", () => closeHovered.set(true));
-			prop(__nsh_hv22, "onMouseLeave", () => closeHovered.set(false));
-			prop(__nsh_hv22, "role", "button");
-			prop(__nsh_hv22, "accessibilityLabel", "Закрыть окно");
-			prop(__nsh_hv22, "class", "items-center justify-center");
-			prop(__nsh_hv22, "desktop", { windowDrag: false });
-			prop(__nsh_hv22, "hoverStyle", { backgroundColor: "#e81123" });
-			prop(__nsh_hv22, "style", {
-				width: CAPTION_BUTTON_SIZE,
-				height: CAPTION_BUTTON_SIZE,
-				borderRadius: CONTROL_RADIUS,
-				cursor: "pointer"
-			});
-			insert(__nsh_hv22, component(Glyph, {
 				name: "windowClose",
 				get color() {
 					return closeHovered() ? "#ffffff" : props.colors.muted;
 				},
 				size: 14
 			}));
-			append(__nsh_hv19, __nsh_hv20);
-			append(__nsh_hv19, __nsh_hv21);
-			append(__nsh_hv19, __nsh_hv22);
-			return __nsh_hv19;
+			append(__nsh_hv18, __nsh_hv19);
+			append(__nsh_hv18, __nsh_hv20);
+			append(__nsh_hv18, __nsh_hv21);
+			return __nsh_hv18;
 		})()]);
 		return __nsh_hv11;
 	})();
@@ -1258,17 +1254,17 @@ function TitlebarOverlay(props) {
 function SidebarRow(props) {
 	const wash = hoverWash(props.dark);
 	return (() => {
-		const __nsh_hv23 = element("view");
-		bindProp(__nsh_hv23, "sharedBounds", () => props.tabKey ? `tab-${props.tabKey}` : void 0);
-		prop(__nsh_hv23, "sharedTransition", layoutGlide);
-		bindProp(__nsh_hv23, "onPress", () => props.onPress);
-		prop(__nsh_hv23, "role", "button");
-		bindProp(__nsh_hv23, "accessibilityLabel", () => props.label);
-		bindProp(__nsh_hv23, "accessibilityState", () => ({ selected: props.selected }));
-		prop(__nsh_hv23, "desktop", { windowDrag: false });
-		prop(__nsh_hv23, "class", "flex-row items-center");
-		prop(__nsh_hv23, "hoverStyle", { backgroundColor: wash });
-		bindProp(__nsh_hv23, "style", () => ({
+		const __nsh_hv22 = element("view");
+		bindProp(__nsh_hv22, "sharedBounds", () => props.tabKey ? `tab-${props.tabKey}` : void 0);
+		prop(__nsh_hv22, "sharedTransition", layoutGlide);
+		bindProp(__nsh_hv22, "onPress", () => props.onPress);
+		prop(__nsh_hv22, "role", "button");
+		bindProp(__nsh_hv22, "accessibilityLabel", () => props.label);
+		bindProp(__nsh_hv22, "accessibilityState", () => ({ selected: props.selected }));
+		prop(__nsh_hv22, "desktop", { windowDrag: false });
+		prop(__nsh_hv22, "class", "flex-row items-center");
+		prop(__nsh_hv22, "hoverStyle", { backgroundColor: wash });
+		bindProp(__nsh_hv22, "style", () => ({
 			height: props.compact ? 34 : 40,
 			gap: 10,
 			paddingLeft: 10,
@@ -1277,17 +1273,17 @@ function SidebarRow(props) {
 			backgroundColor: props.selected ? raisedFill(props.colors, props.dark) : "transparent",
 			cursor: "pointer"
 		}));
-		const __nsh_hv24 = element("text");
-		prop(__nsh_hv24, "class", "min-w-0 flex-1 truncate");
-		bindProp(__nsh_hv24, "style", () => ({
+		const __nsh_hv23 = element("text");
+		prop(__nsh_hv23, "class", "min-w-0 flex-1 truncate");
+		bindProp(__nsh_hv23, "style", () => ({
 			color: navInk(props.selected, false, props.colors),
 			fontSize: navSize(),
 			fontWeight: 500,
 			lineHeight: navLine()
 		}));
-		insert(__nsh_hv24, () => props.label);
-		append(__nsh_hv23, __nsh_hv24);
-		insert(__nsh_hv23, component(Glyph, {
+		insert(__nsh_hv23, () => props.label);
+		append(__nsh_hv22, __nsh_hv23);
+		insert(__nsh_hv22, component(Glyph, {
 			get name() {
 				return props.icon;
 			},
@@ -1295,8 +1291,8 @@ function SidebarRow(props) {
 			get color() {
 				return navInk(props.selected, false, props.colors);
 			}
-		}), __nsh_hv24);
-		return __nsh_hv23;
+		}), __nsh_hv23);
+		return __nsh_hv22;
 	})();
 }
 /**
@@ -1308,45 +1304,45 @@ function SidebarRow(props) {
 function SidebarFootButton(props) {
 	const ink = navInk(!!props.selected, false, props.colors);
 	return (() => {
-		const __nsh_hv25 = element("view");
-		bindProp(__nsh_hv25, "onPress", () => props.onPress);
-		prop(__nsh_hv25, "role", "button");
-		bindProp(__nsh_hv25, "accessibilityLabel", () => props.label);
-		bindProp(__nsh_hv25, "accessibilityState", () => ({ selected: !!props.selected }));
-		prop(__nsh_hv25, "desktop", { windowDrag: false });
-		prop(__nsh_hv25, "class", "items-center justify-center");
-		bindProp(__nsh_hv25, "hoverStyle", () => ({ backgroundColor: hoverWash(props.dark) }));
-		bindProp(__nsh_hv25, "tooltip", () => (() => {
-			const __nsh_hv26 = element("view");
-			prop(__nsh_hv26, "class", "rounded-md border px-2 py-1");
-			bindProp(__nsh_hv26, "style", () => ({
+		const __nsh_hv24 = element("view");
+		bindProp(__nsh_hv24, "onPress", () => props.onPress);
+		prop(__nsh_hv24, "role", "button");
+		bindProp(__nsh_hv24, "accessibilityLabel", () => props.label);
+		bindProp(__nsh_hv24, "accessibilityState", () => ({ selected: !!props.selected }));
+		prop(__nsh_hv24, "desktop", { windowDrag: false });
+		prop(__nsh_hv24, "class", "items-center justify-center");
+		bindProp(__nsh_hv24, "hoverStyle", () => ({ backgroundColor: hoverWash(props.dark) }));
+		bindProp(__nsh_hv24, "tooltip", () => (() => {
+			const __nsh_hv25 = element("view");
+			prop(__nsh_hv25, "class", "rounded-md border px-2 py-1");
+			bindProp(__nsh_hv25, "style", () => ({
 				backgroundColor: props.colors.card,
 				borderColor: props.colors.border
 			}));
-			const __nsh_hv27 = element("text");
-			bindProp(__nsh_hv27, "style", () => ({
+			const __nsh_hv26 = element("text");
+			bindProp(__nsh_hv26, "style", () => ({
 				color: props.colors.foreground,
 				fontSize: interfaceSize() - 1
 			}));
-			insert(__nsh_hv27, () => props.label);
-			append(__nsh_hv26, __nsh_hv27);
-			return __nsh_hv26;
+			insert(__nsh_hv26, () => props.label);
+			append(__nsh_hv25, __nsh_hv26);
+			return __nsh_hv25;
 		})());
-		bindProp(__nsh_hv25, "style", () => ({
+		bindProp(__nsh_hv24, "style", () => ({
 			width: FOOT_BUTTON_SIZE,
 			height: FOOT_BUTTON_SIZE,
 			borderRadius: NAV_ROW_RADIUS,
 			backgroundColor: props.selected ? raisedFill(props.colors, props.dark) : "transparent",
 			cursor: "pointer"
 		}));
-		insert(__nsh_hv25, component(Glyph, {
+		insert(__nsh_hv24, component(Glyph, {
 			get name() {
 				return props.icon;
 			},
 			size: FOOT_GLYPH_SIZE,
 			color: ink
 		}));
-		return __nsh_hv25;
+		return __nsh_hv24;
 	})();
 }
 function RecentRow(props) {
@@ -1374,36 +1370,36 @@ function RecentRow(props) {
 }
 function GhostButton(props) {
 	return (() => {
-		const __nsh_hv28 = element("view");
-		bindProp(__nsh_hv28, "onPress", () => props.onPress);
-		prop(__nsh_hv28, "role", "button");
-		bindProp(__nsh_hv28, "accessibilityLabel", () => props.label);
-		prop(__nsh_hv28, "class", "items-center justify-center");
-		bindProp(__nsh_hv28, "hoverStyle", () => ({ backgroundColor: props.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }));
-		prop(__nsh_hv28, "style", {
+		const __nsh_hv27 = element("view");
+		bindProp(__nsh_hv27, "onPress", () => props.onPress);
+		prop(__nsh_hv27, "role", "button");
+		bindProp(__nsh_hv27, "accessibilityLabel", () => props.label);
+		prop(__nsh_hv27, "class", "items-center justify-center");
+		bindProp(__nsh_hv27, "hoverStyle", () => ({ backgroundColor: props.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }));
+		prop(__nsh_hv27, "style", {
 			height: 32,
 			paddingLeft: 12,
 			paddingRight: 12,
 			borderRadius: ROW_RADIUS,
 			cursor: "pointer"
 		});
-		const __nsh_hv29 = element("text");
-		bindProp(__nsh_hv29, "class", () => `text-[13px] hover:text-[${props.colors.foreground}]`);
-		bindProp(__nsh_hv29, "style", () => ({ color: props.colors.muted }));
-		insert(__nsh_hv29, () => props.label);
-		append(__nsh_hv28, __nsh_hv29);
-		return __nsh_hv28;
+		const __nsh_hv28 = element("text");
+		bindProp(__nsh_hv28, "class", () => `text-[13px] hover:text-[${props.colors.foreground}]`);
+		bindProp(__nsh_hv28, "style", () => ({ color: props.colors.muted }));
+		insert(__nsh_hv28, () => props.label);
+		append(__nsh_hv27, __nsh_hv28);
+		return __nsh_hv27;
 	})();
 }
 function SolidButton(props) {
 	return (() => {
-		const __nsh_hv30 = element("view");
-		bindProp(__nsh_hv30, "onPress", () => props.onPress);
-		prop(__nsh_hv30, "role", "button");
-		bindProp(__nsh_hv30, "accessibilityLabel", () => props.label);
-		prop(__nsh_hv30, "class", "items-center justify-center");
-		prop(__nsh_hv30, "hoverStyle", { opacity: .9 });
-		bindProp(__nsh_hv30, "style", () => ({
+		const __nsh_hv29 = element("view");
+		bindProp(__nsh_hv29, "onPress", () => props.onPress);
+		prop(__nsh_hv29, "role", "button");
+		bindProp(__nsh_hv29, "accessibilityLabel", () => props.label);
+		prop(__nsh_hv29, "class", "items-center justify-center");
+		prop(__nsh_hv29, "hoverStyle", { opacity: .9 });
+		bindProp(__nsh_hv29, "style", () => ({
 			height: 32,
 			paddingLeft: 12,
 			paddingRight: 12,
@@ -1411,12 +1407,12 @@ function SolidButton(props) {
 			backgroundColor: props.background,
 			cursor: "pointer"
 		}));
-		const __nsh_hv31 = element("text");
-		prop(__nsh_hv31, "class", "text-[13px] font-medium");
-		bindProp(__nsh_hv31, "style", () => ({ color: props.foreground }));
-		insert(__nsh_hv31, () => props.label);
-		append(__nsh_hv30, __nsh_hv31);
-		return __nsh_hv30;
+		const __nsh_hv30 = element("text");
+		prop(__nsh_hv30, "class", "text-[13px] font-medium");
+		bindProp(__nsh_hv30, "style", () => ({ color: props.foreground }));
+		insert(__nsh_hv30, () => props.label);
+		append(__nsh_hv29, __nsh_hv30);
+		return __nsh_hv29;
 	})();
 }
 
@@ -6710,14 +6706,14 @@ function SettingsSection(props) {
 		const __nsh_hv1 = element("view");
 		prop(__nsh_hv1, "style", { marginBottom: 22 });
 		const __nsh_hv3 = element("view");
-		prop(__nsh_hv3, "class", "rounded-xl border");
+		prop(__nsh_hv3, "class", "rounded-xl border overflow-hidden");
 		bindProp(__nsh_hv3, "style", () => ({
 			backgroundColor: props.colors.card,
 			borderColor: props.colors.border
 		}));
 		insert(__nsh_hv3, () => props.children);
 		append(__nsh_hv1, __nsh_hv3);
-		insert(__nsh_hv1, [component(SectionTitle, {
+		insert(__nsh_hv1, [() => props.title && component(SectionTitle, {
 			get colors() {
 				return props.colors;
 			},
@@ -6790,7 +6786,10 @@ function SettingsRow(props) {
 		prop(__nsh_hv8, "role", "button");
 		bindProp(__nsh_hv8, "accessibilityLabel", () => props.accessibilityLabel ?? props.title);
 		bindProp(__nsh_hv8, "hoverStyle", () => ({ backgroundColor: hoverWash(darkColors(colors)) }));
-		prop(__nsh_hv8, "style", { cursor: "pointer" });
+		prop(__nsh_hv8, "style", {
+			cursor: "pointer",
+			borderRadius: 10
+		});
 		insert(__nsh_hv8, body);
 		return __nsh_hv8;
 	})();
@@ -7440,190 +7439,200 @@ function ShortcutRow(props) {
 		}
 	}
 	const wash = mixHex(c.card, c.foreground, .055);
-	return component(Popover, {
-		get open() {
-			return active();
-		},
-		placement: "top",
-		align: "end",
-		margin: 10,
-		offset: 6,
-		onOpenChange: ({ open: show }) => show ? open() : close(),
-		onOpen: () => focus?.focus(),
-		onPosition: ({ placement }) => below.set(placement === "bottom"),
-		popupClass: "rounded-2xl border",
-		get popupStyle() {
-			return {
-				width: 310,
-				backgroundColor: c.card,
-				borderColor: mixHex(c.card, c.foreground, .23),
-				boxShadow: "0 8px 26px rgba(0,0,0,0.28)"
-			};
-		},
-		get trigger() {
-			return (() => {
-				const __nsh_hv3 = element("view");
-				prop(__nsh_hv3, "focusable", true);
-				prop(__nsh_hv3, "ref", (node) => {
-					trigger = node;
-				});
-				prop(__nsh_hv3, "role", "button");
-				bindProp(__nsh_hv3, "accessibilityLabel", () => `Изменить сочетание: ${titles[name]}`);
-				prop(__nsh_hv3, "class", "flex-row items-center");
-				prop(__nsh_hv3, "hoverStyle", { backgroundColor: wash });
-				bindProp(__nsh_hv3, "style", () => ({
-					gap: 8,
-					paddingHorizontal: 15,
-					paddingVertical: 17,
-					borderTopWidth: props.first ? 0 : 1,
-					borderColor: c.border,
-					cursor: "pointer",
-					backgroundColor: active() ? wash : "transparent"
-				}));
-				const __nsh_hv4 = element("text");
-				prop(__nsh_hv4, "class", "min-w-0 flex-1");
-				bindProp(__nsh_hv4, "style", () => ({
-					color: c.foreground,
-					fontSize: interfaceSize(),
-					fontWeight: 500
-				}));
-				insert(__nsh_hv4, () => titles[name]);
-				append(__nsh_hv3, __nsh_hv4);
-				insert(__nsh_hv3, component(Keycaps, {
-					get keys() {
-						return shortcuts()[name].split("+");
-					},
-					colors: c
-				}));
-				return __nsh_hv3;
-			})();
-		},
-		get children() {
-			return (() => {
-				const __nsh_hv5 = element("view");
-				prop(__nsh_hv5, "focusable", true);
-				prop(__nsh_hv5, "captureKeys", "all");
-				prop(__nsh_hv5, "ref", (node) => {
-					focus = node;
-				});
-				prop(__nsh_hv5, "onKeyDown", stroke);
-				prop(__nsh_hv5, "class", "items-center");
-				prop(__nsh_hv5, "style", { paddingTop: 30 });
-				const __nsh_hv6 = element("view");
-				prop(__nsh_hv6, "class", "absolute");
-				bindProp(__nsh_hv6, "style", () => ({
-					right: 42,
-					top: below() ? -6 : void 0,
-					bottom: below() ? void 0 : -6,
-					width: 12,
-					height: 12,
+	return (() => {
+		const __nsh_hv3 = element("view");
+		prop(__nsh_hv3, "class", "flex-row items-center");
+		bindProp(__nsh_hv3, "style", () => ({
+			gap: 8,
+			paddingLeft: 15,
+			paddingRight: 10,
+			paddingVertical: 12,
+			borderTopWidth: props.first ? 0 : 1,
+			borderColor: c.border
+		}));
+		const __nsh_hv4 = element("text");
+		prop(__nsh_hv4, "class", "min-w-0 flex-1");
+		bindProp(__nsh_hv4, "style", () => ({
+			color: c.foreground,
+			fontSize: interfaceSize(),
+			fontWeight: 500
+		}));
+		insert(__nsh_hv4, () => titles[name]);
+		append(__nsh_hv3, __nsh_hv4);
+		insert(__nsh_hv3, component(Popover, {
+			get open() {
+				return active();
+			},
+			placement: "top",
+			align: "end",
+			margin: 10,
+			offset: 6,
+			onOpenChange: ({ open: show }) => show ? open() : close(),
+			onOpen: () => focus?.focus(),
+			onPosition: ({ placement }) => below.set(placement === "bottom"),
+			popupClass: "rounded-2xl border",
+			get popupStyle() {
+				return {
+					width: 310,
 					backgroundColor: c.card,
-					transform: [{ rotate: "45deg" }],
-					pointerEvents: "none"
-				}));
-				const __nsh_hv7 = element("view");
-				prop(__nsh_hv7, "role", "button");
-				prop(__nsh_hv7, "accessibilityLabel", "Отменить запись");
-				prop(__nsh_hv7, "onPress", close);
-				prop(__nsh_hv7, "class", "absolute items-center justify-center rounded-md");
-				prop(__nsh_hv7, "hoverStyle", { backgroundColor: wash });
-				prop(__nsh_hv7, "style", {
-					right: 6,
-					top: 6,
-					width: 23,
-					height: 23,
-					cursor: "pointer"
-				});
-				insert(__nsh_hv7, component(Glyph, {
-					name: "close",
-					size: 13,
-					get color() {
-						return c.muted;
-					}
-				}));
-				const __nsh_hv8 = element("view");
-				bindProp(__nsh_hv8, "style", () => ({ opacity: keys().length ? 1 : .52 }));
-				insert(__nsh_hv8, component(Keycaps, {
-					colors: c,
-					get keys() {
-						return keys().length ? keys() : [
-							"mod",
-							"shift",
-							"space"
-						];
-					},
-					large: true,
-					get lit() {
-						return keys().length > 0;
-					}
-				}));
-				const __nsh_hv9 = element("text");
-				bindProp(__nsh_hv9, "style", () => ({
-					marginTop: 12,
-					marginBottom: 20,
-					fontSize: error() ? 13 : 16,
-					fontWeight: 500,
-					color: error() || saved() ? c.accent : c.foreground,
-					textAlign: "center"
-				}));
-				insert(__nsh_hv9, () => error() || (saved() ? "Сочетание сохранено" : keys().length ? "Запись…" : "Нажмите сочетание"));
-				const __nsh_hv10 = element("view");
-				prop(__nsh_hv10, "class", "w-full flex-row items-center");
-				bindProp(__nsh_hv10, "style", () => ({
-					padding: 13,
-					gap: 8,
-					borderTopWidth: 1,
-					borderColor: c.border
-				}));
-				const __nsh_hv11 = element("text");
-				prop(__nsh_hv11, "class", "flex-1 truncate");
-				bindProp(__nsh_hv11, "style", () => ({
-					color: c.foreground,
-					fontSize: 12
-				}));
-				insert(__nsh_hv11, () => name === "sidebar" ? "Боковая панель" : titles[name]);
-				append(__nsh_hv10, __nsh_hv11);
-				insert(__nsh_hv10, component(Glyph, {
-					name: "keyboard",
-					size: 16,
-					get color() {
-						return c.accent;
-					}
-				}), __nsh_hv11);
-				insert(__nsh_hv10, () => saved() ? component(Glyph, {
-					name: "check",
-					size: 16,
-					get color() {
-						return c.accent;
-					}
-				}) : (() => {
-					const __nsh_hv12 = element("text");
-					bindProp(__nsh_hv12, "style", () => ({
-						fontSize: 11,
-						color: c.muted
+					borderColor: mixHex(c.card, c.foreground, .23),
+					boxShadow: "0 8px 26px rgba(0,0,0,0.28)"
+				};
+			},
+			get trigger() {
+				return (() => {
+					const __nsh_hv5 = element("view");
+					prop(__nsh_hv5, "focusable", true);
+					prop(__nsh_hv5, "ref", (node) => {
+						trigger = node;
+					});
+					prop(__nsh_hv5, "role", "button");
+					bindProp(__nsh_hv5, "accessibilityLabel", () => `Изменить сочетание: ${titles[name]}`);
+					prop(__nsh_hv5, "class", "flex-row items-center");
+					prop(__nsh_hv5, "hoverStyle", { backgroundColor: wash });
+					bindProp(__nsh_hv5, "style", () => ({
+						borderRadius: 6,
+						padding: 5,
+						cursor: "pointer",
+						backgroundColor: active() ? wash : "transparent"
 					}));
-					const __nsh_hv13 = text("Esc · Отмена");
-					append(__nsh_hv12, __nsh_hv13);
-					return __nsh_hv12;
-				})());
-				append(__nsh_hv5, __nsh_hv6);
-				append(__nsh_hv5, __nsh_hv7);
-				append(__nsh_hv5, __nsh_hv8);
-				append(__nsh_hv5, __nsh_hv9);
-				append(__nsh_hv5, __nsh_hv10);
-				insert(__nsh_hv5, () => active() && component(Listener, {
-					style: {
-						position: "absolute",
-						width: 1,
-						height: 1
-					},
-					onHeld: held,
-					onStroke: stroke
-				}), __nsh_hv6);
-				return __nsh_hv5;
-			})();
-		}
-	});
+					insert(__nsh_hv5, component(Keycaps, {
+						get keys() {
+							return shortcuts()[name].split("+");
+						},
+						colors: c
+					}));
+					return __nsh_hv5;
+				})();
+			},
+			get children() {
+				return (() => {
+					const __nsh_hv6 = element("view");
+					prop(__nsh_hv6, "focusable", true);
+					prop(__nsh_hv6, "captureKeys", "all");
+					prop(__nsh_hv6, "ref", (node) => {
+						focus = node;
+					});
+					prop(__nsh_hv6, "onKeyDown", stroke);
+					prop(__nsh_hv6, "class", "items-center");
+					prop(__nsh_hv6, "style", { paddingTop: 30 });
+					const __nsh_hv7 = element("view");
+					prop(__nsh_hv7, "class", "absolute");
+					bindProp(__nsh_hv7, "style", () => ({
+						right: 42,
+						top: below() ? -6 : void 0,
+						bottom: below() ? void 0 : -6,
+						width: 12,
+						height: 12,
+						backgroundColor: c.card,
+						transform: [{ rotate: "45deg" }],
+						pointerEvents: "none"
+					}));
+					const __nsh_hv8 = element("view");
+					prop(__nsh_hv8, "role", "button");
+					prop(__nsh_hv8, "accessibilityLabel", "Отменить запись");
+					prop(__nsh_hv8, "onPress", close);
+					prop(__nsh_hv8, "class", "absolute items-center justify-center rounded-md");
+					prop(__nsh_hv8, "hoverStyle", { backgroundColor: wash });
+					prop(__nsh_hv8, "style", {
+						right: 6,
+						top: 6,
+						width: 23,
+						height: 23,
+						cursor: "pointer"
+					});
+					insert(__nsh_hv8, component(Glyph, {
+						name: "close",
+						size: 13,
+						get color() {
+							return c.muted;
+						}
+					}));
+					const __nsh_hv9 = element("view");
+					bindProp(__nsh_hv9, "style", () => ({ opacity: keys().length ? 1 : .52 }));
+					insert(__nsh_hv9, component(Keycaps, {
+						colors: c,
+						get keys() {
+							return keys().length ? keys() : [
+								"mod",
+								"shift",
+								"space"
+							];
+						},
+						large: true,
+						get lit() {
+							return keys().length > 0;
+						}
+					}));
+					const __nsh_hv10 = element("text");
+					bindProp(__nsh_hv10, "style", () => ({
+						marginTop: 12,
+						marginBottom: 20,
+						fontSize: error() ? 13 : 16,
+						fontWeight: 500,
+						color: error() || saved() ? c.accent : c.foreground,
+						textAlign: "center"
+					}));
+					insert(__nsh_hv10, () => error() || (saved() ? "Сочетание сохранено" : keys().length ? "Запись…" : "Нажмите сочетание"));
+					const __nsh_hv11 = element("view");
+					prop(__nsh_hv11, "class", "w-full flex-row items-center");
+					bindProp(__nsh_hv11, "style", () => ({
+						padding: 13,
+						gap: 8,
+						borderTopWidth: 1,
+						borderColor: c.border
+					}));
+					const __nsh_hv12 = element("text");
+					prop(__nsh_hv12, "class", "flex-1 truncate");
+					bindProp(__nsh_hv12, "style", () => ({
+						color: c.foreground,
+						fontSize: 12
+					}));
+					insert(__nsh_hv12, () => name === "sidebar" ? "Боковая панель" : titles[name]);
+					append(__nsh_hv11, __nsh_hv12);
+					insert(__nsh_hv11, component(Glyph, {
+						name: "keyboard",
+						size: 16,
+						get color() {
+							return c.accent;
+						}
+					}), __nsh_hv12);
+					insert(__nsh_hv11, () => saved() ? component(Glyph, {
+						name: "check",
+						size: 16,
+						get color() {
+							return c.accent;
+						}
+					}) : (() => {
+						const __nsh_hv13 = element("text");
+						bindProp(__nsh_hv13, "style", () => ({
+							fontSize: 11,
+							color: c.muted
+						}));
+						const __nsh_hv14 = text("Esc · Отмена");
+						append(__nsh_hv13, __nsh_hv14);
+						return __nsh_hv13;
+					})());
+					append(__nsh_hv6, __nsh_hv7);
+					append(__nsh_hv6, __nsh_hv8);
+					append(__nsh_hv6, __nsh_hv9);
+					append(__nsh_hv6, __nsh_hv10);
+					append(__nsh_hv6, __nsh_hv11);
+					insert(__nsh_hv6, () => active() && component(Listener, {
+						style: {
+							position: "absolute",
+							width: 1,
+							height: 1
+						},
+						onHeld: held,
+						onStroke: stroke
+					}), __nsh_hv7);
+					return __nsh_hv6;
+				})();
+			}
+		}));
+		return __nsh_hv3;
+	})();
 }
 
 //#endregion
@@ -8069,13 +8078,20 @@ function nshUpdatePorts(command, source) {
 function Modal(props) {
 	return (() => {
 		const __nsh_hv0 = element("view");
-		prop(__nsh_hv0, "class", "absolute inset-0 items-center justify-center px-6");
+		prop(__nsh_hv0, "class", "inset-0 items-center justify-center px-6");
+		prop(__nsh_hv0, "style", {
+			position: "fixed",
+			zIndex: 30
+		});
 		const __nsh_hv1 = element("view");
 		bindProp(__nsh_hv1, "onPress", () => props.onDismiss);
-		prop(__nsh_hv1, "accessibilityLabel", "Закрыть окно");
+		prop(__nsh_hv1, "accessibilityLabel", "Закрыть диалог");
 		prop(__nsh_hv1, "role", "button");
 		prop(__nsh_hv1, "class", "absolute inset-0");
-		prop(__nsh_hv1, "style", { backgroundColor: "#00000059" });
+		bindProp(__nsh_hv1, "style", () => ({
+			backdropFilter: "blur(7px)",
+			backgroundColor: props.colors.foreground + "0A"
+		}));
 		const __nsh_hv2 = element("view");
 		prop(__nsh_hv2, "class", "z-10 flex-col rounded-[16px] border");
 		bindProp(__nsh_hv2, "style", () => ({
@@ -8172,6 +8188,7 @@ function ModalPrimary(props) {
 			return props.onPress;
 		},
 		selected: true,
+		primary: true,
 		get className() {
 			return `h-9 items-center justify-center px-3 py-0 ${props.className ?? ""}`;
 		},
@@ -10360,14 +10377,11 @@ function ReportIssueSection(props) {
 	const colors = props.colors;
 	return component(SettingsSection, {
 		colors,
-		title: "Отчёты",
-		note: "Отчёт уходит в Linear: то, что вы напишете, и журнал приложения за выбранный промежуток. Домашние пути и адреса из журнала вырезаны.",
 		get children() {
 			return [component(SettingsRow, {
 				colors,
 				first: true,
-				title: "Сообщить об ошибке или предложить идею",
-				description: "Что-то не работает или чего-то не хватает.",
+				title: "Сообщить об ошибке",
 				onPress: openReport
 			}), component(SettingsRow, {
 				colors,
@@ -10425,22 +10439,22 @@ function ReportDialog(props) {
 		get footer() {
 			return (() => {
 				const __nsh_hv0 = element("view");
-				prop(__nsh_hv0, "class", "flex-row items-center");
-				prop(__nsh_hv0, "style", { gap: 8 });
+				prop(__nsh_hv0, "class", "flex-1 flex-row items-center justify-end");
+				prop(__nsh_hv0, "style", { gap: 12 });
 				insert(__nsh_hv0, [component(ModalGhost, {
 					label: "Закрыть",
 					colors,
-					className: "flex-1 items-center justify-center",
+					className: "items-center justify-center",
 					onPress: closeReport
 				}), () => answer() ? answer().ok ? component(ModalPrimary, {
 					label: "Открыть тикет",
 					colors,
-					className: "flex-1",
+					className: "min-w-[112px]",
 					onPress: openTicket
 				}) : component(ModalPrimary, {
 					label: "Повторить",
 					colors,
-					className: "flex-1",
+					className: "min-w-[112px]",
 					onPress: () => {
 						sent.set(false);
 						send();
@@ -10450,7 +10464,7 @@ function ReportDialog(props) {
 						return sent() ? "Отправляем…" : "Отправить";
 					},
 					colors,
-					className: "flex-1",
+					className: "min-w-[112px]",
 					onPress: send
 				})]);
 				return __nsh_hv0;
@@ -10488,56 +10502,47 @@ function ReportDialog(props) {
 				prop(__nsh_hv5, "accessibilityLabel", "Описание");
 				prop(__nsh_hv5, "class", "mb-3 min-h-[92px] rounded-[10px] px-3 py-2");
 				bindProp(__nsh_hv5, "style", () => ({
-					backgroundColor: colors.background,
+					backgroundColor: mixHex(colors.card, colors.foreground, .07),
 					color: colors.foreground,
 					fontSize: interfaceSize()
 				}));
-				const __nsh_hv6 = element("text");
-				bindProp(__nsh_hv6, "style", () => ({
-					marginBottom: 8,
-					color: colors.muted,
-					fontSize: interfaceSize() - 1
-				}));
-				const __nsh_hv7 = text("В течение какого времени был баг");
-				append(__nsh_hv6, __nsh_hv7);
-				const __nsh_hv8 = element("view");
-				prop(__nsh_hv8, "class", "flex-row");
-				prop(__nsh_hv8, "style", { gap: 6 });
-				insert(__nsh_hv8, () => windows$1.map((option) => component(Button, {
-					get label() {
-						return option.label;
-					},
-					colors,
-					get selected() {
-						return span() === option.value;
-					},
-					className: "flex-1 items-center",
-					onPress: () => span.set(option.value)
-				})));
 				append(__nsh_hv4, __nsh_hv5);
-				append(__nsh_hv4, __nsh_hv6);
-				append(__nsh_hv4, __nsh_hv8);
-				insert(__nsh_hv4, [() => ports.logFile() ? null : (() => {
-					const __nsh_hv9 = element("text");
-					bindProp(__nsh_hv9, "style", () => ({
-						marginTop: 12,
-						color: colors.muted,
-						fontSize: interfaceSize() - 1
-					}));
-					const __nsh_hv10 = text("Журнала на этой сборке нет: уйдёт только текст.");
-					append(__nsh_hv9, __nsh_hv10);
-					return __nsh_hv9;
-				})(), () => sent() ? (() => {
-					const __nsh_hv11 = element("text");
-					bindProp(__nsh_hv11, "style", () => ({
-						marginTop: 8,
-						color: colors.muted,
-						fontSize: interfaceSize() - 1
-					}));
-					const __nsh_hv12 = text("Отправляем отчёт…");
-					append(__nsh_hv11, __nsh_hv12);
-					return __nsh_hv11;
-				})() : null]);
+				insert(__nsh_hv4, [
+					component(SelectRow, {
+						first: true,
+						id: "report-span",
+						title: "Журнал за период",
+						label: "Выбрать период",
+						colors,
+						options: windows$1,
+						get value() {
+							return span();
+						},
+						onSelect: (value) => span.set(value)
+					}),
+					() => ports.logFile() ? null : (() => {
+						const __nsh_hv6 = element("text");
+						bindProp(__nsh_hv6, "style", () => ({
+							marginTop: 12,
+							color: colors.muted,
+							fontSize: interfaceSize() - 1
+						}));
+						const __nsh_hv7 = text("Журнала на этой сборке нет: уйдёт только текст.");
+						append(__nsh_hv6, __nsh_hv7);
+						return __nsh_hv6;
+					})(),
+					() => sent() ? (() => {
+						const __nsh_hv8 = element("text");
+						bindProp(__nsh_hv8, "style", () => ({
+							marginTop: 8,
+							color: colors.muted,
+							fontSize: interfaceSize() - 1
+						}));
+						const __nsh_hv9 = text("Отправляем отчёт…");
+						append(__nsh_hv8, __nsh_hv9);
+						return __nsh_hv8;
+					})() : null
+				]);
 				return __nsh_hv4;
 			})();
 		}
@@ -12530,9 +12535,6 @@ function App() {
 			},
 			get pageInset() {
 				return pageLeft() > 0 ? pageLeft() : sidebarInset() + 8;
-			},
-			get dimmed() {
-				return searchOpen() || addTaskOpen() || gameLibrary.addOpen() || pickedExes().length > 1;
 			},
 			get canGoBack() {
 				return historyTarget(-1) >= 0;

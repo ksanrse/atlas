@@ -8,11 +8,12 @@ test("a bug report goes out with the window the person chose and shows the ticke
     width: 900,
     height: 700,
   });
-  await app.press("Сообщить об ошибке или предложить идею");
+  await app.press("Сообщить об ошибке");
   await app.waitFor("label:Описание");
   // One field: the ticket's title is the first line of what the person wrote.
   await app.type("label:Описание", "окно не открывается");
   // The log window starts at an hour and is the person's to widen.
+  await app.press("Журнал за период");
   await app.press("3 часа");
   await app.press("Отправить");
   await app.waitFor("text:Готово: тикет ATL-42.", { timeout: 5000 });
@@ -37,7 +38,7 @@ test("a refusal is shown in the server's words and the report can be sent again"
     height: 700,
   });
   await app.press("Режим: сбой");
-  await app.press("Сообщить об ошибке или предложить идею");
+  await app.press("Сообщить об ошибке");
   await app.waitFor("label:Описание");
   await app.type("label:Описание", "горячая клавиша для заметки");
   await app.press("Отправить");
@@ -73,13 +74,20 @@ test("the settings page offers the one report and opens the dialog", async () =>
   await app.press("Настройки");
   await app.press("label:Обратная связь");
   const shown = app.texts().join("\n");
+  expect(shown).not.toContain("Linear");
   expect(shown).toContain("Обратная связь");
-  expect(shown).toContain("Сообщить об ошибке или предложить идею");
+  expect(shown).toContain("Сообщить об ошибке");
   expect(shown).not.toContain("Чего не хватает в Atlas.");
   expect(shown).toContain("Автоматически отправлять отчёты о сбоях");
-  await app.press("Сообщить об ошибке или предложить идею");
+  await app.press("text:Сообщить об ошибке");
   await app.waitFor("label:Описание", { timeout: 5000 });
-  expect(app.texts().join("\n")).toContain("В течение какого времени был баг");
+  const input = app.layout("label:Описание")!;
+  expect(Math.round(input.x + input.width / 2)).toEqual(600);
+  const send = app.layout("label:Отправить")!;
+  expect(Math.round(send.x + send.width)).toEqual(
+    Math.round(input.x + input.width),
+  );
+  expect(app.texts().join("\n")).toContain("Журнал за период");
 });
 
 // The bar's bug icon is the second way into the same dialog: the settings row is

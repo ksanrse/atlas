@@ -1,9 +1,9 @@
 import { Text, View, signal } from "nsh";
 import { Input } from "nsh/base";
-import { Button } from "./kit";
+import { mixHex } from "./chrome";
 import { Modal, ModalGhost, ModalPrimary } from "./modal";
 import { interfaceSize } from "./reading-size";
-import { SettingsRow, SettingsSection, Toggle } from "./settings";
+import { SelectRow, SettingsRow, SettingsSection, Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
 
 /// «Сообщить об ошибке»: one row of the settings page, the bug icon at the foot
@@ -101,16 +101,12 @@ export function ReportIssueSection(props: {
 }) {
   const colors = props.colors;
   return (
-    <SettingsSection
-      colors={colors}
-      title="Отчёты"
-      note="Отчёт уходит в Linear: то, что вы напишете, и журнал приложения за выбранный промежуток. Домашние пути и адреса из журнала вырезаны."
-    >
+    <SettingsSection colors={colors}>
       <SettingsRow
         colors={colors}
         first
-        title="Сообщить об ошибке или предложить идею"
-        description="Что-то не работает или чего-то не хватает."
+        title="Сообщить об ошибке"
+
         onPress={openReport}
       />
       <SettingsRow
@@ -176,11 +172,14 @@ export function ReportDialog(props: {
       onDismiss={closeReport}
       width={460}
       footer={
-        <View class="flex-row items-center" style={{ gap: 8 }}>
+        <View
+          class="flex-1 flex-row items-center justify-end"
+          style={{ gap: 12 }}
+        >
           <ModalGhost
             label="Закрыть"
             colors={colors}
-            className="flex-1 items-center justify-center"
+            className="items-center justify-center"
             onPress={closeReport}
           />
           {answer() ? (
@@ -188,14 +187,14 @@ export function ReportDialog(props: {
               <ModalPrimary
                 label="Открыть тикет"
                 colors={colors}
-                className="flex-1"
+                className="min-w-[112px]"
                 onPress={openTicket}
               />
             ) : (
               <ModalPrimary
                 label="Повторить"
                 colors={colors}
-                className="flex-1"
+                className="min-w-[112px]"
                 onPress={() => {
                   sent.set(false);
                   send();
@@ -206,7 +205,7 @@ export function ReportDialog(props: {
             <ModalPrimary
               label={sent() ? "Отправляем…" : "Отправить"}
               colors={colors}
-              className="flex-1"
+              className="min-w-[112px]"
               onPress={send}
             />
           )}
@@ -250,31 +249,21 @@ export function ReportDialog(props: {
             accessibilityLabel="Описание"
             class="mb-3 min-h-[92px] rounded-[10px] px-3 py-2"
             style={{
-              backgroundColor: colors.background,
+              backgroundColor: mixHex(colors.card, colors.foreground, 0.07),
               color: colors.foreground,
               fontSize: interfaceSize(),
             }}
           />
-          <Text
-            style={{
-              marginBottom: 8,
-              color: colors.muted,
-              fontSize: interfaceSize() - 1,
-            }}
-          >
-            В течение какого времени был баг
-          </Text>
-          <View class="flex-row" style={{ gap: 6 }}>
-            {windows.map((option) => (
-              <Button
-                label={option.label}
-                colors={colors}
-                selected={span() === option.value}
-                className="flex-1 items-center"
-                onPress={() => span.set(option.value)}
-              />
-            ))}
-          </View>
+          <SelectRow
+            first
+            id="report-span"
+            title="Журнал за период"
+            label="Выбрать период"
+            colors={colors}
+            options={windows}
+            value={span()}
+            onSelect={(value) => span.set(value as ReportWindow)}
+          />
           {ports.logFile() ? null : (
             <Text
               style={{
