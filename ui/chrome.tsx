@@ -61,8 +61,6 @@ const SIDEBAR_COLLAPSE_BELOW = SIDEBAR_MIN_WIDTH - 50;
 /// at it is a seam the page takes every press from.
 const HAIR = 2;
 const REACH = 3;
-const FOOT_BUTTON_SIZE = 40;
-const FOOT_GLYPH_SIZE = 20;
 const TOGGLE_SIZE = 24;
 /// Between the pages along the top: one cluster, read at a glance.
 const PAGE_GAP = 4;
@@ -1232,63 +1230,6 @@ export function SidebarRow(props: {
       >
         {props.label}
       </Text>
-    </View>
-  );
-}
-
-/**
- * The foot of the bar: the screens opened rarely and the door to the tracker,
- * as icons in a row. A name would be three names wide and the bar is not; it
- * stays in the accessibility tree and comes back as a tooltip under the
- * pointer, so a person who does not know the glyph still reads the word.
- */
-export function SidebarFootButton(props: {
-  label: string;
-  icon: GlyphName;
-  colors: ThemeColors;
-  dark: boolean;
-  selected?: boolean;
-  onPress: () => void;
-}) {
-  const ink = navInk(!!props.selected, false, props.colors);
-  return (
-    <View
-      onPress={props.onPress}
-      role="button"
-      accessibilityLabel={props.label}
-      accessibilityState={{ selected: !!props.selected }}
-      desktop={{ windowDrag: false }}
-      class="items-center justify-center"
-      hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
-      tooltip={
-        <View
-          class="rounded-md border px-2 py-1"
-          style={{
-            backgroundColor: props.colors.card,
-            borderColor: props.colors.border,
-          }}
-        >
-          <Text
-            style={{
-              color: props.colors.foreground,
-              fontSize: interfaceSize() - 1,
-            }}
-          >
-            {props.label}
-          </Text>
-        </View>
-      }
-      style={{
-        width: FOOT_BUTTON_SIZE,
-        height: FOOT_BUTTON_SIZE,
-        borderRadius: NAV_ROW_RADIUS,
-        backgroundColor: props.selected
-          ? raisedFill(props.colors, props.dark)
-          : "transparent",
-        cursor: "pointer",
-      }}
-    >
-      <Glyph name={props.icon} size={FOOT_GLYPH_SIZE} color={ink} />
     </View>
   );
 }

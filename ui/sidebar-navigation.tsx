@@ -83,7 +83,7 @@ export function SidebarNavigation(props: {
         {props.pages.filter((item) => item.id === "journal").map(page)}
         {props.pages.filter((item) => item.id === "tasks").map(page)}
         {currentLayout() === "side" && (
-          <View style={{ gap: 3, marginTop: 12 }}>
+          <View key="side-tabs" style={{ gap: 3, marginTop: 12 }}>
             {props.tabs.map((tab) => (
               <TabChip
                 key={tab.key}
@@ -100,7 +100,7 @@ export function SidebarNavigation(props: {
           </View>
         )}
         {inbox() && (
-          <View testID="inbox">
+          <View key="inbox" testID="inbox">
             {heading("Недавние")}
             {tasks().length > 0 && heading("Открытые задачи")}
             {tasks()
