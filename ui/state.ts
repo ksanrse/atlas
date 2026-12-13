@@ -115,8 +115,8 @@ export const fallback: Snapshot = {
   appearance: {
     settings: {
       mode: "dark",
-      light_theme: "cobalt-foundry",
-      dark_theme: "cobalt-foundry",
+      light_theme: "monoatlas",
+      dark_theme: "monoatlas",
       accent_source: "theme",
       material: "default",
       font_size: 13,

@@ -197,7 +197,7 @@ export function SelectRow(props: {
   first?: boolean;
   label: string;
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; swatches?: string[] }[];
   onSelect: (value: string) => void;
   disabled?: boolean;
 }) {
@@ -272,7 +272,7 @@ export function SelectRow(props: {
       margin={8}
       popupClass="rounded-lg border p-1"
       popupStyle={{
-        width: 164,
+        width: props.options.some((option) => option.swatches) ? 248 : 164,
         backgroundColor: colors.card,
         borderColor: colors.border,
         boxShadow: darkColors(colors)
@@ -298,6 +298,21 @@ export function SelectRow(props: {
               cursor: "pointer",
             }}
           >
+            {option.swatches ? (
+              <View
+                class="flex-row overflow-hidden rounded-sm"
+                style={{
+                  width: 92,
+                  height: 10,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                {option.swatches.map((swatch) => (
+                  <View class="flex-1" style={{ backgroundColor: swatch }} />
+                ))}
+              </View>
+            ) : null}
             <Text
               class="flex-1"
               style={{ color: colors.foreground, fontSize: interfaceSize() }}

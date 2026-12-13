@@ -757,6 +757,7 @@ function SettingsPage(props: { onBack: () => void }) {
           appearance={() => snapshot().appearance}
           editable={() => snapshot().appearanceEditable}
           colors={() => snapshot().colors}
+          themes={() => snapshot().themes}
           onPatch={setAppearance}
         />
       )}
