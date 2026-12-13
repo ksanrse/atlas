@@ -1,5 +1,5 @@
 import * as rt from "nsh:rt";
-import { append, bindProp, component, each, element, font, insert, list, prop, setup, text } from "nsh:rt";
+import { append, bindProp, component, each, element, insert, list, prop, setup, text } from "nsh:rt";
 import { Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, windows } from "nsh/desktop";
 import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
@@ -3075,12 +3075,8 @@ function JournalPage(props) {
 }
 
 //#endregion
-//#region fonts/GeistMono-Regular.ttf
-var GeistMono_Regular_default = font("asset:/fonts/GeistMono-Regular.ttf", "Geist Mono");
-
-//#endregion
-//#region fonts/GeistMono-Medium.ttf
-var GeistMono_Medium_default = font("asset:/fonts/GeistMono-Medium.ttf", "Geist Mono");
+//#region fonts.ts
+const MONO = "Geist Mono";
 
 //#endregion
 //#region highlight.ts
@@ -6170,7 +6166,7 @@ function codeStyles(colors, dark, pad) {
 			caret: { backgroundColor: colors.accent },
 			nodes: {
 				codeBlock: {
-					fontFamily: GeistMono_Regular_default,
+					fontFamily: MONO,
 					fontSize: codeSize(),
 					fontWeight: 500,
 					lineHeight: Math.round(codeSize() * 1.57),
@@ -6183,7 +6179,7 @@ function codeStyles(colors, dark, pad) {
 					backgroundColor: "transparent"
 				},
 				paragraph: {
-					fontFamily: GeistMono_Regular_default,
+					fontFamily: MONO,
 					fontSize: codeSize(),
 					fontWeight: 500,
 					lineHeight: Math.round(codeSize() * 1.57),
@@ -6296,7 +6292,7 @@ function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = fa
 				lineHeight: Math.round(textSize() * 1.5)
 			},
 			codeBlock: {
-				fontFamily: GeistMono_Regular_default,
+				fontFamily: MONO,
 				fontSize: codeSize(),
 				fontWeight: 500,
 				lineHeight: Math.round(codeSize() * 1.57),
@@ -6334,7 +6330,7 @@ function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = fa
 		},
 		marks: {
 			code: {
-				fontFamily: GeistMono_Regular_default,
+				fontFamily: MONO,
 				fontSize: codeSize(),
 				fontWeight: 500,
 				color: colors.foreground,
@@ -6468,7 +6464,7 @@ function PreviewLine(props) {
 			fontSize: scale.size,
 			lineHeight: scale.line,
 			fontWeight: scale.weight,
-			fontFamily: block.kind === "code" ? GeistMono_Regular_default : void 0,
+			fontFamily: block.kind === "code" ? MONO : void 0,
 			color: ink,
 			marginTop: scale.gap,
 			paddingLeft: block.kind === "item" ? 9 : 0
@@ -10608,7 +10604,7 @@ function SupportedType(props) {
 			}));
 			const __nsh_hv6 = element("text");
 			bindProp(__nsh_hv6, "style", () => ({
-				fontFamily: GeistMono_Regular_default,
+				fontFamily: "Geist Mono",
 				fontSize: codeSize(),
 				fontWeight: 500,
 				lineHeight: Math.round(codeSize() * 1.57),
