@@ -332,7 +332,7 @@ test("the shell is the palette's ground, and a plate is a step over it", () => {
 
 test("the palette names its own accent in both modes", () => {
   expect(fallback.themes.map((theme) => theme.key).join(",")).toEqual(
-    "cobalt-foundry",
+    "monoatlas",
   );
   const appearance = fallback.appearance;
   if (!appearance) throw new Error("fallback appearance");

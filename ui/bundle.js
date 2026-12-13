@@ -209,8 +209,8 @@ function painted(tokens) {
 	};
 }
 const previewThemes = [{
-	key: "cobalt-foundry",
-	name: "Cobalt Foundry",
+	key: "monoatlas",
+	name: "MonoAtlas",
 	light: painted(cssVars.light),
 	dark: painted(cssVars.dark)
 }];
@@ -241,8 +241,8 @@ const fallback = {
 	appearance: {
 		settings: {
 			mode: "dark",
-			light_theme: "cobalt-foundry",
-			dark_theme: "cobalt-foundry",
+			light_theme: "monoatlas",
+			dark_theme: "monoatlas",
 			accent_source: "theme",
 			material: "default",
 			font_size: 13,
@@ -7206,7 +7206,7 @@ function SelectRow(props) {
 		popupClass: "rounded-lg border p-1",
 		get popupStyle() {
 			return {
-				width: 164,
+				width: props.options.some((option) => option.swatches) ? 248 : 164,
 				backgroundColor: colors.card,
 				borderColor: colors.border,
 				boxShadow: darkColors(colors) ? "0 5px 14px rgba(0,0,0,0.42)" : "0 5px 14px rgba(0,0,0,0.14)"
@@ -7232,14 +7232,31 @@ function SelectRow(props) {
 						height: interfaceSize() + 15,
 						cursor: "pointer"
 					}));
-					const __nsh_hv16 = element("text");
-					prop(__nsh_hv16, "class", "flex-1");
-					bindProp(__nsh_hv16, "style", () => ({
+					const __nsh_hv18 = element("text");
+					prop(__nsh_hv18, "class", "flex-1");
+					bindProp(__nsh_hv18, "style", () => ({
 						color: colors.foreground,
 						fontSize: interfaceSize()
 					}));
-					insert(__nsh_hv16, () => option.label);
-					append(__nsh_hv15, __nsh_hv16);
+					insert(__nsh_hv18, () => option.label);
+					append(__nsh_hv15, __nsh_hv18);
+					insert(__nsh_hv15, () => option.swatches ? (() => {
+						const __nsh_hv16 = element("view");
+						prop(__nsh_hv16, "class", "flex-row overflow-hidden rounded-sm");
+						bindProp(__nsh_hv16, "style", () => ({
+							width: 92,
+							height: 10,
+							borderWidth: 1,
+							borderColor: colors.border
+						}));
+						insert(__nsh_hv16, () => option.swatches.map((swatch) => (() => {
+							const __nsh_hv17 = element("view");
+							prop(__nsh_hv17, "class", "flex-1");
+							prop(__nsh_hv17, "style", { backgroundColor: swatch });
+							return __nsh_hv17;
+						})()));
+						return __nsh_hv16;
+					})() : null, __nsh_hv18);
 					insert(__nsh_hv15, () => option.value === props.value ? component(Glyph, {
 						name: "check",
 						size: 14,
@@ -7549,7 +7566,7 @@ function AtlasAppearanceSettings(props) {
 			},
 			title: "Цветовая схема",
 			get children() {
-				return SelectRow({
+				return [() => SelectRow({
 					id: "theme-mode",
 					colors: colors(),
 					title: "Тема",
@@ -7559,7 +7576,36 @@ function AtlasAppearanceSettings(props) {
 					value: current().mode,
 					options: themeModes,
 					onSelect: (mode) => patch({ mode })
-				});
+				}), () => SelectRow({
+					id: "theme-palette",
+					colors: colors(),
+					title: "Оформление",
+					description: "Одна палитра для светлого и тёмного режима, как в OpenCode Rune",
+					label: "Выбрать оформление",
+					disabled: !canEdit(),
+					value: (() => {
+						const key = current().mode === "light" ? current().light_theme : current().dark_theme;
+						return props.themes().some((theme) => theme.key === key) ? key : "monoatlas";
+					})(),
+					options: props.themes().map((theme) => {
+						const palette = current().mode === "light" ? theme.light : theme.dark;
+						return {
+							value: theme.key,
+							label: theme.name,
+							swatches: [
+								palette.background,
+								palette.sidebar,
+								palette.card,
+								palette.accent,
+								palette.foreground
+							]
+						};
+					}),
+					onSelect: (key) => patch({
+						light_theme: key,
+						dark_theme: key
+					})
+				})];
 			}
 		}), component(SettingsSection, {
 			get colors() {
@@ -12017,6 +12063,7 @@ function SettingsPage(props) {
 			appearance: () => snapshot().appearance,
 			editable: () => snapshot().appearanceEditable,
 			colors: () => snapshot().colors,
+			themes: () => snapshot().themes,
 			onPatch: setAppearance
 		}),
 		shortcuts: () => component(ShortcutSettings, { colors: () => snapshot().colors }),

@@ -29,7 +29,7 @@ pub(crate) struct ThemeDef {
     pub(crate) dark: Palette,
 }
 
-const fn p(v: [u32; 13]) -> Palette {
+pub(crate) const fn p(v: [u32; 13]) -> Palette {
     Palette {
         bg: v[0],
         fg: v[1],
