@@ -6329,6 +6329,10 @@ function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = fa
 			}
 		},
 		marks: {
+			bold: { fontWeight: "bold" },
+			italic: { fontStyle: "italic" },
+			strike: { textDecorationLine: "line-through" },
+			underline: { textDecorationLine: "underline" },
 			code: {
 				fontFamily: MONO,
 				fontSize: codeSize(),
