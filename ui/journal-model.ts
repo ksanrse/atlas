@@ -91,3 +91,13 @@ export function formatJournalStamp(createdAt: string, _now = new Date()) {
   const minutes = String(date.getMinutes()).padStart(2, "0");
   return `${hours}:${minutes}`;
 }
+
+/// Why a take never became a clip, in the composer's words. The host sends
+/// `empty` for a take it threw away as silent — the one a person meets by
+/// tapping the button instead of speaking — and its own words for the
+/// microphone, which are the only detail worth passing on.
+export function voiceFailureLine(reason: string) {
+  if (reason === "empty")
+    return "Запись пустая: скажите несколько слов и нажмите стоп.";
+  return `Голос не записался: ${reason}`;
+}

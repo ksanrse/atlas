@@ -29,6 +29,7 @@ function Journal() {
         level={() => 0}
         elapsed={() => 0}
         playing={() => null}
+        voiceError={() => null}
         onStartRecording={() => {}}
         onStopRecording={() => {}}
         onPlayVoice={() => {}}

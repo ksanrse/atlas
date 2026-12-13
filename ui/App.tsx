@@ -103,6 +103,7 @@ import {
   closeBenchPanel,
 } from "./benchmark-dock";
 import { loadRecent } from "./recent";
+import { voiceFailureLine } from "./journal-model";
 import type { ProgramUsage } from "./games";
 import {
   CARD_GAP,
@@ -280,6 +281,9 @@ const voiceRecording = signal(false);
 const voiceLevel = signal(0);
 const voiceElapsed = signal(0);
 const voicePlaying = signal<string | null>(null);
+// Why the last take never became a clip: the composer says it, so a tap that
+// recorded nothing is not a pill that just closes.
+const voiceError = signal<string | null>(null);
 let voiceStartedAt = 0;
 const pickedExes = signal<string[]>([]);
 const pickSource = signal("manual");
@@ -628,6 +632,7 @@ function createVoiceJournal(voice: JournalVoice, id: string) {
 function startRecording() {
   if (voiceRecording()) return;
   voicePlaying.set(null);
+  voiceError.set(null);
   voiceLevel.set(0);
   voiceElapsed.set(0);
   voiceStartedAt = Date.now();
@@ -1407,9 +1412,10 @@ function App() {
           );
         }}
         onVoicePlayed={() => voicePlaying.set(null)}
-        onVoiceFailed={() => {
+        onVoiceFailed={(event) => {
           voiceRecording.set(false);
           voicePlaying.set(null);
+          voiceError.set(voiceFailureLine(event.reason));
           stopVoiceTicker?.();
           stopVoiceTicker = null;
         }}
@@ -1645,6 +1651,7 @@ function App() {
                 level={voiceLevel}
                 elapsed={voiceElapsed}
                 playing={voicePlaying}
+                voiceError={voiceError}
                 onStartRecording={startRecording}
                 onStopRecording={stopRecording}
                 onPlayVoice={playVoice}
