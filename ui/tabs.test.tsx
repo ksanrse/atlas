@@ -1,32 +1,53 @@
 import { expect, open, test } from "nsh/test";
 import {
+  tabChipPlate,
   tabChipWidth,
-  tabTileColor,
   tabTileGradient,
   titlebarControlTop,
 } from "./chrome";
+import { previewThemes } from "./themes";
 
-test("page icon tiles are orange, blue, grey, and burgundy", () => {
-  expect(tabTileColor("journal")).toEqual("#ff6800");
-  expect(tabTileColor("notes")).toEqual("#1f4fa8");
-  expect(tabTileColor("tasks")).toEqual("#333944");
-  expect(tabTileColor("games")).toEqual("#6b1224");
-  expect(tabTileColor("settings")).toEqual("#333944");
-  expect(tabTileColor("developers")).toEqual("#333944");
-  expect(tabTileGradient("journal")).toEqual({
-    top: "#ff8f3d",
-    bottom: "#ff6800",
-  });
-  expect(tabTileGradient("notes")?.top).toEqual("#3f7fd6");
-  expect(tabTileGradient("games")).toEqual({
+const light = previewThemes[0].light;
+const dark = previewThemes[0].dark;
+
+test("a page's tile keeps its own hue in either appearance", () => {
+  const journal = tabTileGradient("journal", dark, true);
+  const notes = tabTileGradient("notes", dark, true);
+  expect(journal).toEqual({ top: "#ff8f3d", bottom: "#ff6800" });
+  expect(notes.top).toEqual("#3f7fd6");
+  expect(tabTileGradient("games", dark, true)).toEqual({
     top: "#a02b3c",
     bottom: "#6b1224",
   });
-  expect(tabTileGradient("settings")).toEqual({
+  expect(tabTileGradient("settings", dark, true)).toEqual({
     top: "#565d69",
     bottom: "#333944",
   });
-  expect(tabTileGradient("developers")).toEqual(tabTileGradient("tasks"));
+  // The pages without one of their own wear the same slate.
+  expect(tabTileGradient("developers", dark, true)).toEqual(
+    tabTileGradient("tasks", dark, true),
+  );
+  // A light page wears the same three hues, none of them the dark one's.
+  const lightNotes = tabTileGradient("notes", light, false);
+  const lightJournal = tabTileGradient("journal", light, false);
+  expect(lightNotes).not.toEqual(notes);
+  expect(lightJournal).not.toEqual(journal);
+  expect(lightNotes.bottom).not.toEqual(lightJournal.bottom);
+});
+
+test("a tile and its plate follow the appearance they are painted in", () => {
+  // The page's own colour is not the accent: it never comes from the token.
+  const notes = tabTileGradient("notes", light, false);
+  expect(notes.top).not.toEqual(light.accent);
+  expect(notes.bottom).not.toEqual(light.accent);
+  // The plate is the bar's tone, so every state of it moves with the theme.
+  for (const state of [
+    { active: false, over: false },
+    { active: false, over: true },
+    { active: true, over: false },
+  ]) {
+    expect(tabChipPlate(light, state)).not.toEqual(tabChipPlate(dark, state));
+  }
 });
 
 test("window history walks across pages and truncates forward after a new visit", async () => {
