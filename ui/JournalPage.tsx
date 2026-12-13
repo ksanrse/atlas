@@ -683,6 +683,8 @@ export function JournalPage(props: {
   level: () => number;
   elapsed: () => number;
   playing: () => string | null;
+  /// Why the last take never became a clip, in the composer's own words.
+  voiceError: () => string | null;
   onStartRecording(): void;
   onStopRecording(): void;
   onPlayVoice(entry: JournalEntry): void;
@@ -929,6 +931,20 @@ export function JournalPage(props: {
                     backgroundColor: props.colors.border,
                   }}
                 />
+              )}
+              {props.voiceError() && (
+                <View
+                  class="w-full"
+                  style={{
+                    paddingLeft: COMPOSER_PAD_X,
+                    paddingRight: COMPOSER_PAD_X,
+                    paddingTop: 8,
+                  }}
+                >
+                  <Text class="text-[12px]" style={{ color: "#ff453a" }}>
+                    {props.voiceError()}
+                  </Text>
+                </View>
               )}
               <View
                 class="w-full flex-row"
