@@ -7,7 +7,7 @@ import type { GlyphName } from "./icons";
 import { hoverWash, surfaceWash } from "./chrome";
 import { codeSize, interfaceSize } from "./reading-size";
 import { benchmarkRunning, report, summary } from "./benchmark-run";
-import Mono from "./fonts/GeistMono-Regular.ttf";
+import { MONO } from "./fonts";
 
 const supported = [
   {
@@ -118,7 +118,7 @@ function SupportedType(props: {
         >
           <Text
             style={{
-              fontFamily: Mono,
+              fontFamily: MONO,
               fontSize: codeSize(),
               fontWeight: 500,
               lineHeight: Math.round(codeSize() * 1.57),

@@ -22,10 +22,7 @@ import {
   selectAll,
   setNodeAttribute,
 } from "nsh/base";
-import Mono from "./fonts/GeistMono-Regular.ttf";
-// The Medium cut is a face of the same family: importing it is what hands the
-// file to the runtime, and the code styles pick it with `fontWeight: 500`.
-import "./fonts/GeistMono-Medium.ttf";
+import { MONO } from "./fonts";
 import type {
   RichCommand,
   RichEditorPastedFiles,
@@ -118,8 +115,8 @@ const COMPACT_LIBRARY = 560;
 /// Room under the last row for the floating button: it sits over the page, so
 /// the page ends above it rather than behind it.
 const LIBRARY_BOTTOM = 104;
-/// Code is read by its columns. The face is the one the app already ships
-/// (Geist Mono), registered by importing the file.
+/// Code is read by its columns, in the face the host registers at start: the
+/// medium cut is the same family, picked with `fontWeight: 500`.
 
 const GRID_PAD = 24;
 const LIBRARY_LIST_PAD = 12;
@@ -3484,7 +3481,7 @@ function codeStyles(colors: ThemeColors, dark: boolean, pad: number) {
         caret: { backgroundColor: colors.accent },
         nodes: {
           codeBlock: {
-            fontFamily: Mono,
+            fontFamily: MONO,
             fontSize: codeSize(),
             fontWeight: 500,
             lineHeight: Math.round(codeSize() * 1.57),
@@ -3497,7 +3494,7 @@ function codeStyles(colors: ThemeColors, dark: boolean, pad: number) {
             backgroundColor: "transparent",
           },
           paragraph: {
-            fontFamily: Mono,
+            fontFamily: MONO,
             fontSize: codeSize(),
             fontWeight: 500,
             lineHeight: Math.round(codeSize() * 1.57),
@@ -3631,7 +3628,7 @@ function documentStyles(
         lineHeight: Math.round(textSize() * 1.5),
       },
       codeBlock: {
-        fontFamily: Mono,
+        fontFamily: MONO,
         fontSize: codeSize(),
         fontWeight: 500,
         lineHeight: Math.round(codeSize() * 1.57),
@@ -3666,7 +3663,7 @@ function documentStyles(
     },
     marks: {
       code: {
-        fontFamily: Mono,
+        fontFamily: MONO,
         fontSize: codeSize(),
         fontWeight: 500,
         color: colors.foreground,
@@ -3783,7 +3780,7 @@ function PreviewLine(props: { block: PreviewBlock; colors: ThemeColors }) {
         fontSize: scale.size,
         lineHeight: scale.line,
         fontWeight: scale.weight,
-        fontFamily: block.kind === "code" ? Mono : undefined,
+        fontFamily: block.kind === "code" ? MONO : undefined,
         color: ink,
         marginTop: scale.gap,
         paddingLeft: block.kind === "item" ? 9 : 0,
