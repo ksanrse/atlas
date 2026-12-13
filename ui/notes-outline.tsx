@@ -204,9 +204,11 @@ export function NotesOutlineRail(props: {
                   height: 2,
                   borderRadius: 1,
                   backgroundColor: active ? tickActive : tickIdle,
-                  // The tick lengthens and lights up as the reader scrolls,
-                  // settling into place on its own physics.
-                  transitionProperty: "width, background-color",
+                  // The tick lights up as the reader scrolls, settling into
+                  // place on its own physics. Its width is set at once: nsh
+                  // animates colors and transforms, never layout, and a
+                  // `width` in this list would drop the color with it.
+                  transitionProperty: "background-color",
                   transitionTimingFunction: "spring(320, 26)",
                 }}
               />

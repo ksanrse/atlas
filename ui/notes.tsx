@@ -2498,9 +2498,10 @@ function NoteCard(props: {
         backgroundColor: colors.background,
         cursor: "pointer",
         boxShadow: cardShadow(props.dark),
-        // The grid hands out a width as the window moves: the card grows into
-        // it rather than jumping from one column to the next.
-        transitionProperty: "width, height",
+        // The wash under the pointer fades in. `width` and `height` cannot be
+        // named here: nsh animates colors, transforms and shadows, never
+        // layout, and one unknown name in this list drops the whole value.
+        transitionProperty: "all",
         transitionDuration: "200ms",
         transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
       }}
