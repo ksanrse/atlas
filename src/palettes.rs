@@ -74,7 +74,7 @@ pub fn choices_json() -> Vec<Value> {
         .collect()
 }
 
-fn palette_json(palette: &Palette) -> Value {
+pub(crate) fn palette_json(palette: &Palette) -> Value {
     let color = |value: u32| format!("#{value:06x}");
     json!({
         "background": color(palette.bg),
@@ -141,6 +141,31 @@ pub fn nsh_theme(light: &Palette, dark: &Palette, accent: Option<u32>) -> Value 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn palette_json_carries_every_color_the_ui_guard_requires() {
+        // `isSnapshot` in ui/state.ts rejects a snapshot whose `colors` lack
+        // any of these — including `sidebar`, which a hand-rolled colors
+        // object once omitted, and the app then fell back to «Сегодня».
+        for palette in [&THEMES[0].light, &THEMES[0].dark] {
+            let json = palette_json(palette);
+            for key in [
+                "background",
+                "foreground",
+                "muted",
+                "border",
+                "accent",
+                "card",
+                "sidebar",
+            ] {
+                assert!(
+                    json.get(key)
+                        .is_some_and(|v| v.as_str().is_some_and(|s| s.len() == 7)),
+                    "colors.{key} missing from palette_json"
+                );
+            }
+        }
+    }
 
     #[test]
     fn the_component_theme_wears_the_palette() {

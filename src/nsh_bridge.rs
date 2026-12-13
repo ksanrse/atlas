@@ -210,7 +210,6 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
     } else {
         &theme.dark
     };
-    let color = |value: u32| format!("#{value:06x}");
     // The palette's accent, and only it: Atlas offers no accent picker, so an
     // accent left in Engine's settings by an older build must not paint.
     let accent = palette.accent;
@@ -235,14 +234,10 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
         "appearanceEditable": agenda.appearance_editable(),
         "themes": crate::palettes::choices_json(),
         "nshTheme": crate::palettes::nsh_theme(&theme.light, &theme.dark, Some(accent)),
-        "colors": {
-            "background": color(palette.bg),
-            "foreground": color(palette.fg),
-            "muted": color(palette.muted_fg),
-            "border": color(palette.border),
-            "accent": color(accent),
-            "card": color(palette.card),
-        },
+        // The palette's own colors JSON: it carries `sidebar`, which the UI's
+        // snapshot guard requires — a colors object without it is rejected
+        // wholesale and the app falls back to its preview state.
+        "colors": crate::palettes::palette_json(palette),
         "sidebarVisible": agenda.sidebar_visible,
         // «Автоматически отправлять отчёты о сбоях»: the switch the settings
         // screen draws, kept by the reports themselves (`report_crash.rs`).
