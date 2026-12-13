@@ -3662,6 +3662,14 @@ function documentStyles(
       },
     },
     marks: {
+      // A mark draws only the style the app gives it: the starter schema's
+      // bold, italic, strike and underline have none of their own, so without
+      // these four the words keep the paragraph's look and `Mod-b` (or `**`)
+      // reads as if nothing happened (ATL-34).
+      bold: { fontWeight: "bold" },
+      italic: { fontStyle: "italic" },
+      strike: { textDecorationLine: "line-through" },
+      underline: { textDecorationLine: "underline" },
       code: {
         fontFamily: MONO,
         fontSize: codeSize(),
