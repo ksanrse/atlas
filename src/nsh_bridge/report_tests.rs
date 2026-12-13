@@ -6,7 +6,8 @@ use std::{path::PathBuf, time::Duration};
 
 use serde_json::json;
 
-use super::{body, filed, ingest_log_line, refusal_detail, Report};
+use super::send::{ingest_log_line, refusal_detail};
+use super::{body, filed, Report};
 
 fn report(log_file: Option<PathBuf>) -> Report {
     Report {
