@@ -4,7 +4,7 @@ import type { Point } from "nsh";
 import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
 import { platform } from "os";
-import type { ThemeColors } from "./themes";
+import { accentMark, type ThemeColors } from "./themes";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import { interfaceSize, navLine, navSize } from "./reading-size";
@@ -392,39 +392,63 @@ const TAB_FADE = 22;
 /// Between two tabs.
 const TAB_GAP = 2;
 
-/// The icon tile's own color, one per page. Notes keep the blue, the journal
-/// the orange; the others are not the accent. Deep tones, not signals: a tile
-/// is 28 by 22, so a pure red or orange reads as an alarm next to the ink.
-/// The orange keeps its chroma as it darkens: an orange that loses chroma
-/// goes brown, so the deep stop stays at a full-saturation hue (#ff6800) and
-/// only the top of the face is lifted.
-const TILE_JOURNAL = "#ff6800";
-const TILE_NOTES = "#1f4fa8";
-const TILE_TASKS = "#333944";
+/// The icon tile's own colors, one per page, before an appearance has a say.
+/// Notes keep the blue, the journal the orange; the others are not the accent.
+/// Deep tones, not signals: a tile is 28 by 22, so a pure red or orange reads
+/// as an alarm next to the ink. The orange keeps its chroma as it darkens: an
+/// orange that loses chroma goes brown, so the deep stop stays at a
+/// full-saturation hue (#ff6800) and only the top of the face is lifted.
+const TILE_JOURNAL = { top: "#ff8f3d", bottom: "#ff6800" };
+const TILE_NOTES = { top: "#3f7fd6", bottom: "#1f4fa8" };
 /// Wine, not a signal red: the tile's bottom is a deep burgundy.
-const TILE_GAMES = "#6b1224";
+const TILE_GAMES = { top: "#a02b3c", bottom: "#6b1224" };
 /// Settings and the developer page have no page colour of their own. The tile
 /// is still the tasks' slate: a wash a step above the chip disappears, and the
 /// bare glyph then reads as a smaller plate than the journal's.
-const TILE_NEUTRAL = TILE_TASKS;
+const TILE_NEUTRAL = { top: "#565d69", bottom: "#333944" };
 
-export function tabTileColor(route: string): string {
+/// The page's own face, whatever the appearance: the hues above, one of them
+/// per page. Not the accent, and not a token — it is what the page is.
+function pageFace(route: string) {
   if (route === "journal") return TILE_JOURNAL;
   if (route === "notes") return TILE_NOTES;
   if (route === "games") return TILE_GAMES;
   return TILE_NEUTRAL;
 }
 
-/// A tile's face, the way MonoCode paints one: a lighter stop on top, the
-/// page colour deeper at the bottom. A white sheen sits over that.
-export function tabTileGradient(route: string): {
-  top: string;
-  bottom: string;
-} {
-  if (route === "journal") return { top: "#ff8f3d", bottom: TILE_JOURNAL };
-  if (route === "notes") return { top: "#3f7fd6", bottom: TILE_NOTES };
-  if (route === "games") return { top: "#a02b3c", bottom: TILE_GAMES };
-  return { top: "#565d69", bottom: TILE_NEUTRAL };
+/// A tile's face as the appearance being painted draws it, the way MonoCode
+/// does: a lighter stop on top, the page colour deeper at the bottom, over a
+/// white sheen. The hue is the page's; the tone is the palette's. The deep
+/// stops the dark appearance draws land as three holes in a white page, so a
+/// light one wears the same hue washed into its own card — that is the colour
+/// that used to stay dark in light mode (ATL-82).
+export function tabTileGradient(
+  route: string,
+  colors: ThemeColors,
+  dark: boolean,
+): { top: string; bottom: string } {
+  const face = pageFace(route);
+  if (dark) return face;
+  return {
+    top: mixHex(face.top, colors.card, 0.62),
+    bottom: mixHex(face.bottom, colors.card, 0.5),
+  };
+}
+
+/// The plate a chip is painted on: the bar's tone lifted a step — 4% of the
+/// ink at rest, 10% on the page being read, 7% halfway under the pointer. The
+/// palette is an argument rather than something a caller takes once: a tone
+/// held in a body is the tone the body last ran with, and the files that draw
+/// the bar change appearance under it.
+export function tabChipPlate(
+  colors: ThemeColors,
+  state: { active: boolean; over: boolean },
+) {
+  return mixHex(
+    shellFill(colors),
+    colors.foreground,
+    state.active ? 0.1 : state.over ? 0.07 : 0.04,
+  );
 }
 
 /// A page's icon, taken from what the page is: the journal is its calendar, a
@@ -469,26 +493,20 @@ export function TabChip(props: {
 }) {
   const over = signal(false);
   const closeOver = signal(false);
-  const colors = props.colors;
-  const base = shellFill(colors);
-  const ink = (t: number) => mixHex(base, colors.foreground, t);
-  // The plate is the bar's own tone lifted a step: 4% of the ink at rest,
-  // 10% on the page being read, and 7% — halfway — under the pointer. Read
-  // inside the style, not in the body: the body runs once, so a value taken
-  // here would stay the tone the chip mounted with and the fade would keep
-  // the rest tone over a lit plate.
-  const restPlate = ink(0.04);
-  const activePlate = ink(0.1);
-  const hoverPlate = ink(0.07);
+  // Nothing taken from the palette is held in the body: the body runs once, so
+  // a tone worked out here is the tone of the appearance it ran under. The
+  // plate, the tile and the glyph's ink are read where they are painted.
   const plate = () =>
-    props.tab.active ? activePlate : over() ? hoverPlate : restPlate;
+    tabChipPlate(props.colors, { active: props.tab.active, over: over() });
+  const ink = (t: number) =>
+    mixHex(shellFill(props.colors), props.colors.foreground, t);
   // Every page wears the same tile: 28 by 22, a lighter stop on top. A page
   // without a colour of its own still gets that tile, in slate, so the glyph
   // sits inside the plate instead of standing in for it.
-  const face = tabTileGradient(props.tab.route);
-  const tileBottom = face.bottom;
-  const tileTop = face.top;
-  const tileInk = "#ffffff";
+  const face = () => tabTileGradient(props.tab.route, props.colors, props.dark);
+  // The glyph wears the ink that reads on the face: white on the deep stops of
+  // the dark appearance, the dark one once a light appearance washes them.
+  const tileInk = () => accentMark(face().top);
   const sheen = colorAlpha("#ffffff", 0.16);
   return (
     <View
@@ -548,7 +566,7 @@ export function TabChip(props: {
             width: TAB_TILE_WIDTH,
             height: TAB_TILE_HEIGHT,
             borderRadius: 5,
-            backgroundImage: `linear-gradient(180deg, ${tileTop} 0%, ${tileBottom} 100%)`,
+            backgroundImage: `linear-gradient(180deg, ${face().top} 0%, ${face().bottom} 100%)`,
             borderWidth: 1,
             borderColor: colorAlpha("#ffffff", 0.14),
           }}
@@ -568,7 +586,7 @@ export function TabChip(props: {
           <TabIcon
             route={props.tab.route}
             noteId={props.tab.noteId}
-            color={tileInk}
+            color={tileInk()}
           />
         </View>
       </View>
@@ -597,7 +615,9 @@ export function TabChip(props: {
             // No clamping and no ellipsis: the line is one line by nowrap, and
             // the container's edge is where it stops.
             fontWeight: props.tab.active ? 600 : 500,
-            color: props.tab.active ? colors.foreground : colors.muted,
+            color: props.tab.active
+              ? props.colors.foreground
+              : props.colors.muted,
           }}
         >
           {props.tab.label}
@@ -644,7 +664,7 @@ export function TabChip(props: {
           <Glyph
             name="close"
             size={12}
-            color={closeOver() ? colors.foreground : colors.muted}
+            color={closeOver() ? props.colors.foreground : props.colors.muted}
           />
         </View>
       )}

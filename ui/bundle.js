@@ -723,28 +723,38 @@ function tabChipWidth(room, count) {
 }
 const TAB_FADE = 22;
 const TAB_GAP = 2;
-const TILE_JOURNAL = "#ff6800";
-const TILE_NOTES = "#1f4fa8";
-const TILE_TASKS = "#333944";
-const TILE_GAMES = "#6b1224";
-const TILE_NEUTRAL = TILE_TASKS;
-function tabTileGradient(route) {
-	if (route === "journal") return {
-		top: "#ff8f3d",
-		bottom: TILE_JOURNAL
-	};
-	if (route === "notes") return {
-		top: "#3f7fd6",
-		bottom: TILE_NOTES
-	};
-	if (route === "games") return {
-		top: "#a02b3c",
-		bottom: TILE_GAMES
-	};
+const TILE_JOURNAL = {
+	top: "#ff8f3d",
+	bottom: "#ff6800"
+};
+const TILE_NOTES = {
+	top: "#3f7fd6",
+	bottom: "#1f4fa8"
+};
+const TILE_GAMES = {
+	top: "#a02b3c",
+	bottom: "#6b1224"
+};
+const TILE_NEUTRAL = {
+	top: "#565d69",
+	bottom: "#333944"
+};
+function pageFace(route) {
+	if (route === "journal") return TILE_JOURNAL;
+	if (route === "notes") return TILE_NOTES;
+	if (route === "games") return TILE_GAMES;
+	return TILE_NEUTRAL;
+}
+function tabTileGradient(route, colors, dark) {
+	const face = pageFace(route);
+	if (dark) return face;
 	return {
-		top: "#565d69",
-		bottom: TILE_NEUTRAL
+		top: mixHex(face.top, colors.card, .62),
+		bottom: mixHex(face.bottom, colors.card, .5)
 	};
+}
+function tabChipPlate(colors, state) {
+	return mixHex(shellFill(colors), colors.foreground, state.active ? .1 : state.over ? .07 : .04);
 }
 function TabIcon(props) {
 	if (props.route === "journal") return component(Glyph, {
@@ -786,17 +796,13 @@ function TabIcon(props) {
 function TabChip(props) {
 	const over = signal(false);
 	const closeOver = signal(false);
-	const colors = props.colors;
-	const base = shellFill(colors);
-	const ink = (t) => mixHex(base, colors.foreground, t);
-	const restPlate = ink(.04);
-	const activePlate = ink(.1);
-	const hoverPlate = ink(.07);
-	const plate = () => props.tab.active ? activePlate : over() ? hoverPlate : restPlate;
-	const face = tabTileGradient(props.tab.route);
-	const tileBottom = face.bottom;
-	const tileTop = face.top;
-	const tileInk = "#ffffff";
+	const plate = () => tabChipPlate(props.colors, {
+		active: props.tab.active,
+		over: over()
+	});
+	const ink = (t) => mixHex(shellFill(props.colors), props.colors.foreground, t);
+	const face = () => tabTileGradient(props.tab.route, props.colors, props.dark);
+	const tileInk = () => accentMark(face().top);
 	const sheen = colorAlpha("#ffffff", .16);
 	return (() => {
 		const __nsh_hv1 = element("view");
@@ -848,7 +854,7 @@ function TabChip(props) {
 			width: TAB_TILE_WIDTH,
 			height: TAB_TILE_HEIGHT,
 			borderRadius: 5,
-			backgroundImage: `linear-gradient(180deg, ${tileTop} 0%, ${tileBottom} 100%)`,
+			backgroundImage: `linear-gradient(180deg, ${face().top} 0%, ${face().bottom} 100%)`,
 			borderWidth: 1,
 			borderColor: colorAlpha("#ffffff", .14)
 		}));
@@ -871,7 +877,9 @@ function TabChip(props) {
 			get noteId() {
 				return props.tab.noteId;
 			},
-			color: tileInk
+			get color() {
+				return tileInk();
+			}
 		}));
 		append(__nsh_hv2, __nsh_hv3);
 		append(__nsh_hv2, __nsh_hv4);
@@ -888,7 +896,7 @@ function TabChip(props) {
 			fontSize: interfaceSize(),
 			lineHeight: 20,
 			fontWeight: props.tab.active ? 600 : 500,
-			color: props.tab.active ? colors.foreground : colors.muted
+			color: props.tab.active ? props.colors.foreground : props.colors.muted
 		}));
 		insert(__nsh_hv7, () => props.tab.label);
 		const __nsh_hv8 = element("view");
@@ -927,7 +935,7 @@ function TabChip(props) {
 				name: "close",
 				size: 12,
 				get color() {
-					return closeOver() ? colors.foreground : colors.muted;
+					return closeOver() ? props.colors.foreground : props.colors.muted;
 				}
 			}));
 			return __nsh_hv9;
