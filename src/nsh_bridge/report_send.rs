@@ -103,7 +103,7 @@ fn attempt(body: &Value) -> Sent {
 /// The line the app log gets when the endpoint refuses: the status and the body
 /// as it came, `detail` and all. The screen shows `error` alone, so this is
 /// where the rest of the answer survives.
-fn ingest_log_line(code: u16, body: &str) -> String {
+pub(super) fn ingest_log_line(code: u16, body: &str) -> String {
     let body = body.trim();
     if body.is_empty() {
         format!("[atlas-report] ingest failed: {code}")
@@ -114,7 +114,7 @@ fn ingest_log_line(code: u16, body: &str) -> String {
 
 /// The `error` field of a refusal body, `None` when the body is not the JSON
 /// the endpoint promises.
-fn refusal_detail(body: &str) -> Option<String> {
+pub(super) fn refusal_detail(body: &str) -> Option<String> {
     serde_json::from_str::<Value>(body)
         .ok()?
         .get("error")?

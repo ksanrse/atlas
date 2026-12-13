@@ -24,7 +24,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::{body, logs, post, Report};
+use super::{body, logs, send::post, Report};
 
 /// The app's own folder beside the Engine's data dir (`crate::brand::FOLDER`):
 /// the same one the rolling log sits in (`crate::logging`).
