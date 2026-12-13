@@ -63,6 +63,9 @@ local gate = new Mapping<String, Step> {
   // A script, not a `cargo run --bin`: a Rust build would compile the whole
   // dependency graph before reading a single file.
   ["source-size"] { check = "bun scripts/check-source-size.mjs" }
+  // A style the nsh protocol rejects is dropped with one WARN line and nothing
+  // on screen, so the gate reads the screens before the runtime does.
+  ["ui-styles"] { check = "node scripts/check-nsh-styles.mjs" }
   ["ui-test"] {
     // The screens' own tests (headless nsh hosts), through the CLI whose
     // version has to match nsh-base; scripts/test-all.sh finds it either way.

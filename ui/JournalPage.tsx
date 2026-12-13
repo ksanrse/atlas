@@ -510,7 +510,7 @@ function VoiceBubble(props: {
         class="text-[12px]"
         style={{
           color: colorAlpha("#ffffff", 0.82),
-          fontVariantNumeric: "tabular-nums",
+          fontVariant: "tabular-nums",
         }}
       >
         {formatVoiceDuration(voice.durationMs)}
@@ -1084,7 +1084,7 @@ export function JournalPage(props: {
                       class="text-[13px]"
                       style={{
                         color: props.colors.foreground,
-                        fontVariantNumeric: "tabular-nums",
+                        fontVariant: "tabular-nums",
                       }}
                     >
                       {formatVoiceDuration(props.elapsed())}

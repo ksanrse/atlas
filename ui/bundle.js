@@ -2428,7 +2428,7 @@ function VoiceBubble(props) {
 		prop(__nsh_hv6, "class", "text-[12px]");
 		bindProp(__nsh_hv6, "style", () => ({
 			color: colorAlpha("#ffffff", .82),
-			fontVariantNumeric: "tabular-nums"
+			fontVariant: "tabular-nums"
 		}));
 		insert(__nsh_hv6, () => formatVoiceDuration(voice.durationMs));
 		append(__nsh_hv1, __nsh_hv2);
@@ -2911,7 +2911,7 @@ function JournalPage(props) {
 				prop(__nsh_hv43, "class", "text-[13px]");
 				bindProp(__nsh_hv43, "style", () => ({
 					color: props.colors.foreground,
-					fontVariantNumeric: "tabular-nums"
+					fontVariant: "tabular-nums"
 				}));
 				insert(__nsh_hv43, () => formatVoiceDuration(props.elapsed()));
 				append(__nsh_hv41, __nsh_hv42);
@@ -3610,7 +3610,7 @@ function NotesOutlineRail(props) {
 						height: 2,
 						borderRadius: 1,
 						backgroundColor: active ? tickActive : tickIdle,
-						transitionProperty: "width, background-color",
+						transitionProperty: "background-color",
 						transitionTimingFunction: "spring(320, 26)"
 					}));
 					append(__nsh_hv4, __nsh_hv5);
@@ -5417,7 +5417,7 @@ function NoteCard(props) {
 			backgroundColor: colors.background,
 			cursor: "pointer",
 			boxShadow: cardShadow(props.dark),
-			transitionProperty: "width, height",
+			transitionProperty: "all",
 			transitionDuration: "200ms",
 			transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)"
 		}));
