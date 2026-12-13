@@ -47,13 +47,13 @@ function painted(tokens: {
   };
 }
 
-// Cobalt Foundry — the palette Atlas wears: the one `src/palettes.rs` puts in
+// MonoAtlas — the palette Atlas wears: the one `src/palettes.rs` puts in
 // front of the shared table, read out of the theme that palette generates
 // rather than copied beside it.
 export const previewThemes: PreviewTheme[] = [
   {
-    key: "cobalt-foundry",
-    name: "Cobalt Foundry",
+    key: "monoatlas",
+    name: "MonoAtlas",
     light: painted(theme.cssVars.light),
     dark: painted(theme.cssVars.dark),
   },

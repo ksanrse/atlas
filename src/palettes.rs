@@ -2,6 +2,7 @@
 //! oklch→sRGB, maintained by hand, KOS-132) with the scheme Atlas wears by
 //! default in front.
 
+mod rune;
 mod shared;
 
 use std::sync::LazyLock;
@@ -9,15 +10,15 @@ use std::sync::LazyLock;
 use self::shared::{Palette, ThemeDef, THEMES as SHARED_THEMES};
 use serde_json::{json, Value};
 
-/// Cobalt Foundry: forged steel greys lit by a cobalt arc — the scheme
+/// MonoAtlas: forged steel greys lit by a cobalt arc — the scheme
 /// the shared table ships — with a warm brown dark set: the window's ground
 /// darkest, the page a step above it, a card a step above that, and a tan
 /// amber accent instead of the arc, the one the reference paints its check and
 /// its button with. That palette carries no `accent_dim`, so the one here is
 /// derived from the accent.
-const COBALT_FOUNDRY: ThemeDef = ThemeDef {
-    key: "cobalt-foundry",
-    name: "Cobalt Foundry",
+const MONOATLAS: ThemeDef = ThemeDef {
+    key: "monoatlas",
+    name: "MonoAtlas",
     light: Palette {
         bg: 0xf7f8fa,
         fg: 0x111820,
@@ -50,11 +51,18 @@ const COBALT_FOUNDRY: ThemeDef = ThemeDef {
     },
 };
 
-/// Cobalt Foundry first: `THEMES[0]` is the default scheme, the shared palettes
-/// follow unchanged.
+/// MonoAtlas first: `THEMES[0]` is the default scheme, the shared palettes
+/// and the OpenCode Rune table follow unchanged.
 pub static THEMES: LazyLock<Vec<&'static ThemeDef>> = LazyLock::new(|| {
-    std::iter::once(&COBALT_FOUNDRY)
+    std::iter::once(&MONOATLAS)
         .chain(SHARED_THEMES)
+        // Rune ships a `vercel` of its own; the shared table's wins, so a
+        // stored theme key always resolves to exactly one palette.
+        .chain(
+            rune::RUNE_THEMES
+                .iter()
+                .filter(|t| !SHARED_THEMES.iter().any(|s| s.key == t.key)),
+        )
         .collect()
 });
 
@@ -169,7 +177,7 @@ mod tests {
 
     #[test]
     fn the_component_theme_wears_the_palette() {
-        let theme = nsh_theme(&COBALT_FOUNDRY.light, &COBALT_FOUNDRY.dark, Some(0x123456));
+        let theme = nsh_theme(&MONOATLAS.light, &MONOATLAS.dark, Some(0x123456));
         let css = &theme["cssVars"];
         // The accent is the app's, in both appearances — the shared violet is
         // nowhere in what NSH draws itself with.
@@ -183,9 +191,25 @@ mod tests {
         // The sidebar is the dark set's own ground, a step below the page.
         assert_eq!(css["dark"]["sidebar"], "#1b1a14");
         // Without an accent of its own, the palette keeps the one it has.
-        let own = nsh_theme(&COBALT_FOUNDRY.light, &COBALT_FOUNDRY.dark, None);
+        let own = nsh_theme(&MONOATLAS.light, &MONOATLAS.dark, None);
         assert_eq!(own["cssVars"]["dark"]["primary"], "#cc9630");
         assert_eq!(own["cssVars"]["light"]["primary"], "#96631a");
+    }
+
+    #[test]
+    fn the_table_is_monoatlas_then_shared_then_rune() {
+        // MonoAtlas (the app's own) first, the seven shared palettes, then
+        // the 47 OpenCode Rune themes minus the one key they share
+        // (`vercel`) — the picker in the settings lists exactly this table.
+        assert_eq!(THEMES.len(), 1 + 7 + 47 - 1);
+        assert_eq!(THEMES[0].key, "monoatlas");
+        assert!(THEMES.iter().any(|t| t.key == "dracula"));
+        assert!(THEMES.iter().any(|t| t.key == "tokyonight"));
+        // Keys stay unique: a stored `light_theme` must resolve to one theme.
+        let mut keys: Vec<_> = THEMES.iter().map(|t| t.key).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), THEMES.len());
     }
 
     /// The theme the app opens with is Atlas's own file, `ui/theme.json`, and it
@@ -196,12 +220,8 @@ mod tests {
     fn the_theme_file_is_generated_from_the_palette() {
         let expected = format!(
             "{}\n",
-            serde_json::to_string_pretty(&nsh_theme(
-                &COBALT_FOUNDRY.light,
-                &COBALT_FOUNDRY.dark,
-                None,
-            ))
-            .unwrap()
+            serde_json::to_string_pretty(&nsh_theme(&MONOATLAS.light, &MONOATLAS.dark, None,))
+                .unwrap()
         );
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/ui/theme.json");
         if std::env::var_os("ATLAS_THEME_WRITE").is_some() {

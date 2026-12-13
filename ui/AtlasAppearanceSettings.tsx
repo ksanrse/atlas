@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import type { Appearance } from "./state";
+import type { Appearance, AtlasTheme } from "./state";
 import type { ThemeColors } from "./themes";
 import { interfaceSize } from "./reading-size";
 import { codeSize, textSize, setReadingSize } from "./reading-size";
@@ -16,6 +16,7 @@ export function AtlasAppearanceSettings(props: {
   appearance: () => Appearance | undefined;
   editable: () => boolean;
   colors: () => ThemeColors;
+  themes: () => AtlasTheme[];
   onPatch: (patch: Record<string, unknown>) => void;
 }) {
   const appearance = () => props.appearance();
@@ -49,6 +50,44 @@ export function AtlasAppearanceSettings(props: {
           value: current().mode,
           options: themeModes,
           onSelect: (mode) => patch({ mode }),
+        })}
+        {SelectRow({
+          id: "theme-palette",
+          colors: colors(),
+          title: "Оформление",
+          description:
+            "Одна палитра для светлого и тёмного режима, как в OpenCode Rune",
+          label: "Выбрать оформление",
+          disabled: !canEdit(),
+          value: (() => {
+            const key =
+              current().mode === "light"
+                ? current().light_theme
+                : current().dark_theme;
+            // A key an older build stored (cobalt-foundry) resolves to
+            // MonoAtlas — the palette it named — so the row shows its name.
+            return props.themes().some((theme) => theme.key === key)
+              ? key
+              : "monoatlas";
+          })(),
+          options: props.themes().map((theme) => {
+            // The stripe previews the palette the way OpenCode Rune does:
+            // ground, sidebar, card, accent and ink of the current appearance.
+            const palette =
+              current().mode === "light" ? theme.light : theme.dark;
+            return {
+              value: theme.key,
+              label: theme.name,
+              swatches: [
+                palette.background,
+                palette.sidebar,
+                palette.card,
+                palette.accent,
+                palette.foreground,
+              ],
+            };
+          }),
+          onSelect: (key) => patch({ light_theme: key, dark_theme: key }),
         })}
       </SettingsSection>
 

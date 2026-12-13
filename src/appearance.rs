@@ -14,7 +14,7 @@ pub const APP_ID: &str = "atlas-gpui";
 /// theme table: the theme ids travel through the contract, while a scoped read
 /// falls back to the global settings' ids, which would repaint the app in
 /// colours it does not have.
-pub const PALETTE: &str = "cobalt-foundry";
+pub const PALETTE: &str = "monoatlas";
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
