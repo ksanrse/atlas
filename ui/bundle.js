@@ -107,6 +107,220 @@ var navigation_default = [
 ];
 
 //#endregion
+//#region themes-opencode-a.ts
+const opencodePreviewThemesA = [
+	{
+		key: "aura",
+		name: "Aura",
+		light: colors("#0f0f0f", "#edecee", "#6d6d6d", "#2d2d2d", "#a277ff", "#15141b"),
+		dark: colors("#0f0f0f", "#edecee", "#6d6d6d", "#2d2d2d", "#a277ff", "#15141b")
+	},
+	{
+		key: "ayu",
+		name: "Ayu",
+		light: colors("#0b0e14", "#bfbdb6", "#565b66", "#6c7380", "#59c2ff", "#0f131a"),
+		dark: colors("#0b0e14", "#bfbdb6", "#565b66", "#6c7380", "#59c2ff", "#0f131a")
+	},
+	{
+		key: "carbonfox",
+		name: "Carbonfox",
+		light: colors("#ffffff", "#161616", "#6f6f6f", "#dcdcdc", "#0043ce", "#f4f4f4"),
+		dark: colors("#161616", "#f2f4f8", "#7d848f", "#303030", "#33b1ff", "#1a1a1a")
+	},
+	{
+		key: "catppuccin-frappe",
+		name: "Catppuccin Frappe",
+		light: colors("#303446", "#c6d0f5", "#949cb8", "#414559", "#8da4e2", "#292c3c"),
+		dark: colors("#303446", "#c6d0f5", "#949cb8", "#414559", "#8da4e2", "#292c3c")
+	},
+	{
+		key: "catppuccin-macchiato",
+		name: "Catppuccin Macchiato",
+		light: colors("#24273a", "#cad3f5", "#939ab7", "#363a4f", "#8aadf4", "#1e2030"),
+		dark: colors("#24273a", "#cad3f5", "#939ab7", "#363a4f", "#8aadf4", "#1e2030")
+	},
+	{
+		key: "catppuccin",
+		name: "Catppuccin",
+		light: colors("#eff1f5", "#4c4f69", "#7c7f93", "#ccd0da", "#1e66f5", "#e6e9ef"),
+		dark: colors("#1e1e2e", "#cdd6f4", "#9399b2", "#313244", "#89b4fa", "#181825")
+	},
+	{
+		key: "cobalt2",
+		name: "Cobalt2",
+		light: colors("#ffffff", "#193549", "#5c6b7d", "#d3dae3", "#0066cc", "#f5f7fa"),
+		dark: colors("#193549", "#ffffff", "#adb7c9", "#1f4662", "#0088ff", "#122738")
+	},
+	{
+		key: "cursor",
+		name: "Cursor",
+		light: colors("#fcfcfc", "#141414", "#141414", "#141414", "#6f9ba6", "#f3f3f3"),
+		dark: colors("#181818", "#e4e4e4", "#e4e4e4", "#e4e4e4", "#88c0d0", "#141414")
+	},
+	{
+		key: "dracula",
+		name: "Dracula",
+		light: colors("#f8f8f2", "#282a36", "#6272a4", "#c8c8c2", "#bd93f9", "#e8e8e2"),
+		dark: colors("#282a36", "#f8f8f2", "#6272a4", "#44475a", "#bd93f9", "#21222c")
+	},
+	{
+		key: "everforest",
+		name: "Everforest",
+		light: colors("#fdf6e3", "#5c6a72", "#a6b0a0", "#939f91", "#8da101", "#efebd4"),
+		dark: colors("#2d353b", "#d3c6aa", "#7a8478", "#859289", "#a7c080", "#333c43")
+	},
+	{
+		key: "flexoki",
+		name: "Flexoki",
+		light: colors("#fffcf0", "#100f0f", "#6f6e69", "#b7b5ac", "#205ea6", "#f2f0e5"),
+		dark: colors("#100f0f", "#cecdc3", "#6f6e69", "#575653", "#da702c", "#1c1b1a")
+	},
+	{
+		key: "github",
+		name: "GitHub",
+		light: colors("#ffffff", "#24292f", "#57606a", "#d0d7de", "#0969da", "#f6f8fa"),
+		dark: colors("#0d1117", "#c9d1d9", "#8b949e", "#30363d", "#58a6ff", "#010409")
+	},
+	{
+		key: "gruvbox",
+		name: "Gruvbox",
+		light: colors("#fbf1c7", "#3c3836", "#7c6f64", "#bdae93", "#076678", "#ebdbb2"),
+		dark: colors("#282828", "#ebdbb2", "#928374", "#665c54", "#83a598", "#3c3836")
+	},
+	{
+		key: "kanagawa",
+		name: "Kanagawa",
+		light: colors("#f2e9de", "#54433a", "#9e9389", "#d4cbbf", "#2d4f67", "#eae4d7"),
+		dark: colors("#1f1f28", "#dcd7ba", "#727169", "#54546d", "#7e9cd8", "#2a2a37")
+	},
+	{
+		key: "lucent-orng",
+		name: "Lucent Orng",
+		light: colors("#000000", "#1a1a1a", "#8a8a8a", "#ec5b2b", "#ec5b2b", "#000000"),
+		dark: colors("#000000", "#eeeeee", "#808080", "#ec5b2b", "#ec5b2b", "#000000")
+	},
+	{
+		key: "material",
+		name: "Material",
+		light: colors("#fafafa", "#263238", "#90a4ae", "#e0e0e0", "#6182b8", "#f5f5f5"),
+		dark: colors("#263238", "#eeffff", "#546e7a", "#37474f", "#82aaff", "#1e272c")
+	},
+	{
+		key: "matrix",
+		name: "Matrix",
+		light: colors("#eef3ea", "#203022", "#748476", "#748476", "#1cc24b", "#e4ebe1"),
+		dark: colors("#0a0e0a", "#62ff94", "#8ca391", "#1e2a1b", "#2eff6a", "#0e130d")
+	}
+];
+
+//#endregion
+//#region themes-opencode-b.ts
+const opencodePreviewThemesB = [
+	{
+		key: "mercury",
+		name: "Mercury",
+		light: colors("#ffffff", "#363644", "#70707d", "#707393", "#5266eb", "#fbfcfd"),
+		dark: colors("#171721", "#dddde5", "#9d9da8", "#b4b7c8", "#8da4f5", "#10101a")
+	},
+	{
+		key: "monokai",
+		name: "Monokai",
+		light: colors("#fafafa", "#272822", "#75715e", "#d0d0d0", "#66d9ef", "#f0f0f0"),
+		dark: colors("#272822", "#f8f8f2", "#75715e", "#3e3d32", "#66d9ef", "#1e1f1c")
+	},
+	{
+		key: "nightowl",
+		name: "Night Owl",
+		light: colors("#011627", "#d6deeb", "#5f7e97", "#5f7e97", "#82aaff", "#0b253a"),
+		dark: colors("#011627", "#d6deeb", "#5f7e97", "#5f7e97", "#82aaff", "#0b253a")
+	},
+	{
+		key: "nord",
+		name: "Nord",
+		light: colors("#eceff4", "#2e3440", "#3b4252", "#4c566a", "#5e81ac", "#e5e9f0"),
+		dark: colors("#2e3440", "#eceff4", "#8b95a7", "#434c5e", "#88c0d0", "#3b4252")
+	},
+	{
+		key: "one-dark",
+		name: "One Dark",
+		light: colors("#fafafa", "#383a42", "#a0a1a7", "#d1d1d2", "#4078f2", "#f0f0f1"),
+		dark: colors("#282c34", "#abb2bf", "#5c6370", "#393f4a", "#61afef", "#21252b")
+	},
+	{
+		key: "orng",
+		name: "Orng",
+		light: colors("#ffffff", "#1a1a1a", "#8a8a8a", "#ec5b2b", "#ec5b2b", "#fff7f1"),
+		dark: colors("#0a0a0a", "#eeeeee", "#808080", "#ec5b2b", "#ec5b2b", "#141414")
+	},
+	{
+		key: "osaka-jade",
+		name: "Osaka Jade",
+		light: colors("#f6f5dd", "#111c18", "#53685b", "#a8a78c", "#1faa90", "#e8e7cc"),
+		dark: colors("#111c18", "#c1c497", "#53685b", "#3d4a44", "#2dd5b7", "#1a2520")
+	},
+	{
+		key: "palenight",
+		name: "Palenight",
+		light: colors("#fafafa", "#292d3e", "#8796b0", "#e0e0e0", "#4976eb", "#f5f5f5"),
+		dark: colors("#292d3e", "#a6accd", "#676e95", "#32364a", "#82aaff", "#1e2132")
+	},
+	{
+		key: "rosepine",
+		name: "Rose Pine",
+		light: colors("#faf4ed", "#575279", "#9893a5", "#dfdad9", "#31748f", "#fffaf3"),
+		dark: colors("#191724", "#e0def4", "#6e6a86", "#403d52", "#9ccfd8", "#1f1d2e")
+	},
+	{
+		key: "solarized",
+		name: "Solarized",
+		light: colors("#fdf6e3", "#657b83", "#93a1a1", "#eee8d5", "#268bd2", "#eee8d5"),
+		dark: colors("#002b36", "#839496", "#586e75", "#073642", "#268bd2", "#073642")
+	},
+	{
+		key: "synthwave84",
+		name: "Synthwave84",
+		light: colors("#fafafa", "#262335", "#5c5c8a", "#e0e0e0", "#00bcd4", "#f5f5f5"),
+		dark: colors("#262335", "#ffffff", "#848bbd", "#495495", "#36f9f6", "#1e1a29")
+	},
+	{
+		key: "tokyonight",
+		name: "Tokyo Night",
+		light: colors("#e1e2e7", "#3760bf", "#8990a3", "#737a8c", "#2e7de9", "#d5d6db"),
+		dark: colors("#1a1b26", "#c8d3f5", "#828bb8", "#737aa2", "#82aaff", "#1e2030")
+	},
+	{
+		key: "vercel",
+		name: "Vercel",
+		light: colors("#ffffff", "#171717", "#666666", "#eaeaea", "#0070f3", "#fafafa"),
+		dark: colors("#000000", "#ededed", "#878787", "#1f1f1f", "#0070f3", "#1a1a1a")
+	},
+	{
+		key: "vesper",
+		name: "Vesper",
+		light: colors("#ffffff", "#101010", "#a0a0a0", "#d0d0d0", "#ffc799", "#f0f0f0"),
+		dark: colors("#101010", "#ffffff", "#a0a0a0", "#282828", "#ffc799", "#101010")
+	},
+	{
+		key: "zenburn",
+		name: "Zenburn",
+		light: colors("#ffffef", "#3f3f3f", "#6f6f6f", "#d0d0c0", "#5f7f8f", "#f5f5e5"),
+		dark: colors("#3f3f3f", "#dcdccc", "#9f9f9f", "#5f5f5f", "#8cd0d3", "#4f4f4f")
+	},
+	{
+		key: "opencode",
+		name: "OpenCode",
+		light: colors("#ffffff", "#101010", "#808080", "#b8b8b8", "#6c8ffe", "#f2f2f2"),
+		dark: colors("#080808", "#ffffff", "#808080", "#484848", "#7699fe", "#141414")
+	},
+	{
+		key: "opencode-classic",
+		name: "OpenCode Classic",
+		light: colors("#ffffff", "#1a1a1a", "#8a8a8a", "#b8b8b8", "#e8a85c", "#fafafa"),
+		dark: colors("#0a0a0a", "#eeeeee", "#808080", "#484848", "#7357a2", "#141414")
+	}
+];
+
+//#endregion
 //#region themes.ts
 function colors(background, foreground, muted, border, accent, card) {
 	return {
@@ -120,12 +334,22 @@ function colors(background, foreground, muted, border, accent, card) {
 }
 const BLUE_LIGHT = "#1e86fc";
 const BLUE_DARK = "#1784fc";
-const previewThemes = [{
-	key: "cobalt-foundry",
-	name: "Cobalt Foundry",
-	light: colors("#f7f8fa", "#111820", "#5f6a7a", "#dde2ea", "#1f6df5", "#ffffff"),
-	dark: colors("#090c15", "#ffffff", "#717580", "#1e222b", "#1784fc", "#101318")
-}];
+const previewThemes = [
+	{
+		key: "cobalt-foundry",
+		name: "Cobalt Foundry",
+		light: colors("#f7f8fa", "#111820", "#5f6a7a", "#dde2ea", "#1f6df5", "#ffffff"),
+		dark: colors("#090c15", "#ffffff", "#717580", "#1e222b", "#1784fc", "#101318")
+	},
+	{
+		key: "nu-prosto-mundus",
+		name: "Ну просто мундус",
+		light: colors("#ececeb", "#1c1d1e", "#65686a", "#cbcecd", "#43464a", "#f7f7f6"),
+		dark: colors("#17181a", "#e6e7e8", "#9a9d9f", "#34383c", "#d7d9da", "#1f2124")
+	},
+	...opencodePreviewThemesA,
+	...opencodePreviewThemesB
+];
 const systemAccents = [
 	{
 		key: "mono",

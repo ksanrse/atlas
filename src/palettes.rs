@@ -1,7 +1,8 @@
 //! Atlas's theme table: the shared palettes in `palettes/shared.rs` (zeron
-//! oklch→sRGB, maintained by hand, KOS-132) with the scheme Atlas wears by
-//! default in front.
+//! oklch→sRGB, maintained by hand, KOS-132) with the schemes Atlas wears by
+//! default in front, plus the OpenCode (Rune) built-ins in `palettes/opencode.rs`.
 
+mod opencode;
 mod shared;
 
 use std::sync::LazyLock;
@@ -47,11 +48,51 @@ const COBALT_FOUNDRY: ThemeDef = ThemeDef {
     },
 };
 
-/// Cobalt Foundry first: `THEMES[0]` is the default scheme, the shared palettes
-/// follow unchanged.
+/// Ну просто мундус: the scheme the Mundus Manager wears today — Yorha grey, a
+/// neutral graphite ground with one near-white accent (`manager/ui/nsh-ui/palettes.ts`
+/// `cobaltFoundry`/`cobaltFoundryLight`). `accent_dim` is derived from the accent.
+const NU_PROSTO_MUNDUS: ThemeDef = ThemeDef {
+    key: "nu-prosto-mundus",
+    name: "Ну просто мундус",
+    light: Palette {
+        bg: 0xececeb,
+        fg: 0x1c1d1e,
+        muted_fg: 0x65686a,
+        border: 0xcbcecd,
+        accent: 0x43464a,
+        accent_fg: 0xf7f7f6,
+        accent_dim: 0x97999a,
+        secondary: 0xe2e3e2,
+        card: 0xf7f7f6,
+        popover: 0xe6e7e6,
+        sidebar_bg: 0xe2e3e2,
+        sidebar_divider: 0xcbcecd,
+        destructive: 0xa25b52,
+    },
+    dark: Palette {
+        bg: 0x17181a,
+        fg: 0xe6e7e8,
+        muted_fg: 0x9a9d9f,
+        border: 0x34383c,
+        accent: 0xd7d9da,
+        accent_fg: 0x17181a,
+        accent_dim: 0x77787a,
+        secondary: 0x121315,
+        card: 0x1f2124,
+        popover: 0x282a2e,
+        sidebar_bg: 0x121315,
+        sidebar_divider: 0x34383c,
+        destructive: 0xc07a72,
+    },
+};
+
+/// Cobalt Foundry first: `THEMES[0]` is the default scheme, then Mundus's own,
+/// the shared palettes and the OpenCode (Rune) built-ins.
 pub static THEMES: LazyLock<Vec<&'static ThemeDef>> = LazyLock::new(|| {
-    std::iter::once(&COBALT_FOUNDRY)
+    [&COBALT_FOUNDRY, &NU_PROSTO_MUNDUS]
+        .into_iter()
         .chain(SHARED_THEMES)
+        .chain(self::opencode::OPENCODE_THEMES)
         .collect()
 });
 

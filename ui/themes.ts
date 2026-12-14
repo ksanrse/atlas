@@ -1,3 +1,6 @@
+import { opencodePreviewThemesA } from "./themes-opencode-a";
+import { opencodePreviewThemesB } from "./themes-opencode-b";
+
 /// The six colours one appearance of a palette paints with.
 export type ThemeColors = {
   background: string;
@@ -15,7 +18,7 @@ export type PreviewTheme = {
   dark: ThemeColors;
 };
 
-function colors(
+export function colors(
   background: string,
   foreground: string,
   muted: string,
@@ -34,7 +37,9 @@ const BLUE_LIGHT = "#1e86fc";
 const BLUE_DARK = "#1784fc";
 
 // Cobalt Foundry — the palette Atlas wears: forged steel greys lit by a cobalt
-// arc, the same scheme `src/palettes.rs` builds the host theme from.
+// arc, the same scheme `src/palettes.rs` builds the host theme from. Then the
+// scheme the Mundus Manager wears today (Yorha grey), then the OpenCode (Rune)
+// built-ins.
 export const previewThemes: PreviewTheme[] = [
   {
     key: "cobalt-foundry",
@@ -56,6 +61,28 @@ export const previewThemes: PreviewTheme[] = [
       "#101318",
     ),
   },
+  {
+    key: "nu-prosto-mundus",
+    name: "Ну просто мундус",
+    light: colors(
+      "#ececeb",
+      "#1c1d1e",
+      "#65686a",
+      "#cbcecd",
+      "#43464a",
+      "#f7f7f6",
+    ),
+    dark: colors(
+      "#17181a",
+      "#e6e7e8",
+      "#9a9d9f",
+      "#34383c",
+      "#d7d9da",
+      "#1f2124",
+    ),
+  },
+  ...opencodePreviewThemesA,
+  ...opencodePreviewThemesB,
 ];
 
 export const systemAccents: {

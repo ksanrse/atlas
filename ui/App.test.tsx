@@ -337,9 +337,9 @@ test("keeps every sidebar row on the same ink", () => {
   expect(navInk(false, true, colors)).toEqual("#b1aeb6");
 });
 
-test("one theme keeps Apple accents saturated in both modes", () => {
+test("the theme table keeps Apple accents saturated in both modes", () => {
   expect(fallback.themes.map((theme) => theme.key).join(",")).toEqual(
-    "cobalt-foundry",
+    "cobalt-foundry,nu-prosto-mundus,aura,ayu,carbonfox,catppuccin-frappe,catppuccin-macchiato,catppuccin,cobalt2,cursor,dracula,everforest,flexoki,github,gruvbox,kanagawa,lucent-orng,material,matrix,mercury,monokai,nightowl,nord,one-dark,orng,osaka-jade,palenight,rosepine,solarized,synthwave84,tokyonight,vercel,vesper,zenburn,opencode,opencode-classic",
   );
   const appearance = fallback.appearance;
   if (!appearance) throw new Error("fallback appearance");
