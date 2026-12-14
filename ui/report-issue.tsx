@@ -171,6 +171,9 @@ export function ReportDialog(props: {
       colors={colors}
       onDismiss={closeReport}
       width={460}
+      // The footer's own «Закрыть» is the one way out of this dialog: a second
+      // cross over the title only repeated it.
+      closeIcon={false}
       footer={
         <View
           class="flex-1 flex-row items-center justify-between"

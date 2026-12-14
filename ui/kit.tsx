@@ -17,12 +17,17 @@ export function Button(props: {
   disabled?: boolean;
   className?: string;
   style?: Record<string, unknown>;
+  /// The plate under the pointer, for a button whose border is its own edge:
+  /// a footer's ghost step and its accent one lift when the pointer is over
+  /// them, as every other pressable plate of the app does.
+  hoverStyle?: Record<string, unknown>;
   textColor?: string;
   primary?: boolean;
 }) {
   return (
     <View
       onPress={props.disabled ? undefined : props.onPress}
+      hoverStyle={props.disabled ? undefined : props.hoverStyle}
       role="button"
       accessibilityLabel={props.primary ? props.label : undefined}
       accessibilityState={{

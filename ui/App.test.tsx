@@ -299,6 +299,9 @@ test("adds a task in preview without the engine", async () => {
   });
   await app.press("Задачи");
   await app.press("Новая задача");
+  // The cross over the title is the other dialogs' way out and stays there:
+  // only the report dialog, whose footer already says it, draws none.
+  expect(app.count("label:Закрыть карточку")).toEqual(1);
   await app.type("Название задачи", "купить хлеб");
   await app.press("Добавить");
   expect(app.texts()).toContain("купить хлеб");
