@@ -214,6 +214,27 @@ const previewThemes = [{
 	name: "MonoAtlas",
 	light: painted(cssVars.light),
 	dark: painted(cssVars.dark)
+}, {
+	key: "nu-prosto-mundus",
+	name: "Ну просто мундус",
+	light: {
+		background: "#ececeb",
+		foreground: "#1c1d1e",
+		muted: "#65686a",
+		border: "#cbcecd",
+		accent: "#43464a",
+		card: "#f7f7f6",
+		sidebar: "#e2e3e2"
+	},
+	dark: {
+		background: "#17181a",
+		foreground: "#e6e7e8",
+		muted: "#9a9d9f",
+		border: "#34383c",
+		accent: "#d7d9da",
+		card: "#1f2124",
+		sidebar: "#121315"
+	}
 }];
 function accentMark(hex) {
 	const n = Number.parseInt(hex.replace("#", ""), 16);

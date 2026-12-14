@@ -49,13 +49,36 @@ function painted(tokens: {
 
 // MonoAtlas — the palette Atlas wears: the one `src/palettes.rs` puts in
 // front of the shared table, read out of the theme that palette generates
-// rather than copied beside it.
+// rather than copied beside it. Then «Ну просто мундус», the scheme the Mundus
+// Manager wears today (Yorha grey).
 export const previewThemes: PreviewTheme[] = [
   {
     key: "monoatlas",
     name: "MonoAtlas",
     light: painted(theme.cssVars.light),
     dark: painted(theme.cssVars.dark),
+  },
+  {
+    key: "nu-prosto-mundus",
+    name: "Ну просто мундус",
+    light: {
+      background: "#ececeb",
+      foreground: "#1c1d1e",
+      muted: "#65686a",
+      border: "#cbcecd",
+      accent: "#43464a",
+      card: "#f7f7f6",
+      sidebar: "#e2e3e2",
+    },
+    dark: {
+      background: "#17181a",
+      foreground: "#e6e7e8",
+      muted: "#9a9d9f",
+      border: "#34383c",
+      accent: "#d7d9da",
+      card: "#1f2124",
+      sidebar: "#121315",
+    },
   },
 ];
 
