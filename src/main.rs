@@ -122,9 +122,14 @@ fn atlas_window_options(cx: &mut App) -> WindowOptions {
             // minimize and zoom stop being the system's buttons.
             title: None,
             appears_transparent: true,
-            // Inset symmetrically from the corner so the 14pt lights align
-            // vertically (center y = 21pt) with the sidebar toggle button.
-            traffic_light_position: Some(gpui::point(px(14.), px(14.))),
+            // The lights stand on the bar's own line, not above it: gpui pins
+            // their group to the window's top edge with `y` of air above and
+            // below it, and each button starts `y` up from the group's bottom,
+            // so a 14pt light is centred `y + 7` from that edge. The controls
+            // beside them start at 16 and are 24 tall (`CLUSTER_START` and
+            // `TOGGLE_SIZE` in `ui/chrome.tsx`, `titlebarControlTop`), which
+            // centres them on 28 — 14 left the lights 7pt high.
+            traffic_light_position: Some(gpui::point(px(14.), px(21.))),
         }),
         // Atlas claims the titlebar strip so interactive controls sit on the
         // traffic-light line without AppKit double-click delay; empty bar
