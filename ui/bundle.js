@@ -36,6 +36,7 @@ function Button(props) {
 	return (() => {
 		const __nsh_hv0 = element("view");
 		bindProp(__nsh_hv0, "onPress", () => props.disabled ? void 0 : props.onPress);
+		bindProp(__nsh_hv0, "hoverStyle", () => props.disabled ? void 0 : props.hoverStyle);
 		prop(__nsh_hv0, "role", "button");
 		bindProp(__nsh_hv0, "accessibilityLabel", () => props.primary ? props.label : void 0);
 		bindProp(__nsh_hv0, "accessibilityState", () => ({
@@ -8445,6 +8446,7 @@ function nshUpdatePorts(command, source) {
 //#endregion
 //#region modal.tsx
 function Modal(props) {
+	const closeIcon = props.closeIcon ?? true;
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "class", "inset-0 items-center justify-center px-6");
@@ -8475,41 +8477,46 @@ function Modal(props) {
 			const __nsh_hv3 = element("view");
 			prop(__nsh_hv3, "class", "w-full flex-row items-center px-5 pb-3 pt-5");
 			prop(__nsh_hv3, "style", { gap: 6 });
-			const __nsh_hv4 = element("view");
-			bindProp(__nsh_hv4, "onPress", () => props.onDismiss);
-			prop(__nsh_hv4, "role", "button");
-			prop(__nsh_hv4, "accessibilityLabel", "Закрыть карточку");
-			prop(__nsh_hv4, "class", "h-6 w-6 items-center justify-center rounded-md");
-			prop(__nsh_hv4, "style", { marginLeft: -6 });
-			bindProp(__nsh_hv4, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
-			const __nsh_hv5 = element("text");
-			prop(__nsh_hv5, "class", "text-[13px]");
-			bindProp(__nsh_hv5, "style", () => ({ color: props.colors.muted }));
-			const __nsh_hv6 = text("✕");
-			append(__nsh_hv5, __nsh_hv6);
-			append(__nsh_hv4, __nsh_hv5);
-			append(__nsh_hv3, __nsh_hv4);
-			insert(__nsh_hv3, [() => props.onBack && (() => {
-				const __nsh_hv7 = element("view");
-				bindProp(__nsh_hv7, "onPress", () => props.onBack);
-				prop(__nsh_hv7, "role", "button");
-				prop(__nsh_hv7, "accessibilityLabel", "Шаг назад");
-				prop(__nsh_hv7, "class", "h-6 w-6 items-center justify-center rounded-md");
-				bindProp(__nsh_hv7, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
-				const __nsh_hv8 = element("text");
-				prop(__nsh_hv8, "class", "text-[14px]");
-				bindProp(__nsh_hv8, "style", () => ({ color: props.colors.muted }));
-				const __nsh_hv9 = text("←");
-				append(__nsh_hv8, __nsh_hv9);
-				append(__nsh_hv7, __nsh_hv8);
-				return __nsh_hv7;
-			})(), () => !!props.title && (() => {
-				const __nsh_hv10 = element("text");
-				prop(__nsh_hv10, "class", "flex-1 text-[15px] font-semibold");
-				bindProp(__nsh_hv10, "style", () => ({ color: props.colors.foreground }));
-				insert(__nsh_hv10, () => props.title);
-				return __nsh_hv10;
-			})()]);
+			insert(__nsh_hv3, [
+				() => closeIcon && (() => {
+					const __nsh_hv4 = element("view");
+					bindProp(__nsh_hv4, "onPress", () => props.onDismiss);
+					prop(__nsh_hv4, "role", "button");
+					prop(__nsh_hv4, "accessibilityLabel", "Закрыть карточку");
+					prop(__nsh_hv4, "class", "h-6 w-6 items-center justify-center rounded-md");
+					prop(__nsh_hv4, "style", { marginLeft: -6 });
+					bindProp(__nsh_hv4, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
+					const __nsh_hv5 = element("text");
+					prop(__nsh_hv5, "class", "text-[13px]");
+					bindProp(__nsh_hv5, "style", () => ({ color: props.colors.muted }));
+					const __nsh_hv6 = text("✕");
+					append(__nsh_hv5, __nsh_hv6);
+					append(__nsh_hv4, __nsh_hv5);
+					return __nsh_hv4;
+				})(),
+				() => props.onBack && (() => {
+					const __nsh_hv7 = element("view");
+					bindProp(__nsh_hv7, "onPress", () => props.onBack);
+					prop(__nsh_hv7, "role", "button");
+					prop(__nsh_hv7, "accessibilityLabel", "Шаг назад");
+					prop(__nsh_hv7, "class", "h-6 w-6 items-center justify-center rounded-md");
+					bindProp(__nsh_hv7, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
+					const __nsh_hv8 = element("text");
+					prop(__nsh_hv8, "class", "text-[14px]");
+					bindProp(__nsh_hv8, "style", () => ({ color: props.colors.muted }));
+					const __nsh_hv9 = text("←");
+					append(__nsh_hv8, __nsh_hv9);
+					append(__nsh_hv7, __nsh_hv8);
+					return __nsh_hv7;
+				})(),
+				() => !!props.title && (() => {
+					const __nsh_hv10 = element("text");
+					prop(__nsh_hv10, "class", "flex-1 text-[15px] font-semibold");
+					bindProp(__nsh_hv10, "style", () => ({ color: props.colors.foreground }));
+					insert(__nsh_hv10, () => props.title);
+					return __nsh_hv10;
+				})()
+			]);
 			return __nsh_hv3;
 		})(), __nsh_hv11);
 		insert(__nsh_hv2, () => props.footer && (() => {
@@ -8544,6 +8551,9 @@ function ModalGhost(props) {
 		style: {
 			backgroundColor: "transparent",
 			borderColor: "transparent"
+		},
+		get hoverStyle() {
+			return { backgroundColor: props.colors.background };
 		}
 	});
 }
@@ -8569,6 +8579,7 @@ function ModalPrimary(props) {
 				borderColor: "transparent"
 			};
 		},
+		hoverStyle: { opacity: .88 },
 		get textColor() {
 			return props.colors.background;
 		}
@@ -10807,6 +10818,7 @@ function ReportDialog(props) {
 		colors,
 		onDismiss: closeReport,
 		width: 460,
+		closeIcon: false,
 		get footer() {
 			return (() => {
 				const __nsh_hv0 = element("view");

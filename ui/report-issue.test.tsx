@@ -85,10 +85,9 @@ test("the settings page offers the one report and opens the dialog", async () =>
   expect(Math.round(input.x + input.width / 2)).toEqual(600);
   expect(app.layout("Закрыть")!.x).toEqual(input.x);
   expect(app.layout("text:Журнал за период")!.x).toEqual(input.x);
-  // The card's close step leads the header on the same edge as the fields: its
-  // box starts 6 short of the grid so the glyph itself sits on it.
-  const close = app.layout("label:Закрыть карточку")!;
-  expect(close.x).toEqual(input.x - 6);
+  // One way out, in the footer: the cross over the title only repeated the
+  // step below it, so this dialog draws no cross at all.
+  expect(app.count("label:Закрыть карточку")).toEqual(0);
   const send = app.layout("label:Отправить")!;
   expect(Math.round(send.x + send.width)).toEqual(
     Math.round(input.x + input.width),

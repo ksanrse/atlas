@@ -18,7 +18,11 @@ export function Modal(props: {
   footer?: any;
   onBack?: () => void;
   width?: number;
+  /// The ✕ over the title. A dialog whose footer carries its own «Закрыть»
+  /// turns it off: one way out is enough, and two read as two different ones.
+  closeIcon?: boolean;
 }) {
+  const closeIcon = props.closeIcon ?? true;
   return (
     <View
       class="inset-0 items-center justify-center px-6"
@@ -48,18 +52,20 @@ export function Modal(props: {
             class="w-full flex-row items-center px-5 pb-3 pt-5"
             style={{ gap: 6 }}
           >
-            <View
-              onPress={props.onDismiss}
-              role="button"
-              accessibilityLabel="Закрыть карточку"
-              class="h-6 w-6 items-center justify-center rounded-md"
-              style={{ marginLeft: -6 }}
-              hoverStyle={{ backgroundColor: props.colors.background }}
-            >
-              <Text class="text-[13px]" style={{ color: props.colors.muted }}>
-                ✕
-              </Text>
-            </View>
+            {closeIcon && (
+              <View
+                onPress={props.onDismiss}
+                role="button"
+                accessibilityLabel="Закрыть карточку"
+                class="h-6 w-6 items-center justify-center rounded-md"
+                style={{ marginLeft: -6 }}
+                hoverStyle={{ backgroundColor: props.colors.background }}
+              >
+                <Text class="text-[13px]" style={{ color: props.colors.muted }}>
+                  ✕
+                </Text>
+              </View>
+            )}
             {props.onBack && (
               <View
                 onPress={props.onBack}
@@ -120,6 +126,7 @@ export function ModalGhost(props: {
       onPress={props.onPress}
       className={`border-0 px-0 py-0 ${props.className ?? ""}`}
       style={{ backgroundColor: "transparent", borderColor: "transparent" }}
+      hoverStyle={{ backgroundColor: props.colors.background }}
     />
   );
 }
@@ -143,6 +150,7 @@ export function ModalPrimary(props: {
         backgroundColor: props.colors.accent,
         borderColor: "transparent",
       }}
+      hoverStyle={{ opacity: 0.88 }}
       textColor={props.colors.background}
     />
   );
