@@ -1356,6 +1356,10 @@ function App() {
           // The entry the Engine stored, and the confirmation the composer
           // waits for before it lets the text go.
           confirmJournalCreate(event.requestId, event.entry.id);
+          // It lands the way a typed one does: without this only the preview
+          // and the voice path marked an entry, so a stored one arrived with
+          // no entrance at all.
+          markJournalArriving(event.entry.id);
           journalSaved.set(journalSaved() + 1);
           // A new entry is a new day of work: the heatmap re-reads it.
           askEngine("home.load");

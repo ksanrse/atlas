@@ -262,9 +262,21 @@ function scopeHeight() {
   return SCOPE_HEIGHT * Math.max(0, 1 - closing);
 }
 
+/// How long a stored entry takes to land: the bubble's entrance, and the mark
+/// that lets it play.
+const ARRIVAL_MS = 280;
+
 export function markJournalArriving(id: string) {
   arrivingId.set(id);
+  if (arrivingTimer) clearTimeout(arrivingTimer);
+  // The mark is dropped once the entrance has played: an id left in the signal
+  // plays it again on the next render of that same entry.
+  arrivingTimer = setTimeout(() => {
+    arrivingTimer = null;
+    if (arrivingId() === id) arrivingId.set(null);
+  }, ARRIVAL_MS + 40);
 }
+let arrivingTimer: ReturnType<typeof setTimeout> | null = null;
 let sendSeq = 0;
 let composerRef: { focus: () => void; blur: () => void } | undefined;
 let editFocus: { focus: () => void } | undefined;
@@ -536,7 +548,7 @@ function JournalBubble(props: {
             { opacity: 0, translateY: 40, scale: 0.96 },
             { opacity: 1, translateY: 0, scale: 1 },
           ],
-          duration: 280,
+          duration: ARRIVAL_MS,
           easing: Easing.bezier(0.16, 1, 0.3, 1),
         },
       })
