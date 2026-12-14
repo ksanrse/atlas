@@ -1,6 +1,6 @@
 [package]
 name = "atlas"
-version = "0.0.4"
+version = "0.0.5"
 edition = "2021"
 description = "Atlas desktop client for Mundus using GPUI and NSH"
 license = "AGPL-3.0-or-later"
