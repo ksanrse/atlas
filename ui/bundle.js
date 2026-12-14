@@ -2222,9 +2222,16 @@ function scopeHeight() {
 	const closing = (progress - SCOPE_FADE_SHARE) / .30000000000000004;
 	return SCOPE_HEIGHT * Math.max(0, 1 - closing);
 }
+const ARRIVAL_MS = 280;
 function markJournalArriving(id) {
 	arrivingId.set(id);
+	if (arrivingTimer) clearTimeout(arrivingTimer);
+	arrivingTimer = setTimeout(() => {
+		arrivingTimer = null;
+		if (arrivingId() === id) arrivingId.set(null);
+	}, 320);
 }
+let arrivingTimer = null;
 let sendSeq = 0;
 let composerRef;
 let editFocus;
@@ -2449,7 +2456,7 @@ function JournalBubble(props) {
 			translateY: 0,
 			scale: 1
 		}],
-		duration: 280,
+		duration: ARRIVAL_MS,
 		easing: Easing.bezier(.16, 1, .3, 1)
 	} }) : null;
 	const bubbleBg = () => props.colors.accent;
@@ -13082,6 +13089,7 @@ function App() {
 			}),
 			onJournalCreated: (event) => {
 				confirmJournalCreate(event.requestId, event.entry.id);
+				markJournalArriving(event.entry.id);
 				journalSaved.set(journalSaved() + 1);
 				askEngine("home.load");
 				const entries = snapshot().journalEntries.filter((entry) => entry.id !== event.entry.id);
