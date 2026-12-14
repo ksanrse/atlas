@@ -499,6 +499,9 @@ const segHeights = new Map<number, number>();
 const segTops = new Map<number, number>();
 const segHeightRev = signal(0);
 let wantFocus: number | null = null;
+/// The caret a rebuilt piece takes when it mounts: the place the person was in
+/// before the page re-cut its editors.
+let wantCaret: number | null = null;
 let reshaping = false;
 let splitTimer: ReturnType<typeof setTimeout> | null = null;
 let reshapeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -888,6 +891,54 @@ function bindMarkdownPaste(
   });
 }
 
+/// How many positions a piece's blocks take, counted the way the editor counts
+/// them (`blockSize`), so a position read in one split page means the same
+/// thing in the page that replaces it.
+function segSize(seg: Seg): number {
+  const doc = seg.session.getJSON() as { content?: unknown[] } | null;
+  let size = 0;
+  for (const node of doc?.content ?? []) size += blockSize(node);
+  return size;
+}
+
+/// Where the caret sits in the note as one document: its own position in its
+/// piece plus the blocks of the pieces before it.
+function caretDocPos(): number | null {
+  const session = editor;
+  if (!session) return null;
+  const selection = session.selection as {
+    anchor?: number;
+    head?: number;
+  } | null;
+  const local = selection?.head ?? selection?.anchor;
+  if (typeof local !== "number") return null;
+  if (!split) return local;
+  const index = segments.findIndex((seg) => seg.session === session);
+  if (index < 0) return local;
+  let offset = 0;
+  for (let at = 0; at < index; at += 1) offset += segSize(segments[at]);
+  return offset + local;
+}
+
+/// The piece holding a document position, and that position inside the piece.
+function pieceAt(pos: number): { seg: Seg; local: number } | null {
+  let offset = 0;
+  for (const seg of segments) {
+    const size = segSize(seg);
+    if (pos <= offset + size)
+      return { seg, local: Math.max(0, Math.min(pos - offset, size)) };
+    offset += size;
+  }
+  const last = segments[segments.length - 1];
+  return last ? { seg: last, local: segSize(last) } : null;
+}
+
+/// A caret position a piece can hold: inside its last block, never past it.
+function clampCaret(seg: Seg, local: number): number {
+  const size = segSize(seg);
+  return size > 1 ? Math.max(1, Math.min(local, size - 1)) : 1;
+}
+
 /// Replaces the open editors with one session per run of prose and per code
 /// block. `focusOrdinal` is the code block the caret was in, so typing
 /// continues there.
@@ -905,6 +956,10 @@ function becomeSplit(doc: unknown, focusOrdinal: number) {
   const retiring = segments.slice();
   const retiringSingle =
     editor && !retiring.some((seg) => seg.session === editor) ? editor : null;
+  // Read before the pieces are replaced: a caret in prose has no code ordinal
+  // to carry it across the rebuild, and without this the new page was left with
+  // nothing focused — the text took no keys until a press put the caret back.
+  const caret = focusOrdinal >= 0 ? null : caretDocPos();
   let groups = groupsOf(doc);
   let built = groups.map((group) => createSeg(group));
   const flat = docOf(
@@ -922,10 +977,18 @@ function becomeSplit(doc: unknown, focusOrdinal: number) {
   codeLayout.set(true);
   const codes = built.filter((seg) => seg.kind === "code");
   const focus = focusOrdinal >= 0 ? (codes[focusOrdinal] ?? null) : null;
+  const held = focus || caret === null ? null : pieceAt(caret);
   const active =
-    focus ?? built.find((seg) => seg.kind === "prose") ?? built[0] ?? null;
+    focus ??
+    held?.seg ??
+    built.find((seg) => seg.kind === "prose") ??
+    built[0] ??
+    null;
   editor = active?.session ?? null;
-  wantFocus = focus?.id ?? null;
+  wantFocus = focus?.id ?? held?.seg.id ?? null;
+  // A rebuilt piece with a caret from the page it replaced takes it back; the
+  // code block a split was made for keeps the rule it had.
+  wantCaret = focus || !held ? null : clampCaret(held.seg, held.local);
   segmentList.set(built.map((seg) => ({ id: seg.id, kind: seg.kind })));
   reshaping = false;
   for (const seg of retiring) retireSeg(seg);
@@ -997,6 +1060,7 @@ function teardownEditors() {
   pinnedOutlinePos = null;
   pinnedScrollY = 0;
   wantFocus = null;
+  wantCaret = null;
   singlePainted = "";
   singlePaintRevs.clear();
   segRefs.clear();
@@ -2633,11 +2697,15 @@ function attachRef(id: number, ref: RichEditorRef | null) {
   segRefs.set(id, ref);
   if (wantFocus !== id) return;
   wantFocus = null;
+  const caret = wantCaret;
+  wantCaret = null;
   try {
     ref.focus();
-    // Only an empty block is put at its start. A block that already has
-    // text keeps the caret the session opened with.
-    if (!codeFields(id).text) ref.setSelection(1, 1);
+    // A piece the page rebuilt puts the caret back where the person had it.
+    if (typeof caret === "number") ref.setSelection(caret, caret);
+    // Otherwise only an empty block is put at its start. A block that already
+    // has text keeps the caret the session opened with.
+    else if (!codeFields(id).text) ref.setSelection(1, 1);
   } catch {
     // The session already has a caret. Typing still lands in the block.
   }

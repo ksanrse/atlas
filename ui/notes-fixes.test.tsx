@@ -229,3 +229,26 @@ test("a code card is wider than the column, never wider than the page", () => {
   expect(codeBleedFor(16)).toEqual(8);
   expect(codeBleedFor(0)).toEqual(0);
 });
+
+// A page that re-cuts its pieces keeps the keyboard. A pasted Markdown fence
+// lands a code block in the middle of a prose piece, the page rebuilds itself
+// around it, and a caret that was in prose had no piece to go back to: the note
+// took no key at all until a press put the caret back (ATL-43).
+test("a rebuilt page keeps the caret in the piece it was in", async () => {
+  const app = await open("./notes-code-fixture.tsx", {
+    width: 1180,
+    height: 820,
+  });
+  await app.press("label:Код: языки");
+  await app.press("text:Одна заметка, несколько языков.");
+  await app.wait(150);
+  // The fence splits the first prose piece in two around a new code block.
+  await app.paste("label:Текст заметки >> nth=0", {
+    text: "Строка\n\n```js\nconst a = 1;\n```",
+  });
+  await app.wait(800);
+  await app.keyboard.press("q");
+  await app.wait(300);
+  // Typing continues where the paste left the caret, not after a click.
+  expect(app.texts().join("\n")).toContain("const a = 1;q");
+});
