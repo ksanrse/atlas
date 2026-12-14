@@ -1098,9 +1098,18 @@ function App() {
       },
       { overFocused: true },
     );
-    const close = keymap.bind(active.close, () => closeTab(activeTabKey()), {
-      repeat: false,
-    });
+    // ⌘W puts the tab being read away, and takes the key over a note's caret
+    // too: a field kept it, no binding of the app's ever saw it, and what
+    // closed was the window. With the last tab the window goes, as a
+    // browser's does — the bar keeps one tab, so the tab itself stays.
+    const close = keymap.bind(
+      active.close,
+      () => {
+        if (tabs().length > 1) closeTab(activeTabKey());
+        else askEngine("window.close");
+      },
+      { repeat: false, overFocused: true },
+    );
     return () => {
       cycle();
       close();

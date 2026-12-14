@@ -78,17 +78,6 @@ pub(crate) fn install() {
     app.setWindowsMenu(Some(&window));
 }
 
-/// Closes the active window through AppKit's `performClose:` so `windowShouldClose:` runs.
-pub(crate) fn perform_close_key_window() {
-    let Some(mtm) = MainThreadMarker::new() else {
-        return;
-    };
-    let app = NSApplication::sharedApplication(mtm);
-    if let Some(window) = app.keyWindow() {
-        window.performClose(None);
-    }
-}
-
 fn item(
     mtm: MainThreadMarker,
     title: &str,

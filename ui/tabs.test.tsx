@@ -367,3 +367,28 @@ test("mod+w closes the tab being read", async () => {
   expect(app.shows("id:tab-page:notes")).toBe(true);
   expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
 });
+
+// The caret in a note's text kept the key for itself: no binding of the app's
+// ever saw it, so what answered was the window's own close, and the tab — with
+// the note in it — went out with the window. The key belongs to the tab
+// whatever holds the keyboard.
+test("mod+w closes the tab with the caret in the note", async () => {
+  const app = await open("./tabs-fixture.tsx", {
+    width: 1200,
+    height: 800,
+    storage: {
+      "mundus.atlas.recent.v1": JSON.stringify([
+        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
+      ]),
+    },
+  });
+  await app.press("label:Заметки");
+  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
+  await app.press("label:Долгая заметка");
+  await app.waitFor("id:tab-note:seed:long");
+  // Writing is what puts the caret in the note, as it was when the key came.
+  await app.type("Текст заметки", "!");
+  await app.keyboard.press("mod+w");
+  await app.waitUntil(() => !app.shows("id:tab-note:seed:long"));
+  expect(app.shows("id:tab-page:notes")).toBe(true);
+});

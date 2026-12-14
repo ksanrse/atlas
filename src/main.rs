@@ -73,15 +73,20 @@ use assets::font_bytes;
 
 const WINDOW_TITLE: &str = "Atlas";
 
-actions!(atlas, [Quit, CloseWindow, MinimizeWindow, HideApp]);
+actions!(atlas, [Quit, MinimizeWindow, HideApp]);
 
 /// Standard macOS/desktop window shortcuts. The GPUI window sees keys before
-/// AppKit's menu bar, so these bindings ensure ⌘Q, ⌘W, ⌘M and ⌘H always work.
+/// AppKit's menu bar, so these bindings ensure ⌘Q, ⌘M and ⌘H always work.
+///
+/// ⌘W is deliberately not one of them: the app's own keymap closes the tab
+/// being read, and asks the host to close the window when it was the last one
+/// (`ui/App.tsx`). Bound here, it took the key before the screens ever saw it
+/// and closed the window over the tab. Left alone, the key still reaches the
+/// menu bar's «Закрыть» when nothing in the app claims it.
 fn install_window_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("ctrl-q", Quit, None),
-        KeyBinding::new("cmd-w", CloseWindow, None),
         KeyBinding::new("cmd-m", MinimizeWindow, None),
         KeyBinding::new("cmd-h", HideApp, None),
     ]);
@@ -90,17 +95,6 @@ fn install_window_keys(cx: &mut App) {
     cx.on_action(|_: &MinimizeWindow, cx: &mut App| {
         if let Some(handle) = cx.active_window() {
             let _ = handle.update(cx, |_, window, _| window.minimize_window());
-        }
-    });
-    cx.on_action(|_: &CloseWindow, cx: &mut App| {
-        #[cfg(target_os = "macos")]
-        {
-            let _ = cx;
-            macos_menu::perform_close_key_window();
-        }
-        #[cfg(not(target_os = "macos"))]
-        if let Some(handle) = cx.active_window() {
-            let _ = handle.update(cx, |_, window, _| window.remove_window());
         }
     });
 }

@@ -12404,7 +12404,13 @@ function App() {
 			[active.next]: () => cycleTab(1),
 			[active.previous]: () => cycleTab(-1)
 		}, { overFocused: true });
-		const close = keymap.bind(active.close, () => closeTab(activeTabKey()), { repeat: false });
+		const close = keymap.bind(active.close, () => {
+			if (tabs().length > 1) closeTab(activeTabKey());
+			else askEngine("window.close");
+		}, {
+			repeat: false,
+			overFocused: true
+		});
 		return () => {
 			cycle();
 			close();
