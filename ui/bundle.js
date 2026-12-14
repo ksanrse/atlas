@@ -3949,6 +3949,7 @@ const segHeights = /* @__PURE__ */ new Map();
 const segTops = /* @__PURE__ */ new Map();
 const segHeightRev = signal(0);
 let wantFocus = null;
+let wantCaret = null;
 let reshaping = false;
 let splitTimer = null;
 let reshapeTimer = null;
@@ -4230,6 +4231,45 @@ function bindMarkdownPaste(plugin, session) {
 		return session.insertContent(text, "markdown");
 	});
 }
+function segSize(seg) {
+	const doc = seg.session.getJSON();
+	let size = 0;
+	for (const node of doc?.content ?? []) size += blockSize(node);
+	return size;
+}
+function caretDocPos() {
+	const session = editor;
+	if (!session) return null;
+	const selection = session.selection;
+	const local = selection?.head ?? selection?.anchor;
+	if (typeof local !== "number") return null;
+	if (!split) return local;
+	const index = segments.findIndex((seg) => seg.session === session);
+	if (index < 0) return local;
+	let offset = 0;
+	for (let at = 0; at < index; at += 1) offset += segSize(segments[at]);
+	return offset + local;
+}
+function pieceAt(pos) {
+	let offset = 0;
+	for (const seg of segments) {
+		const size = segSize(seg);
+		if (pos <= offset + size) return {
+			seg,
+			local: Math.max(0, Math.min(pos - offset, size))
+		};
+		offset += size;
+	}
+	const last = segments[segments.length - 1];
+	return last ? {
+		seg: last,
+		local: segSize(last)
+	} : null;
+}
+function clampCaret(seg, local) {
+	const size = segSize(seg);
+	return size > 1 ? Math.max(1, Math.min(local, size - 1)) : 1;
+}
 function becomeSplit(doc, focusOrdinal) {
 	epoch += 1;
 	reshaping = true;
@@ -4243,6 +4283,7 @@ function becomeSplit(doc, focusOrdinal) {
 	}
 	const retiring = segments.slice();
 	const retiringSingle = editor && !retiring.some((seg) => seg.session === editor) ? editor : null;
+	const caret = focusOrdinal >= 0 ? null : caretDocPos();
 	let groups = groupsOf(doc);
 	let built = groups.map((group) => createSeg(group));
 	const flat = docOf(built.flatMap((seg) => seg.session.getJSON().content ?? []));
@@ -4256,8 +4297,10 @@ function becomeSplit(doc, focusOrdinal) {
 	codeLayout.set(true);
 	const codes = built.filter((seg) => seg.kind === "code");
 	const focus = focusOrdinal >= 0 ? codes[focusOrdinal] ?? null : null;
-	editor = (focus ?? built.find((seg) => seg.kind === "prose") ?? built[0] ?? null)?.session ?? null;
-	wantFocus = focus?.id ?? null;
+	const held = focus || caret === null ? null : pieceAt(caret);
+	editor = (focus ?? held?.seg ?? built.find((seg) => seg.kind === "prose") ?? built[0] ?? null)?.session ?? null;
+	wantFocus = focus?.id ?? held?.seg.id ?? null;
+	wantCaret = focus || !held ? null : clampCaret(held.seg, held.local);
 	segmentList.set(built.map((seg) => ({
 		id: seg.id,
 		kind: seg.kind
@@ -4324,6 +4367,7 @@ function teardownEditors() {
 	pinnedOutlinePos = null;
 	pinnedScrollY = 0;
 	wantFocus = null;
+	wantCaret = null;
 	singlePainted = "";
 	singlePaintRevs.clear();
 	segRefs.clear();
@@ -5576,9 +5620,12 @@ function attachRef(id, ref) {
 	segRefs.set(id, ref);
 	if (wantFocus !== id) return;
 	wantFocus = null;
+	const caret = wantCaret;
+	wantCaret = null;
 	try {
 		ref.focus();
-		if (!codeFields(id).text) ref.setSelection(1, 1);
+		if (typeof caret === "number") ref.setSelection(caret, caret);
+		else if (!codeFields(id).text) ref.setSelection(1, 1);
 	} catch {}
 }
 const TEXT_BLOCKS = /* @__PURE__ */ new Set([
