@@ -8663,6 +8663,7 @@ function ModalPrimary(props) {
 
 //#endregion
 //#region update-prompt.tsx
+const NOTES_MAX_HEIGHT = 240;
 const offered = signal(null);
 function updatePrompt() {
 	return offered();
@@ -8758,10 +8759,13 @@ function UpdatePromptDialog(props) {
 				prop(__nsh_hv2, "class", "text-[13px] leading-[19px]");
 				bindProp(__nsh_hv2, "style", () => ({ color: colors().foreground }));
 				insert(__nsh_hv2, () => line());
-				const __nsh_hv3 = element("text");
-				prop(__nsh_hv3, "class", "text-[12px] leading-[18px]");
-				bindProp(__nsh_hv3, "style", () => ({ color: colors().muted }));
-				insert(__nsh_hv3, () => notesText(offered()?.notes));
+				const __nsh_hv3 = element("scroll");
+				prop(__nsh_hv3, "style", { maxHeight: NOTES_MAX_HEIGHT });
+				const __nsh_hv4 = element("text");
+				prop(__nsh_hv4, "class", "text-[12px] leading-[18px]");
+				bindProp(__nsh_hv4, "style", () => ({ color: colors().muted }));
+				insert(__nsh_hv4, () => notesText(offered()?.notes));
+				append(__nsh_hv3, __nsh_hv4);
 				append(__nsh_hv1, __nsh_hv2);
 				append(__nsh_hv1, __nsh_hv3);
 				return __nsh_hv1;

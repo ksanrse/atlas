@@ -1,4 +1,4 @@
-import { Storage, Text, View, signal } from "nsh";
+import { Scroll, Storage, Text, View, signal } from "nsh";
 import { Modal, ModalGhost, ModalPrimary } from "./modal";
 import type { ThemeColors } from "./themes";
 import {
@@ -17,6 +17,12 @@ import type { FoundUpdate, UpdatePorts } from "./update-settings";
 ///
 /// The dialog is mounted where the app draws its other modals (App.tsx), not in
 /// the settings card, so the dimmed page covers the whole window.
+
+/// The notes of a real release are longer than a window is tall. They get their
+/// own frame with a ceiling, so the card stays inside the window and
+/// «Пропустить» / «Обновить сейчас» stay where a person can reach them; past
+/// the ceiling the notes scroll instead of pushing the card off the screen.
+const NOTES_MAX_HEIGHT = 240;
 
 /// The version the start offers, `null` while there is none: the app reads it
 /// once, the way a person reads the window when it opens.
@@ -136,12 +142,14 @@ export function UpdatePromptDialog(props: {
         >
           {line()}
         </Text>
-        <Text
-          class="text-[12px] leading-[18px]"
-          style={{ color: colors().muted }}
-        >
-          {notesText(offered()?.notes)}
-        </Text>
+        <Scroll style={{ maxHeight: NOTES_MAX_HEIGHT }}>
+          <Text
+            class="text-[12px] leading-[18px]"
+            style={{ color: colors().muted }}
+          >
+            {notesText(offered()?.notes)}
+          </Text>
+        </Scroll>
       </View>
     </Modal>
   );

@@ -7,11 +7,19 @@ import {
 } from "./update-prompt";
 import type { FoundUpdate, UpdatePorts } from "./update-settings";
 
+/// The release notes of a real release: longer than a window is tall, the way
+/// the shipped manifest's are (`host.params.longNotes` asks for them).
+const longNotes = Array.from(
+  { length: 40 },
+  (_, index) => `Строка ${index + 1}: голосовые заметки, общий поиск, заметки.`,
+).join("\n");
+
 /// The launch's dialog with answers on rails: a test opens this file to see what
 /// a start offers, what «Обновить сейчас» does to the host, and what
 /// «Пропустить» leaves behind. The calls the dialog makes land in one line the
 /// test reads back; `host.params.update` says whether the start finds anything,
-/// and `open`'s `storage` seeds the channel the check asks about.
+/// `host.params.longNotes` gives the release the notes a release really has, and
+/// `open`'s `storage` seeds the channel the check asks about.
 const available: FoundUpdate = {
   version: "0.0.5",
   notes: "Голосовые заметки и общий поиск.",
@@ -27,7 +35,11 @@ const ports: UpdatePorts = {
   build: () => 4000,
   check: async (channel) => {
     notify(`check:${channel}`);
-    return host.params.update === false ? null : available;
+    if (host.params.update === false) return null;
+    return {
+      ...available,
+      notes: host.params.longNotes === true ? longNotes : available.notes,
+    };
   },
   download: async (onProgress) => {
     notify("download");

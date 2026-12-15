@@ -50,3 +50,25 @@ test("the start asks the channel the settings keep", async () => {
   await app.waitFor("text:Actions: check:beta", { timeout: 5000 });
   await app.waitFor("text:Доступна версия 0.0.5", { timeout: 5000 });
 });
+
+test("release notes taller than the window keep both answers on the screen", async () => {
+  const window = { width: 720, height: 460 };
+  const app = await open("./update-prompt.host.tsx", {
+    ...window,
+    host: { params: { longNotes: true } },
+  });
+  await app.waitFor("text:Доступна версия 0.0.5", { timeout: 5000 });
+  // The notes are a real release's: they scroll inside the dialog instead of
+  // pushing it past the window, where «Пропустить» waits off the bottom edge.
+  for (const label of ["Обновить сейчас", "Пропустить"]) {
+    const spot = app.layout(`text:${label}`);
+    expect(spot).not.toBeNull();
+    expect(spot!.clipped).toBe(false);
+    expect(spot!.y).toBeGreaterThanOrEqual(0);
+    expect(spot!.y + spot!.height).toBeLessThanOrEqual(window.height);
+  }
+  await app.press("Обновить сейчас");
+  await app.waitFor("text:Actions: check:stable,download,install,quit:true", {
+    timeout: 5000,
+  });
+});
