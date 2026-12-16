@@ -8,17 +8,17 @@ publish = false
 default-run = "atlas"
 
 [dependencies]
-# gpui-kit 0.13 routes windows and rendering through gpui-fast 0.1.22.
-gpui = { package = "gpui-kit", version = "=0.13.0", features = ["gpui-fast"] }
-gpui-component = { version = "=0.13.0", features = ["gpui-fast"] }
+# gpui-kit 1.0 routes windows and rendering through gpui-fast 0.1.23.
+gpui = { package = "gpui-kit", version = "=1.0.0", features = ["gpui-fast"] }
+gpui-component = { version = "=1.0.0", features = ["gpui-fast"] }
 # The full `nsh/base` UI set the screens expect (`nsh_base::registry()`).
-nsh-base = "=0.9.0"
+nsh-base = "=0.10.0"
 # NSH screens run in the same GPUI Fast renderer as the host app.
 # The list is nsh-platform-gpui's own `dev` feature without its two dev-only
 # dependencies: `dev` there is this UI set plus the dev-server client
 # (`nsh-dev`) and the test runner (`nsh-testing`), and a shipped Atlas must
 # carry neither. The `dev` feature below adds the client back for the demo.
-nsh-platform-gpui = { version = "=0.9.0", default-features = false, features = [
+nsh-platform-gpui = { version = "=0.10.0", default-features = false, features = [
   "js",
   "shader",
   "editor",
@@ -39,20 +39,26 @@ nsh-platform-gpui = { version = "=0.9.0", default-features = false, features = [
 # update moves into place when this run ends, and the next run waits for this
 # one before it takes the single-instance lock. The version is
 # nsh-platform-gpui's own; `updater` is the feature that links `nsh-updater`.
-nsh-core = { version = "=0.9.0", features = ["updater"] }
+nsh-core = { version = "=0.10.0", features = ["updater"] }
 # The rolling file log (`src/logging.rs`): `nsh_engine::logging` is what the
 # desktop release runners install, and what a host embedding the engine has to
 # install itself — without it `process.logFile` is null and the reports carry no
 # log. The crate is already in the tree through nsh-platform-gpui.
-nsh-engine = "=0.9.0"
+nsh-engine = "=0.10.0"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 uuid = { version = "1.28.0", features = ["v4"] }
-# `tls` is what the reports' https endpoint needs (`src/nsh_bridge/report.rs`);
-# the Engine's own client talks plain http to 127.0.0.1 and needs none. Both
-# rustls 0.23 and webpki-roots are already in the tree through nsh's net stack.
-ureq = { version = "2.12", default-features = false, features = ["json", "tls"] }
+# `rustls` is what the reports' https endpoint needs (`src/nsh_bridge/report.rs`);
+# the Engine's own client talks plain http to 127.0.0.1 and needs none. rustls
+# 0.23 and webpki-roots are already in the tree through nsh's net stack, and the
+# tilde holds ureq where nsh-core pins it: 3.6 switched the rustls provider to
+# `aws-lc-rs`, a native build this app has no other use for, while 3.5 rides the
+# `ring` the tree already has.
+ureq = { version = "~3.5.2", default-features = false, features = ["json", "rustls"] }
+# 0.28 is what `tokio-tungstenite 0.28` in nsh's websocket stack links, so the
+# Engine's event socket (and the e2e tests that open one) share this copy. 0.30
+# would add a second one for no gain.
 tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
 cpal = "0.18.2"
 audiopus = "0.2.0"
@@ -96,10 +102,10 @@ debug-assertions = true
 debug-assertions = true
 
 [profile.release]
-# debug-assertions MUST stay false: gpui-pre-windows compiles its HLSL
-# shaders via fxc only when build scripts are built without debug
-# assertions (see its build.rs); the debug path is a runtime compile that
-# bakes a Linux cargo-registry path into the exe when cross-compiling.
+# debug-assertions stays false. The crate this protected, `gpui-pre-windows`,
+# is gone with gpui-kit 1.0 and no crate in the tree compiles HLSL at build
+# time now, so the reason is unverified rather than lifted: nothing has tried
+# a release build with assertion on.
 debug = false
 debug-assertions = false
 # A smaller exe loads and AV-scans faster at every start.
@@ -123,7 +129,7 @@ objc2-foundation = "=0.3.2"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSHapticFeedback", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-gpui-fast-backend = { package = "gpui-fast", version = "=0.1.22", features = ["windows-manifest-provided-by-host", "profiler"] }
+gpui-fast-backend = { package = "gpui-fast", version = "=0.1.23", features = ["profiler"] }
 raw-window-handle = "0.6"
 
 

@@ -1,4 +1,4 @@
-/* The application manifest is `gpui-pre`'s: that crate embeds its own
+/* The application manifest is `gpui-fast-windows`'s: that crate embeds its own
    RT_MANIFEST (id 1) with DPI awareness and Common Controls v6. A second copy
    of the same resource stops the MSVC linker with CVT1100 "duplicate resource",
    so this file carries the icon only. */

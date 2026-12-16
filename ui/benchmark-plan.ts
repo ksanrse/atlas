@@ -4,11 +4,13 @@
 import type { Route } from "./state";
 
 const PAGE_TITLE: Record<Route, string> = {
+  home: "Сегодня",
   journal: "Дневник",
   notes: "Заметки",
   tasks: "Задачи",
   games: "Игры",
   settings: "Настройки",
+  developers: "Для разработчиков",
 };
 
 export type PlanItem =

@@ -163,6 +163,7 @@ test("shows the journal date to the left after a hover", async () => {
   });
   await app.type("Новая запись в дневник", "первая");
   await app.press("Отправить запись");
+  if (!app.clock) throw new Error("the journal test asked for a manual clock");
   await app.clock.fastForward(60_000);
   await app.type("Новая запись в дневник", "вторая");
   await app.press("Отправить запись");

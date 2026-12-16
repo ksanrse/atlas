@@ -2,6 +2,10 @@
 # the copy in ui/. Formatting it would fight the bundler.
 ui/bundle.js
 
+# Also written by `nsh build`, from `ui/nsh.json`'s `capabilities`: nsh 0.10
+# writes it minified, so formatting it would make every build dirty the tree.
+ui/capabilities.json
+
 # Generated from `src/palettes.rs` by the `the_theme_file_is_generated_from_the
 # _palette` test: byte-for-byte, so the formatter must not touch it.
 ui/theme.json

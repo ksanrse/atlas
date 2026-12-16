@@ -10,11 +10,13 @@ const choices = [
   ["side", "Вкладки сбоку"],
   ["inbox", "Входящие"],
 ] as const;
+// `as const` keeps the durations and the easing as literals: nsh types them as
+// `${number}ms` and the easing keywords, and a plain `string` no longer fits.
 const fade = {
   transitionProperty: "opacity",
   transitionDuration: "120ms",
   transitionTimingFunction: "ease",
-};
+} as const;
 
 function LayoutCard(props: {
   mode: Layout;

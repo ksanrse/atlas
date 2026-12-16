@@ -31,6 +31,7 @@ import type {
   RichEditorPastedFiles,
   RichEditorRef,
   RichEditorSession,
+  RichEditorStyles,
 } from "nsh/base";
 import type { ListRef, ViewRef } from "nsh";
 import { Menu, windows } from "nsh/desktop";
@@ -1514,7 +1515,7 @@ const US_OF_RU: Record<string, string> = {
   ц: "w",
   у: "e",
   к: "r",
-  т: "t",
+  е: "t",
   н: "y",
   г: "u",
   ш: "i",
@@ -3329,7 +3330,7 @@ function titleTextOf(session: RichEditorSession): string {
     .join("\n");
 }
 
-let titleStylesCache: { key: string; styles: unknown } | null = null;
+let titleStylesCache: { key: string; styles: RichEditorStyles } | null = null;
 
 function titleStyles(colors: ThemeColors, empty: boolean) {
   const foreground = empty ? colors.muted : colors.foreground;

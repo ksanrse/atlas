@@ -43,10 +43,18 @@ impl Engine {
     pub fn with_timeout(timeout: Duration) -> Self {
         Self {
             data_dir: None,
-            agent: ureq::AgentBuilder::new()
-                .timeout(timeout)
-                .redirects(0)
-                .build(),
+            agent: ureq::Agent::config_builder()
+                .timeout_global(Some(timeout))
+                .max_redirects(0)
+                // The Engine answers a handled failure with a non-2xx
+                // `{ok:false,error}`, and that body is the detail the window
+                // shows; ureq would otherwise drop it and keep the code alone.
+                .http_status_as_error(false)
+                // ureq 3 takes a proxy from `HTTP_PROXY` unless told otherwise;
+                // this client only ever dials 127.0.0.1.
+                .proxy(None)
+                .build()
+                .new_agent(),
         }
     }
 
@@ -105,31 +113,29 @@ impl Engine {
         }
         params["operation"] = json!(operation);
         params["_req_id"] = json!(uuid::Uuid::new_v4().to_string());
-        let response = match self
+        // `header_raw` keeps the name's casing on the wire: `header` writes it
+        // lowercased, and the Engine has only ever been spoken to with these
+        // five names as written here.
+        let auth = format!("Bearer {}", lock.auth_token);
+        let pid = std::process::id().to_string();
+        let mut response = match self
             .agent
             .post(&format!("http://127.0.0.1:{}/v1/rpc", lock.http_port))
-            .set("Authorization", &format!("Bearer {}", lock.auth_token))
-            .set("X-Kosmos-Api-Version", "1.0.0")
-            .set("X-Kosmos-Client-Class", "atlas-gpui")
-            .set("X-Kosmos-Client-Version", env!("CARGO_PKG_VERSION"))
-            .set("X-Kosmos-Client-Pid", &std::process::id().to_string())
+            .header_raw("Authorization", auth.as_bytes())
+            .header_raw("X-Kosmos-Api-Version", b"1.0.0")
+            .header_raw("X-Kosmos-Client-Class", b"atlas-gpui")
+            .header_raw(
+                "X-Kosmos-Client-Version",
+                env!("CARGO_PKG_VERSION").as_bytes(),
+            )
+            .header_raw("X-Kosmos-Client-Pid", pid.as_bytes())
             .send_json(params)
         {
             Ok(response) => response,
-            // Engine reports handled failures as non-2xx `{ok:false,error}` —
-            // ureq surfaces that body as Err(Status); keep its real code.
-            Err(ureq::Error::Status(_, response)) => {
-                let detail = response
-                    .into_json::<Value>()
-                    .ok()
-                    .and_then(|v| v["error"].as_str().map(str::to_owned))
-                    .unwrap_or_else(|| "http-status".into());
-                return Err(EngineError::engine(&detail));
-            }
             Err(error) => {
                 // A refused connection means Engine died after the lock read.
                 let kind = match &error {
-                    ureq::Error::Transport(t) if t.kind() == ureq::ErrorKind::ConnectionFailed => {
+                    ureq::Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused => {
                         ErrorKind::NotRunning
                     }
                     _ => ErrorKind::Transport,
@@ -137,7 +143,18 @@ impl Engine {
                 return Err(EngineError::local(kind, error.to_string()));
             }
         };
-        let value: Value = response.into_json().map_err(|e| {
+        let status = response.status();
+        let parsed: Result<Value, ureq::Error> = response.body_mut().read_json();
+        // Engine reports handled failures as non-2xx `{ok:false,error}` — keep
+        // its real code and the detail it sent with it.
+        if !status.is_success() {
+            let detail = parsed
+                .ok()
+                .and_then(|v| v["error"].as_str().map(str::to_owned))
+                .unwrap_or_else(|| "http-status".into());
+            return Err(EngineError::engine(&detail));
+        }
+        let value: Value = parsed.map_err(|e| {
             EngineError::local(ErrorKind::Transport, format!("response not json: {e}"))
         })?;
         if value["ok"] != true {

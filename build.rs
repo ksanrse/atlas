@@ -1,10 +1,12 @@
 //! Embed the Atlas icon into the Windows executable.
 //!
-//! The application manifest is not here: `gpui-pre` embeds its own RT_MANIFEST,
-//! and it already declares Per-Monitor V2 DPI awareness and the Common Controls
-//! v6 assembly that TaskDialogIndirect from comctl32 needs. Two RT_MANIFEST
-//! resources in one executable fail the MSVC link with CVT1100 "duplicate
-//! resource", so Atlas leaves that resource to the crate.
+//! The application manifest is not here: `gpui-fast-windows` embeds its own
+//! RT_MANIFEST, and it already declares Per-Monitor V2 DPI awareness and the
+//! Common Controls v6 assembly that TaskDialogIndirect from comctl32 needs. Two
+//! RT_MANIFEST resources in one executable fail the MSVC link with CVT1100
+//! "duplicate resource", so Atlas leaves that resource to the crate. (It was
+//! `gpui-pre` before gpui-kit 1.0 moved the default backend to official GPUI;
+//! that crate ships no manifest, so the Fast one is now the only source.)
 //!
 //! Cross-compile path: x86_64-w64-mingw32-windres → COFF .o → rustc link-arg.
 

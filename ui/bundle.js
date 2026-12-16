@@ -1,5 +1,5 @@
 import * as rt from "nsh:rt";
-import { append, bindProp, component, each, element, font, insert, list, prop, setup, text } from "nsh:rt";
+import { append, bindProp, clone, component, each, element, font, insert, list, prop, setup, template, text } from "nsh:rt";
 import { Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, windows } from "nsh/desktop";
 import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
@@ -7,7 +7,7 @@ import { platform } from "os";
 import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/updater";
 
 //#region \0nsh-app
-(0, rt.target)?.("0.9.0");
+(0, rt.target)?.("0.10.0");
 setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#96631a\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#e8ddcd\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#96631a\",\n      \"selection\": \"#96631a38\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#222118\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#cc9630\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#8f8a80\",\n      \"accent\": \"#4e4228\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#423b2d\",\n      \"input\": \"#423b2d\",\n      \"ring\": \"#cc9630\",\n      \"selection\": \"#cc963038\",\n      \"sidebar\": \"#1b1a14\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#262519\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"1.0.0\",\"build\":1,\"development\":true}");
 
 //#endregion
@@ -1987,6 +1987,20 @@ function formatJournalStamp(createdAt, _now = /* @__PURE__ */ new Date()) {
 
 //#endregion
 //#region JournalPage.tsx
+const __nsh_ht0$2 = template(["view", {
+	class: "shrink-0 rounded-full",
+	style: {
+		width: 8,
+		height: 8,
+		backgroundColor: "#ff453a"
+	}
+}]);
+const __nsh_ht1 = template(["view", { style: {
+	width: 10,
+	height: 10,
+	borderRadius: 2,
+	backgroundColor: "#ffffff"
+} }]);
 const COMPOSER_RADIUS = 25;
 const COMPOSER_EXPANDED_RADIUS = 18;
 const COMPOSER_COMPACT_HEIGHT = 49;
@@ -2416,7 +2430,7 @@ function VoiceBubble(props) {
 		prop(__nsh_hv6, "class", "text-[12px]");
 		bindProp(__nsh_hv6, "style", () => ({
 			color: colorAlpha("#ffffff", .82),
-			fontVariantNumeric: "tabular-nums"
+			fontVariant: ["tabular-nums"]
 		}));
 		insert(__nsh_hv6, () => formatVoiceDuration(voice.durationMs));
 		append(__nsh_hv1, __nsh_hv2);
@@ -2888,18 +2902,12 @@ function JournalPage(props) {
 					paddingLeft: COMPOSER_PAD_X,
 					gap: 8
 				});
-				const __nsh_hv40 = element("view");
-				prop(__nsh_hv40, "class", "shrink-0 rounded-full");
-				prop(__nsh_hv40, "style", {
-					width: 8,
-					height: 8,
-					backgroundColor: "#ff453a"
-				});
+				const __nsh_hv40 = clone(__nsh_ht0$2);
 				const __nsh_hv41 = element("text");
 				prop(__nsh_hv41, "class", "text-[13px]");
 				bindProp(__nsh_hv41, "style", () => ({
 					color: props.colors.foreground,
-					fontVariantNumeric: "tabular-nums"
+					fontVariant: ["tabular-nums"]
 				}));
 				insert(__nsh_hv41, () => formatVoiceDuration(props.elapsed()));
 				append(__nsh_hv39, __nsh_hv40);
@@ -2952,13 +2960,7 @@ function JournalPage(props) {
 					backgroundColor: "#ff453a",
 					cursor: "pointer"
 				}));
-				const __nsh_hv46 = element("view");
-				prop(__nsh_hv46, "style", {
-					width: 10,
-					height: 10,
-					borderRadius: 2,
-					backgroundColor: "#ffffff"
-				});
+				const __nsh_hv46 = clone(__nsh_ht1);
 				append(__nsh_hv45, __nsh_hv46);
 				return __nsh_hv45;
 			})() : (() => {
@@ -3641,6 +3643,7 @@ function NotesOutlineRail(props) {
 
 //#endregion
 //#region notes.tsx
+const __nsh_ht0$1 = template(["view", { class: "h-full" }]);
 let commands = {
 	create() {},
 	save() {},
@@ -4627,7 +4630,7 @@ const US_OF_RU = {
 	ц: "w",
 	у: "e",
 	к: "r",
-	т: "t",
+	е: "t",
 	н: "y",
 	г: "u",
 	ш: "i",
@@ -5960,11 +5963,7 @@ function NoteView(props) {
 				get styles() {
 					return noteStyles(colors, props.dark, pagePad() - TABLE_BLEED, false, noteTopPad() + titleHeight() + 20 + NOTE_TOP_PAD, singleBodyEmpty());
 				}
-			}) : (() => {
-				const __nsh_hv57 = element("view");
-				prop(__nsh_hv57, "class", "h-full");
-				return __nsh_hv57;
-			})(), ((row) => row.stamp)),
+			}) : clone(__nsh_ht0$1), ((row) => row.stamp)),
 			() => slashOpen() && slashKeyboard(),
 			() => slashOpen() && slashMenu(colors, wash)
 		]);
@@ -5991,16 +5990,16 @@ function NoteTitle(props) {
 		return element("view");
 	})();
 	return (() => {
-		const __nsh_hv59 = element("view");
-		prop(__nsh_hv59, "class", "shrink-0 flex-col justify-end");
-		bindProp(__nsh_hv59, "onLayout", () => props.pad ? (event) => titleHeight.set(event.bounds.size.height) : void 0);
-		bindProp(__nsh_hv59, "style", () => ({
+		const __nsh_hv58 = element("view");
+		prop(__nsh_hv58, "class", "shrink-0 flex-col justify-end");
+		bindProp(__nsh_hv58, "onLayout", () => props.pad ? (event) => titleHeight.set(event.bounds.size.height) : void 0);
+		bindProp(__nsh_hv58, "style", () => ({
 			minHeight: 80,
 			marginLeft: props.pad ? pagePad() : 0,
 			marginRight: props.pad ? pagePad() : 0,
 			marginBottom: 20
 		}));
-		insert(__nsh_hv59, component(RichEditor, {
+		insert(__nsh_hv58, component(RichEditor, {
 			editor,
 			placeholder: NOTE_TITLE_HINT,
 			accessibilityLabel: "Название заметки",
@@ -6009,7 +6008,7 @@ function NoteTitle(props) {
 			},
 			class: "shrink-0"
 		}));
-		return __nsh_hv59;
+		return __nsh_hv58;
 	})();
 }
 let titleSession = null;
@@ -6420,21 +6419,21 @@ function PreviewLine(props) {
 	const block = props.block;
 	const colors = props.colors;
 	if (block.kind === "rule") return (() => {
-		const __nsh_hv60 = element("view");
-		bindProp(__nsh_hv60, "style", () => ({
+		const __nsh_hv59 = element("view");
+		bindProp(__nsh_hv59, "style", () => ({
 			height: 1,
 			marginTop: 4,
 			marginBottom: 2,
 			backgroundColor: colors.border
 		}));
-		return __nsh_hv60;
+		return __nsh_hv59;
 	})();
 	const scale = block.kind === "heading" ? PREVIEW_SIZES[`h${Math.min(Math.max(block.level, 1), 3)}`] ?? PREVIEW_SIZES.h1 : PREVIEW_SIZES[block.kind] ?? PREVIEW_SIZES.text;
 	const ink = block.kind === "heading" ? colors.foreground : colorAlpha(colors.foreground, .62);
 	return (() => {
-		const __nsh_hv61 = element("text");
-		prop(__nsh_hv61, "class", "w-full");
-		bindProp(__nsh_hv61, "style", () => ({
+		const __nsh_hv60 = element("text");
+		prop(__nsh_hv60, "class", "w-full");
+		bindProp(__nsh_hv60, "style", () => ({
 			fontSize: scale.size,
 			lineHeight: scale.line,
 			fontWeight: scale.weight,
@@ -6443,8 +6442,8 @@ function PreviewLine(props) {
 			marginTop: scale.gap,
 			paddingLeft: block.kind === "item" ? 9 : 0
 		}));
-		insert(__nsh_hv61, () => block.kind === "item" ? `• ${block.text}` : block.text);
-		return __nsh_hv61;
+		insert(__nsh_hv60, () => block.kind === "item" ? `• ${block.text}` : block.text);
+		return __nsh_hv60;
 	})();
 }
 function cardShadow(dark) {
@@ -6705,6 +6704,7 @@ function HomePage(props) {
 
 //#endregion
 //#region layout-picker.tsx
+const __nsh_ht0 = template(["view", { style: { width: 15 } }]);
 const choices = [
 	["top", "Вкладки сверху"],
 	["side", "Вкладки сбоку"],
@@ -6767,8 +6767,7 @@ function LayoutCard(props) {
 				padding: 4,
 				borderColor: ink(.14)
 			}));
-			const __nsh_hv5 = element("view");
-			prop(__nsh_hv5, "style", { width: 15 });
+			const __nsh_hv5 = clone(__nsh_ht0);
 			append(__nsh_hv3, __nsh_hv5);
 			insert(__nsh_hv3, () => [
 				0,
@@ -10169,11 +10168,13 @@ function formatPercent(value) {
 //#endregion
 //#region benchmark-plan.ts
 const PAGE_TITLE = {
+	home: "Сегодня",
 	journal: "Дневник",
 	notes: "Заметки",
 	tasks: "Задачи",
 	games: "Игры",
-	settings: "Настройки"
+	settings: "Настройки",
+	developers: "Для разработчиков"
 };
 const PAGES = [
 	"journal",
@@ -11907,7 +11908,7 @@ function collapseSidebar() {
 	if (sidebarVisible()) toggleSidebar();
 }
 function dialogOpen() {
-	return searchOpen() || addTaskOpen() || gameLibrary.addOpen() || pickedExes().length > 1 || reportComposing() || updatePrompt();
+	return !!(searchOpen() || addTaskOpen() || gameLibrary.addOpen() || pickedExes().length > 1 || reportComposing() || updatePrompt());
 }
 function askEngine(name, args) {
 	try {

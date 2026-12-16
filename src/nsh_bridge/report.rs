@@ -214,27 +214,39 @@ fn channel() -> &'static str {
 /// `body` to the endpoint; the server's own words when it refuses.
 fn post(body: &Value) -> Result<Value, String> {
     let request = ureq::post(ENDPOINT)
-        .timeout(TIMEOUT)
-        .set("authorization", &format!("Bearer {TOKEN}"))
-        .set("content-type", "application/json");
-    match request.send_json(body) {
-        Ok(response) => response
-            .into_json::<Value>()
-            .map_err(|error| format!("ответ сервера не разобран: {error}")),
-        // 401, 400, 413, 429 and 502 carry `{ok: false, error}`: that text is
-        // what the screen shows. The whole body also goes to the app log —
-        // `detail` there says why the endpoint refused, and without it an
-        // outage is a bare `create_failed` (ATL-29).
-        Err(ureq::Error::Status(code, response)) => {
-            let body = response.into_string().unwrap_or_default();
-            eprintln!("{}", ingest_log_line(code, &body));
-            Err(match refusal_detail(&body) {
-                Some(detail) => format!("сервер ответил {code}: {detail}"),
-                None => format!("сервер ответил {code}"),
-            })
-        }
-        Err(ureq::Error::Transport(error)) => Err(format!("нет связи с сервером отчётов: {error}")),
+        .header("authorization", format!("Bearer {TOKEN}"))
+        .header("content-type", "application/json")
+        .config()
+        .timeout_global(Some(TIMEOUT))
+        // A refusal carries `{ok: false, error}`; the screen shows that text, so
+        // the body has to survive the status that came with it.
+        .http_status_as_error(false)
+        // ureq 3 would otherwise take a proxy from `HTTP_PROXY`; the report went
+        // straight out before, and a report is not worth a new failure mode.
+        .proxy(None)
+        .build();
+    let mut response = match request.send_json(body) {
+        Ok(response) => response,
+        Err(error) => return Err(format!("нет связи с сервером отчётов: {error}")),
+    };
+    let status = response.status();
+    if status.is_success() {
+        return response
+            .body_mut()
+            .read_json::<Value>()
+            .map_err(|error| format!("ответ сервера не разобран: {error}"));
     }
+    // 401, 400, 413, 429 and 502 carry `{ok: false, error}`: that text is
+    // what the screen shows. The whole body also goes to the app log —
+    // `detail` there says why the endpoint refused, and without it an
+    // outage is a bare `create_failed` (ATL-29).
+    let code = status.as_u16();
+    let body = response.body_mut().read_to_string().unwrap_or_default();
+    eprintln!("{}", ingest_log_line(code, &body));
+    Err(match refusal_detail(&body) {
+        Some(detail) => format!("сервер ответил {code}: {detail}"),
+        None => format!("сервер ответил {code}"),
+    })
 }
 
 /// The line the app log gets when the endpoint refuses: the status and the body

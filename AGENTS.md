@@ -120,7 +120,7 @@ Atlas с `ATLAS_DEMO=1` и `ATLAS_NSH_DEV_SERVER`; выход из Atlas гас�
 Логи: `.dev-logs/atlas-nsh-server.log`.
 
 CLI `nsh` должен совпадать по версии с `nsh-base`, который линкует хост
-(сейчас 0.9.0): старый CLI не знает компонентов вроде `RichEditor` и падает
+(сейчас 0.10.0): старый CLI не знает компонентов вроде `RichEditor` и падает
 на «`nsh/base` has no export». Скрипт берёт `~/.nsh/bin/nsh`, если он
 есть, иначе `nsh` из `PATH`; путь можно задать через `NSH_BIN`. Версия одна
 на всю сборку: `scripts/nsh_version.py` читает её из `Cargo.lock`, по ней
@@ -349,19 +349,29 @@ Rust-тесты — обычные `#[test]` в `src/**/*_tests.rs` и в `#[cfg
   Список только сокращается: новый код клади в подмодули, а файл из списка
   дели, когда его трогаешь.
 - `gpui` (псевдоним `gpui-kit`) и `gpui-component` закреплены точными
-  версиями (`=0.13.0`, вместе с транзитивным `gpui-base`). Их диктует nsh:
-  0.9.0 требует `gpui-fast 0.1.22`, а тот приходит только с gpui-kit 0.13 —
+  версиями (`=1.0.0`, вместе с транзитивным `gpui-base`). Их диктует nsh:
+  0.10.0 требует `gpui-fast 0.1.23`, а тот приходит только с gpui-kit 1.0 —
   две версии gpui в одной сборке и есть ошибка типов. Поднимать пины надо
   вместе с остальными приложениями на gpui: `dictation` и соседние
   репозитории. У них свои пины. Сборка одного приложения от расхождения не
   ломается. `[patch.crates-io]` в `Cargo.toml` нет: всё приходит с crates.io.
-- `gpu-allocator 0.28` принимает `windows` от 0.53 до 0.62, а `wgpu-hal 29`
+- Манифест в exe кладёт `gpui-fast-windows`: Common Controls v6,
+  PerMonitorV2 (`dpiAware`/`dpiAwareness`) и SegmentHeap. `windows/app.rc`
+  несёт только иконку — свой второй RT_MANIFEST роняет линковку MSVC с
+  CVT1100 «duplicate resource». Флаг `windows-manifest-provided-by-host`
+  нужен только приложению, которое вкладывает манифест само; в 0.1.23 он
+  переехал из `gpui-fast` в `gpui-fast-platform`, и Atlas его не включает.
+- `gpu-allocator 0.28` принимает `windows` от 0.53 до 0.62, а `wgpu-hal`
   собран против 0.62. Cargo может выбрать другой диапазон, и тогда Windows
   падает в `wgpu-hal` с «multiple different versions of crate `windows`».
   После `cargo update` проверь `Cargo.lock`: у `gpu-allocator` должно быть
   `windows 0.62.2`.
-- В `[profile.release]` `debug-assertions` должен оставаться `false`:
-  иначе gpui-pre-windows не скомпилирует шейдеры (комментарий в `Cargo.toml`).
+- Две генерации wgpu в дереве — это нормально с nsh 0.10: `nsh-gpu` держит
+  wgpu 30, а `gpui-fast 0.1.23` и официальный `gpui 0.3.0` — wgpu 31.
+  Совпадать должны `windows`, а не `wgpu`.
+- В `[profile.release]` `debug-assertions` должен оставаться `false`: так
+  было из-за `gpui-pre-windows`, а он ушёл вместе с gpui-kit 1.0. Причину
+  никто не перепроверил, поэтому флаг остаётся (комментарий в `Cargo.toml`).
 - Цвета и шрифты — только через токены темы (`palettes.rs`, `ui/themes.ts`).
   Сохраняй клавиатурный доступ, фокус и доступные имена элементов.
 - Подписки, таймеры и слушатели снимай при уничтожении окна или view.

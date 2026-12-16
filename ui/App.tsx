@@ -550,7 +550,9 @@ function collapseSidebar() {
 /// A dialog holding the window: the seam between the bar and the page lies over
 /// the page's own border, so under a dim it would take a drag meant for nothing.
 function dialogOpen() {
-  return (
+  // `updatePrompt()` answers with the update it found, not a flag: the seam
+  // only asks whether anything holds the window, so the answer is a boolean.
+  return !!(
     searchOpen() ||
     addTaskOpen() ||
     gameLibrary.addOpen() ||
