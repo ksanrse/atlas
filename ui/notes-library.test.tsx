@@ -48,6 +48,22 @@ test("pointing at the rail opens the outline board beside it", async () => {
   expect(app.texts().filter((item) => item === "Подраздел").length).toBe(2);
 });
 
+test("the board of a long note names the headings past the rail's ticks", async () => {
+  const app = await open("./notes-outline-fixture.tsx", {
+    width: 1180,
+    height: 820,
+    platform: "macos",
+  });
+  await app.press("label:Длинная заметка");
+  // The rail draws one tick for each of at most fifty headings; the board is
+  // the list that names them all. A reader at the end of a sixty-three-heading
+  // note finds that end there, not only the note's beginning.
+  const last = "Раздел 63";
+  expect(app.texts().filter((item) => item === last).length).toBe(1);
+  await app.hover("id:notes-outline-rail");
+  expect(app.texts().filter((item) => item === last).length).toBe(2);
+});
+
 test("the slash menu offers Markdown's blocks, check lists among them", async () => {
   const app = await open("./notes-fixture.tsx", { width: 1180, height: 820 });
   await app.press("label:Заметка 2");

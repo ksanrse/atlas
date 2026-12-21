@@ -46,15 +46,18 @@ export function activeOutlineIndex(
   return active >= 0 ? active : 0;
 }
 
-/** Caret-based fallback: last heading at or before the caret position, defaulting to the first. */
-export function activeOutlinePosForCaret(
+/** The mark a document position belongs to: the deepest one at or before it,
+ * and the first for a position before them all. It is the rule the rail reads
+ * too: its list of marks is capped, so a reader past the cap sits on the
+ * deepest mark listed — the end of a long note never reads as its start. */
+export function resolveOutlineActive(
   marks: readonly OutlineMark[],
-  caretPos: number,
+  pos: number,
 ): number {
   if (!marks.length) return 0;
   let active = marks[0].pos;
   for (const mark of marks) {
-    if (mark.pos <= caretPos) active = mark.pos;
+    if (mark.pos <= pos) active = mark.pos;
     else break;
   }
   return active;
@@ -101,20 +104,24 @@ export function NotesOutlineRail(props: {
   };
   effect(() => () => cancelClose());
 
-  const list = () => props.marks().slice(0, OUTLINE_LIMIT);
-  const resolvedActive = () => {
-    const items = list();
-    if (!items.length) return 0;
-    const current = props.activePos();
-    return items.some((item) => item.pos === current) ? current : items[0].pos;
-  };
+  const rows = () => props.marks();
+  const list = () => rows().slice(0, OUTLINE_LIMIT);
   const minLevel = () =>
-    list().reduce((min, item) => Math.min(min, item.level), 6);
+    rows().reduce((min, item) => Math.min(min, item.level), 6);
   const maxBody = () => Math.max(160, props.maxHeight() - 32);
+  /// Where the board starts: the row of the heading being read, so a reader at
+  /// the end of a long note meets that end instead of the note's first rows.
+  const boardStart = () =>
+    Math.max(
+      0,
+      rows().findIndex(
+        (mark) => mark.pos === resolveOutlineActive(rows(), props.activePos()),
+      ),
+    ) * POPOVER_ROW_HEIGHT;
 
   const renderRows = () => {
-    const items = list();
-    const activePos = resolvedActive();
+    const items = rows();
+    const activePos = resolveOutlineActive(items, props.activePos());
     const base = minLevel();
     const rowActiveBg = props.dark
       ? colorAlpha("#ffffff", 0.08)
@@ -165,7 +172,7 @@ export function NotesOutlineRail(props: {
 
   const renderTicks = () => {
     const items = list();
-    const activePos = resolvedActive();
+    const activePos = resolveOutlineActive(items, props.activePos());
     const tickActive = props.dark ? "#ffffff" : props.colors.foreground;
     const tickIdle = props.dark
       ? colorAlpha("#ffffff", 0.26)
@@ -221,7 +228,7 @@ export function NotesOutlineRail(props: {
 
   const renderBoard = () => {
     const bodyHeight = maxBody();
-    const scrollable = list().length * POPOVER_ROW_HEIGHT > bodyHeight;
+    const scrollable = rows().length * POPOVER_ROW_HEIGHT > bodyHeight;
     return (
       <View
         testID="notes-outline-board"
@@ -238,7 +245,11 @@ export function NotesOutlineRail(props: {
         }}
       >
         {scrollable ? (
-          <Scroll scrollbar={false} style={{ height: bodyHeight }}>
+          <Scroll
+            scrollbar={false}
+            style={{ height: bodyHeight }}
+            contentOffset={{ y: boardStart() }}
+          >
             {renderRows()}
           </Scroll>
         ) : (

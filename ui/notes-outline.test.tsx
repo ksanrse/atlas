@@ -1,9 +1,10 @@
 import { expect, test } from "nsh/test";
 import { cachedByRev, headingsOf, markdownOf, nodeSize, rowsOf } from "./notes";
 import {
+  OUTLINE_LIMIT,
   activeOutlineIndex,
-  activeOutlinePosForCaret,
   outlineTickWidth,
+  resolveOutlineActive,
 } from "./notes-outline";
 import type { Note } from "./state";
 
@@ -145,9 +146,32 @@ test("active outline selection follows scroll threshold and caret position", () 
     { level: 2, text: "B", pos: 20 },
     { level: 3, text: "C", pos: 45 },
   ];
-  expect(activeOutlinePosForCaret(marks, 1)).toBe(2);
-  expect(activeOutlinePosForCaret(marks, 25)).toBe(20);
-  expect(activeOutlinePosForCaret(marks, 100)).toBe(45);
+  expect(resolveOutlineActive(marks, 1)).toBe(2);
+  expect(resolveOutlineActive(marks, 25)).toBe(20);
+  expect(resolveOutlineActive(marks, 100)).toBe(45);
+});
+
+test("a reader past the rail's last mark is not put back at the note's start", () => {
+  // A long note has more headings than the rail draws: the reader's own
+  // heading can be one the rail does not list at all. Scrolling to the end of
+  // such a note must not read as "back at the note's first heading".
+  const marks = Array.from({ length: 63 }, (_, index) => ({
+    level: 1,
+    text: `Раздел ${index + 1}`,
+    pos: index * 10 + 2,
+  }));
+  const listed = marks.slice(0, OUTLINE_LIMIT);
+  expect(listed.length).toBe(OUTLINE_LIMIT);
+  expect(resolveOutlineActive(listed, marks[0].pos)).toBe(marks[0].pos);
+  expect(resolveOutlineActive(listed, marks[7].pos)).toBe(marks[7].pos);
+  // The end of the note: the rail's deepest mark, never its first one.
+  expect(resolveOutlineActive(listed, marks[62].pos)).toBe(
+    listed[OUTLINE_LIMIT - 1].pos,
+  );
+  // A position between two marks belongs to the mark the reader has passed.
+  expect(resolveOutlineActive(listed, marks[7].pos + 5)).toBe(marks[7].pos);
+  // Nothing listed, nothing to light up.
+  expect(resolveOutlineActive([], 12)).toBe(0);
 });
 
 test("ten thousand notes become rows of cards without a stall", () => {
