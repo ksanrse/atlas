@@ -3527,6 +3527,17 @@ function activeOutlineIndex(ys, threshold) {
 	}
 	return active >= 0 ? active : 0;
 }
+/** The mark a document position belongs to: the deepest one at or before it,
+* and the first for a position before them all. It is the rule the rail reads
+* too: its list of marks is capped, so a reader past the cap sits on the
+* deepest mark listed — the end of a long note never reads as its start. */
+function resolveOutlineActive(marks, pos) {
+	if (!marks.length) return 0;
+	let active = marks[0].pos;
+	for (const mark of marks) if (mark.pos <= pos) active = mark.pos;
+	else break;
+	return active;
+}
 function boardShadow(dark) {
 	return dark ? "0 4px 12px rgba(0,0,0,0.45), 0 12px 32px rgba(0,0,0,0.42)" : "0 4px 12px rgba(15,23,42,0.08), 0 12px 32px rgba(15,23,42,0.12)";
 }
@@ -3552,18 +3563,14 @@ function NotesOutlineRail(props) {
 		}, POPOVER_CLOSE_MS);
 	};
 	effect(() => () => cancelClose());
-	const list = () => props.marks().slice(0, 50);
-	const resolvedActive = () => {
-		const items = list();
-		if (!items.length) return 0;
-		const current = props.activePos();
-		return items.some((item) => item.pos === current) ? current : items[0].pos;
-	};
-	const minLevel = () => list().reduce((min, item) => Math.min(min, item.level), 6);
+	const rows = () => props.marks();
+	const list = () => rows().slice(0, 50);
+	const minLevel = () => rows().reduce((min, item) => Math.min(min, item.level), 6);
 	const maxBody = () => Math.max(160, props.maxHeight() - 32);
+	const boardStart = () => Math.max(0, rows().findIndex((mark) => mark.pos === resolveOutlineActive(rows(), props.activePos()))) * POPOVER_ROW_HEIGHT;
 	const renderRows = () => {
-		const items = list();
-		const activePos = resolvedActive();
+		const items = rows();
+		const activePos = resolveOutlineActive(items, props.activePos());
 		const base = minLevel();
 		const rowActiveBg = props.dark ? colorAlpha("#ffffff", .08) : colorAlpha("#000000", .06);
 		const rowHoverBg = props.dark ? colorAlpha("#ffffff", .12) : colorAlpha("#000000", .09);
@@ -3606,7 +3613,7 @@ function NotesOutlineRail(props) {
 	};
 	const renderTicks = () => {
 		const items = list();
-		const activePos = resolvedActive();
+		const activePos = resolveOutlineActive(items, props.activePos());
 		const tickActive = props.dark ? "#ffffff" : props.colors.foreground;
 		const tickIdle = props.dark ? colorAlpha("#ffffff", .26) : colorAlpha("#000000", .22);
 		return (() => {
@@ -3651,7 +3658,7 @@ function NotesOutlineRail(props) {
 	};
 	const renderBoard = () => {
 		const bodyHeight = maxBody();
-		const scrollable = list().length * POPOVER_ROW_HEIGHT > bodyHeight;
+		const scrollable = rows().length * POPOVER_ROW_HEIGHT > bodyHeight;
 		return (() => {
 			const __nsh_hv6 = element("view");
 			prop(__nsh_hv6, "testID", "notes-outline-board");
@@ -3668,6 +3675,7 @@ function NotesOutlineRail(props) {
 				const __nsh_hv7 = element("scroll");
 				prop(__nsh_hv7, "scrollbar", false);
 				prop(__nsh_hv7, "style", { height: bodyHeight });
+				bindProp(__nsh_hv7, "contentOffset", () => ({ y: boardStart() }));
 				insert(__nsh_hv7, () => renderRows());
 				return __nsh_hv7;
 			})() : renderRows());
