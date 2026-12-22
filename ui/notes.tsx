@@ -29,6 +29,7 @@ import type {
   RichEditorPastedFiles,
   RichEditorRef,
   RichEditorSession,
+  RichEditorStyles,
 } from "nsh/base";
 import type { ListRef, ViewRef } from "nsh";
 import { Menu, windows } from "nsh/desktop";
@@ -1576,7 +1577,7 @@ const US_OF_RU: Record<string, string> = {
   ц: "w",
   у: "e",
   к: "r",
-  т: "t",
+  е: "t",
   н: "y",
   г: "u",
   ш: "i",
@@ -3644,7 +3645,7 @@ function titleStyles(colors: ThemeColors, empty: boolean) {
       },
     };
   }
-  return titleStylesCache.styles;
+  return titleStylesCache.styles as RichEditorStyles;
 }
 
 /// The page's side margin: on a phone it is a phone's margin, on a wide page

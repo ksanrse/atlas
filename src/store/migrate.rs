@@ -21,13 +21,7 @@
 
 use super::{journal, mapping, notes, ops, projects, types, Engine, EngineError, ErrorKind};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicBool, Ordering};
-
-/// Whether the older `core.note` shape has been looked at. Notes are many, and
-/// listing them all on every reload of the task list costs more than it buys:
-/// the shape is rewritten once at start, read correctly in the meantime, and
-/// rewritten on the first save of each note.
-static NOTES_SEEN: AtomicBool = AtomicBool::new(false);
+use std::sync::atomic::Ordering;
 
 /// Every leftover shape, rewritten in place. Failing to convert one object must
 /// not hide the task list, and one family failing must not hold up the others:
@@ -38,8 +32,9 @@ pub(super) fn legacy(engine: &Engine) {
     report("journal", move_journals(engine));
     // Notes in the older props bag (`kind` and the clip in it) are the many
     // ones: their type id is still current, so the read path understands them,
-    // and this rewrite happens once per start.
-    if !NOTES_SEEN.swap(true, Ordering::Relaxed) {
+    // and this rewrite happens once per client at start (the flag lives on the
+    // Engine, so two clients in one process do not share it).
+    if !engine.notes_seen.swap(true, Ordering::Relaxed) {
         report("notes", move_notes(engine));
     }
 }
