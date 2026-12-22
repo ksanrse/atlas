@@ -55,8 +55,6 @@ export function AtlasAppearanceSettings(props: {
           id: "theme-palette",
           colors: colors(),
           title: "Оформление",
-          description:
-            "Одна палитра для светлого и тёмного режима, как в OpenCode Rune",
           label: "Выбрать оформление",
           disabled: !canEdit(),
           value: (() => {

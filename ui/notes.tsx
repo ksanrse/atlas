@@ -35,7 +35,13 @@ import type { ListRef, ViewRef } from "nsh";
 import { Menu, windows } from "nsh/desktop";
 import type { MenuItem } from "nsh/desktop";
 import type { ThemeColors } from "./themes";
-import { hoverWash, mixHex, pageTopInset, surfaceWash, TITLEBAR_HEIGHT } from "./chrome";
+import {
+  hoverWash,
+  mixHex,
+  pageTopInset,
+  surfaceWash,
+  TITLEBAR_HEIGHT,
+} from "./chrome";
 import { accentMark } from "./themes";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
@@ -2205,9 +2211,13 @@ function libraryItems(source: readonly Note[]): Note[] {
   } else if (sort === "updated-desc") {
     out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   } else if (sort === "title-asc") {
-    out.sort((a, b) => noteLabel(a.title).localeCompare(noteLabel(b.title), "ru"));
+    out.sort((a, b) =>
+      noteLabel(a.title).localeCompare(noteLabel(b.title), "ru"),
+    );
   } else {
-    out.sort((a, b) => noteLabel(b.title).localeCompare(noteLabel(a.title), "ru"));
+    out.sort((a, b) =>
+      noteLabel(b.title).localeCompare(noteLabel(a.title), "ru"),
+    );
   }
   return out;
 }
@@ -2315,10 +2325,7 @@ function EmptySearch(props: { colors: ThemeColors; dark: boolean }) {
         hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
         style={{ cursor: "pointer" }}
       >
-        <Text
-          class="text-[14px] font-medium"
-          style={{ color: colors.accent }}
-        >
+        <Text class="text-[14px] font-medium" style={{ color: colors.accent }}>
           Сбросить
         </Text>
       </View>

@@ -77,10 +77,6 @@ export function AtlasBridge(props: AtlasBridgeProps) {
           ...(mobileAppearance ? { appearance: mobileAppearance } : {}),
         };
         props.onSnapshot(hydrated);
-        if (next.chrome === "mobile")
-          props.onCommandRef((command) =>
-            command("window.background", { color: hydrated.colors.background }),
-          );
         props.onSidebarVisible(next.sidebarVisible);
         if (next.chrome === "mobile" && !mobileJournalRequested) {
           mobileJournalRequested = true;

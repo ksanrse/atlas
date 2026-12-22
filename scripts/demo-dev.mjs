@@ -29,7 +29,13 @@
 // собственные флаги.
 
 import { execFile, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, createWriteStream, existsSync, readdirSync, statSync } from "node:fs";
+import {
+  mkdirSync,
+  createWriteStream,
+  existsSync,
+  readdirSync,
+  statSync,
+} from "node:fs";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
@@ -436,7 +442,11 @@ if (options.server && server) {
     prevCloseWatch();
     clearInterval(uiPoll);
   };
-  log("слежение за ui/: правка перезапускает dev-сервер, окно применяет сборку само");
+  log(
+    "слежение за ui/: правка перезапускает dev-сервер, окно применяет сборку само",
+  );
 } else if (options.server) {
-  log("dev-сервер запущен не этим скриптом: автоперезапуск при правках ui/ выключен (--restart чтобы забрать его себе)");
+  log(
+    "dev-сервер запущен не этим скриптом: автоперезапуск при правках ui/ выключен (--restart чтобы забрать его себе)",
+  );
 }

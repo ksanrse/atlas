@@ -1125,28 +1125,28 @@ export function TitlebarOverlay(props: {
             sidebarInset() > 0 &&
             props.sidebarVisible?.() !== false &&
             props.onSearch && (
-            <View
-              onPress={props.onSearch}
-              role="button"
-              accessibilityLabel="Поиск"
-              class="absolute items-center justify-center"
-              desktop={{ windowDrag: false }}
-              hoverStyle={{ backgroundColor: wash }}
-              style={{
-                top: titlebarControlTop(TOGGLE_SIZE),
-                // The bar's top right corner: the same row as the burger and
-                // the toggle, against the bar's right edge, and it tracks the
-                // bar's width when a drag resizes it.
-                left: sidebarInset() - TOGGLE_SIZE - CARD_GAP,
-                width: TOGGLE_SIZE,
-                height: TOGGLE_SIZE,
-                borderRadius: CONTROL_RADIUS,
-                cursor: "pointer",
-              }}
-            >
-              <Glyph name="search" size={14} color={props.colors.muted} />
-            </View>
-          )}
+              <View
+                onPress={props.onSearch}
+                role="button"
+                accessibilityLabel="Поиск"
+                class="absolute items-center justify-center"
+                desktop={{ windowDrag: false }}
+                hoverStyle={{ backgroundColor: wash }}
+                style={{
+                  top: titlebarControlTop(TOGGLE_SIZE),
+                  // The bar's top right corner: the same row as the burger and
+                  // the toggle, against the bar's right edge, and it tracks the
+                  // bar's width when a drag resizes it.
+                  left: sidebarInset() - TOGGLE_SIZE - CARD_GAP,
+                  width: TOGGLE_SIZE,
+                  height: TOGGLE_SIZE,
+                  borderRadius: CONTROL_RADIUS,
+                  cursor: "pointer",
+                }}
+              >
+                <Glyph name="search" size={14} color={props.colors.muted} />
+              </View>
+            )}
           {props.showAddGame && (
             <View
               onPress={() => props.onAddGame?.()}

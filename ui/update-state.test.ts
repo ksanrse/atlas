@@ -21,8 +21,12 @@ test("last checked reads as a person reads it", () => {
   expect(lastCheckedLabel(minutes(60), NOW)).toBe("Проверено 1 час назад.");
   expect(lastCheckedLabel(minutes(180), NOW)).toBe("Проверено 3 часа назад.");
   expect(lastCheckedLabel(minutes(300), NOW)).toBe("Проверено 5 часов назад.");
-  expect(lastCheckedLabel(minutes(60 * 24), NOW)).toBe("Проверено 1 день назад.");
-  expect(lastCheckedLabel(minutes(60 * 48), NOW)).toBe("Проверено 2 дня назад.");
+  expect(lastCheckedLabel(minutes(60 * 24), NOW)).toBe(
+    "Проверено 1 день назад.",
+  );
+  expect(lastCheckedLabel(minutes(60 * 48), NOW)).toBe(
+    "Проверено 2 дня назад.",
+  );
   expect(lastCheckedLabel(minutes(60 * 24 * 5), NOW)).toBe(
     "Проверено 5 дней назад.",
   );

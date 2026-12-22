@@ -53,4 +53,3 @@ test("the settings page offers the update card", async () => {
   expect(shown).toContain("Версия и канал");
   expect(shown).toContain("Проверка ещё не выполнялась.");
 });
-
