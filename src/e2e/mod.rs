@@ -95,12 +95,6 @@ impl Run {
         nsh_stage3::run(self, cx).await;
     }
 
-    /// Kept for the voice run the suite asks for by name.
-    #[allow(dead_code)]
-    pub(super) async fn nsh_voice(&self, cx: &mut AsyncApp) {
-        nsh_voice::run(self, cx).await;
-    }
-
     fn finish(&self) -> bool {
         let report = self.report.borrow();
         std::fs::write(self.out.join("report.txt"), report.as_bytes()).expect("write report");

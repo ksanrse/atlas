@@ -216,6 +216,10 @@ fn stamp() -> String {
 
 #[cfg(windows)]
 fn attach_console() {
+    // SAFETY: AttachConsole takes a plain process id (0xFFFF_FFFF is
+    // ATTACH_PARENT_PROCESS), no pointers; the return value is deliberately
+    // ignored — a CLI already attached to a console, or run without one,
+    // simply keeps its current output.
     unsafe {
         AttachConsole(0xFFFF_FFFF);
     }

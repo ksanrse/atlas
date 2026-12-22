@@ -38,7 +38,7 @@ fn install_in(directory: Option<PathBuf>) -> bool {
 
 /// The folder of the log files: `logs` in the app's own folder, `None` without a
 /// config dir to keep it under.
-fn directory(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+pub(crate) fn directory(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
     let base = crate::store::config_base(get)?;
     Some(base.join(crate::brand::FOLDER).join(FOLDER))
 }

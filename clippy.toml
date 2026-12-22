@@ -1,0 +1,20 @@
+# Atlas — architectural bans as compile errors, each with a reason (the pattern
+# ported from stencil-hq/tern). The gate runs
+# `cargo clippy --workspace --all-targets --all-features -- -D warnings`, so
+# every warn these entries trigger is an error there; the lint levels themselves
+# are set in Cargo.toml's [lints.clippy].
+
+# AGENTS.md: "Не используй #[allow(dead_code)]" cannot be encoded as a
+# disallowed-attributes entry: clippy has no such lint. Verified on the pinned
+# toolchain (1.100.1): `disallowed-attributes` is an unknown clippy.toml key
+# ("error: unknown field name") and `clippy-driver -W help` lists no
+# disallowed-attributes lint — only disallowed-{fields,macros,methods,names,
+# types,script-idents}. The ban stays enforced by allow_attributes_without_reason
+# (every allow must justify itself) plus review; dead code is deleted, not allowed.
+disallowed-macros = [
+	# No placeholder macros in shipped or tested code: implement the branch or
+	# delete it (AGENTS.md: dead code is removed, not papered over). Grep over
+	# src/ and build.rs shows zero uses today, so the ban costs nothing.
+	{ path = "std::todo", reason = "no placeholder macros: implement the branch or delete it (AGENTS.md: dead code is removed, not allowed)" },
+	{ path = "std::unimplemented", reason = "no placeholder macros: implement the branch or delete it (AGENTS.md: dead code is removed, not allowed)" },
+]

@@ -66,6 +66,11 @@ local gate = new Mapping<String, Step> {
   // A style the nsh protocol rejects is dropped with one WARN line and nothing
   // on screen, so the gate reads the screens before the runtime does.
   ["ui-styles"] { check = "node scripts/check-nsh-styles.mjs" }
+  // The `_ => {}` arm of the bridge dispatcher swallows a command silently
+  // (games.browse-folder and games.launch were lost that way): fail when a
+  // screen sends a command no Rust arm handles. Allowlist with reasons lives
+  // in scripts/check-bridge-commands.allow.json.
+  ["bridge-commands"] { check = "node scripts/check-bridge-commands.mjs" }
   ["ui-test"] {
     // The screens' own tests (headless nsh hosts), through the CLI whose
     // version has to match nsh-base; scripts/test-all.sh finds it either way.

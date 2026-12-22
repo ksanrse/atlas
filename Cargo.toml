@@ -74,6 +74,18 @@ dev = ["nsh-platform-gpui/dev"]
 # `cfg(feature = "cargo-clippy")` inside this crate.
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }
 
+[lints.clippy]
+# Architectural bans as compile errors with reasons (the tern pattern): the
+# gate runs `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
+# so every "warn" here is an error there. The bans themselves live in
+# clippy.toml; these levels make them fire.
+# Every #[allow] carries a `reason = "..."` (AGENTS.md: no bare allows).
+allow_attributes_without_reason = "warn"
+# Every `unsafe {}` block is preceded by a `// SAFETY:` comment.
+undocumented_unsafe_blocks = "warn"
+# clippy.toml bans `todo!`/`unimplemented!` outright.
+disallowed_macros = "warn"
+
 
 # Dev builds: own code compiles fast (opt-level 1, line-table debuginfo);
 # dependencies stay fully optimized without debuginfo — unoptimized

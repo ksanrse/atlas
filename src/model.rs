@@ -155,15 +155,6 @@ pub fn is_overdue(t: &Todo, today: &str) -> bool {
     !conflict && date.as_deref().is_some_and(|d| d < today)
 }
 
-/// Next ISO week bounds (Monday..=Sunday) as day keys.
-#[cfg(test)]
-pub fn next_week_bounds(today: &str) -> Option<(String, String)> {
-    let (mon, sun) = week_bounds(today)?;
-    let mon = parse_key(&mon)? + Duration::days(7);
-    let sun = parse_key(&sun)? + Duration::days(7);
-    Some((key_of(mon), key_of(sun)))
-}
-
 /// Current ISO week bounds (Monday..=Sunday) as day keys.
 #[cfg(test)]
 pub fn week_bounds(today: &str) -> Option<(String, String)> {
@@ -175,16 +166,6 @@ pub fn week_bounds(today: &str) -> Option<(String, String)> {
 /// Dorofeev-style week membership: no precise day needed — a task belongs to
 /// the week when its date falls inside it or it carries the `is_today`
 /// ("this week") flag with no date at all.
-/// Active, non-deferred task whose date falls inside the given week bounds.
-#[cfg(test)]
-fn is_due_in_bounds(t: &Todo, week: &(String, String)) -> bool {
-    let (date, _) = task_date(t);
-    date.as_deref()
-        .is_some_and(|d| d >= week.0.as_str() && d <= week.1.as_str())
-        && is_active(t)
-        && !is_deferred(t)
-}
-
 #[cfg(test)]
 pub fn is_due_this_week(t: &Todo, week: &(String, String)) -> bool {
     if !is_active(t) || is_inbox(t) || is_deferred(t) {

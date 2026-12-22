@@ -5,12 +5,17 @@ use gpui::Window;
 #[cfg(windows)]
 pub(crate) fn trace(message: &str) {
     use std::io::Write;
+    // The app's own logs folder (beside app.log), not a hardcoded dev path.
+    let Some(dir) =
+        crate::logging::directory(&|key| std::env::var_os(key).map(std::path::PathBuf::from))
+    else {
+        return;
+    };
     let line = format!("{:?} {message}\n", std::time::SystemTime::now());
-    let path = std::path::Path::new(r"C:\Users\kirill\Coding\kosmos-rs\.dev-logs\atlas-life.log");
     if let Ok(mut file) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(path)
+        .open(dir.join("atlas-life.log"))
     {
         let _ = file.write_all(line.as_bytes());
     }
@@ -129,6 +134,11 @@ mod windows_instance {
 
     pub(super) fn claim() -> bool {
         let name = mutex_name();
+        // SAFETY: every handle comes from these same Win32 calls and is checked
+        // for null before use; the mutex name and window title are
+        // null-terminated UTF-16 buffers that outlive the calls; the mutex
+        // handle is intentionally never closed — it stays open for the life of
+        // the process, which is the single-instance semantics.
         unsafe {
             let handle = CreateMutexW(std::ptr::null_mut(), 0, name.as_ptr());
             if handle.is_null() {
@@ -171,6 +181,9 @@ fn drag_windows(window: &Window) {
         trace("drag: no window handle");
         return;
     };
+    // SAFETY: `hwnd` is the live GPUI window's raw handle (null-checked above);
+    // ReleaseCapture takes no arguments and PostMessageW only the handle and
+    // plain message values, so no pointer outlives its owner.
     unsafe {
         let released = ReleaseCapture();
         let posted = PostMessageW(hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
@@ -188,6 +201,8 @@ fn zoom_windows(window: &Window) {
     } else {
         SW_MAXIMIZE
     };
+    // SAFETY: `hwnd` is the live GPUI window's raw handle (null-checked above);
+    // ShowWindowAsync takes only the handle and a plain show command.
     unsafe {
         ShowWindowAsync(hwnd, command);
     }
@@ -201,6 +216,9 @@ fn move_origin(window: &Window, x: f32, y: f32) {
     let scale = window.scale_factor();
     let x = (x * scale).round() as i32;
     let y = (y * scale).round() as i32;
+    // SAFETY: `hwnd` is the live GPUI window's raw handle (null-checked above);
+    // the insert-after handle is null, which SWP_NOZORDER ignores, and every
+    // other argument is a plain value.
     unsafe {
         SetWindowPos(
             hwnd,
@@ -224,6 +242,8 @@ fn show(window: &Window, command: i32) {
     let Some(hwnd) = hwnd(window) else {
         return;
     };
+    // SAFETY: `hwnd` is the live GPUI window's raw handle (null-checked above);
+    // ShowWindow takes only the handle and a plain show command.
     unsafe {
         ShowWindow(hwnd, command);
     }
@@ -240,7 +260,6 @@ const SW_MAXIMIZE: i32 = 3;
 #[cfg(windows)]
 const SW_RESTORE: i32 = 9;
 
-#[cfg(windows)]
 #[cfg(windows)]
 const SWP_NOSIZE: u32 = 0x0001;
 #[cfg(windows)]

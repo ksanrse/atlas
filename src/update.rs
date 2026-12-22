@@ -98,6 +98,9 @@ pub(crate) fn wait_for_replaced_process() {
         };
         // The variable belongs to this start alone: a program Atlas starts must
         // not wait for a process that is long gone.
+        // SAFETY: this runs once at startup (src/main.rs calls
+        // `wait_for_replaced_process` before the app and its threads exist), so
+        // no other thread reads the process environment while it is removed.
         unsafe { env::remove_var(nsh_core::restart::WAIT_FOR_ENV) };
         wait_for_pid(pid);
     }
@@ -121,6 +124,9 @@ fn wait_for_pid(pid: u32) {
     // The handle is opened again on every turn: the process may be exiting, and
     // an open handle keeps a zombie until it is closed.
     while started.elapsed() < nsh_core::restart::WAIT_LIMIT {
+        // SAFETY: `pid` is the previous Atlas process, read from this run's own
+        // launcher variable; SYNCHRONIZE is wait-only access, and a null handle
+        // (process already gone) is checked right below.
         let handle = unsafe { OpenProcess(SYNCHRONIZE, 0, pid) };
         if handle.is_null() {
             return;
@@ -129,7 +135,10 @@ fn wait_for_pid(pid: u32) {
         let left = nsh_core::restart::WAIT_LIMIT
             .as_millis()
             .saturating_sub(u128::from(spent));
+        // SAFETY: `handle` is the live SYNCHRONIZE handle from OpenProcess
+        // above; the timeout is bounded by WAIT_LIMIT.
         let status = unsafe { WaitForSingleObject(handle, u32::try_from(left).unwrap_or(0)) };
+        // SAFETY: `handle` was opened above and is closed exactly once per turn.
         unsafe { CloseHandle(handle) };
         if status != WAIT_TIMEOUT {
             return;
