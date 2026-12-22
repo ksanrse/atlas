@@ -1,5 +1,7 @@
 import { expect, open, test } from "nsh/test";
 import {
+  drawsWindowMenu,
+  leadingPagesLeft,
   tabChipPlate,
   tabChipWidth,
   tabTileGradient,
@@ -105,6 +107,20 @@ test("the burger's menu keeps edit commands under Правка", async () => {
   await app.waitFor("label:Вырезать", { timeout: 3000 });
   await app.press("label:Вырезать");
   await app.waitUntil(() => !app.shows("label:Правка"));
+});
+
+// The burger is the window's menu where the platform gives the app no menu bar
+// of its own. macOS has one in the system's bar (`src/macos_menu.rs`), so the
+// button there is a second door to commands the person already has, standing
+// over the traffic lights.
+test("the burger stands only where the platform has no menu bar", () => {
+  expect(drawsWindowMenu("macos")).toBe(false);
+  // The pages take the slot the burger leaves: the cluster still starts where
+  // the traffic lights end, with nothing empty in front of it.
+  expect(leadingPagesLeft("macos", 0)).toEqual(88);
+  expect(drawsWindowMenu("windows")).toBe(true);
+  expect(drawsWindowMenu("linux")).toBe(true);
+  expect(leadingPagesLeft("windows", 0)).toEqual(16 + 24 + 8);
 });
 
 /// The bar's row of tabs: what a page or a note looks like up there, how wide
