@@ -1,25 +1,15 @@
 import { host, mount, signal, Text, View } from "nsh";
 import { previewThemes } from "./themes";
-import {
-  UpdatePromptDialog,
-  offerLaunchUpdate,
-  updatePrompt,
-} from "./update-prompt";
+import { UpdateNotice } from "./update-notice";
+import { startUpdateChecks, updateNoticeVisible } from "./update-state";
 import type { FoundUpdate, UpdatePorts } from "./update-settings";
 
-/// The release notes of a real release: longer than a window is tall, the way
-/// the shipped manifest's are (`host.params.longNotes` asks for them).
-const longNotes = Array.from(
-  { length: 40 },
-  (_, index) => `Строка ${index + 1}: голосовые заметки, общий поиск, заметки.`,
-).join("\n");
-
-/// The launch's dialog with answers on rails: a test opens this file to see what
-/// a start offers, what «Обновить сейчас» does to the host, and what
-/// «Пропустить» leaves behind. The calls the dialog makes land in one line the
-/// test reads back; `host.params.update` says whether the start finds anything,
-/// `host.params.longNotes` gives the release the notes a release really has, and
-/// `open`'s `storage` seeds the channel the check asks about.
+/// The corner notice with answers on rails: a test opens this file to see what
+/// a start offers, what the capsule's action does to the host, and what the
+/// close button leaves behind. The calls land in one line the test reads back;
+/// `host.params.update` says whether the start finds anything, `host.params.
+/// canInstall` whether this run could replace the app, and `open`'s `storage`
+/// seeds the channel the check asks about.
 const available: FoundUpdate = {
   version: "0.0.5",
   notes: "Голосовые заметки и общий поиск.",
@@ -38,7 +28,7 @@ const ports: UpdatePorts = {
     if (host.params.update === false) return null;
     return {
       ...available,
-      notes: host.params.longNotes === true ? longNotes : available.notes,
+      canInstall: host.params.canInstall !== false,
     };
   },
   download: async (onProgress) => {
@@ -58,15 +48,14 @@ const ports: UpdatePorts = {
 };
 
 // The start's own check, once: opening this host is the app starting.
-offerLaunchUpdate(ports);
+startUpdateChecks(ports);
 
 mount(() => {
   const colors = previewThemes[0].dark;
   return (
     <View class="h-full w-full" style={{ padding: 12 }}>
-      {updatePrompt() && <UpdatePromptDialog colors={colors} ports={ports} />}
+      {updateNoticeVisible() && <UpdateNotice colors={colors} ports={ports} />}
       <Text>Actions: {actions().join(",")}</Text>
-      <Text>Окно: {updatePrompt() ? "диалог" : "нет"}</Text>
     </View>
   );
 });

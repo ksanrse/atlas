@@ -1,12 +1,11 @@
 import { expect, test } from "nsh/test";
-import { cachedByRev, headingsOf, markdownOf, nodeSize, rowsOf } from "./notes";
+import { cachedByRev, headingsOf, markdownOf, nodeSize } from "./notes";
 import {
   OUTLINE_LIMIT,
   activeOutlineIndex,
   outlineTickWidth,
   resolveOutlineActive,
 } from "./notes-outline";
-import type { Note } from "./state";
 
 /// The pieces of the notes page that decide how it behaves on long documents:
 /// where a heading starts (the outline's marks jump there) and how a library of
@@ -172,37 +171,6 @@ test("a reader past the rail's last mark is not put back at the note's start", (
   expect(resolveOutlineActive(listed, marks[7].pos + 5)).toBe(marks[7].pos);
   // Nothing listed, nothing to light up.
   expect(resolveOutlineActive([], 12)).toBe(0);
-});
-
-test("ten thousand notes become rows of cards without a stall", () => {
-  const library = Array.from({ length: 10_000 }, (_, index) => ({
-    id: `note-${index}`,
-    title: `Заметка ${index}`,
-    doc: null,
-    text: "",
-    createdAt: "",
-    updatedAt: "",
-  })) as unknown as Note[];
-  const started = Date.now();
-  const rows = rowsOf(library, 5);
-  const spent = Date.now() - started;
-  expect(rows.length).toBe(2_000);
-  expect(rows[0].length).toBe(5);
-  expect(spent).toBeLessThan(200);
-});
-
-test("a hundred thousand notes stay rows, and the last one is kept", () => {
-  const library = Array.from({ length: 100_000 }, (_, index) => ({
-    id: `note-${index}`,
-    title: `Заметка ${index}`,
-    doc: null,
-    text: "",
-    createdAt: "",
-    updatedAt: "",
-  })) as unknown as Note[];
-  const rows = rowsOf(library, 7);
-  expect(rows.length).toBe(Math.ceil(100_000 / 7));
-  expect(rows[rows.length - 1].length).toBe(100_000 % 7 || 7);
 });
 
 test("heading positions are read once per document revision", () => {

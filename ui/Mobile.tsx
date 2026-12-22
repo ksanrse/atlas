@@ -288,7 +288,7 @@ function cardHead(
       <Text class="text-[16px] font-semibold flex-1" style={{ color: INK }}>
         {title}
       </Text>
-      <Text class="text-[12px]" style={{ color: MUTED }}>
+      <Text class="text-[14px]" style={{ color: MUTED }}>
         {count}
       </Text>
       <View
@@ -410,7 +410,7 @@ function composer(placeholder: string, label: string, onSend: () => void) {
           onSubmit={onSend}
           placeholder={placeholder}
           accessibilityLabel={label}
-          class="w-full text-[15px]"
+          class="w-full text-[16px]"
           style={{ color: INK }}
         />
       </View>
@@ -448,7 +448,7 @@ function homeView(onOpen: (screen: Screen) => void) {
           class="flex-row items-center"
           style={{ paddingTop: 6, paddingBottom: 2 }}
         >
-          <Text class="text-[30px] font-bold flex-1" style={{ color: INK }}>
+          <Text class="text-[32px] font-bold flex-1" style={{ color: INK }}>
             Атлас
           </Text>
           <View
@@ -478,10 +478,10 @@ function homeView(onOpen: (screen: Screen) => void) {
           composer("Записать что угодно…", "Новая запись", addEntry),
           ...journalTop.map((entry) =>
             outline({ gap: 3 }, [
-              <Text class="text-[12px]" style={{ color: MUTED }}>
+              <Text class="text-[14px]" style={{ color: MUTED }}>
                 {formatJournalStamp(entry.createdAt)}
               </Text>,
-              <Text class="text-[14px]" style={{ color: INK, lineHeight: 20 }}>
+              <Text class="text-[16px]" style={{ color: INK, lineHeight: 20 }}>
                 {entry.text}
               </Text>,
             ]),
@@ -499,16 +499,16 @@ function homeView(onOpen: (screen: Screen) => void) {
               accessibilityLabel={note.title}
               style={{ gap: 3, cursor: "pointer" }}
             >
-              <Text class="text-[15px] font-medium" style={{ color: INK }}>
+              <Text class="text-[16px] font-medium" style={{ color: INK }}>
                 {note.title}
               </Text>
-              <Text class="text-[13px]" style={{ color: MUTED }}>
+              <Text class="text-[15px]" style={{ color: MUTED }}>
                 {firstLine(note)}
               </Text>
             </View>
           )),
           noteTop.length === 0 ? (
-            <Text class="text-[14px]" style={{ color: MUTED }}>
+            <Text class="text-[16px]" style={{ color: MUTED }}>
               Пока пусто
             </Text>
           ) : (
@@ -545,13 +545,13 @@ function homeView(onOpen: (screen: Screen) => void) {
                   borderColor: BORDER,
                 }}
               />
-              <Text class="text-[15px] flex-1" style={{ color: INK }}>
+              <Text class="text-[16px] flex-1" style={{ color: INK }}>
                 {todo.title}
               </Text>
             </View>
           )),
           open.length === 0 ? (
-            <Text class="text-[14px]" style={{ color: MUTED }}>
+            <Text class="text-[16px]" style={{ color: MUTED }}>
               Ничего не осталось
             </Text>
           ) : (
@@ -562,7 +562,7 @@ function homeView(onOpen: (screen: Screen) => void) {
         {recent().length > 0 ? (
           <View style={{ gap: 8, paddingTop: 6 }}>
             <Text
-              class="text-[12px] font-medium"
+              class="text-[14px] font-medium"
               style={{ color: MUTED, paddingLeft: 4 }}
             >
               Недавно открытые
@@ -571,7 +571,7 @@ function homeView(onOpen: (screen: Screen) => void) {
               .slice(0, 5)
               .map((entry) => (
                 <Text
-                  class="text-[13px]"
+                  class="text-[15px]"
                   style={{ color: MUTED, paddingLeft: 4 }}
                 >
                   {entry.title}
@@ -599,7 +599,7 @@ function journalView(onBack: () => void) {
         <View style={{ padding: 16, gap: 18 }}>
           {days.map((day) => (
             <View style={{ gap: 8 }}>
-              <Text class="text-[12px] font-medium" style={{ color: MUTED }}>
+              <Text class="text-[14px] font-medium" style={{ color: MUTED }}>
                 {formatJournalDay(day)}
               </Text>
               {day.entries.map((entry) => (
@@ -613,11 +613,11 @@ function journalView(onBack: () => void) {
                     gap: 4,
                   }}
                 >
-                  <Text class="text-[11px]" style={{ color: MUTED }}>
+                  <Text class="text-[13px]" style={{ color: MUTED }}>
                     {formatJournalStamp(entry.createdAt)}
                   </Text>
                   <Text
-                    class="text-[15px]"
+                    class="text-[16px]"
                     style={{ color: INK, lineHeight: 21 }}
                   >
                     {entry.text}
@@ -671,7 +671,7 @@ function tasksView(onBack: () => void) {
             justifyContent: "center",
           }}
         >
-          <Text class="text-[13px] font-bold" style={{ color: "#ffffff" }}>
+          <Text class="text-[15px] font-bold" style={{ color: "#ffffff" }}>
             ✓
           </Text>
         </View>
@@ -700,7 +700,7 @@ function tasksView(onBack: () => void) {
       <Scroll class="min-h-0 flex-1">
         <View style={{ padding: 16 }}>
           <Text
-            class="text-[12px] font-medium"
+            class="text-[14px] font-medium"
             style={{ color: MUTED, paddingBottom: 4 }}
           >
             Сегодня
@@ -708,7 +708,7 @@ function tasksView(onBack: () => void) {
           {open.map(row)}
           {done.length > 0 ? (
             <Text
-              class="text-[12px] font-medium"
+              class="text-[14px] font-medium"
               style={{ color: MUTED, paddingTop: 22, paddingBottom: 4 }}
             >
               Готово
@@ -739,7 +739,7 @@ function settingsView(onBack: () => void) {
               gap: 10,
             }}
           >
-            <Text class="text-[13px] font-medium" style={{ color: MUTED }}>
+            <Text class="text-[15px] font-medium" style={{ color: MUTED }}>
               Виджеты
             </Text>
             {WIDGETS.filter((widget) => widget.id !== "games").map((widget) => (
@@ -747,10 +747,10 @@ function settingsView(onBack: () => void) {
                 class="flex-row items-center"
                 style={{ gap: 10, paddingTop: 8, paddingBottom: 8 }}
               >
-                <Text class="text-[15px] flex-1" style={{ color: INK }}>
+                <Text class="text-[16px] flex-1" style={{ color: INK }}>
                   {widget.label}
                 </Text>
-                <Text class="text-[13px]" style={{ color: ACCENT }}>
+                <Text class="text-[15px]" style={{ color: ACCENT }}>
                   на главном
                 </Text>
               </View>
@@ -766,14 +766,14 @@ function settingsView(onBack: () => void) {
               gap: 8,
             }}
           >
-            <Text class="text-[13px] font-medium" style={{ color: MUTED }}>
+            <Text class="text-[15px] font-medium" style={{ color: MUTED }}>
               О приложении
             </Text>
-            <Text class="text-[14px]" style={{ color: INK, lineHeight: 20 }}>
+            <Text class="text-[16px]" style={{ color: INK, lineHeight: 20 }}>
               Atlas для Android. Интерфейс и данные пока живут в приложении;
               Engine и записи на диск — следующий шаг.
             </Text>
-            <Text class="text-[12px]" style={{ color: MUTED }}>
+            <Text class="text-[14px]" style={{ color: MUTED }}>
               Версия 1.0.0
             </Text>
           </View>

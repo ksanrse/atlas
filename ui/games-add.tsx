@@ -65,10 +65,10 @@ function Action(props: {
         <Glyph name={props.icon} size={18} color={props.colors.foreground} />
       </View>
       <View class="min-w-0 flex-1">
-        <Text class="text-[13px]" style={{ color: props.colors.foreground }}>
+        <Text class="text-[15px]" style={{ color: props.colors.foreground }}>
           {props.title}
         </Text>
-        <Text class="text-[11px]" style={{ color: props.colors.muted }}>
+        <Text class="text-[13px]" style={{ color: props.colors.muted }}>
           {props.hint}
         </Text>
       </View>
@@ -133,13 +133,13 @@ function ReviewCard(props: { colors: ThemeColors }) {
           style={{ borderColor: props.colors.border, gap: 10 }}
         >
           <Text
-            class="min-w-0 flex-1 text-[11px]"
+            class="min-w-0 flex-1 text-[13px]"
             style={{ color: props.colors.muted }}
           >
             {gameLibrary.deck()[0]?.exePath}
           </Text>
           <Text
-            class="shrink-0 text-[11px]"
+            class="shrink-0 text-[13px]"
             style={{ color: props.colors.muted }}
           >{`${gameLibrary.deckTotal() - gameLibrary.deck().length + 1} из ${gameLibrary.deckTotal()}`}</Text>
         </View>
@@ -158,7 +158,7 @@ function ReviewCard(props: { colors: ThemeColors }) {
           hoverStyle={{ opacity: 0.88 }}
         >
           <Glyph name="close" size={15} color={props.colors.muted} />
-          <Text class="text-[13px]" style={{ color: props.colors.foreground }}>
+          <Text class="text-[15px]" style={{ color: props.colors.foreground }}>
             Пропустить
           </Text>
         </View>
@@ -171,7 +171,7 @@ function ReviewCard(props: { colors: ThemeColors }) {
           hoverStyle={{ opacity: 0.88 }}
         >
           <Glyph name="check" size={15} color={props.colors.background} />
-          <Text class="text-[13px]" style={{ color: props.colors.background }}>
+          <Text class="text-[15px]" style={{ color: props.colors.background }}>
             Добавить
           </Text>
         </View>
@@ -219,13 +219,13 @@ function ReviewSummary(props: { colors: ThemeColors }) {
         />
       </View>
       <Text
-        class="mt-3 text-center text-[14px]"
+        class="mt-3 text-center text-[16px]"
         style={{ color: props.colors.foreground }}
       >
         {headline()}
       </Text>
       <Text
-        class="mt-1 text-center text-[12px]"
+        class="mt-1 text-center text-[14px]"
         style={{ color: props.colors.muted }}
       >
         {detail()}
@@ -244,7 +244,7 @@ function ReviewSummary(props: { colors: ThemeColors }) {
             hoverStyle={{ opacity: 0.88 }}
           >
             <Text
-              class="text-[13px]"
+              class="text-[15px]"
               style={{ color: props.colors.foreground }}
             >
               Повторить
@@ -259,7 +259,7 @@ function ReviewSummary(props: { colors: ThemeColors }) {
           style={{ backgroundColor: props.colors.accent }}
           hoverStyle={{ opacity: 0.88 }}
         >
-          <Text class="text-[13px]" style={{ color: props.colors.background }}>
+          <Text class="text-[15px]" style={{ color: props.colors.background }}>
             Готово
           </Text>
         </View>
@@ -277,11 +277,11 @@ function ScanPanel(props: { colors: ThemeColors }) {
       style={{ backgroundColor: props.colors.background }}
     >
       <View class="flex-row items-center justify-between">
-        <Text class="text-[13px]" style={{ color: props.colors.foreground }}>
+        <Text class="text-[15px]" style={{ color: props.colors.foreground }}>
           {scanStage()}
         </Text>
         <Text
-          class="text-[11px]"
+          class="text-[13px]"
           style={{ color: props.colors.muted }}
         >{`${gameLibrary.scanProgress()?.found ?? 0} игр`}</Text>
       </View>
@@ -297,7 +297,7 @@ function ScanPanel(props: { colors: ThemeColors }) {
           }}
         />
       </View>
-      <Text class="mt-3 text-[11px]" style={{ color: props.colors.muted }}>
+      <Text class="mt-3 text-[13px]" style={{ color: props.colors.muted }}>
         Дальше покажем найденное по одной игре — добавить или пропустить
       </Text>
     </View>
@@ -371,7 +371,7 @@ export function AddGamesDialog(props: {
           />
           {menuHint() ? (
             <Text
-              class="mt-2 px-2 text-[11px]"
+              class="mt-2 px-2 text-[13px]"
               style={{ color: props.colors.muted }}
             >
               {menuHint()}

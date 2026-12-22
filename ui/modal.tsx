@@ -61,7 +61,7 @@ export function Modal(props: {
                 style={{ marginLeft: -6 }}
                 hoverStyle={{ backgroundColor: props.colors.background }}
               >
-                <Text class="text-[13px]" style={{ color: props.colors.muted }}>
+                <Text class="text-[15px]" style={{ color: props.colors.muted }}>
                   ✕
                 </Text>
               </View>
@@ -74,14 +74,14 @@ export function Modal(props: {
                 class="h-6 w-6 items-center justify-center rounded-md"
                 hoverStyle={{ backgroundColor: props.colors.background }}
               >
-                <Text class="text-[14px]" style={{ color: props.colors.muted }}>
+                <Text class="text-[16px]" style={{ color: props.colors.muted }}>
                   ←
                 </Text>
               </View>
             )}
             {!!props.title && (
               <Text
-                class="flex-1 text-[15px] font-semibold"
+                class="flex-1 text-[16px] font-semibold"
                 style={{ color: props.colors.foreground }}
               >
                 {props.title}
@@ -105,7 +105,7 @@ export function Modal(props: {
 
 export function modalNote(colors: ThemeColors, text: string) {
   return (
-    <Text class="text-[12px] leading-[18px]" style={{ color: colors.muted }}>
+    <Text class="text-[14px] leading-[18px]" style={{ color: colors.muted }}>
       {text}
     </Text>
   );

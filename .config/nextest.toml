@@ -1,0 +1,13 @@
+# nextest runs every test in its own process and schedules them in parallel
+# across the workspace. Doctests are NOT run by nextest.
+
+[profile.default]
+# Print each failure when it happens and again in the final summary.
+failure-output = "immediate-final"
+# Report every failing test in one pass instead of stopping at the first.
+fail-fast = false
+# No retries: a flaky test is a bug to fix, not paper over. The migrate_tests
+# flake was exactly this class before the notes-seen flag moved onto Engine.
+retries = 0
+# A test is marked slow after 60s and terminated after 4 periods (240s).
+slow-timeout = { period = "60s", terminate-after = 4 }

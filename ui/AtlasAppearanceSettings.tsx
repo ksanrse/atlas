@@ -10,7 +10,7 @@ const themeModes: { value: Appearance["settings"]["mode"]; label: string }[] = [
   { value: "light", label: "Светлая" },
   { value: "dark", label: "Тёмная" },
 ];
-const fontSizes = [12, 13, 14, 15, 16, 18];
+const fontSizes = [13, 14, 15, 16, 17, 18];
 
 export function AtlasAppearanceSettings(props: {
   appearance: () => Appearance | undefined;
@@ -55,8 +55,6 @@ export function AtlasAppearanceSettings(props: {
           id: "theme-palette",
           colors: colors(),
           title: "Оформление",
-          description:
-            "Одна палитра для светлого и тёмного режима, как в OpenCode Rune",
           label: "Выбрать оформление",
           disabled: !canEdit(),
           value: (() => {

@@ -84,6 +84,9 @@ fn item(
     action: Option<Sel>,
     key: &str,
 ) -> Retained<NSMenuItem> {
+    // SAFETY: `mtm` guarantees the main thread, which AppKit requires; the
+    // selector and argument types are NSMenuItem's declared initializer, and
+    // the returned retained item is owned by the caller.
     unsafe {
         NSMenuItem::initWithTitle_action_keyEquivalent(
             NSMenuItem::alloc(mtm),
@@ -109,6 +112,9 @@ fn shift_item(mtm: MainThreadMarker, title: &str, action: Sel, key: &str) -> Ret
 }
 
 fn submenu(mtm: MainThreadMarker, title: &str, menu: &NSMenu) -> Retained<NSMenuItem> {
+    // SAFETY: same initializer as `item` above: `mtm` guarantees the main
+    // thread, the selector and argument types match NSMenuItem's declared
+    // initializer, and the returned retained item is owned by the caller.
     let holder = unsafe {
         NSMenuItem::initWithTitle_action_keyEquivalent(
             NSMenuItem::alloc(mtm),

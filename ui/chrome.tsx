@@ -103,6 +103,15 @@ export function animatePanes() {
   });
 }
 
+/// The search mini-button leaving as the bar closes: a quick fade so it never
+/// floats over the sliding page or catches a stray click.
+export function animateSearchLeave() {
+  LayoutAnimation.configureNext({
+    duration: 120,
+    delete: { type: "easeIn", duration: 100 },
+  });
+}
+
 // Zeron RESIZE: cubic-bezier(0, 0, 0.58, 1). The signal is the page's inset —
 // how far the bar leaves it from the window's edge — as last painted, so a new
 // toggle retargets from the screen, not from a clock that has already run ahead
@@ -451,22 +460,87 @@ export function tabChipPlate(
   );
 }
 
-/// A page's icon, taken from what the page is: the journal is its calendar, a
+/// A page's glyph, taken from what the page is: the journal is its calendar, a
 /// note a sheet, the list a tick, games a pad, settings a gear.
-function TabIcon(props: { route: string; noteId?: string; color: string }) {
-  if (props.route === "journal") {
-    return <Glyph name="journal" size={14} color={props.color} />;
-  }
-  if (props.route === "games") {
-    return <Glyph name="gamepad" size={14} color={props.color} />;
-  }
-  if (props.route === "settings") {
-    return <Glyph name="settings" size={14} color={props.color} />;
-  }
-  if (props.route === "tasks") {
-    return <Glyph name="check" size={14} color={props.color} />;
-  }
-  return <Glyph name="note" size={14} color={props.color} />;
+function tabGlyph(route: string): GlyphName {
+  if (route === "journal") return "journal";
+  if (route === "games") return "gamepad";
+  if (route === "settings") return "settings";
+  if (route === "tasks") return "check";
+  return "note";
+}
+
+/// The icon's plate: 28 by 22, the page's own colour under a white sheen, the
+/// glyph inked to read on the face. One tile wherever a page shows its face —
+/// the tab chips and the sidebar's page rows — so a page is recognisable by
+/// its colour in both places. Every page wears the same tile: a page without a
+/// colour of its own still gets it, in slate, so the glyph sits inside the
+/// plate instead of standing in for it.
+export function PageTile(props: {
+  route: string;
+  icon: GlyphName;
+  colors: ThemeColors;
+  dark: boolean;
+  testID?: string;
+}) {
+  // Nothing taken from the palette is held in the body: the body runs once, so
+  // a tone worked out here is the tone of the appearance it ran under. The
+  // face and the glyph's ink are read where they are painted.
+  const face = () => tabTileGradient(props.route, props.colors, props.dark);
+  // The glyph's ink: white on the deep stops of the dark appearance — every
+  // face, the journal's bright orange top stop included. accentMark would ink
+  // that stop black (its luma passes the threshold), and a black glyph on the
+  // orange tile reads as a hole. Once a light appearance washes the face into
+  // its own card, the ink flips dark and accentMark decides it.
+  const ink = () => (props.dark ? "#ffffff" : accentMark(face().top));
+  const sheen = colorAlpha("#ffffff", 0.16);
+  return (
+    <View
+      class="relative shrink-0"
+      testID={props.testID}
+      style={{ width: TAB_TILE_WIDTH, height: TAB_TILE_HEIGHT }}
+    >
+      <View
+        class="absolute"
+        style={{
+          left: 0,
+          right: 0,
+          top: 1,
+          height: TAB_TILE_HEIGHT,
+          borderRadius: 5,
+          backgroundColor: colorAlpha("#000000", props.dark ? 0.3 : 0.1),
+        }}
+      />
+      <View
+        class="absolute items-center justify-center overflow-hidden"
+        style={{
+          left: 0,
+          top: 0,
+          width: TAB_TILE_WIDTH,
+          height: TAB_TILE_HEIGHT,
+          borderRadius: 5,
+          backgroundImage: `linear-gradient(180deg, ${face().top} 0%, ${face().bottom} 100%)`,
+          borderWidth: 1,
+          borderColor: colorAlpha("#ffffff", 0.14),
+        }}
+      >
+        <View
+          class="absolute"
+          style={{
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: 0,
+            borderRadius: 5,
+            backgroundImage: `linear-gradient(180deg, ${sheen} 0%, ${colorAlpha("#ffffff", 0)} 100%)`,
+            pointerEvents: "none",
+          }}
+        />
+        {/* The glyph wears the ink that reads on the face. */}
+        <Glyph name={props.icon} size={14} color={ink()} />
+      </View>
+    </View>
+  );
 }
 
 /// The mark of what a recent row holds: the same icon the page wears.
@@ -495,19 +569,12 @@ export function TabChip(props: {
   const closeOver = signal(false);
   // Nothing taken from the palette is held in the body: the body runs once, so
   // a tone worked out here is the tone of the appearance it ran under. The
-  // plate, the tile and the glyph's ink are read where they are painted.
+  // plate is read where it is painted; the tile reads its own tones in
+  // PageTile.
   const plate = () =>
     tabChipPlate(props.colors, { active: props.tab.active, over: over() });
   const ink = (t: number) =>
     mixHex(shellFill(props.colors), props.colors.foreground, t);
-  // Every page wears the same tile: 28 by 22, a lighter stop on top. A page
-  // without a colour of its own still gets that tile, in slate, so the glyph
-  // sits inside the plate instead of standing in for it.
-  const face = () => tabTileGradient(props.tab.route, props.colors, props.dark);
-  // The glyph wears the ink that reads on the face: white on the deep stops of
-  // the dark appearance, the dark one once a light appearance washes them.
-  const tileInk = () => accentMark(face().top);
-  const sheen = colorAlpha("#ffffff", 0.16);
   return (
     <View
       onPress={props.onSelect}
@@ -543,53 +610,12 @@ export function TabChip(props: {
         cursor: "pointer",
       }}
     >
-      <View
-        class="relative shrink-0"
-        style={{ width: TAB_TILE_WIDTH, height: TAB_TILE_HEIGHT }}
-      >
-        <View
-          class="absolute"
-          style={{
-            left: 0,
-            right: 0,
-            top: 1,
-            height: TAB_TILE_HEIGHT,
-            borderRadius: 5,
-            backgroundColor: colorAlpha("#000000", props.dark ? 0.3 : 0.1),
-          }}
-        />
-        <View
-          class="absolute items-center justify-center overflow-hidden"
-          style={{
-            left: 0,
-            top: 0,
-            width: TAB_TILE_WIDTH,
-            height: TAB_TILE_HEIGHT,
-            borderRadius: 5,
-            backgroundImage: `linear-gradient(180deg, ${face().top} 0%, ${face().bottom} 100%)`,
-            borderWidth: 1,
-            borderColor: colorAlpha("#ffffff", 0.14),
-          }}
-        >
-          <View
-            class="absolute"
-            style={{
-              left: 0,
-              right: 0,
-              top: 0,
-              bottom: 0,
-              borderRadius: 5,
-              backgroundImage: `linear-gradient(180deg, ${sheen} 0%, ${colorAlpha("#ffffff", 0)} 100%)`,
-              pointerEvents: "none",
-            }}
-          />
-          <TabIcon
-            route={props.tab.route}
-            noteId={props.tab.noteId}
-            color={tileInk()}
-          />
-        </View>
-      </View>
+      <PageTile
+        route={props.tab.route}
+        icon={tabGlyph(props.tab.route)}
+        colors={props.colors}
+        dark={props.dark}
+      />
       {/* The name is confined to the room the tile and the close button
           leave: fixed, so a name never changes the chip, and clipped, so it
           never reaches under the cross. A chip that is only a plate gives the
@@ -752,7 +778,7 @@ function WindowMenuRows(props: {
       {props.items.map((item) =>
         item.type === "header" ? (
           <Text
-            class="px-2 pb-1 pt-1 text-[11px] font-medium"
+            class="px-2 pb-1 pt-1 text-[13px] font-medium"
             style={{ color: props.colors.muted }}
           >
             {item.label}
@@ -805,7 +831,7 @@ function WindowMenuRows(props: {
             {item.checked ? (
               <Glyph name="check" size={14} color={props.colors.foreground} />
             ) : item.shortcut ? (
-              <Text class="text-[11px]" style={{ color: props.colors.muted }}>
+              <Text class="text-[13px]" style={{ color: props.colors.muted }}>
                 {item.shortcut}
               </Text>
             ) : null}
@@ -917,6 +943,13 @@ export function TitlebarOverlay(props: {
   /// The sidebar's own toggle beside the burger; hidden where there is no
   /// sidebar (the tabs along the top).
   onToggleSidebar?: () => void;
+  /// Whether the bar is open, as a signal accessor so the JSX that reads it
+  /// re-evaluates the moment it flips: the search mini-button leaves with the
+  /// bar, quickly, instead of floating over the page while the bar slides shut.
+  sidebarVisible?: () => boolean;
+  /// The search as one mini icon at the bar's top right, in the burger's row;
+  /// hidden where the strip carries its own search (the tabs along the top).
+  onSearch?: () => void;
   onAddGame?: () => void;
   onChrome: (command: string) => void;
 }) {
@@ -1088,6 +1121,32 @@ export function TitlebarOverlay(props: {
               <Glyph name="sidebar" size={14} color={props.colors.muted} />
             </View>
           )}
+          {!tabsShown() &&
+            sidebarInset() > 0 &&
+            props.sidebarVisible?.() !== false &&
+            props.onSearch && (
+              <View
+                onPress={props.onSearch}
+                role="button"
+                accessibilityLabel="Поиск"
+                class="absolute items-center justify-center"
+                desktop={{ windowDrag: false }}
+                hoverStyle={{ backgroundColor: wash }}
+                style={{
+                  top: titlebarControlTop(TOGGLE_SIZE),
+                  // The bar's top right corner: the same row as the burger and
+                  // the toggle, against the bar's right edge, and it tracks the
+                  // bar's width when a drag resizes it.
+                  left: sidebarInset() - TOGGLE_SIZE - CARD_GAP,
+                  width: TOGGLE_SIZE,
+                  height: TOGGLE_SIZE,
+                  borderRadius: CONTROL_RADIUS,
+                  cursor: "pointer",
+                }}
+              >
+                <Glyph name="search" size={14} color={props.colors.muted} />
+              </View>
+            )}
           {props.showAddGame && (
             <View
               onPress={() => props.onAddGame?.()}
@@ -1435,6 +1494,9 @@ export function SidebarRow(props: {
   onPress: () => void;
   /// Sidebar rows match the recent list: shorter rows, same icon.
   compact?: boolean;
+  /// A page row wears the page's plate instead of the bare glyph: the same
+  /// tile the tab chips carry, with the row's own glyph on it.
+  tileRoute?: string;
 }) {
   const wash = hoverWash(props.dark);
   return (
@@ -1462,11 +1524,21 @@ export function SidebarRow(props: {
         cursor: "pointer",
       }}
     >
-      <Glyph
-        name={props.icon}
-        size={16}
-        color={navInk(props.selected, false, props.colors)}
-      />
+      {props.tileRoute ? (
+        <PageTile
+          route={props.tileRoute}
+          icon={props.icon}
+          colors={props.colors}
+          dark={props.dark}
+          testID={`page-tile:${props.tileRoute}`}
+        />
+      ) : (
+        <Glyph
+          name={props.icon}
+          size={16}
+          color={navInk(props.selected, false, props.colors)}
+        />
+      )}
       <Text
         class="min-w-0 flex-1 truncate"
         style={{
@@ -1587,7 +1659,7 @@ export function GhostButton(props: {
       }}
     >
       <Text
-        class={`text-[13px] hover:text-[${props.colors.foreground}]`}
+        class={`text-[15px] hover:text-[${props.colors.foreground}]`}
         style={{ color: props.colors.muted }}
       >
         {props.label}
@@ -1618,7 +1690,7 @@ export function SolidButton(props: {
         cursor: "pointer",
       }}
     >
-      <Text class="text-[13px] font-medium" style={{ color: props.foreground }}>
+      <Text class="text-[15px] font-medium" style={{ color: props.foreground }}>
         {props.label}
       </Text>
     </View>

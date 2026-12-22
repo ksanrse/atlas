@@ -211,7 +211,6 @@ struct Capture {
 /// A recording in progress. Dropping it stops the microphone.
 pub struct Recorder {
     capture: Arc<Capture>,
-    started: std::time::Instant,
 }
 
 impl Recorder {
@@ -254,15 +253,15 @@ impl Recorder {
         if let Some(error) = ready.0.lock().unwrap().take() {
             return Err(error);
         }
-        Ok(Self {
-            capture,
-            started: std::time::Instant::now(),
-        })
+        Ok(Self { capture })
     }
 
     /// 0..=100, refreshed about fifty times a second. The UI reads
     /// `level_flag`; a test asks the recorder itself.
-    #[allow(dead_code)]
+    #[allow(
+        dead_code,
+        reason = "read only by the ignored `records_from_the_microphone` test"
+    )]
     pub fn level(&self) -> u16 {
         self.capture.level.load(Ordering::Relaxed)
     }
@@ -270,12 +269,6 @@ impl Recorder {
     /// The same level, for a thread that only draws it.
     pub fn level_flag(&self) -> Arc<AtomicU16> {
         self.capture.level.clone()
-    }
-
-    /// How long the recording has run.
-    #[allow(dead_code)]
-    pub fn elapsed_ms(&self) -> u32 {
-        self.started.elapsed().as_millis().min(u32::MAX as u128) as u32
     }
 
     /// Stops the microphone and encodes what was heard.

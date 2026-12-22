@@ -51,14 +51,14 @@ export function ConfirmGameDialog(props: { colors: ThemeColors }) {
       width={460}
       footer={footer}
     >
-      <Text class="mb-2 text-[12px]" style={{ color: props.colors.muted }}>
+      <Text class="mb-2 text-[14px]" style={{ color: props.colors.muted }}>
         Поправь название, если угадалось неверно.
       </Text>
       <Input
         value={pending.title}
         onChange={(e) => gameLibrary.editPendingTitle(e.value)}
         accessibilityLabel="Название игры"
-        class="h-10 rounded-[10px] px-3 text-[13px]"
+        class="h-10 rounded-[10px] px-3 text-[15px]"
         style={{
           backgroundColor: props.colors.background,
           color: props.colors.foreground,
@@ -68,21 +68,21 @@ export function ConfirmGameDialog(props: { colors: ThemeColors }) {
         class="mt-3 rounded-[10px] p-3"
         style={{ backgroundColor: props.colors.background }}
       >
-        <Text class="text-[11px]" style={{ color: props.colors.muted }}>
+        <Text class="text-[13px]" style={{ color: props.colors.muted }}>
           Запускается
         </Text>
         <Text
-          class="mt-1 text-[12px]"
+          class="mt-1 text-[14px]"
           style={{ color: props.colors.foreground }}
         >
           {pending.path}
         </Text>
-        <Text class="mt-2 text-[11px]" style={{ color: props.colors.muted }}>
+        <Text class="mt-2 text-[13px]" style={{ color: props.colors.muted }}>
           Источник · {sourceLabel(pending.source)}
         </Text>
       </View>
       <Text
-        class="mt-3 text-[11px] leading-[17px]"
+        class="mt-3 text-[13px] leading-[17px]"
         style={{ color: props.colors.muted }}
       >
         После добавления игра появится сразу; метаданные и горизонтальная

@@ -1,3 +1,8 @@
+// The sidebar's width: dragging the seam resizes the bar, pulling past the
+// narrowest hides it, and the width persists between runs.
+//
+//   nsh test ui/sidebar-width.test.tsx
+
 import { expect, open, test } from "nsh/test";
 
 /// The bar's seam: the thing a hand drags to give the sidebar a width of its
@@ -63,10 +68,11 @@ test("pulling the seam past the narrowest hides the bar", async () => {
     // a bar to drag.
     storage: { "mundus.atlas.layout.v1": "side" },
   });
-  // The bar's own row and the tab beside it both carry the name, and both leave
-  // with the bar: with the tabs beside the page there is nothing else to hold it.
-  const rows = () => app.texts().filter((text) => text === "Сегодня").length;
-  expect(rows()).toEqual(2);
+  // The bar's own row carries the name and leaves with the bar: with the tabs
+  // beside the page there is nothing else to hold it — a main page opens no
+  // tab that could carry the name a second time.
+  const rows = () => app.texts().filter((text) => text === "Задачи").length;
+  expect(rows()).toEqual(1);
   await app.drag("label:Ширина боковой панели", { x: -120 });
   await app.waitUntil(() => rows() === 0);
   // Hiding it keeps no width: the bar opens at the one it had before the pull.

@@ -99,7 +99,7 @@ pub struct Capabilities {
 }
 
 fn default_font_size() -> f32 {
-    13.0
+    15.0
 }
 
 fn hex_color(value: &str) -> Option<u32> {

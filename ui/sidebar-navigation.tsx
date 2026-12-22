@@ -21,7 +21,6 @@ export function SidebarNavigation(props: {
   tabs: TabView[];
   icon: (id: string) => GlyphName;
   onPage: (id: string) => void;
-  onSearch: () => void;
   todos: Todo[];
   onComplete: (id: string) => void;
   onRecent: (entry: { kind: string; id: string; title: string }) => void;
@@ -31,7 +30,7 @@ export function SidebarNavigation(props: {
 }) {
   const heading = (name: string) => (
     <Text
-      class="mb-1 mt-4 text-[11px] font-medium"
+      class="mb-1 mt-4 text-[13px] font-medium"
       style={{ color: props.colors.muted, paddingLeft: 10 }}
     >
       {name}
@@ -44,6 +43,7 @@ export function SidebarNavigation(props: {
       compact
       label={item.label}
       icon={props.icon(item.id)}
+      tileRoute={item.id}
       selected={
         props.route === item.id && !(item.id === "notes" && props.noteId)
       }
@@ -68,18 +68,6 @@ export function SidebarNavigation(props: {
   return (
     <Scroll class="min-h-0 flex-1">
       <View style={{ gap: 1 }}>
-        <SidebarRow
-          key="page:search"
-          sharedKey="page:search"
-          compact
-          label="Поиск"
-          icon="search"
-          selected={false}
-          colors={props.colors}
-          dark={props.dark}
-          onPress={props.onSearch}
-        />
-        {props.pages.filter((item) => item.id === "home").map(page)}
         {props.pages.filter((item) => item.id === "journal").map(page)}
         {props.pages.filter((item) => item.id === "notes").map(page)}
         {props.pages.filter((item) => item.id === "tasks").map(page)}
@@ -202,7 +190,7 @@ export function SidebarNavigation(props: {
             )}
             {tasks().length + notes().length + games().length === 0 && (
               <Text
-                style={{ padding: 10, color: props.colors.muted, fontSize: 13 }}
+                style={{ padding: 10, color: props.colors.muted, fontSize: 15 }}
               >
                 Пока ничего нет
               </Text>

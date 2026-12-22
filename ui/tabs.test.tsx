@@ -1,3 +1,8 @@
+// The tab strip: chips along the top, tabs opening from notes, the bar's
+// buttons keeping their places while the layout moves.
+//
+//   nsh test ui/tabs.test.tsx
+
 import { expect, open, test } from "nsh/test";
 import {
   drawsWindowMenu,
@@ -75,14 +80,14 @@ test("window history walks across pages and truncates forward after a new visit"
     await app.press("label:Меню");
     await app.press("label:Вперёд");
   };
-  expect(app.texts()).toContain("Активность");
+  expect(app.texts()).toContain("Записей пока нет");
   await app.press("label:Заметки");
   await app.waitFor("label:Долгая заметка", { timeout: 5000 });
   await app.press("label:Долгая заметка");
   await back();
   expect(app.texts()).toContain("Новая заметка");
   await back();
-  expect(app.texts()).toContain("Активность");
+  expect(app.texts()).toContain("Записей пока нет");
   await forward();
   expect(app.texts()).toContain("Новая заметка");
   await forward();
@@ -127,42 +132,58 @@ test("the burger stands only where the platform has no menu bar", () => {
 /// it is, and what its own menu offers. Split from `App.test.tsx` to keep both
 /// files under the size gate.
 
-test("keeps macOS traffic lights and names the open page in its tab", async () => {
+test("keeps macOS traffic lights and names the open page on its button", async () => {
   const app = await open("./App.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
   });
-  expect(app.texts()).toContain("Сегодня");
   expect(app.texts()).not.toContain("Свернуть окно");
   expect(app.texts()).not.toContain("Развернуть окно");
   expect(app.texts()).not.toContain("Закрыть окно");
-  // The page's name comes once, from its own tab: the pages along the top are
-  // icons, and they answer to their names in the accessibility tree.
-  expect(app.texts().filter((text) => text === "Сегодня").length).toEqual(1);
-  expect(app.count("label:Сегодня")).toEqual(2);
+  // The page's name lives on its button alone now: a main page opens no tab,
+  // so no chip carries the name a second time — not as a text, not as a
+  // second control answering to it.
+  expect(app.texts().filter((text) => text === "Дневник").length).toEqual(0);
+  expect(app.count("label:Дневник")).toEqual(1);
 });
 
 test("a tab is a chip of one width, whatever it is called", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./tabs-fixture.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
+    storage: {
+      "mundus.atlas.recent.v1": JSON.stringify([
+        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
+      ]),
+    },
   });
-  await app.waitFor("id:tab-page:home");
-  expect(app.layout("id:tab-page:home")?.width).toEqual(300);
+  await app.press("label:Заметки");
+  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
+  await app.press("label:Долгая заметка");
+  await app.waitFor("id:tab-note:seed:long");
+  expect(app.layout("id:tab-note:seed:long")?.width).toEqual(300);
 });
 
 test("the bar's buttons keep their places while the layout moves", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./tabs-fixture.tsx", {
     platform: "windows",
     width: 1440,
     height: 900,
+    storage: {
+      "mundus.atlas.recent.v1": JSON.stringify([
+        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
+      ]),
+    },
   });
   await app.press("label:Заметки");
+  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
+  await app.press("label:Долгая заметка");
+  await app.waitFor("id:tab-note:seed:long");
   const pages = () => app.layout("label:Поиск")!;
   const menu = () => app.layout("label:Меню")!;
-  const tab = () => app.layout("id:tab-page:home")!;
+  const tab = () => app.layout("id:tab-note:seed:long")!;
   // The burger keeps its slot, a card gap in from the window's edge: a switch
   // between layouts does not move the button a hand aims at.
   expect(menu().x).toEqual(16);
@@ -174,21 +195,26 @@ test("the bar's buttons keep their places while the layout moves", async () => {
   await app.press("label:Вкладки сбоку");
   // Beside the page the chips leave the bar for the list, and nothing in the
   // bar moves to make room for them.
-  await app.waitUntil(() => app.layout("id:tab-page:home")!.x < 240);
+  await app.waitUntil(() => app.layout("id:tab-note:seed:long")!.x < 240);
   expect(menu().x).toEqual(menuX);
   expect(app.shows("id:strip-page:search")).toBe(false);
 });
 
-test("a page opens as a tab and closes back to the one before", async () => {
+test("a main page opens no tab of its own", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 800 });
-  // The window opens on «Сегодня», so its tab is the only one there.
-  expect(app.texts()).toContain("Активность");
+  // The window opens on the journal with the bar empty: the page buttons are
+  // enough, and no tab exists until content inside a page earns one.
+  expect(app.texts()).toContain("Записей пока нет");
+  expect(app.shows("id:tab-page:journal")).toBe(false);
   await app.press("label:Заметки");
-  expect(app.texts()).not.toContain("Активность");
-  // The tab carries the page's name, and closing it goes back to «Сегодня».
-  expect(app.shows("id:tab-page:notes")).toBe(true);
-  await app.press("label:Закрыть Заметки");
-  expect(app.texts()).toContain("Активность");
+  expect(app.texts()).not.toContain("Записей пока нет");
+  expect(app.shows("id:tab-page:notes")).toBe(false);
+  await app.press("label:Дневник");
+  expect(app.texts()).toContain("Записей пока нет");
+  expect(app.shows("id:tab-page:journal")).toBe(false);
+  await app.press("label:Задачи");
+  expect(app.texts()).not.toContain("Записей пока нет");
+  expect(app.shows("id:tab-page:tasks")).toBe(false);
 });
 
 test("frames the sheet's corner with one margin", async () => {
@@ -248,7 +274,7 @@ test("a recent note opens as the tab being read", async () => {
 });
 
 {
-  test("home tab takes over from an open note", async () => {
+  test("a page button takes over from an open note, and its tab brings it back", async () => {
     const app = await open("./tabs-fixture.tsx", {
       width: 1200,
       height: 800,
@@ -262,11 +288,12 @@ test("a recent note opens as the tab being read", async () => {
     await app.waitFor("label:Долгая заметка", { timeout: 5000 });
     await app.press("label:Долгая заметка");
     await app.waitFor("id:tab-note:seed:long");
-    // The library is where the note was picked, so it stays open behind it.
-    expect(app.shows("id:tab-page:notes")).toBe(true);
     for (let attempt = 0; attempt < 2; attempt++) {
-      await app.press("id:tab-page:home");
-      expect(app.texts()).toContain("Активность");
+      // The page's own button, not a tab: a main page has no tab to press, and
+      // the note's tab stays open behind the page it left.
+      await app.press("label:Задачи");
+      expect(app.texts()).not.toContain("Тело заметки, открытой из недавних.");
+      expect(app.shows("id:tab-note:seed:long")).toBe(true);
       await app.press("id:tab-note:seed:long");
       expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
     }
@@ -306,8 +333,8 @@ test("a tab's menu renames its note and deletes it", async () => {
 });
 
 // How fast the bar hands over, measured on a clock the test moves a frame at a
-// time: a page is on screen when its own words are. The light direction is a
-// page the app already has; the heavy one builds a note's editor.
+// time: a note is on screen when its own words are. Both tabs here are notes,
+// since a main page opens no tab of its own anymore.
 test("a switch between tabs lands in the next frame", async () => {
   const app = await open("./tabs-fixture.tsx", {
     platform: "windows",
@@ -320,33 +347,41 @@ test("a switch between tabs lands in the next frame", async () => {
     storage: {
       "mundus.atlas.recent.v1": JSON.stringify([
         { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
+        { kind: "note", id: "seed:other", title: "Другая заметка", at: 1 },
       ]),
     },
   });
   const body = "Тело заметки, открытой из недавних.";
+  const other = "Другое тело.";
   await app.press("label:Заметки");
   await app.waitFor("label:Долгая заметка", { timeout: 5000 });
   await app.press("label:Долгая заметка");
   await app.waitUntil(() => app.texts().includes(body), { timeout: 3000 });
+  // Back to the library by its button and into the other note: two tabs now.
+  await app.press("label:Заметки");
+  await app.waitFor("label:Другая заметка", { timeout: 5000 });
+  await app.press("label:Другая заметка");
+  await app.waitUntil(() => app.texts().includes(other), { timeout: 3000 });
+  await app.waitFor("id:tab-note:seed:long");
 
-  // From the note to the next tab: nothing to build, the page is there.
+  // From one note to the next tab: the other editor is built as it opens.
   await app.keyboard.press("ctrl+tab");
   let light = 0;
-  while (app.texts().includes(body) && light < 40) {
+  while (app.texts().includes(other) && light < 40) {
     await app.wait(16);
     light += 1;
   }
+  expect(app.texts()).toContain(body);
 
-  // And back to the note: its editor is built as the tab opens.
-  await app.press("id:tab-note:seed:long");
+  // And back to the first note: its editor is built as the tab opens.
+  await app.press("id:tab-note:seed:other");
   let heavy = 0;
-  while (!app.texts().includes(body) && heavy < 40) {
+  while (!app.texts().includes(other) && heavy < 40) {
     await app.wait(16);
     heavy += 1;
   }
-  // The page the app already has is there in the frame the key lands; the one
-  // whose editor is built takes no more than a frame either, in this renderer.
-  expect(light).toBeLessThanOrEqual(1);
+  // Either editor is there within a couple of frames in this renderer.
+  expect(light).toBeLessThanOrEqual(2);
   expect(heavy).toBeLessThanOrEqual(2);
 });
 
@@ -359,8 +394,9 @@ test("a chip gives up its name first and stops at its plate", () => {
   expect(tabChipWidth(200, 10)).toEqual(38);
 });
 
-// `mod+w` puts the tab being read away, the way every window with tabs does,
-// and the page it was opened from comes back.
+// `mod+w` puts the tab being read away, the way every window with tabs does.
+// The last tab was a note's own, so the note goes away with it and the library
+// it came from shows — with no tab left, a main page never needed one.
 test("mod+w closes the tab being read", async () => {
   const app = await open("./tabs-fixture.tsx", {
     width: 1200,
@@ -378,10 +414,10 @@ test("mod+w closes the tab being read", async () => {
   expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
   await app.keyboard.press("mod+w");
   await app.waitUntil(() => !app.shows("id:tab-note:seed:long"));
-  // The tab before it — the library the note was opened from — comes back, with
-  // the note as one of its cards again.
-  expect(app.shows("id:tab-page:notes")).toBe(true);
-  expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
+  // The library comes back with the note as one of its cards again, and no
+  // page tab pretends to be somewhere to go.
+  expect(app.shows("id:tab-page:notes")).toBe(false);
+  expect(app.texts()).toContain("Новая заметка");
 });
 
 // The caret in a note's text kept the key for itself: no binding of the app's
@@ -406,5 +442,6 @@ test("mod+w closes the tab with the caret in the note", async () => {
   await app.type("Текст заметки", "!");
   await app.keyboard.press("mod+w");
   await app.waitUntil(() => !app.shows("id:tab-note:seed:long"));
-  expect(app.shows("id:tab-page:notes")).toBe(true);
+  expect(app.shows("id:tab-page:notes")).toBe(false);
+  expect(app.texts()).toContain("Новая заметка");
 });

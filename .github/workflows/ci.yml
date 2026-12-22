@@ -27,11 +27,11 @@ jobs:
     outputs:
       sha: ${{ steps.source.outputs.sha }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
       - name: Test version rules
@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           fetch-depth: 0
@@ -58,7 +58,7 @@ jobs:
       - name: Install Rust
         run: |
           rustup toolchain install --profile minimal --component rustfmt --component clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           cache-on-failure: true
       - name: Linux dependencies
@@ -74,10 +74,10 @@ jobs:
             clang libasound2-dev libegl1-mesa-dev libfontconfig-dev libgtk-3-dev \
             libopus-dev libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev \
             libxdo-dev libxkbcommon-x11-dev libzstd-dev
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2
         with:
           tool: cargo-nextest,cargo-shear,cargo-deny
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
       # The gate rebuilds `ui/bundle.js`, which needs the same CLI the screens'
       # tests use; both jobs install it here.
       - uses: ./.github/actions/nsh-cli
@@ -91,6 +91,14 @@ jobs:
           hk --version
       - name: Gate
         run: hk check --all --skip-step ui-test
+      # rhysd/actionlint ships no action.yml of its own, so the reviewdog
+      # wrapper runs it (docker image, Linux job only). fail_level turns
+      # findings into a red check; github-check reporter works on push and PR.
+      - name: actionlint
+        uses: reviewdog/action-actionlint@d45c560fb3782db3d1dfa463ee1922f9ece3efa5 # v1.85.3
+        with:
+          reporter: github-check
+          fail_level: error
 
   build:
     needs: prepare
@@ -129,7 +137,7 @@ jobs:
     env:
       BUILD_TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
@@ -137,7 +145,7 @@ jobs:
         run: |
           rustup toolchain install --profile minimal --component rustfmt --component clippy
           rustup target add "$BUILD_TARGET"
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ matrix.target }}
           cache-on-failure: true
@@ -157,7 +165,7 @@ jobs:
           fi
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         if: runner.os == 'Windows'
       - name: Source size
         if: runner.os == 'Windows'
@@ -174,7 +182,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false

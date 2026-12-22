@@ -9,8 +9,11 @@
 //   node scripts/demo-dev.mjs --offscreen     # окно вне экрана и без фокуса: агент снимает его,
 //                             # а человек продолжает работать за своими окнами
 //   node scripts/demo-dev.mjs --watch         # правки в src/, assets/, windows/ и манифестах
-//                             # пересобирают и перезапускают окно (правки в ui/
-//                             # по-прежнему идут через hot reload сервера)
+//                             # пересобирают и перезапускают окно
+//
+// Правки в ui/ сам скрипт замечает опросом раз в 2 с и перезапускает
+// dev-сервер: его собственный watcher на Windows теряет события под нагрузкой,
+// а окно при переподключении само применяет свежую сборку.
 //
 // Окно, которое упало само (например, hot reload не пережил module-level
 // правку и хост умер), поднимается обратно без вмешательства: три падения
@@ -19,12 +22,20 @@
 // Приложение получает ATLAS_DEMO=1 и ATLAS_NSH_DEV_SERVER: Engine не нужен,
 // ничего не сохраняется. ATLAS_ROUTE открывает окно на другой странице
 // (например, ATLAS_ROUTE=notes), это удобно для проверки по снимку экрана.
-// Выход из Atlas (или Ctrl+C) гасит сервер, если его поднял этот скрипт.
+// Выход из Atlas гасит сервер, если его поднял этот скрипт. Ctrl+C и закрытие
+// терминала гасят и окно, и сервер: окно — GUI-приложение, событий консоли не
+// получает и иначе остаётся сиротой.
 // Аргументов у бинарника `atlas` нет, поэтому все аргументы скрипта — его
 // собственные флаги.
 
-import { execFile, spawn } from "node:child_process";
-import { mkdirSync, createWriteStream, existsSync } from "node:fs";
+import { execFile, spawn, spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  createWriteStream,
+  existsSync,
+  readdirSync,
+  statSync,
+} from "node:fs";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
@@ -193,6 +204,17 @@ function stopDevServer(child) {
   else child.kill("SIGTERM");
 }
 
+// Синхронное гашение дерева процесса — для обработчика exit, где асинхронный
+// spawn уже не выполнится. taskkill /t гасит всё дерево: cmd → cargo → atlas.exe.
+function killChildTree(child) {
+  if (!child || child.exitCode !== null || !child.pid) return;
+  if (isWindows)
+    spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+      stdio: "ignore",
+    });
+  else child.kill("SIGKILL");
+}
+
 let atlas = null;
 // "run" — окно работает; "stop" — его гасит сам скрипт, и обработчик выхода
 // не должен принять это за падение.
@@ -320,6 +342,14 @@ process.on("SIGTERM", () => {
   stopDevServer(server);
   process.exit(143);
 });
+// Прибираем детей на любом выходе: окно Atlas — GUI-приложение и событий
+// консоли не получает, поэтому без этого после Ctrl+C или закрытия терминала
+// оно и cargo run остаются висеть сиротами. На нормальном пути (пользователь
+// сам закрыл окно) atlas уже null — обработчик ничего не делает.
+process.on("exit", () => {
+  killChildTree(atlas);
+  killChildTree(server);
+});
 
 if (options.restart && (await portOpen(options.port))) {
   log(`перезапуск dev-сервера на порту ${options.port}`);
@@ -354,6 +384,69 @@ if (options.watch) {
     restartAtlas(options, 0);
   });
   log(
-    "слежение включено: src/, assets/, windows/, build.rs, Cargo.toml — перезапуск; ui/ — hot reload сервера",
+    "слежение включено: src/, assets/, windows/, build.rs, Cargo.toml — перезапуск; ui/ — перезапуск dev-сервера",
+  );
+}
+
+/// The nsh CLI's own source watcher loses events on Windows under load (test
+/// runs write many files into ui/, and the directory watcher's buffer
+/// overflows silently), so the demo polls the ui/ sources itself: a change
+/// bounces the dev server, and the window's client reconnects and loads the
+/// fresh build on its own — no pill to click, no Ctrl+R to press. A poll
+/// cannot miss an event the way a directory watcher can.
+const UI_SOURCE = /\.(ts|tsx|js|jsx|json)$/;
+const UI_OUTPUT = /^bundle\.(js|nshc)$/;
+
+function uiSignature() {
+  let signature = "";
+  for (const name of readdirSync(uiDir).sort()) {
+    if (!UI_SOURCE.test(name) || UI_OUTPUT.test(name)) continue;
+    try {
+      const stat = statSync(join(uiDir, name));
+      signature += `${name}:${stat.mtimeMs}:${stat.size};`;
+    } catch {}
+  }
+  return signature;
+}
+
+let bouncing = false;
+async function bounceDevServer(port) {
+  log("ui/ изменился: перезапускаю dev-сервер, окно подхватит сборку само");
+  stopDevServer(server);
+  for (let i = 0; i < 50 && (await portOpen(port)); i++)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  server = await startDevServer(port);
+}
+
+if (options.server && server) {
+  let last = uiSignature();
+  const uiPoll = setInterval(async () => {
+    if (bouncing) return;
+    const next = uiSignature();
+    if (next === last) return;
+    bouncing = true;
+    try {
+      await bounceDevServer(options.port);
+    } catch (error) {
+      log(`ошибка перезапуска dev-сервера: ${error.message}`);
+    } finally {
+      bouncing = false;
+      // A save that landed mid-bounce may predate the running build: force
+      // one more bounce on the next tick rather than absorb it silently.
+      last = uiSignature();
+      if (last !== next) last = "";
+    }
+  }, 2000);
+  const prevCloseWatch = closeWatch;
+  closeWatch = () => {
+    prevCloseWatch();
+    clearInterval(uiPoll);
+  };
+  log(
+    "слежение за ui/: правка перезапускает dev-сервер, окно применяет сборку само",
+  );
+} else if (options.server) {
+  log(
+    "dev-сервер запущен не этим скриптом: автоперезапуск при правках ui/ выключен (--restart чтобы забрать его себе)",
   );
 }

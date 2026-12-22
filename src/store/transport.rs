@@ -1,7 +1,7 @@
 use super::{EngineError, ErrorKind};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::atomic::AtomicBool, time::Duration};
 
 /// What `engine.lock.json` carries, before validation.
 #[derive(Deserialize)]
@@ -31,6 +31,11 @@ pub(super) struct Lock {
 pub struct Engine {
     pub data_dir: Option<PathBuf>,
     agent: ureq::Agent,
+    /// Whether this client has looked at the older `core.note` props bag yet.
+    /// Per client, not per process: two clients in one process (tests) must not
+    /// share the flag, or the second client's migration pass skips notes
+    /// silently and its test sees the old shape.
+    pub(super) notes_seen: AtomicBool,
 }
 
 impl Default for Engine {
@@ -43,6 +48,7 @@ impl Engine {
     pub fn with_timeout(timeout: Duration) -> Self {
         Self {
             data_dir: None,
+            notes_seen: AtomicBool::new(false),
             agent: ureq::AgentBuilder::new()
                 .timeout(timeout)
                 .redirects(0)

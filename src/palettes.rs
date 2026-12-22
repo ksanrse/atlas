@@ -51,12 +51,12 @@ const MONOATLAS: ThemeDef = ThemeDef {
     },
 };
 
-/// Ну просто мундус: the scheme the Mundus Manager wears today — Yorha grey, a
+/// Mundus: the scheme the Mundus Manager wears today — Yorha grey, a
 /// neutral graphite ground with one near-white accent (`manager/ui/nsh-ui/palettes.ts`
 /// `cobaltFoundry`/`cobaltFoundryLight`). `accent_dim` is derived from the accent.
 const NU_PROSTO_MUNDUS: ThemeDef = ThemeDef {
     key: "nu-prosto-mundus",
-    name: "Ну просто мундус",
+    name: "Mundus",
     light: Palette {
         bg: 0xececeb,
         fg: 0x1c1d1e,
@@ -89,7 +89,7 @@ const NU_PROSTO_MUNDUS: ThemeDef = ThemeDef {
     },
 };
 
-/// MonoAtlas first: `THEMES[0]` is the default scheme, then Mundus's own, then
+/// MonoAtlas first: `THEMES[0]` is the default scheme, then Mundus, then
 /// the shared palettes and the OpenCode Rune table.
 pub static THEMES: LazyLock<Vec<&'static ThemeDef>> = LazyLock::new(|| {
     [&MONOATLAS, &NU_PROSTO_MUNDUS]
@@ -237,14 +237,14 @@ mod tests {
 
     #[test]
     fn the_table_is_monoatlas_then_mundus_then_shared_then_rune() {
-        // MonoAtlas (the app's own) first, then «Ну просто мундус», the seven
+        // MonoAtlas (the app's own) first, then Mundus, the seven
         // shared palettes, then the 47 OpenCode Rune themes minus the one key
         // they share (`vercel`) — the picker in the settings lists exactly
         // this table.
         assert_eq!(THEMES.len(), 1 + 1 + 7 + 47 - 1);
         assert_eq!(THEMES[0].key, "monoatlas");
         assert_eq!(THEMES[1].key, "nu-prosto-mundus");
-        assert_eq!(THEMES[1].name, "Ну просто мундус");
+        assert_eq!(THEMES[1].name, "Mundus");
         assert!(THEMES.iter().any(|t| t.key == "dracula"));
         assert!(THEMES.iter().any(|t| t.key == "tokyonight"));
         // Keys stay unique: a stored `light_theme` must resolve to one theme.

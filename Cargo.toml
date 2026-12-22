@@ -8,17 +8,17 @@ publish = false
 default-run = "atlas"
 
 [dependencies]
-# gpui-kit 0.13 routes windows and rendering through gpui-fast 0.1.22.
-gpui = { package = "gpui-kit", version = "=0.13.0", features = ["gpui-fast"] }
-gpui-component = { version = "=0.13.0", features = ["gpui-fast"] }
+# gpui-kit 1.0 routes windows and rendering through gpui-fast 0.1.23.
+gpui = { package = "gpui-kit", version = "=1.0.0", features = ["gpui-fast"] }
+gpui-component = { version = "=1.0.0", features = ["gpui-fast"] }
 # The full `nsh/base` UI set the screens expect (`nsh_base::registry()`).
-nsh-base = "=0.9.0"
+nsh-base = "=0.10.0"
 # NSH screens run in the same GPUI Fast renderer as the host app.
 # The list is nsh-platform-gpui's own `dev` feature without its two dev-only
 # dependencies: `dev` there is this UI set plus the dev-server client
 # (`nsh-dev`) and the test runner (`nsh-testing`), and a shipped Atlas must
 # carry neither. The `dev` feature below adds the client back for the demo.
-nsh-platform-gpui = { version = "=0.9.0", default-features = false, features = [
+nsh-platform-gpui = { version = "=0.10.0", default-features = false, features = [
   "js",
   "shader",
   "editor",
@@ -39,12 +39,12 @@ nsh-platform-gpui = { version = "=0.9.0", default-features = false, features = [
 # update moves into place when this run ends, and the next run waits for this
 # one before it takes the single-instance lock. The version is
 # nsh-platform-gpui's own; `updater` is the feature that links `nsh-updater`.
-nsh-core = { version = "=0.9.0", features = ["updater"] }
+nsh-core = { version = "=0.10.0", features = ["updater"] }
 # The rolling file log (`src/logging.rs`): `nsh_engine::logging` is what the
 # desktop release runners install, and what a host embedding the engine has to
 # install itself — without it `process.logFile` is null and the reports carry no
 # log. The crate is already in the tree through nsh-platform-gpui.
-nsh-engine = "=0.9.0"
+nsh-engine = "=0.10.0"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -73,6 +73,18 @@ dev = ["nsh-platform-gpui/dev"]
 # objc 0.2's `msg_send!` (src/native_menu.rs) expands
 # `cfg(feature = "cargo-clippy")` inside this crate.
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }
+
+[lints.clippy]
+# Architectural bans as compile errors with reasons (the tern pattern): the
+# gate runs `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
+# so every "warn" here is an error there. The bans themselves live in
+# clippy.toml; these levels make them fire.
+# Every #[allow] carries a `reason = "..."` (AGENTS.md: no bare allows).
+allow_attributes_without_reason = "warn"
+# Every `unsafe {}` block is preceded by a `// SAFETY:` comment.
+undocumented_unsafe_blocks = "warn"
+# clippy.toml bans `todo!`/`unimplemented!` outright.
+disallowed_macros = "warn"
 
 
 # Dev builds: own code compiles fast (opt-level 1, line-table debuginfo);
@@ -123,7 +135,20 @@ objc2-foundation = "=0.3.2"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSHapticFeedback", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-gpui-fast-backend = { package = "gpui-fast", version = "=0.1.22", features = ["windows-manifest-provided-by-host", "profiler"] }
+gpui-fast-backend = { package = "gpui-fast", version = "=0.1.23", features = ["profiler"] }
 raw-window-handle = "0.6"
+
+# gpui-fast-windows 0.1.23's vsync worker wakes on a per-window frame request
+# only when that request was clear. A window that is not presentable yet
+# (hidden between creation and the first ShowWindow) skips its frames without
+# taking the request, so the flag stays latched: every later request coalesces
+# into nothing and the worker sleeps until a window registration or a device
+# event. The window opens black and draws only when Windows sends it a paint
+# of its own (a move or a resize). The vendored copy takes that request for a
+# window that cannot be drawn and asks for a frame once the window becomes
+# presentable. Same fix as Mundus (78d197035 on fix/repaint-on-state-change);
+# drop the patch and the vendor directory when a published release carries it.
+[patch.crates-io]
+gpui-fast-windows = { path = "vendor/gpui-fast-windows" }
 
 

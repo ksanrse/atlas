@@ -130,7 +130,7 @@ export function QuickSearch(props: {
                     {result.label}
                   </Text>
                   <Text
-                    class="text-[11px]"
+                    class="text-[13px]"
                     style={{ color: props.colors.muted }}
                   >
                     {result.kind}

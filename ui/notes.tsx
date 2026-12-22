@@ -9,6 +9,7 @@ import {
   View,
 } from "nsh";
 import {
+  Input,
   RichEditor,
   RichEditorPlugin,
   StarterKit,
@@ -28,13 +29,22 @@ import type {
   RichEditorPastedFiles,
   RichEditorRef,
   RichEditorSession,
+  RichEditorStyles,
 } from "nsh/base";
 import type { ListRef, ViewRef } from "nsh";
 import { Menu, windows } from "nsh/desktop";
+import type { MenuItem } from "nsh/desktop";
 import type { ThemeColors } from "./themes";
-import { colorAlpha, mixHex, surfaceWash, TITLEBAR_HEIGHT } from "./chrome";
+import {
+  hoverWash,
+  mixHex,
+  pageTopInset,
+  surfaceWash,
+  TITLEBAR_HEIGHT,
+} from "./chrome";
 import { accentMark } from "./themes";
 import { Glyph } from "./glyph";
+import type { GlyphName } from "./icons";
 import { EngineBanner } from "./engine-banner";
 import { languageOf, scan, tokenColors } from "./highlight";
 import type { TokenKind } from "./highlight";
@@ -48,7 +58,14 @@ import { NotesOutlineRail, activeOutlineIndex } from "./notes-outline";
 import type { OutlineMark } from "./notes-outline";
 import { noteLabel } from "./state";
 import type { Note } from "./state";
-import { textSize, codeSize } from "./reading-size";
+import {
+  textSize,
+  codeSize,
+  secondarySize,
+  contentSize,
+  headingFontSize,
+  headingLineHeight,
+} from "./reading-size";
 
 export type { OutlineMark };
 
@@ -101,15 +118,6 @@ let pinnedOutlinePos: number | null = null;
 let pinnedScrollY = 0;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const SAVE_DELAY_MS = 700;
-/// The library's grid: the card's smallest width, the air between cards, and
-/// the page's proportions (quiet.md's card is 236 x 264).
-const CARD_MIN = 196;
-const CARD_MAX = 260;
-const CARD_GAP = 16;
-const CARD_RATIO = 264 / 236;
-/// Beyond five columns a card stops reading as a page.
-const CARD_MAX_COLUMNS = 5;
-
 /// Below this width the library is a list of rows, the way a phone shows it.
 const COMPACT_LIBRARY = 560;
 /// Room under the last row for the floating button: it sits over the page, so
@@ -118,7 +126,6 @@ const LIBRARY_BOTTOM = 104;
 /// Code is read by its columns, in the face the host registers at start: the
 /// medium cut is the same family, picked with `fontWeight: 500`.
 
-const GRID_PAD = 24;
 const LIBRARY_LIST_PAD = 12;
 /// The note itself opens as one column, not as a pane: the text keeps a
 /// readable measure however wide the window is.
@@ -447,7 +454,8 @@ const slashQuery = signal("");
 const slashIndex = signal(0);
 const slashTop = signal(0);
 const slashLeft = signal(0);
-/// The room the library's grid has: measured, so the cards keep their shape.
+/// The room the library has: measured, so a phone's width picks the narrow
+/// layout.
 const gridWidth = signal(0);
 
 /// A phone's width: the library and the page take the narrow layout.
@@ -1575,7 +1583,7 @@ const US_OF_RU: Record<string, string> = {
   ц: "w",
   у: "e",
   к: "r",
-  т: "t",
+  е: "t",
   н: "y",
   г: "u",
   ш: "i",
@@ -2164,8 +2172,169 @@ export function NotesPage(props: {
   );
 }
 
-/// The library: every note as a card shaped like a page, its first blocks in
-/// miniature. The cards come in one after another.
+/// The library's tools: search, sort and filter, small buttons at the right
+/// end of the breadcrumb row. The pipeline they feed is one function: the
+/// notes the page shows are the host's notes after the query, the filter and
+/// the sort have had their say.
+type LibrarySort = "updated-desc" | "updated-asc" | "title-asc" | "title-desc";
+type LibraryFilter = "all" | "recent" | "empty";
+
+const libraryQuery = signal("");
+const librarySearchOpen = signal(false);
+const librarySort = signal<LibrarySort>("updated-desc");
+const libraryFilter = signal<LibraryFilter>("all");
+
+/// «Недавние» means a week: a note touched on any day of the last one still
+/// shows, and the filter still says something.
+const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
+
+function libraryItems(source: readonly Note[]): Note[] {
+  let out = source.slice();
+  const filter = libraryFilter();
+  if (filter === "recent") {
+    const cutoff = Date.now() - RECENT_MS;
+    out = out.filter((note) => Date.parse(note.updatedAt) >= cutoff);
+  } else if (filter === "empty") {
+    out = out.filter((note) => listLine(note) === "Пустая заметка");
+  }
+  const query = libraryQuery().trim().toLowerCase();
+  if (query) {
+    out = out.filter(
+      (note) =>
+        noteLabel(note.title).toLowerCase().includes(query) ||
+        note.text.toLowerCase().includes(query),
+    );
+  }
+  const sort = librarySort();
+  if (sort === "updated-asc") {
+    out.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  } else if (sort === "updated-desc") {
+    out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  } else if (sort === "title-asc") {
+    out.sort((a, b) =>
+      noteLabel(a.title).localeCompare(noteLabel(b.title), "ru"),
+    );
+  } else {
+    out.sort((a, b) =>
+      noteLabel(b.title).localeCompare(noteLabel(a.title), "ru"),
+    );
+  }
+  return out;
+}
+
+function openSortMenu(event: { pagePosition: Point }) {
+  const choose = (sort: LibrarySort) => () => librarySort.set(sort);
+  const items: MenuItem[] = [
+    {
+      label: "Сначала изменённые",
+      checked: librarySort() === "updated-desc",
+      onSelect: choose("updated-desc"),
+    },
+    {
+      label: "Сначала старые",
+      checked: librarySort() === "updated-asc",
+      onSelect: choose("updated-asc"),
+    },
+    { type: "separator" },
+    {
+      label: "По названию А–Я",
+      checked: librarySort() === "title-asc",
+      onSelect: choose("title-asc"),
+    },
+    {
+      label: "По названию Я–А",
+      checked: librarySort() === "title-desc",
+      onSelect: choose("title-desc"),
+    },
+  ];
+  void Menu.popup(items, event.pagePosition);
+}
+
+function openFilterMenu(event: { pagePosition: Point }) {
+  const choose = (filter: LibraryFilter) => () => libraryFilter.set(filter);
+  const items: MenuItem[] = [
+    {
+      label: "Все заметки",
+      checked: libraryFilter() === "all",
+      onSelect: choose("all"),
+    },
+    {
+      label: "Недавние (7 дней)",
+      checked: libraryFilter() === "recent",
+      onSelect: choose("recent"),
+    },
+    {
+      label: "Пустые",
+      checked: libraryFilter() === "empty",
+      onSelect: choose("empty"),
+    },
+  ];
+  void Menu.popup(items, event.pagePosition);
+}
+
+/// One small button of the row: the glyph alone, in the accent while its tool
+/// is doing something. `active` is a closure, not a boolean — a plain prop
+/// would not repaint when the signal behind it changes.
+function LibraryToolButton(props: {
+  icon: GlyphName;
+  label: string;
+  active: () => boolean;
+  onPress: (event: { pagePosition: Point }) => void;
+  colors: ThemeColors;
+  dark: boolean;
+}) {
+  return (
+    <View
+      onPress={props.onPress}
+      role="button"
+      accessibilityLabel={props.label}
+      class="items-center justify-center"
+      hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
+      style={{ width: 28, height: 28, borderRadius: 6, cursor: "pointer" }}
+    >
+      <Glyph
+        name={props.icon}
+        size={14}
+        color={props.active() ? props.colors.accent : props.colors.muted}
+      />
+    </View>
+  );
+}
+
+/// A library filtered to nothing is not an empty library: the notes are
+/// there, the tools hid them, and the way back is one press.
+function EmptySearch(props: { colors: ThemeColors; dark: boolean }) {
+  const colors = props.colors;
+  return (
+    <View class="items-center" style={{ paddingTop: 96, gap: 10 }}>
+      <Text class="text-[16px]" style={{ color: colors.foreground }}>
+        Ничего не найдено
+      </Text>
+      <Text class="text-[14px]" style={{ color: colors.muted }}>
+        Измените запрос или сбросьте фильтры.
+      </Text>
+      <View
+        onPress={() => {
+          libraryQuery.set("");
+          libraryFilter.set("all");
+          librarySearchOpen.set(false);
+        }}
+        role="button"
+        accessibilityLabel="Сбросить фильтры"
+        class="mt-1 rounded-md px-3 py-1.5"
+        hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
+        style={{ cursor: "pointer" }}
+      >
+        <Text class="text-[14px] font-medium" style={{ color: colors.accent }}>
+          Сбросить
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/// The library: every note as a row of a table, its name and its dates. The
+/// rows come one after another.
 function LibraryView(props: {
   colors: ThemeColors;
   dark: boolean;
@@ -2174,11 +2343,17 @@ function LibraryView(props: {
   engineError?: () => string | null;
 }) {
   const colors = props.colors;
-  const items = () => props.benchmarkNotes ?? notes();
+  const items = () => props.benchmarkNotes ?? libraryItems(notes());
   return (
-    <View class="relative min-h-0 flex-1 flex-col">
-      {/* No heading of its own: the page's name is on its tab, and the cards
-        say what they are. A phone keeps the way back, and nothing else. */}
+    <View
+      class="relative min-h-0 flex-1 flex-col"
+      // Clear of the bar's band. The sheet runs to the window's top under a
+      // bar that keeps its own controls and its drag area floating over the
+      // sheet, so a row inside the band never answers a press: the page's
+      // own rows start below the band, where the press reaches them.
+      style={{ paddingTop: Math.max(0, TITLEBAR_HEIGHT - pageTopInset()) }}
+    >
+      {/* A phone keeps the way back, and nothing else. */}
       {compact() && props.onBack ? (
         <View
           class="flex-row items-center"
@@ -2197,6 +2372,101 @@ function LibraryView(props: {
           </View>
         </View>
       ) : null}
+      {/* The page names itself here, in the content and not in the bar: one
+        centered label, no icon, a step above the text it heads. Only the
+        library carries it — an open note is a note, not the page, so no
+        other screen ever shows it. The table sits below it. */}
+      <View class="items-center" style={{ paddingTop: 10, paddingBottom: 6 }}>
+        <Text
+          style={{ color: colors.foreground, fontSize: 20, fontWeight: 600 }}
+        >
+          Заметки
+        </Text>
+      </View>
+      {/* The library's tools at the row's right end, the way AnyType sets
+        them beside its New button: search, sort, filter. */}
+      <View
+        class="flex-row items-center"
+        style={{
+          height: 36,
+          paddingLeft: 16,
+          paddingRight: 16,
+          gap: 4,
+          justifyContent: "flex-end",
+        }}
+      >
+        <LibraryToolButton
+          icon="search"
+          label="Поиск"
+          active={() => librarySearchOpen()}
+          onPress={() => librarySearchOpen.set(!librarySearchOpen())}
+          colors={colors}
+          dark={props.dark}
+        />
+        <LibraryToolButton
+          icon="sort"
+          label="Сортировка"
+          active={() => librarySort() !== "updated-desc"}
+          onPress={openSortMenu}
+          colors={colors}
+          dark={props.dark}
+        />
+        <LibraryToolButton
+          icon="filter"
+          label="Фильтр"
+          active={() => libraryFilter() !== "all"}
+          onPress={openFilterMenu}
+          colors={colors}
+          dark={props.dark}
+        />
+      </View>
+      {/* The search field appears under the tools row while the search
+        button is on: the query filters the rows as it is typed. */}
+      {librarySearchOpen() ? (
+        <View
+          class="flex-row items-center"
+          style={{
+            marginLeft: 16,
+            marginRight: 16,
+            marginBottom: 8,
+            height: 34,
+            gap: 8,
+            paddingHorizontal: 10,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+          }}
+        >
+          <Glyph name="search" size={14} color={colors.muted} />
+          <Input
+            autoFocus
+            value={libraryQuery()}
+            accessibilityLabel="Поиск по заметкам"
+            placeholder="Название или текст"
+            onChange={(event) => libraryQuery.set(event.value)}
+            style={{
+              flex: 1,
+              height: 24,
+              backgroundColor: "transparent",
+              borderWidth: 0,
+              color: colors.foreground,
+              placeholderColor: colors.muted,
+            }}
+          />
+          {libraryQuery() ? (
+            <View
+              onPress={() => libraryQuery.set("")}
+              role="button"
+              accessibilityLabel="Очистить поиск"
+              class="h-6 w-6 items-center justify-center rounded-md"
+              hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
+            >
+              <Glyph name="close" size={12} color={colors.muted} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       <View
         class="min-h-0 flex-1"
         style={{ pointerEvents: props.benchmarkNotes ? "none" : "auto" }}
@@ -2206,8 +2476,12 @@ function LibraryView(props: {
           skeletonLibrary(colors, props.dark)
         ) : items().length === 0 ? (
           // An unreadable library is not an empty one: the banner above says
-          // what happened, and a "create your first note" card would lie.
-          props.engineError?.() ? null : (
+          // what happened, and a "create your first note" card would lie. A
+          // library the tools filtered to nothing offers the way back instead.
+          props.engineError?.() ? null : libraryQuery() ||
+            libraryFilter() !== "all" ? (
+            <EmptySearch colors={colors} dark={props.dark} />
+          ) : (
             <EmptyLibrary colors={colors} />
           )
         ) : compact() ? (
@@ -2218,7 +2492,7 @@ function LibraryView(props: {
             Boolean(props.benchmarkNotes),
           )
         ) : (
-          libraryGrid(
+          libraryTable(
             items(),
             colors,
             props.dark,
@@ -2226,9 +2500,9 @@ function LibraryView(props: {
           )
         )}
       </View>
-      {/* Out of the header and over the page: the one thing a card list always
+      {/* Out of the header and over the page: the one thing the library always
         offers stays within reach of the thumb and of the last row. Filled with
-        the accent rather than glassy: a floating button that lets the cards
+        the accent rather than glassy: a floating button that lets the rows
         show through reads as disabled. */}
       <View
         onPress={() => {
@@ -2254,7 +2528,7 @@ function LibraryView(props: {
       >
         <Glyph name="plus" size={15} color={accentMark(colors.accent)} />
         <Text
-          class="text-[13px] font-medium"
+          class="text-[15px] font-medium"
           style={{ color: accentMark(colors.accent) }}
         >
           Новая заметка
@@ -2264,25 +2538,33 @@ function LibraryView(props: {
   );
 }
 
-/// The cards hold a width between `CARD_MIN` and `CARD_MAX`: the grid fits as
-/// many columns as `CARD_MIN` allows, the cards then share the room, and past
-/// `CARD_MAX` the row stops growing — the space left over goes to its sides, so
-/// the next column arrives only when a card would have been squeezed below its
-/// smallest width.
-export function gridMetrics(width: number) {
-  const room = Math.max(width - GRID_PAD * 2, CARD_MIN);
-  const columns = Math.max(
-    1,
-    Math.min(
-      CARD_MAX_COLUMNS,
-      Math.floor((room + CARD_GAP) / (CARD_MIN + CARD_GAP)),
-    ),
+/// The library as a table, the way Notion shows a database: a header of column
+/// names that stays put, then one row per note. The name column takes the
+/// room that is left; the dates are properties of a fixed width.
+const TABLE_DATE_W = 118;
+const TABLE_ROW_H = 40;
+const TABLE_GAP = 10;
+const TABLE_PAD_X = LIBRARY_LIST_PAD + 4;
+
+/// The row's own menu: rename or delete the note without opening it first,
+/// the same menu the cards offered on a right click.
+function openNoteMenu(
+  note: Note,
+  event: { pagePosition: { x: number; y: number } },
+) {
+  void Menu.popup(
+    [
+      {
+        label: "Переименовать",
+        onSelect: () => {
+          select(note);
+          requestNoteTitleFocus();
+        },
+      },
+      { label: "Удалить", onSelect: () => deleteNote(note) },
+    ],
+    event.pagePosition,
   );
-  const share = (room - CARD_GAP * (columns - 1)) / columns;
-  const cardWidth = Math.round(Math.min(CARD_MAX, share));
-  const used = cardWidth * columns + CARD_GAP * (columns - 1);
-  const sidePad = Math.max(0, Math.round((room - used) / 2));
-  return { columns, cardWidth, sidePad };
 }
 
 /// The cards in rows, as many to a row as their smallest width allows. The rows
@@ -2300,143 +2582,163 @@ export function jumpBenchmarkLibrary(fraction: number) {
   return true;
 }
 
-function libraryGrid(
+/// The table's rows go through a virtualized list, as the cards did: a library
+/// of ten thousand notes draws the rows that are in view and no others.
+function libraryTable(
   items: readonly Note[],
   colors: ThemeColors,
   dark: boolean,
   benchmark = false,
 ) {
-  const { columns, cardWidth, sidePad } = gridMetrics(gridWidth());
-  const inset = GRID_PAD + sidePad;
-  const rows = rowsOf(items, columns);
-  const rowHeight = Math.round(cardWidth * CARD_RATIO) + CARD_GAP + 8;
-  return (
-    <List
-      ref={
-        benchmark
-          ? (ref) => {
-              benchmarkList = ref ? { ref, count: rows.length } : null;
-            }
-          : undefined
-      }
-      each={rows}
-      keyExtractor={(row: Note[]) =>
-        "row:" + (row[0] ? text(row[0].id) : "empty")
-      }
-      estimatedItemSize={rowHeight}
-      testID="notes-grid"
-      class="min-h-0 flex-1"
-      contentStyle={{
-        paddingLeft: inset,
-        paddingRight: inset,
-        paddingTop: inset,
-        paddingBottom: LIBRARY_BOTTOM,
+  const wash = surfaceWash(dark, 0.07);
+  /// No icons anywhere in the table: the header's labels and the rows' texts
+  /// start on one clean left line, and each date sits under its column's name.
+  const headerCell = (label: string, width?: number) => (
+    <Text
+      class={width ? "shrink-0 truncate" : "min-w-0 flex-1 truncate"}
+      style={{
+        width,
+        color: colors.muted,
+        fontSize: contentSize(),
+        fontWeight: 500,
       }}
     >
-      {(row: () => Note[]) => (
-        <View
-          class="flex-row"
-          style={{ gap: CARD_GAP, paddingBottom: CARD_GAP }}
-        >
-          {row().map((note) => (
-            <NoteCard
-              note={note}
-              width={cardWidth}
-              colors={colors}
-              dark={dark}
-            />
-          ))}
-        </View>
-      )}
-    </List>
+      {label}
+    </Text>
+  );
+  const dateCell = (value: string | undefined) => (
+    <Text
+      class="shrink-0"
+      style={{
+        width: TABLE_DATE_W,
+        color: colors.muted,
+        fontSize: secondarySize(),
+      }}
+    >
+      {stamp(value)}
+    </Text>
+  );
+  return (
+    <View class="min-h-0 flex-1 flex-col">
+      {/* The header does not scroll: the columns keep their names while the
+        rows move under them. */}
+      <View
+        class="flex-row items-center"
+        style={{
+          height: 32,
+          gap: TABLE_GAP,
+          paddingLeft: TABLE_PAD_X,
+          paddingRight: LIBRARY_LIST_PAD,
+          borderBottomWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        {headerCell("Название")}
+        {headerCell("Изменена", TABLE_DATE_W)}
+        {headerCell("Создана", TABLE_DATE_W)}
+      </View>
+      <List
+        ref={
+          benchmark
+            ? (ref) => {
+                benchmarkList = ref ? { ref, count: items.length } : null;
+              }
+            : undefined
+        }
+        each={items}
+        keyExtractor={(note: Note) => "note:" + text(note.id)}
+        estimatedItemSize={TABLE_ROW_H}
+        testID="notes-table"
+        class="min-h-0 flex-1"
+        contentStyle={{ paddingBottom: LIBRARY_BOTTOM }}
+      >
+        {(note: () => Note) => {
+          const item = note();
+          const title = noteLabel(item.title);
+          return (
+            <View
+              onPress={() => select(item)}
+              onContextMenu={(event: {
+                pagePosition: { x: number; y: number };
+              }) => openNoteMenu(item, event)}
+              role="button"
+              accessibilityLabel={title}
+              hoverStyle={{ backgroundColor: wash }}
+              class="flex-row items-center"
+              style={{
+                height: TABLE_ROW_H,
+                gap: TABLE_GAP,
+                paddingLeft: TABLE_PAD_X,
+                paddingRight: LIBRARY_LIST_PAD,
+                borderBottomWidth: 1,
+                borderColor: colors.border,
+                cursor: "pointer",
+              }}
+            >
+              <Text
+                class="min-w-0 flex-1 truncate"
+                style={{
+                  color: colors.foreground,
+                  fontWeight: 500,
+                  fontSize: contentSize(),
+                }}
+              >
+                {title}
+              </Text>
+              {dateCell(item.updatedAt)}
+              {dateCell(item.createdAt)}
+            </View>
+          );
+        }}
+      </List>
+    </View>
   );
 }
 
-export function rowsOf(notes: readonly Note[], columns: number): Note[][] {
-  const rows: Note[][] = [];
-  for (let index = 0; index < notes.length; index += columns)
-    rows.push(notes.slice(index, index + columns));
-  return rows;
-}
-
 /// While the host answers with the notes, the library shows the shape of the
-/// page it is about to draw: cards without text, pulsing quietly.
+/// page it is about to draw: the header and the rows without text, pulsing
+/// quietly.
 function skeletonLibrary(colors: ThemeColors, dark: boolean) {
-  const { columns, cardWidth, sidePad } = gridMetrics(gridWidth());
-  const inset = GRID_PAD + sidePad;
-  const height = Math.round(cardWidth * CARD_RATIO);
   const fill = surfaceWash(dark, 0.06);
   const line = (width: number) => (
     <View
       style={{ width, height: 5, borderRadius: 3, backgroundColor: fill }}
     />
   );
-  const card = (
-    <View
-      style={{
-        width: cardWidth,
-        height,
-        padding: 4,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.background,
-      }}
-    >
+  const widths = [0.5, 0.72, 0.64, 0.8, 0.58, 0.7, 0.66, 0.74];
+  return (
+    <View class="min-h-0 flex-1 flex-col">
       <View
-        class="overflow-hidden"
+        class="justify-center"
         style={{
-          flex: 1,
-          borderRadius: 16,
-          backgroundColor: colors.card,
-          padding: 14,
-          gap: 8,
+          height: 32,
+          paddingLeft: TABLE_PAD_X,
+          borderBottomWidth: 1,
+          borderColor: colors.border,
         }}
       >
+        {line(72)}
+      </View>
+      {widths.map((fraction, index) => (
         <View
+          key={index}
+          class="justify-center"
           style={{
-            width: cardWidth * 0.55,
-            height: 11,
-            borderRadius: 4,
-            backgroundColor: fill,
+            height: TABLE_ROW_H,
+            paddingLeft: TABLE_PAD_X,
+            borderBottomWidth: 1,
+            borderColor: colors.border,
           }}
-        />
-        <View style={{ marginTop: 6, gap: 6 }}>
-          {line(cardWidth * 0.72)}
-          {line(cardWidth * 0.64)}
-          {line(cardWidth * 0.7)}
-          {line(cardWidth * 0.4)}
+        >
+          {line(Math.round(300 * fraction))}
         </View>
-      </View>
-    </View>
-  );
-  const rows: null[][] = [];
-  for (let index = 0; index < 3 * columns; index += columns)
-    rows.push(new Array(columns).fill(null));
-  return (
-    <View
-      class="min-h-0 flex-1"
-      style={{
-        paddingLeft: inset,
-        paddingRight: inset,
-        paddingTop: inset,
-      }}
-    >
-      <View style={{ gap: CARD_GAP }}>
-        {rows.map((row) => (
-          <View class="flex-row" style={{ gap: CARD_GAP }}>
-            {row.map(() => card)}
-          </View>
-        ))}
-      </View>
+      ))}
     </View>
   );
 }
 
-/// One note as a page: the title, then its blocks in miniature. Hovering lifts
-/// it a little on a spring, as quiet.md's cards do.
 /// The library on a phone: one row per note, its title and the first line of
-/// the text. Rows go through the same virtualized list as the cards.
+/// the text. Rows go through the same virtualized list as the table.
 function libraryList(
   items: readonly Note[],
   colors: ThemeColors,
@@ -2489,10 +2791,10 @@ function libraryList(
             >
               {title}
             </Text>
-            <Text class="text-[13px]" style={{ color: colors.muted }}>
+            <Text class="text-[15px]" style={{ color: colors.muted }}>
               {listLine(item)}
             </Text>
-            <Text class="text-[11px]" style={{ color: colors.muted }}>
+            <Text class="text-[13px]" style={{ color: colors.muted }}>
               {stamp(item.updatedAt)}
             </Text>
           </View>
@@ -2519,92 +2821,14 @@ function listLine(note: Note): string {
   return line.length > 80 ? `${line.slice(0, 78)}…` : line;
 }
 
-function NoteCard(props: {
-  note: Note;
-  width: number;
-  colors: ThemeColors;
-  dark: boolean;
-}) {
-  const colors = props.colors;
-  const title = noteLabel(props.note.title);
-  const height = Math.round(props.width * CARD_RATIO);
-  const blocks = previewOf(props.note.doc);
-  // The card's own menu: rename or delete the note without opening it first.
-  const openNoteMenu = (event: { pagePosition: { x: number; y: number } }) => {
-    void Menu.popup(
-      [
-        {
-          label: "Переименовать",
-          onSelect: () => {
-            select(props.note);
-            requestNoteTitleFocus();
-          },
-        },
-        { label: "Удалить", onSelect: () => deleteNote(props.note) },
-      ],
-      event.pagePosition,
-    );
-  };
-  return (
-    <View
-      onPress={() => select(props.note)}
-      onContextMenu={openNoteMenu}
-      role="button"
-      accessibilityLabel={title}
-      hoverStyle={{ backgroundColor: surfaceWash(props.dark, 0.07) }}
-      style={{
-        width: props.width,
-        height,
-        padding: 4,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.background,
-        cursor: "pointer",
-        boxShadow: cardShadow(props.dark),
-        // The wash under the pointer fades in. `width` and `height` cannot be
-        // named here: nsh animates colors, transforms and shadows, never
-        // layout, and one unknown name in this list drops the whole value.
-        transitionProperty: "all",
-        transitionDuration: "200ms",
-        transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
-      }}
-    >
-      <View
-        class="overflow-hidden"
-        style={{
-          flex: 1,
-          borderRadius: 16,
-          backgroundColor: colors.card,
-          padding: 14,
-        }}
-      >
-        <View class="overflow-hidden" style={{ height: 36 }}>
-          <Text
-            class="text-[13px] font-semibold"
-            style={{ color: colors.foreground, lineHeight: 18 }}
-          >
-            {title}
-          </Text>
-        </View>
-        <View style={{ marginTop: 9, gap: 3 }}>
-          {blocks.map((block) => (
-            <PreviewLine block={block} colors={colors} />
-          ))}
-        </View>
-      </View>
-    </View>
-  );
-}
-
 function EmptyLibrary(props: { colors: ThemeColors }) {
   const colors = props.colors;
   return (
     <View class="items-center" style={{ paddingTop: 96, gap: 10 }}>
-      <Text class="text-[15px]" style={{ color: colors.foreground }}>
+      <Text class="text-[16px]" style={{ color: colors.foreground }}>
         Заметок пока нет
       </Text>
-      <Text class="text-[12px]" style={{ color: colors.muted }}>
+      <Text class="text-[14px]" style={{ color: colors.muted }}>
         Первая заметка — как чистый лист.
       </Text>
       <View
@@ -2627,7 +2851,7 @@ function EmptyLibrary(props: { colors: ThemeColors }) {
         }}
       >
         <Glyph name="plus" size={13} color={colors.foreground} />
-        <Text class="text-[13px]" style={{ color: colors.foreground }}>
+        <Text class="text-[15px]" style={{ color: colors.foreground }}>
           Создать заметку
         </Text>
       </View>
@@ -2928,7 +3152,7 @@ function CodeCard(props: {
           }}
         >
           <Text
-            class="text-[12px] font-medium"
+            class="text-[14px] font-medium"
             style={{ color: props.colors.muted }}
           >
             {languageLabel(codeFields(props.id, bodyRev()).language)}
@@ -3146,10 +3370,10 @@ function slashMenu(colors: ThemeColors, wash: string) {
             backgroundColor: index === slashIndex() ? wash : "transparent",
           }}
         >
-          <Text class="text-[13px] flex-1" style={{ color: colors.foreground }}>
+          <Text class="text-[15px] flex-1" style={{ color: colors.foreground }}>
             {item.label}
           </Text>
-          <Text class="text-[11px]" style={{ color: colors.muted }}>
+          <Text class="text-[13px]" style={{ color: colors.muted }}>
             {item.hint}
           </Text>
         </View>
@@ -3428,7 +3652,7 @@ function titleStyles(colors: ThemeColors, empty: boolean) {
       },
     };
   }
-  return titleStylesCache.styles;
+  return titleStylesCache.styles as RichEditorStyles;
 }
 
 /// The page's side margin: on a phone it is a phone's margin, on a wide page
@@ -3618,43 +3842,43 @@ function documentStyles(
         marginBottom: 4,
       },
       "heading[level=1]": {
-        fontSize: 28,
-        lineHeight: 36,
+        fontSize: headingFontSize(1),
+        lineHeight: headingLineHeight(1),
         fontWeight: "bold",
         marginTop: 32,
         marginBottom: 8,
       },
       "heading[level=2]": {
-        fontSize: 22,
-        lineHeight: 30,
+        fontSize: headingFontSize(2),
+        lineHeight: headingLineHeight(2),
         fontWeight: "bold",
         marginTop: 26,
         marginBottom: 6,
       },
       "heading[level=3]": {
-        fontSize: 18,
-        lineHeight: 26,
+        fontSize: headingFontSize(3),
+        lineHeight: headingLineHeight(3),
         fontWeight: "bold",
         marginTop: 20,
         marginBottom: 4,
       },
       "heading[level=4]": {
-        fontSize: 16,
-        lineHeight: 24,
+        fontSize: headingFontSize(4),
+        lineHeight: headingLineHeight(4),
         fontWeight: "bold",
         marginTop: 16,
         marginBottom: 4,
       },
       "heading[level=5]": {
-        fontSize: 15,
-        lineHeight: 22,
+        fontSize: headingFontSize(5),
+        lineHeight: headingLineHeight(5),
         fontWeight: "bold",
         marginTop: 14,
         marginBottom: 2,
       },
       "heading[level=6]": {
-        fontSize: 14,
-        lineHeight: 20,
+        fontSize: headingFontSize(6),
+        lineHeight: headingLineHeight(6),
         fontWeight: "bold",
         marginTop: 12,
         marginBottom: 2,
@@ -3717,13 +3941,13 @@ function documentStyles(
       },
       table: { marginTop: 6, marginBottom: 6 },
       tableCell: {
-        fontSize: 14,
+        fontSize: 16,
         lineHeight: 22,
         padding: 8,
         borderColor: colors.border,
       },
       tableHeader: {
-        fontSize: 14,
+        fontSize: 16,
         lineHeight: 22,
         padding: 8,
         fontWeight: "bold",
@@ -3758,7 +3982,7 @@ type PreviewBlock = {
 };
 
 /// The first blocks of a note, small enough to stand for the page: the same
-/// order, the same kinds, taken far enough to fill a card.
+/// order, the same kinds, taken far enough to fill the phone's list line.
 function previewOf(doc: unknown): PreviewBlock[] {
   const body = documentOf(doc) as { content?: unknown };
   const blocks = Array.isArray(body.content) ? body.content : [];
@@ -3811,61 +4035,6 @@ function inlineText(node: unknown): string {
   if (typeof value?.text === "string") return value.text;
   if (!Array.isArray(value?.content)) return "";
   return value.content.map((child) => inlineText(child)).join("");
-}
-
-const PREVIEW_SIZES: Record<
-  string,
-  { size: number; line: number; weight: "normal" | "bold"; gap: number }
-> = {
-  h1: { size: 12, line: 16, weight: "bold", gap: 6 },
-  h2: { size: 11, line: 15, weight: "bold", gap: 5 },
-  h3: { size: 10, line: 14, weight: "bold", gap: 4 },
-  text: { size: 8, line: 12, weight: "normal", gap: 2 },
-  item: { size: 8, line: 12, weight: "normal", gap: 2 },
-  code: { size: 7.5, line: 11, weight: "normal", gap: 2 },
-  quote: { size: 8, line: 12, weight: "normal", gap: 2 },
-};
-
-function PreviewLine(props: { block: PreviewBlock; colors: ThemeColors }) {
-  const block = props.block;
-  const colors = props.colors;
-  if (block.kind === "rule") {
-    return (
-      <View
-        style={{
-          height: 1,
-          marginTop: 4,
-          marginBottom: 2,
-          backgroundColor: colors.border,
-        }}
-      />
-    );
-  }
-  const scale =
-    block.kind === "heading"
-      ? (PREVIEW_SIZES[`h${Math.min(Math.max(block.level, 1), 3)}`] ??
-        PREVIEW_SIZES.h1)
-      : (PREVIEW_SIZES[block.kind] ?? PREVIEW_SIZES.text);
-  const ink =
-    block.kind === "heading"
-      ? colors.foreground
-      : colorAlpha(colors.foreground, 0.62);
-  return (
-    <Text
-      class="w-full"
-      style={{
-        fontSize: scale.size,
-        lineHeight: scale.line,
-        fontWeight: scale.weight,
-        fontFamily: block.kind === "code" ? MONO : undefined,
-        color: ink,
-        marginTop: scale.gap,
-        paddingLeft: block.kind === "item" ? 9 : 0,
-      }}
-    >
-      {block.kind === "item" ? `• ${block.text}` : block.text}
-    </Text>
-  );
 }
 
 /// A sheet's shadow: barely there in the light theme, a lifted edge in the dark.

@@ -188,6 +188,26 @@ export function Toggle(props: {
 
 // Read the signal in JSX and at press time. The dev runtime can keep
 // the same row mounted across multiple presses.
+
+/** The palette strip: the same swatches on the closed row and in the open list. */
+function SwatchStrip(props: { swatches: string[]; colors: ThemeColors }) {
+  return (
+    <View
+      class="flex-row overflow-hidden rounded-sm"
+      style={{
+        width: 92,
+        height: 10,
+        borderWidth: 1,
+        borderColor: props.colors.border,
+      }}
+    >
+      {props.swatches.map((swatch) => (
+        <View class="flex-1" style={{ backgroundColor: swatch }} />
+      ))}
+    </View>
+  );
+}
+
 export function SelectRow(props: {
   flush?: boolean;
   id: string;
@@ -205,6 +225,7 @@ export function SelectRow(props: {
   let anchor: ViewRef | null = null;
   const expanded = () => openSelect() === props.id;
   const wash = hoverWash(darkColors(colors));
+  const current = props.options.find((option) => option.value === props.value);
   const row = (
     <View
       role="button"
@@ -238,6 +259,9 @@ export function SelectRow(props: {
             backgroundColor: expanded() ? wash : "transparent",
           }}
         >
+          {current?.swatches ? (
+            <SwatchStrip swatches={current.swatches} colors={colors} />
+          ) : null}
           <Text
             style={{
               color: colors.foreground,
@@ -245,8 +269,7 @@ export function SelectRow(props: {
               fontSize: interfaceSize(),
             }}
           >
-            {props.options.find((option) => option.value === props.value)
-              ?.label ?? props.value}
+            {current?.label ?? props.value}
           </Text>
           <View
             style={{ transform: [{ rotate: expanded() ? "-90deg" : "90deg" }] }}
@@ -299,19 +322,7 @@ export function SelectRow(props: {
             }}
           >
             {option.swatches ? (
-              <View
-                class="flex-row overflow-hidden rounded-sm"
-                style={{
-                  width: 92,
-                  height: 10,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                {option.swatches.map((swatch) => (
-                  <View class="flex-1" style={{ backgroundColor: swatch }} />
-                ))}
-              </View>
+              <SwatchStrip swatches={option.swatches} colors={colors} />
             ) : null}
             <Text
               class="flex-1"

@@ -1,9 +1,7 @@
 use super::*;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[allow(dead_code)]
 pub enum SmartList {
     Week,
-    NextWeek,
     Logbook,
 }
 
@@ -35,22 +33,11 @@ pub fn filter_idx(list: SmartList, todos: &[Todo]) -> Vec<usize> {
         v.extend(due);
         return v;
     }
-    if list == SmartList::NextWeek {
-        let week = next_week_bounds(&today).unwrap_or_else(|| (today.clone(), today.clone()));
-        let mut v: Vec<usize> = todos
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| is_due_in_bounds(t, &week))
-            .map(|(i, _)| i)
-            .collect();
-        v.sort_by_key(|&i| todos[i].sort_order);
-        return v;
-    }
     let mut v: Vec<usize> = todos
         .iter()
         .enumerate()
         .filter(|(_, t)| match list {
-            SmartList::Week | SmartList::NextWeek => unreachable!(),
+            SmartList::Week => unreachable!(),
             SmartList::Logbook => is_archived(t, &today),
         })
         .map(|(i, _)| i)

@@ -45,7 +45,7 @@ export function Button(props: {
       }}
     >
       <Text
-        class="text-[13px]"
+        class="text-[15px]"
         style={{
           fontWeight: props.primary ? 600 : 400,
           color:
@@ -76,7 +76,7 @@ export function Dialog(props: {
         }}
       >
         <Text
-          class="mb-3 text-[14px]"
+          class="mb-3 text-[16px]"
           style={{ color: props.colors.foreground }}
         >
           {props.title}
