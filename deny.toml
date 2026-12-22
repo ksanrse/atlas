@@ -12,6 +12,27 @@ ignore = [
     "RUSTSEC-2026-0543", # chrono
     # curve25519-dalek 4.1.3 via ed25519-dalek (nsh-updater/nsh-package). Bug only in the AVX-512 backend, which 4.x enables only on nightly; Atlas builds on stable. Fix is >=5.1.0; recheck when nsh moves to ed25519-dalek 3 / curve25519-dalek 5.
     "RUSTSEC-2026-0620",
+    # audiopus_sys via audiopus (voice recording, direct dep): unmaintained and
+    # incompatible with CMake 4.0; the advisory states no safe upgrade exists.
+    # Replacement for the voice pipeline is tracked separately.
+    "RUSTSEC-2026-0150", # audiopus_sys
+    # bincode 1.3.3 via syntect under the pinned nsh-base (editor highlighting).
+    # Upstream declares 1.3.3 complete and final after ceasing development;
+    # unmaintained status only, no vulnerability. Recheck when nsh moves syntect.
+    "RUSTSEC-2025-0141", # bincode
+    # paste via gpui-component (=1.0.0, pin dictated by nsh) and the gpui image
+    # stack (pulp/exr/image): unmaintained status only, no vulnerability.
+    # Recheck when the GPUI pins move.
+    "RUSTSEC-2024-0436", # paste
+    # ttf-parser via fontdb under the pinned gpui/nsh-platform-gpui font stack:
+    # unmaintained status only; recheck when the GPUI pins move.
+    "RUSTSEC-2026-0192", # ttf-parser
+    # zbus_names/zvariant/zvariant_derive via zbus 5 under atspi-common (Linux
+    # accessibility in the pinned gpui stack): unmaintained status only, no
+    # vulnerability. Recheck when the GPUI pins move.
+    "RUSTSEC-2026-0371", # zbus_names
+    "RUSTSEC-2026-0370", # zvariant
+    "RUSTSEC-2026-0372", # zvariant_derive
 ]
 
 [bans]
