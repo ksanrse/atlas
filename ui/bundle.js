@@ -532,7 +532,6 @@ const NAV_ROW_RADIUS = 10;
 const CLUSTER_START_MACOS = 88;
 const CLUSTER_START = 16;
 const TRAILING_INSET = 16;
-const CLUSTER_GAP = 8;
 const CAPTION_BUTTON_SIZE = 24;
 const SIDEBAR_COLLAPSE_BELOW = 150;
 const HAIR = 2;
@@ -1002,6 +1001,9 @@ function hostOs() {
 function drawsCaptionButtons(os, reservedRight) {
 	return (os === "windows" || os === "linux") && reservedRight === 0;
 }
+function drawsWindowMenu(os) {
+	return os !== "macos";
+}
 function WindowMenuRows(props) {
 	const wash = hoverWash(props.dark);
 	return (() => {
@@ -1170,9 +1172,11 @@ function TitlebarOverlay(props) {
 	const menuOpen = signal(false);
 	const os = hostOs();
 	const macos = os === "macos";
+	const drawsMenu = drawsWindowMenu(os);
+	const menuSlot = drawsMenu ? 32 : 0;
 	const drawCaptions = drawsCaptionButtons(os, controls.right);
 	const captionWidth = drawCaptions ? 72 : controls.right;
-	const sidebarLeft = macos ? Math.max(controls.left, CLUSTER_START_MACOS) : Math.max(controls.left, CLUSTER_START);
+	const sidebarLeft = leadingClusterLeft(os, controls.left);
 	const addGameRight = captionWidth + TRAILING_INSET;
 	const wash = hoverWash(props.dark);
 	const barHeight = controls.height || 48;
@@ -1244,7 +1248,7 @@ function TitlebarOverlay(props) {
 				}));
 				append(__nsh_hv19, __nsh_hv20);
 				insert(__nsh_hv19, [
-					component(Popover, {
+					() => drawsMenu && component(Popover, {
 						get trigger() {
 							return (() => {
 								const __nsh_hv21 = element("view");
@@ -1317,7 +1321,7 @@ function TitlebarOverlay(props) {
 						prop(__nsh_hv22, "hoverStyle", { backgroundColor: wash });
 						bindProp(__nsh_hv22, "style", () => ({
 							top: titlebarControlTop(TOGGLE_SIZE),
-							left: sidebarLeft + TOGGLE_SIZE + CLUSTER_GAP,
+							left: sidebarLeft + menuSlot,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
 							borderRadius: CONTROL_RADIUS,
@@ -1442,9 +1446,14 @@ function TitlebarOverlay(props) {
 		return __nsh_hv18;
 	})();
 }
-function leadingClusterLeft() {
-	const left = (windows()[0]?.titleBar())?.left ?? 0;
-	return hostOs() === "macos" ? Math.max(left, CLUSTER_START_MACOS) : Math.max(left, CLUSTER_START);
+function leadingClusterLeft(os, controlsLeft) {
+	return os === "macos" ? Math.max(controlsLeft, CLUSTER_START_MACOS) : Math.max(controlsLeft, CLUSTER_START);
+}
+function leadingPagesLeft(os, controlsLeft) {
+	return leadingClusterLeft(os, controlsLeft) + (drawsWindowMenu(os) ? 32 : 0);
+}
+function barLeft() {
+	return windows()[0]?.titleBar()?.left ?? 0;
 }
 function captionRoom() {
 	const right = (windows()[0]?.titleBar())?.right ?? 0;
@@ -1452,7 +1461,7 @@ function captionRoom() {
 }
 function tabStripRoom(pageInset, pageWidth, pages, tabs, foot = 0) {
 	const pagesWidth = pages > 0 ? pages * TOGGLE_SIZE + (pages - 1) * PAGE_GAP : 0;
-	const left = Math.max(leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP + pagesWidth + 8, (pageInset ?? 8) + 8);
+	const left = Math.max(leadingPagesLeft(hostOs(), barLeft()) + pagesWidth + 8, (pageInset ?? 8) + 8);
 	const windowWidth = windows()[0]?.state()?.contentBounds.size.width ?? windows()[0]?.state()?.bounds.size.width ?? 0;
 	const inset = captionRoom() + 44 + (foot > 0 ? foot * TOGGLE_SIZE + (foot - 1) * PAGE_GAP + 8 : 0);
 	const pageRight = pageWidth && pageWidth > 0 ? (pageInset ?? 8) + pageWidth : windowWidth;
@@ -1472,7 +1481,7 @@ function TitlebarTabs(props) {
 	}).height || 48;
 	const wash = hoverWash(props.dark);
 	const room = () => tabStripRoom(props.pageInset, props.pageWidth, props.pages.length, props.tabs?.length ?? 0, props.foot?.length ?? 0);
-	const pagesLeft = () => leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP;
+	const pagesLeft = () => leadingPagesLeft(hostOs(), barLeft());
 	return (() => {
 		const __nsh_hv28 = element("view");
 		prop(__nsh_hv28, "class", "absolute left-0 right-0 top-0");

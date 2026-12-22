@@ -730,6 +730,13 @@ export function drawsCaptionButtons(os: string, reservedRight: number) {
   return (os === "windows" || os === "linux") && reservedRight === 0;
 }
 
+/// The burger is the window's menu where the platform gives the app no menu bar
+/// of its own. macOS has one in the system's bar (`src/macos_menu.rs`): the
+/// button there would be a second door to commands the person already has.
+export function drawsWindowMenu(os: string) {
+  return os !== "macos";
+}
+
 /// The rows of the burger's menu, drawn like the settings' dropdowns: a
 /// header, a hairline, an item, or a submenu that opens beside its own row.
 function WindowMenuRows(props: {
@@ -925,11 +932,13 @@ export function TitlebarOverlay(props: {
   const menuOpen = signal(false);
   const os = hostOs();
   const macos = os === "macos";
+  const drawsMenu = drawsWindowMenu(os);
+  // The burger's room in the cluster: the sidebar's toggle stands beside it
+  // where it is drawn, and takes its place where it is not.
+  const menuSlot = drawsMenu ? TOGGLE_SIZE + CLUSTER_GAP : 0;
   const drawCaptions = drawsCaptionButtons(os, controls.right);
   const captionWidth = drawCaptions ? CAPTION_BUTTON_SIZE * 3 : controls.right;
-  const sidebarLeft = macos
-    ? Math.max(controls.left, CLUSTER_START_MACOS)
-    : Math.max(controls.left, CLUSTER_START);
+  const sidebarLeft = leadingClusterLeft(os, controls.left);
   const controlsRight = captionWidth + TRAILING_INSET;
   const addGameRight = controlsRight;
   const wash = hoverWash(props.dark);
@@ -1010,53 +1019,55 @@ export function TitlebarOverlay(props: {
               right: stripRoom() ? stripRoom()!.inset : 0,
             }}
           />
-          <Popover
-            trigger={
-              <View
-                role="button"
-                accessibilityLabel="Меню"
-                class="absolute items-center justify-center"
-                desktop={{ windowDrag: false }}
-                hoverStyle={{ backgroundColor: wash }}
-                style={{
-                  top: titlebarControlTop(TOGGLE_SIZE),
-                  left: sidebarLeft,
-                  width: TOGGLE_SIZE,
-                  height: TOGGLE_SIZE,
-                  borderRadius: CONTROL_RADIUS,
-                  cursor: "pointer",
-                }}
-              >
-                <Glyph name="menu" size={14} color={props.colors.muted} />
-              </View>
-            }
-            open={menuOpen()}
-            onOpenChange={({ open }) => menuOpen.set(open)}
-            placement="bottom"
-            align="start"
-            offset={4}
-            margin={8}
-            popupClass="rounded-lg border p-1"
-            popupStyle={{
-              width: 248,
-              backgroundColor: props.colors.card,
-              borderColor: props.colors.border,
-              boxShadow: props.dark
-                ? "0 5px 14px rgba(0,0,0,0.42)"
-                : "0 5px 14px rgba(0,0,0,0.14)",
-            }}
-          >
-            <WindowMenuRows
-              items={props.windowMenu ?? []}
-              colors={props.colors}
-              dark={props.dark}
-              onAction={(action) => {
-                menuOpen.set(false);
-                props.onWindowMenuAction?.(action);
+          {drawsMenu && (
+            <Popover
+              trigger={
+                <View
+                  role="button"
+                  accessibilityLabel="Меню"
+                  class="absolute items-center justify-center"
+                  desktop={{ windowDrag: false }}
+                  hoverStyle={{ backgroundColor: wash }}
+                  style={{
+                    top: titlebarControlTop(TOGGLE_SIZE),
+                    left: sidebarLeft,
+                    width: TOGGLE_SIZE,
+                    height: TOGGLE_SIZE,
+                    borderRadius: CONTROL_RADIUS,
+                    cursor: "pointer",
+                  }}
+                >
+                  <Glyph name="menu" size={14} color={props.colors.muted} />
+                </View>
+              }
+              open={menuOpen()}
+              onOpenChange={({ open }) => menuOpen.set(open)}
+              placement="bottom"
+              align="start"
+              offset={4}
+              margin={8}
+              popupClass="rounded-lg border p-1"
+              popupStyle={{
+                width: 248,
+                backgroundColor: props.colors.card,
+                borderColor: props.colors.border,
+                boxShadow: props.dark
+                  ? "0 5px 14px rgba(0,0,0,0.42)"
+                  : "0 5px 14px rgba(0,0,0,0.14)",
               }}
-              onCloseAll={() => menuOpen.set(false)}
-            />
-          </Popover>
+            >
+              <WindowMenuRows
+                items={props.windowMenu ?? []}
+                colors={props.colors}
+                dark={props.dark}
+                onAction={(action) => {
+                  menuOpen.set(false);
+                  props.onWindowMenuAction?.(action);
+                }}
+                onCloseAll={() => menuOpen.set(false)}
+              />
+            </Popover>
+          )}
           {!tabsShown() && (
             <View
               onPress={props.onToggleSidebar}
@@ -1067,7 +1078,7 @@ export function TitlebarOverlay(props: {
               hoverStyle={{ backgroundColor: wash }}
               style={{
                 top: titlebarControlTop(TOGGLE_SIZE),
-                left: sidebarLeft + TOGGLE_SIZE + CLUSTER_GAP,
+                left: sidebarLeft + menuSlot,
                 width: TOGGLE_SIZE,
                 height: TOGGLE_SIZE,
                 borderRadius: CONTROL_RADIUS,
@@ -1173,12 +1184,25 @@ export function TitlebarOverlay(props: {
 
 /// Where the bar's own controls begin: the system's inset on macOS, a card gap
 /// in from the window's edge everywhere else.
-function leadingClusterLeft() {
-  const controls = windows()[0]?.titleBar();
-  const left = controls?.left ?? 0;
-  return hostOs() === "macos"
-    ? Math.max(left, CLUSTER_START_MACOS)
-    : Math.max(left, CLUSTER_START);
+export function leadingClusterLeft(os: string, controlsLeft: number) {
+  return os === "macos"
+    ? Math.max(controlsLeft, CLUSTER_START_MACOS)
+    : Math.max(controlsLeft, CLUSTER_START);
+}
+
+/// Where the row of pages begins when the strip is up: past the burger's slot
+/// on the platforms that draw it, and in the cluster's own place on the ones
+/// that leave the window's menu to the system.
+export function leadingPagesLeft(os: string, controlsLeft: number) {
+  return (
+    leadingClusterLeft(os, controlsLeft) +
+    (drawsWindowMenu(os) ? TOGGLE_SIZE + CLUSTER_GAP : 0)
+  );
+}
+
+/// The inset the system's own window frame takes at the bar's left end.
+function barLeft() {
+  return windows()[0]?.titleBar()?.left ?? 0;
 }
 
 /// How much of the bar's right end the window's own caption buttons keep.
@@ -1205,7 +1229,7 @@ export function tabStripRoom(
   const pagesWidth =
     pages > 0 ? pages * TOGGLE_SIZE + (pages - 1) * PAGE_GAP : 0;
   const left = Math.max(
-    leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP + pagesWidth + CARD_GAP,
+    leadingPagesLeft(hostOs(), barLeft()) + pagesWidth + CARD_GAP,
     (pageInset ?? CARD_GAP) + CARD_GAP,
   );
   // A chip's room comes from the window's own size, not from a measured box: a
@@ -1273,7 +1297,7 @@ export function TitlebarTabs(props: {
       props.tabs?.length ?? 0,
       props.foot?.length ?? 0,
     );
-  const pagesLeft = () => leadingClusterLeft() + TOGGLE_SIZE + CLUSTER_GAP;
+  const pagesLeft = () => leadingPagesLeft(hostOs(), barLeft());
   return (
     <View
       class="absolute left-0 right-0 top-0"
