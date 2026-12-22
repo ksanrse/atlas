@@ -1,6 +1,6 @@
 import { Clipboard, Text, View, signal } from "nsh";
 import type { ThemeColors } from "./themes";
-import { SettingsRow, SettingsSection } from "./settings";
+import { SettingsRow, SettingsSection, Toggle } from "./settings";
 import { DevelopersSection } from "./dev-settings";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
@@ -8,6 +8,16 @@ import { hoverWash, surfaceWash } from "./chrome";
 import { codeSize, interfaceSize } from "./reading-size";
 import { benchmarkRunning, report, summary } from "./benchmark-run";
 import { MONO } from "./fonts";
+import { Button } from "./kit";
+import { canCheck } from "./update-model";
+import type { UpdatePorts } from "./update-settings";
+import {
+  checkForUpdates,
+  devUpdateDemo,
+  setDevUpdateDemo,
+  setUpdatesEnabled,
+  updatesEnabled,
+} from "./update-state";
 
 const supported = [
   {
@@ -94,7 +104,7 @@ function SupportedType(props: {
           {props.title}
         </Text>
         <Text
-          class="shrink-0 rounded-md border px-2 py-1 text-[12px]"
+          class="shrink-0 rounded-md border px-2 py-1 text-[14px]"
           style={{ color: colors.muted, borderColor: colors.border }}
         >
           {props.status}
@@ -143,6 +153,7 @@ export function DevelopersPage(props: {
   notice?: string;
   stress: (size: number) => void;
   reset: () => void;
+  updatePorts: UpdatePorts;
 }) {
   const expanded = signal("");
   return (
@@ -180,6 +191,41 @@ export function DevelopersPage(props: {
           onReset={props.reset}
         />
       )}
+      <SettingsSection colors={props.colors} title="Обновления">
+        <SettingsRow
+          colors={props.colors}
+          first
+          title="Проверять обновления"
+          description="Выключи, чтобы плашка об обновлении не появлялась. На dev-сборке по умолчанию мешает работе."
+        >
+          <Toggle
+            colors={props.colors}
+            label="Проверять обновления"
+            on={updatesEnabled()}
+            onPress={() => setUpdatesEnabled(!updatesEnabled())}
+          />
+        </SettingsRow>
+        {/* Dev runs have no package version, so the real updater never runs.
+            The demo row exists only there and lets the whole flow be tried. */}
+        {!canCheck(props.updatePorts.version()) ? (
+          <SettingsRow
+            colors={props.colors}
+            title="Демо обновления"
+            description="Только в dev-сборке: проверка находит вымышленную версию 99.0.0-dev, скачивание имитируется, перезапуск ничего не делает."
+          >
+            <Button
+              colors={props.colors}
+              label={devUpdateDemo() ? "Выключить демо" : "Включить демо"}
+              selected={devUpdateDemo()}
+              onPress={() => {
+                const next = !devUpdateDemo();
+                setDevUpdateDemo(next);
+                if (next) void checkForUpdates(props.updatePorts);
+              }}
+            />
+          </SettingsRow>
+        ) : null}
+      </SettingsSection>
       <SettingsSection colors={props.colors} title="Поддерживаемые типы">
         {supported.map((item, index) => (
           <SupportedType

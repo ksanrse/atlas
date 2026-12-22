@@ -94,16 +94,16 @@ export function BenchmarkPanel(props: {
       <View style={{ padding: 20, gap: 14 }}>
         <View class="flex-row items-center" style={{ gap: 10 }}>
           {running && (
-            <Text style={{ color: colors.accent, fontSize: 18, width: 22 }}>
+            <Text style={{ color: colors.accent, fontSize: 20, width: 22 }}>
               {frames[spin()]}
             </Text>
           )}
           <View class="min-w-0 flex-1">
-            <Text style={{ color: colors.foreground, fontSize: 18 }}>
+            <Text style={{ color: colors.foreground, fontSize: 20 }}>
               {running ? "Идёт проверка" : "Проверка"}
             </Text>
             <Text
-              class="text-[12px]"
+              class="text-[14px]"
               style={{ color: colors.muted, marginTop: 2 }}
             >
               {status?.error ||
@@ -172,20 +172,20 @@ export function BenchmarkPanel(props: {
                     style={{
                       color:
                         state === "pending" ? colors.muted : colors.foreground,
-                      fontSize: 14,
+                      fontSize: 16,
                     }}
                   >
                     {item.label}
                   </Text>
                   {stage && (
-                    <Text class="text-[12px]" style={{ color: colors.muted }}>
+                    <Text class="text-[14px]" style={{ color: colors.muted }}>
                       {Math.round(stage.firstFrameCallbackMs)} мс
                     </Text>
                   )}
                 </View>
                 {open && stage && (
                   <Text
-                    class="text-[12px]"
+                    class="text-[14px]"
                     style={{
                       color: colors.muted,
                       marginTop: 8,
@@ -200,7 +200,7 @@ export function BenchmarkPanel(props: {
           })}
         </View>
         {status?.reportPath && (
-          <Text class="text-[12px]" style={{ color: colors.muted }}>
+          <Text class="text-[14px]" style={{ color: colors.muted }}>
             {status.reportPath}
           </Text>
         )}
@@ -212,7 +212,7 @@ export function BenchmarkPanel(props: {
             class="rounded-lg border px-3 py-2"
             style={{ borderColor: colors.border, cursor: "pointer" }}
           >
-            <Text style={{ color: colors.foreground, fontSize: 13 }}>
+            <Text style={{ color: colors.foreground, fontSize: 15 }}>
               {running ? "Остановить" : "Закрыть"}
             </Text>
           </View>
@@ -224,7 +224,7 @@ export function BenchmarkPanel(props: {
               class="rounded-lg border px-3 py-2"
               style={{ borderColor: colors.border, cursor: "pointer" }}
             >
-              <Text style={{ color: colors.foreground, fontSize: 13 }}>
+              <Text style={{ color: colors.foreground, fontSize: 15 }}>
                 Скопировать JSON
               </Text>
             </View>

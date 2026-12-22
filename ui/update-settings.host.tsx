@@ -1,4 +1,6 @@
-import { mount, signal, Text, View } from "nsh";
+import { host, mount, signal, Text, View } from "nsh";
+import { UpdateNotice } from "./update-notice";
+import { updateNoticeVisible } from "./update-state";
 import { UpdatesSection } from "./update-settings";
 import type { FoundUpdate, UpdatePorts } from "./update-settings";
 import { previewThemes } from "./themes";
@@ -18,7 +20,7 @@ const actions = signal<string[]>([]);
 const failing = signal(false);
 
 const ports: UpdatePorts = {
-  version: () => "0.0.4",
+  version: () => (host.params.noVersion === true ? null : "0.0.4"),
   build: () => 4000,
   check: async (channel) => {
     actions.set([...actions(), `check:${channel}`]);
@@ -54,6 +56,10 @@ mount(() => {
         <Text>Режим: сбой</Text>
       </View>
       <UpdatesSection colors={colors} ports={ports} />
+      {/* The corner notice reads the same phase as the card: a check from
+          either one shows in both. Mounted conditionally: a component that
+          returns null at mount never re-renders in nsh. */}
+      {updateNoticeVisible() && <UpdateNotice colors={colors} ports={ports} />}
       <Text>Actions: {actions().join(",")}</Text>
     </View>
   );

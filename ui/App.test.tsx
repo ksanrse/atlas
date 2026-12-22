@@ -27,15 +27,15 @@ import {
 } from "./journal-model";
 import { fallback, resolveAppearanceColors } from "./state";
 
-/// The window opens on «Сегодня» now, so a test that drives the journal's
-/// composer walks to the page first, as a person does.
+/// The window opens on the journal now, so a test that drives the journal's
+/// composer is already where it needs to be.
 async function openJournal(options?: OpenOptions | null) {
   const app = await open("./App.tsx", options);
   await app.press("Дневник");
   return app;
 }
 
-test("shows the shared Atlas navigation and the day's own screen", async () => {
+test("shows the shared Atlas navigation and the journal's own screen", async () => {
   const app = await open("./App.tsx", {
     clock: { time: new Date(2026, 11, 11, 9) },
   });
@@ -45,7 +45,6 @@ test("shows the shared Atlas navigation and the day's own screen", async () => {
     "Поиск",
     "Дневник",
     "Задачи",
-    "Сегодня",
     "Заметки",
     "Игры",
     "Для разработчиков",
@@ -53,7 +52,7 @@ test("shows the shared Atlas navigation and the day's own screen", async () => {
   ];
   for (const name of named) expect(app.texts()).not.toContain(name);
   // The main page stands right under the search, then the rest of the bar.
-  const pages = ["search", "home", "journal", "tasks", "notes", "games"];
+  const pages = ["search", "journal", "tasks", "notes", "games"];
   for (const id of pages) expect(app.count("id:strip-page:" + id)).toEqual(1);
   // They stand in one row, each a control wide, hard against the trail.
   const at = (id: string) => app.layout("id:strip-page:" + id)!;
@@ -67,10 +66,10 @@ test("shows the shared Atlas navigation and the day's own screen", async () => {
     expect(at(pages[0]).y).toEqual(app.layout("id:strip-foot:" + id)!.y);
   }
   expect(app.texts()).not.toContain("О приложении");
-  // The landing screen: a greeting, the day's tasks and the line that writes.
-  expect(app.texts()).toContain("Доброе утро");
-  expect(app.texts()).toContain("На сегодня задач нет");
-  expect(app.texts()).toContain("Активность");
+  // The landing screen is the journal: its composer is there, and no tab
+  // exists for the page itself.
+  expect(app.texts()).toContain("Записей пока нет");
+  expect(app.shows("id:tab-page:journal")).toBe(false);
   expect(app.texts()).not.toContain("Входящие");
   expect(app.texts()).not.toContain("Эта неделя");
   expect(app.texts()).not.toContain("Быстрый поиск");
@@ -82,14 +81,13 @@ test("a shipped app keeps the screens it is not ready to ship out of the sidebar
     width: 1100,
     height: 800,
     // The Rust side answers `devPages: false` for a release build without
-    // ATLAS_DEV_PAGES=1: «Сегодня», tasks, games and the developers' page are
-    // not shipped, and the window lands on the journal instead of «Сегодня».
+    // ATLAS_DEV_PAGES=1: tasks, games and the developers' page are not
+    // shipped, and the window lands on the journal.
     host: { params: { atlas: { ...fallback, devPages: false } } },
   });
   expect(app.count("label:Дневник")).toBeGreaterThanOrEqual(1);
   expect(app.count("label:Заметки")).toBeGreaterThanOrEqual(1);
   expect(app.count("label:Настройки")).toEqual(1);
-  expect(app.shows("label:Сегодня")).toBe(false);
   expect(app.shows("label:Задачи")).toBe(false);
   expect(app.texts()).not.toContain("Игры");
   expect(app.count("label:Для разработчиков")).toEqual(0);
@@ -207,13 +205,14 @@ test("snaps the journal caret to RichEditor's width and glyph height", () => {
 });
 
 test("types into the journal composer from the keyboard", async () => {
-  // Wide enough for the tab strip to sit clear of the window's own captions:
-  // with three pages open a narrow window puts a chip under a caption button.
+  // Wide enough for the strip to sit clear of the window's own captions.
   const app = await openJournal({ width: 1200, height: 800 });
   await app.keyboard.press("a");
   expect(app.value("Новая запись в дневник")).toEqual("a");
   await app.press("Заметки");
-  await app.press("id:tab-page:journal");
+  // Back to the journal by its own button: a main page opens no tab to
+  // press, and the composer keeps what was typed while away.
+  await app.press("label:Дневник");
   await app.keyboard.press("b");
   expect(app.value("Новая запись в дневник")).toEqual("ab");
 });
@@ -425,18 +424,18 @@ test("toggles the sidebar from the keyboard without the engine", async () => {
     // page has one to hide.
     storage: { "mundus.atlas.layout.v1": "side" },
   });
-  // The row and the page's tab both carry the name, so hiding the pane takes
-  // one away and the tab stays.
-  expect(app.texts().filter((text) => text === "Сегодня").length).toEqual(2);
+  // The row carries the name alone now — a main page opens no tab that could
+  // carry it a second time — so hiding the pane takes the one occurrence away.
+  expect(app.texts().filter((text) => text === "Задачи").length).toEqual(1);
   // Shifted: plain mod+b is the note editor's bold, so the sidebar takes the
   // shifted key everywhere.
   // The pane slides over 150 ms: the count is read once it has landed, not on
   // the frame the key was pressed.
-  const rows = () => app.texts().filter((text) => text === "Сегодня").length;
+  const rows = () => app.texts().filter((text) => text === "Задачи").length;
   await app.keyboard.press("mod+shift+b");
   await app.waitUntil(() => rows() === 0);
   await app.keyboard.press("mod+shift+b");
-  await app.waitUntil(() => rows() === 2);
+  await app.waitUntil(() => rows() === 1);
 });
 
 test("keeps appearance controls usable in a narrow window", async () => {

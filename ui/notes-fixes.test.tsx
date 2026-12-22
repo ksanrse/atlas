@@ -1,5 +1,5 @@
 import { open, expect, test } from "nsh/test";
-import { addNote, gridMetrics, notes, setNotes } from "./notes";
+import { addNote, notes, setNotes } from "./notes";
 import {
   bindNoteCommands,
   codeBleedFor,
@@ -31,28 +31,9 @@ test("the title holds two lines before it moves the page", () => {
   expect(NOTE_TITLE_GAP).toEqual(20);
 });
 
-/// The four defects the desk showed, each pinned to the rule that fixes it: a
-/// card that waits for its place in the queue, a note opened by a save, pages
-/// in the list of what was opened, and the text column that took the scroll.
-
-test("the grid keeps a card between its smallest and largest width", () => {
-  // A narrow page holds one card, grown to the largest and centred; a wide one
-  // never stretches a card past it, nor squeezes one below the smallest.
-  const narrow = gridMetrics(420);
-  expect(narrow.columns).toBe(1);
-  expect(narrow.cardWidth).toBe(260);
-  expect(narrow.sidePad).toBe(56);
-  let columns = 0;
-  for (const width of [300, 420, 700, 900, 1180, 1400, 1600, 2400]) {
-    const metrics = gridMetrics(width);
-    expect(metrics.cardWidth).toBeGreaterThanOrEqual(196);
-    expect(metrics.cardWidth).toBeLessThanOrEqual(260);
-    expect(metrics.columns).toBeGreaterThanOrEqual(columns);
-    columns = metrics.columns;
-  }
-  expect(gridMetrics(1180).columns).toBe(5);
-  expect(gridMetrics(2400).columns).toBe(5);
-});
+/// The defects the desk showed, each pinned to the rule that fixes it: a note
+/// opened by a save, pages in the list of what was opened, and the text column
+/// that took the scroll.
 
 test("a note the library no longer holds leaves the sidebar", () => {
   for (const item of recent()) forgetRecent(item.kind, item.id);

@@ -289,14 +289,14 @@ export function ShortcutRow(props: {
             <Glyph name="keyboard" size={16} color={c.accent} />
             <Text
               class="flex-1 truncate"
-              style={{ color: c.foreground, fontSize: 12 }}
+              style={{ color: c.foreground, fontSize: 14 }}
             >
               {name === "sidebar" ? "Боковая панель" : titles[name]}
             </Text>
             {saved() ? (
               <Glyph name="check" size={16} color={c.accent} />
             ) : (
-              <Text style={{ fontSize: 11, color: c.muted }}>Esc · Отмена</Text>
+              <Text style={{ fontSize: 13, color: c.muted }}>Esc · Отмена</Text>
             )}
           </View>
         </View>

@@ -24,7 +24,7 @@ export function EngineBanner(props: {
           style={{ borderColor: colors.border, gap: 10 }}
         >
           <Text
-            class="min-w-0 flex-1 text-[12px]"
+            class="min-w-0 flex-1 text-[14px]"
             style={{ color: colors.muted }}
           >
             {props.message()}
@@ -37,7 +37,7 @@ export function EngineBanner(props: {
             hoverStyle={{ opacity: 0.88 }}
             style={{ borderColor: colors.border, cursor: "pointer" }}
           >
-            <Text class="text-[12px]" style={{ color: colors.foreground }}>
+            <Text class="text-[14px]" style={{ color: colors.foreground }}>
               Повторить
             </Text>
           </View>

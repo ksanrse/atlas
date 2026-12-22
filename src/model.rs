@@ -1,6 +1,6 @@
 // Port of src/dev/seed.ts + task lifecycle/filter logic to Rust.
 use chrono::Duration;
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Copy, Serialize, Deserialize)]
@@ -70,14 +70,14 @@ pub fn day_key(offset: i64) -> String {
 
 fn iso_at(offset: i64, h: u32, m: u32) -> String {
     let d = Local::now().date_naive() + Duration::days(offset);
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:00",
-        d.year(),
-        d.month(),
-        d.day(),
-        h,
-        m
-    )
+    // RFC 3339 carrying the local offset: stamp_day_in parses only stamps
+    // that carry one, so an offset-less stamp is skipped and the demo's
+    // activity heatmap would lose every seeded journal day.
+    Local
+        .from_local_datetime(&d.and_hms_opt(h, m, 0).expect("seed hour is valid"))
+        .single()
+        .expect("a seed hour is never ambiguous")
+        .to_rfc3339()
 }
 
 /// The day an RFC 3339 stamp expresses at `offset` — pure, so tests pin a
@@ -112,15 +112,6 @@ pub fn date_only(value: &Option<String>) -> Option<String> {
 #[cfg(test)]
 pub fn task_date(t: &Todo) -> (Option<String>, bool) {
     (date_only(&t.scheduled_date), false)
-}
-
-/// The one «today» query the home screen counts: a task marked for today
-/// (`planning.kind == "today"`, read as `is_today`) or scheduled for today's
-/// date, and still open. `today` is a local day key (`day_key(0)`).
-pub fn is_today_open(t: &Todo, today: &str) -> bool {
-    !t.is_completed
-        && !t.is_trashed
-        && (t.is_today || date_only(&t.scheduled_date).as_deref() == Some(today))
 }
 
 // ---------------------------------------------------------------------------

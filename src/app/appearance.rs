@@ -86,7 +86,7 @@ impl Atlas {
                 "accent_color": null,
                 "material": "default",
                 "font_family": "Inter",
-                "font_size": 13,
+                "font_size": 15,
                 "revision": 0
             },
             "policy": { "following": false, "editable": true },

@@ -59,7 +59,7 @@ export function GameDetailsDialog(props: {
         onChange={(e) => imageSource.set(e.value)}
         placeholder="URL или путь к картинке"
         accessibilityLabel="URL или путь к своей картинке"
-        class="h-9 min-w-0 flex-1 rounded-lg px-3 text-[12px]"
+        class="h-9 min-w-0 flex-1 rounded-lg px-3 text-[14px]"
         style={{
           backgroundColor: props.colors.background,
           color: props.colors.foreground,
@@ -85,15 +85,15 @@ export function GameDetailsDialog(props: {
       footer={footer}
     >
       <Artwork title={props.card.title} path={props.card.headerImagePath} />
-      <Text class="mt-3 text-[12px]" style={{ color: props.colors.muted }}>
+      <Text class="mt-3 text-[14px]" style={{ color: props.colors.muted }}>
         Разработчик: {developers} · издатель: {publishers}
       </Text>
       {metadataStatus(props.card) && (
-        <Text class="mt-1 text-[11px]" style={{ color: props.colors.muted }}>
+        <Text class="mt-1 text-[13px]" style={{ color: props.colors.muted }}>
           {metadataStatus(props.card)}
         </Text>
       )}
-      <Text class="mt-2 text-[12px]" style={{ color: props.colors.muted }}>
+      <Text class="mt-2 text-[14px]" style={{ color: props.colors.muted }}>
         {genres} ·{" "}
         {props.card.releaseDateText ||
           props.card.released ||
@@ -101,13 +101,13 @@ export function GameDetailsDialog(props: {
       </Text>
       {props.card.description && (
         <Text
-          class="mt-3 text-[12px] leading-[18px]"
+          class="mt-3 text-[14px] leading-[18px]"
           style={{ color: props.colors.foreground }}
         >
           {props.card.description}
         </Text>
       )}
-      <Text class="mt-3 text-[11px]" style={{ color: props.colors.muted }}>
+      <Text class="mt-3 text-[13px]" style={{ color: props.colors.muted }}>
         Можно вставить URL изображения или путь к локальному файлу.
       </Text>
     </Modal>
@@ -127,7 +127,7 @@ export function MetadataChoicesDialog(props: {
       onDismiss={props.onClose}
       width={520}
     >
-      <Text class="mb-3 text-[12px]" style={{ color: props.colors.muted }}>
+      <Text class="mb-3 text-[14px]" style={{ color: props.colors.muted }}>
         Нашлось несколько похожих игр. Выбор привяжет подходящие метаданные.
       </Text>
       <View class="flex-col" style={{ gap: 8 }}>
@@ -148,7 +148,7 @@ export function MetadataChoicesDialog(props: {
               style={{ width: 132, height: 62 }}
             />
             <Text
-              class="min-w-0 flex-1 text-[13px]"
+              class="min-w-0 flex-1 text-[15px]"
               style={{ color: props.colors.foreground }}
             >
               {candidate.name}

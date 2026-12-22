@@ -88,6 +88,18 @@ export function notesText(notes: string | null | undefined): string {
   return text.length > 0 ? text : "Описание изменений не указано.";
 }
 
+/// The notes' first line, as the settings card shows it beside the status:
+/// the first non-empty line, without its markdown heading marks. Empty when
+/// the release carries no notes at all.
+export function notesHeadline(notes: string | null | undefined): string {
+  const line = (notes ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (!line) return "";
+  return line.replace(/^#+\s*/, "");
+}
+
 /// What a failed check or download says. The module rejects with messages in
 /// English (HTTP statuses, signatures, redirects), so the screen says what it
 /// can about them and keeps the rest for the log.

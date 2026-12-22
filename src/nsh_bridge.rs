@@ -1,7 +1,6 @@
 mod benchmark;
 mod benchmark_session;
 mod games;
-mod home;
 mod report;
 pub(crate) mod toggle;
 mod toggle_widget;
@@ -148,7 +147,7 @@ fn start_route() -> String {
 
 /// The page the window opens on: `ATLAS_ROUTE` for a demo run that has to start
 /// somewhere else (the demo screen cannot be clicked from a script), and the
-/// journal otherwise — «Сегодня» is a dev page, not one a build opens on.
+/// journal otherwise.
 fn start_route_from(route: Option<String>, _dev: bool) -> String {
     match route {
         Some(route) if !route.trim().is_empty() => route,
@@ -162,7 +161,6 @@ mod start_route_tests {
 
     #[test]
     fn the_window_opens_on_the_journal() {
-        // «Сегодня» is a dev page: no build opens on it, dev screens or not.
         assert_eq!(start_route_from(None, false), "journal");
         assert_eq!(start_route_from(None, true), "journal");
         // A demo run still starts where it asked.
@@ -189,13 +187,12 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
         Vec::new()
     };
     let title = match route {
-        "home" => "Сегодня",
         "journal" => "Дневник",
         "notes" => "Заметки",
         "tasks" => "Задачи",
         "games" => "Игры",
         "settings" => "Настройки",
-        _ => "Сегодня",
+        _ => "Дневник",
     };
     let theme_idx = agenda
         .appearance
@@ -219,10 +216,6 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
         "title": title,
         "todos": todos,
         "journalEntries": [],
-        // The home screen's «задачи на сегодня»: the one query in
-        // `crate::model::is_today_open`, over the list the storage worker keeps
-        // current. The heatmap itself is slower and arrives on the `home` event.
-        "home": { "today": today_count(agenda) },
         "storage": storage_state(agenda.demo, agenda.storage_ready, agenda.storage_error.as_deref()),
         "version": env!("CARGO_PKG_VERSION"),
         // The commit this build came from, and when that commit was made: the
@@ -249,17 +242,6 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
         value["benchRole"] = json!("guest");
     }
     value
-}
-
-/// How many tasks the home screen counts for today — the flag or today's date,
-/// and open — over the list the storage worker keeps current.
-fn today_count(agenda: &Atlas) -> usize {
-    let today = crate::model::day_key(0);
-    agenda
-        .todos
-        .iter()
-        .filter(|todo| crate::model::is_today_open(todo, &today))
-        .count()
 }
 
 /// What a screen draws about the Engine connection. `error` is the Russian text
@@ -1243,9 +1225,6 @@ impl NativeComponent for AtlasBridge {
                         .send(JournalRequest::Delete(id.to_owned()));
                 }
             }
-            // The heatmap on «Сегодня»: its own thread, because the listing it
-            // needs walks every note and task the account holds.
-            "home.load" => home::load(self.context.clone(), self.agenda.read(cx).demo),
             "journal.createVoice" => {
                 if let Some(voice) = args.get("voice").filter(|voice| voice.is_object()) {
                     let text = args

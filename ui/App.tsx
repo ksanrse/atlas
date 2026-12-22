@@ -62,18 +62,13 @@ import {
   setNotes,
 } from "./notes";
 import { EngineBanner } from "./engine-banner";
-import { HomePage } from "./HomePage";
-import type { ActivityDay } from "./home-model";
 import { SettingsHub } from "./settings-hub";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
 import { ShortcutSettings } from "./shortcut-settings";
 import { UpdatesSection } from "./update-settings";
 import { nshUpdatePorts } from "./update-nsh";
-import {
-  UpdatePromptDialog,
-  offerLaunchUpdate,
-  updatePrompt,
-} from "./update-prompt";
+import { UpdateNotice } from "./update-notice";
+import { startUpdateChecks, updateNoticeVisible } from "./update-state";
 import { GamesLibrary, livePrograms, openGameDetails } from "./games";
 import { SettingsPage as SettingsPageScroll } from "./settings";
 import { DevelopersPage } from "./developer-page";
@@ -111,6 +106,7 @@ import {
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
   TitlebarTabs,
+  animateSearchLeave,
   animateSidebar,
   animateTabs,
   pageTopInset,
@@ -291,12 +287,6 @@ const pickSource = signal("manual");
 /// reads its own from the snapshot (`storage`), which the app shell owns.
 const journalError = signal<string | null>(null);
 const notesError = signal<string | null>(null);
-/// The heatmap «Сегодня» draws, and the Engine failure behind it.
-const homeActivity = signal<ActivityDay[]>([]);
-const homeError = signal<string | null>(null);
-/// Journal entries the host confirmed: the home screen's line clears when one
-/// lands, so a write that failed keeps the words where they were typed.
-const journalSaved = signal(0);
 /// The ingest's answer to the last report, as the host relays it: the dialog in
 /// the settings page shows it and nothing else reads it.
 const reportResult = signal<ReportResult | null>(null);
@@ -306,9 +296,7 @@ const reportResult = signal<ReportResult | null>(null);
 function retryEngine() {
   journalError.set(null);
   notesError.set(null);
-  homeError.set(null);
   askEngine("reload");
-  askEngine("home.load");
 }
 /// The sidebar's page list. A component body runs once, so the list a
 /// setting hides lives in a signal the effect below keeps current.
@@ -370,7 +358,6 @@ const Bridge = nativeComponent<
     benchmarkStatus: import("./benchmark-plan").BenchStatus;
     appearanceImported: Appearance | null;
     report: ReportResult;
-    home: ActivityDay[];
   }
 >("atlas.bridge", {
   props: ["route"],
@@ -401,14 +388,11 @@ const Bridge = nativeComponent<
     "benchmarkStatus",
     "appearanceImported",
     "report",
-    "home",
   ],
 });
 
 function iconForNavigation(id: string): GlyphName {
   switch (id) {
-    case "home":
-      return "home";
     case "journal":
       return "journal";
     case "notes":
@@ -434,7 +418,7 @@ function TaskRows() {
           class="flex-row items-center border-b px-3"
           style={{
             height:
-              (37 * (snapshot().appearance?.settings.font_size ?? 13)) / 13,
+              (40 * (snapshot().appearance?.settings.font_size ?? 15)) / 15,
             borderColor: snapshot().colors.border,
           }}
         >
@@ -464,7 +448,7 @@ function TaskRows() {
           <Text
             class={todo().is_completed ? "line-through" : ""}
             style={{
-              fontSize: snapshot().appearance?.settings.font_size ?? 13,
+              fontSize: snapshot().appearance?.settings.font_size ?? 15,
               color: todo().is_completed
                 ? snapshot().colors.muted
                 : snapshot().colors.foreground,
@@ -522,7 +506,7 @@ function TaskPage() {
             taskEngineError() ? null : (
               <View class="items-center py-12">
                 <Text
-                  class="text-[13px]"
+                  class="text-[15px]"
                   style={{ color: snapshot().colors.muted }}
                 >
                   Задач пока нет
@@ -540,6 +524,9 @@ function TaskPage() {
 
 function toggleSidebar() {
   const open = !sidebarVisible();
+  // The search mini-button leaves with the bar: a quick fade configured before
+  // the signal flips, so it is gone before the page slides over it.
+  if (!open) animateSearchLeave();
   sidebarVisible.set(open);
   animateSidebar(open);
   askEngine("toggle-sidebar");
@@ -559,8 +546,7 @@ function dialogOpen() {
     addTaskOpen() ||
     gameLibrary.addOpen() ||
     pickedExes().length > 1 ||
-    reportComposing() ||
-    updatePrompt()
+    reportComposing()
   );
 }
 
@@ -809,17 +795,13 @@ function App() {
       ? colorScheme()
       : localAppearance().settings.mode) === "dark";
 
-  /// What the bar holds: a tab a page, a tab a note opened from the list. They
-  /// live for the session only — a start opens the page the host asked for.
-  const pageTab = (target: Route) => ({
-    key: `page:${target}`,
-    route: target as string,
-  });
+  /// What the bar holds: a tab a note opened from the list. Main pages open
+  /// no tab of their own — their buttons are enough — so the bar starts empty
+  /// and fills only with the content inside the pages. Tabs live for the
+  /// session only — a start opens the page the host asked for.
   const pageLabel = (target: string) =>
     navigation.find((item) => item.id === target)?.label ?? target;
-  const tabs = signal<TabView[]>([
-    { ...pageTab(route()), label: pageLabel(route()), active: true },
-  ]);
+  const tabs = signal<TabView[]>([]);
   const activeTabKey = signal(`page:${route()}`);
   type Destination = { route: Route; noteId: string | null };
   const destination = (): Destination => ({
@@ -866,7 +848,7 @@ function App() {
         route.set("notes");
         openNoteById(target.noteId);
       } else {
-        openPageTab(target.route);
+        changeRoute(target.route);
       }
     });
   /// The tabs as the bar draws them: labels follow the notes as they are now.
@@ -896,26 +878,8 @@ function App() {
       if (tab.noteId) openNoteById(tab.noteId);
       else closeOpenNote();
     });
-  const openPageTab = (target: string) => {
-    if (!isRoute(target)) return;
-    const key = `page:${target}`;
-    if (!tabs().some((tab) => tab.key === key)) {
-      animateTabs();
-      tabs.set([
-        ...tabs(),
-        {
-          ...pageTab(target as Route),
-          label: pageLabel(target),
-          active: false,
-        },
-      ]);
-    }
-    activateTab(key);
-  };
   const closeTab = (key: string) => {
     const list = tabs();
-    // One tab stays: the bar always has somewhere to go.
-    if (list.length < 2) return;
     const at = list.findIndex((tab) => tab.key === key);
     if (at < 0) return;
     const rest = list.filter((tab) => tab.key !== key);
@@ -924,8 +888,14 @@ function App() {
     // bar without the tab while its note is still open brought the tab
     // straight back — a note that is open is a tab of its own.
     if (activeTabKey() === key) {
-      const next = rest[Math.min(at, rest.length - 1)];
-      activateTab(next.key);
+      if (rest.length > 0) {
+        activateTab(rest[Math.min(at, rest.length - 1)].key);
+      } else if (list[at].noteId) {
+        // The last tab was a note's own: putting the tab away puts the note
+        // away with it, and the library it came from shows with no tab
+        // active — a main page never needed one.
+        closeOpenNote();
+      }
     }
     tabs.set(rest);
   };
@@ -1100,12 +1070,14 @@ function App() {
     );
     // ⌘W puts the tab being read away, and takes the key over a note's caret
     // too: a field kept it, no binding of the app's ever saw it, and what
-    // closed was the window. With the last tab the window goes, as a
-    // browser's does — the bar keeps one tab, so the tab itself stays.
+    // closed was the window. On a main page there is no tab to put away — the
+    // page is a button's own — so the key closes the window there, as it did
+    // when the bar always kept one tab.
     const close = keymap.bind(
       active.close,
       () => {
-        if (tabs().length > 1) closeTab(activeTabKey());
+        const key = activeTabKey();
+        if (tabs().some((tab) => tab.key === key)) closeTab(key);
         else askEngine("window.close");
       },
       { repeat: false, overFocused: true },
@@ -1116,13 +1088,15 @@ function App() {
     };
   });
   // A note opened anywhere — a card, the sidebar, a new one — becomes its own
-  // tab beside the list's, and leaving it goes back to the list's.
+  // tab, and putting it away leaves no tab active: the pages are the buttons'
+  // own job now.
   effect(() => {
     const id = openNoteId();
     // Only a change to the open note can override the active tab.
     untracked(() => {
       if (!id) {
-        if (activeTabKey().startsWith("note:")) openPageTab("notes");
+        if (activeTabKey().startsWith("note:"))
+          activeTabKey.set(`page:${route()}`);
         return;
       }
       const key = `note:${id}`;
@@ -1145,14 +1119,21 @@ function App() {
   });
   const changeRoute = (target: string) => {
     if (!isRoute(target)) return;
-    openPageTab(target);
+    // A main page is the buttons' own job now: the route changes and no tab
+    // opens for it — the tabs that remain belong to the content inside the
+    // pages, a note of its own. No tab stays active on a main page: the
+    // active key names a page tab that no longer exists.
+    batch(() => {
+      if (hasOpenNote()) closeOpenNote();
+      route.set(target as Route);
+      activeTabKey.set(`page:${target}`);
+    });
   };
   /// What the strip along the top offers while the bar is gone: the same pages
   /// the bar lists, in the same order, with the search where it always is.
   const stripPages = () => [
     { id: "search", label: "Поиск" },
     ...[
-      ...visibleNavigation(false).filter((item) => item.id === "home"),
       ...visibleNavigation(false).filter((item) => item.id === "journal"),
       ...visibleNavigation(false).filter((item) => item.id === "tasks"),
       ...visibleNavigation(false).filter((item) => item.id === "notes"),
@@ -1197,13 +1178,9 @@ function App() {
     else selectSidebarPage(id);
   };
   const selectSidebarPage = (target: string) => {
-    // "Заметки" is the library, not the note last read: a note left open on the
-    // way out is put away, so the page always lands on all of them.
-    if (target === "notes") {
-      if (hasOpenNote()) closeOpenNote();
-      openPageTab("notes");
-      return;
-    }
+    // "Заметки" is the library, not the note last read: a note left open on
+    // the way out is put away, so the page always lands on all of them.
+    // changeRoute puts any open note away and opens no tab for the page.
     changeRoute(target);
   };
   const openRecentEntry = (entry: {
@@ -1217,7 +1194,7 @@ function App() {
         .cards()
         .find((item) => !item.hidden && item.id === entry.id);
       if (game) {
-        openPageTab("games");
+        changeRoute("games");
         openGameDetails(game);
       }
       return;
@@ -1311,12 +1288,10 @@ function App() {
           // A crash the run before left behind: the host reads its own marker
           // and the log path the screen hands it, and answers by itself.
           atlasCrashCheck(askEngine);
-          // «Доступна версия X»: one check as the window opens, on the channel
-          // the settings keep, and nothing installs unless it is answered.
-          offerLaunchUpdate(updatePorts);
-          // «Сегодня» counts the whole account: one read at start, and again on
-          // a retry or after a journal entry lands.
-          askEngine("home.load");
+          // Обновления: проверка при открытии окна и далее каждые несколько
+          // часов; найденная версия показывается капсулой в углу, а не
+          // диалогом, и ничего не ставится без действия человека.
+          startUpdateChecks(updatePorts);
           gameLibrary.bindCommand((name, args) => node.command(name, args));
           bindNoteCommands({
             create: (title, doc) =>
@@ -1360,9 +1335,6 @@ function App() {
           // and the voice path marked an entry, so a stored one arrived with
           // no entrance at all.
           markJournalArriving(event.entry.id);
-          journalSaved.set(journalSaved() + 1);
-          // A new entry is a new day of work: the heatmap re-reads it.
-          askEngine("home.load");
           const entries = snapshot().journalEntries.filter(
             (entry) => entry.id !== event.entry.id,
           );
@@ -1375,8 +1347,6 @@ function App() {
           if (event.scope === "journal") {
             journalError.set(event.message);
             if (event.message) failJournalCreate();
-          } else if (event.scope === "home") {
-            homeError.set(event.message);
           } else if (event.scope === "notes") {
             notesError.set(event.message);
             // A save that did not reach the Engine must stay unsaved, so the
@@ -1384,7 +1354,6 @@ function App() {
             if (event.message) failNoteSave(null);
           }
         }}
-        onHome={(days) => homeActivity.set(days)}
         onNoteSaved={(event) => confirmNoteSave(event.id)}
         onNotes={(next) => {
           setNotes(next);
@@ -1439,6 +1408,7 @@ function App() {
         onBenchmarkDock={(event) => {
           applyDock(event);
           if (event.ok) {
+            animateSearchLeave();
             sidebarVisible.set(false);
             animateSidebar(false);
           }
@@ -1474,6 +1444,14 @@ function App() {
             >
               <View
                 class="relative box-border h-full"
+                // The sidebar is the window's other titlebar: a press on
+                // anywhere it does not hold a control drags the window. The
+                // host gives a press to the innermost view of the parent
+                // chain at the press's point, so the handler belongs on this
+                // container — a sibling underlay is never consulted. Rows
+                // and buttons sit innermost and keep their own presses;
+                // only the empty ground falls through to this handler.
+                onPressDown={() => askEngine("window.drag")}
                 style={{
                   width: sidebarRestingWidth(),
                   paddingTop: TITLEBAR_HEIGHT + 8,
@@ -1488,11 +1466,6 @@ function App() {
                   backgroundColor: shellFill(snapshot().colors),
                 }}
               >
-                <View
-                  onPressDown={() => askEngine("window.drag")}
-                  class="absolute left-0 right-0 bottom-0"
-                  style={{ top: TITLEBAR_HEIGHT }}
-                />
                 <SidebarNavigation
                   colors={snapshot().colors}
                   dark={dark()}
@@ -1502,7 +1475,6 @@ function App() {
                   tabs={tabViews()}
                   icon={iconForNavigation}
                   onPage={selectSidebarPage}
-                  onSearch={() => searchOpen.set(true)}
                   onRecent={openRecentEntry}
                   todos={snapshot().todos}
                   onComplete={completeTodo}
@@ -1587,6 +1559,8 @@ function App() {
               windowMenu={windowMenuItems()}
               onWindowMenuAction={runWindowMenuAction}
               onToggleSidebar={toggleSidebar}
+              sidebarVisible={sidebarVisible}
+              onSearch={() => searchOpen.set(true)}
               onAddGame={gameLibrary.openAddDialog}
               onChrome={(command) => askEngine(command)}
               bare={benchPanel()}
@@ -1636,19 +1610,6 @@ function App() {
                 colors={snapshot().colors}
                 ask={(name) => askEngine(name)}
                 onDismiss={dismissBench}
-              />
-            )}
-            {!benchPanel() && route() === "home" && (
-              <HomePage
-                colors={snapshot().colors}
-                today={() => snapshot().home?.today ?? 0}
-                activity={homeActivity}
-                saved={journalSaved}
-                // One banner for both: the heatmap's own failure, or the
-                // journal's — a failed write is the day's failure too.
-                error={() => homeError() ?? journalError()}
-                onRetry={retryEngine}
-                onCreate={(text) => askEngine("journal.create", { text })}
               />
             )}
             {!benchPanel() && route() === "journal" && (
@@ -1739,7 +1700,7 @@ function App() {
                   onBack={() =>
                     historyTarget(-1) >= 0
                       ? walkHistory(-1)
-                      : openPageTab("journal")
+                      : changeRoute("journal")
                   }
                 />
               </View>
@@ -1762,6 +1723,7 @@ function App() {
                   }}
                   stress={(count) => askEngine("notes.stress", { count })}
                   reset={() => askEngine("notes.reset")}
+                  updatePorts={updatePorts}
                 />
               </SettingsPageScroll>
             )}
@@ -1778,7 +1740,7 @@ function App() {
               }}
               onJournal={() => {
                 searchOpen.set(false);
-                openPageTab("journal");
+                changeRoute("journal");
               }}
             />
           )}
@@ -1824,7 +1786,7 @@ function App() {
                 }}
                 placeholder="Название задачи"
                 accessibilityLabel="Название задачи"
-                class="h-10 rounded-lg px-3 text-[13px]"
+                class="h-10 rounded-lg px-3 text-[15px]"
                 style={{
                   backgroundColor: snapshot().colors.background,
                   color: snapshot().colors.foreground,
@@ -1835,11 +1797,8 @@ function App() {
           {reportComposing() && (
             <ReportDialog colors={snapshot().colors} ports={reportPorts} />
           )}
-          {updatePrompt() && (
-            <UpdatePromptDialog
-              colors={snapshot().colors}
-              ports={updatePorts}
-            />
+          {updateNoticeVisible() && (
+            <UpdateNotice colors={snapshot().colors} ports={updatePorts} />
           )}
         </View>
       </View>

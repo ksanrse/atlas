@@ -126,7 +126,7 @@ export function GamesLibrary(props: {
             onChange={(e) => searchQuery.set(e.value)}
             placeholder="Поиск игр"
             accessibilityLabel="Поиск игр"
-            class="h-9 min-w-0 flex-1 rounded-lg px-3 text-[13px]"
+            class="h-9 min-w-0 flex-1 rounded-lg px-3 text-[15px]"
             style={{
               backgroundColor: props.colors.card,
               color: props.colors.foreground,
@@ -137,7 +137,7 @@ export function GamesLibrary(props: {
       )}
       {gameLibrary.launchError() && (
         <Text
-          class="px-7 pt-2 text-[11px]"
+          class="px-7 pt-2 text-[13px]"
           style={{ color: props.colors.muted }}
         >
           {gameLibrary.launchError()}
@@ -145,12 +145,12 @@ export function GamesLibrary(props: {
       )}
       {visibleCards().length === 0 && (
         <View class="flex-1 items-center justify-center px-7">
-          <Text class="text-[15px]" style={{ color: props.colors.foreground }}>
+          <Text class="text-[16px]" style={{ color: props.colors.foreground }}>
             {emptyTitle()}
           </Text>
           {gameLibrary.libraryState() === "error" && gameLibrary.error() ? (
             <Text
-              class="mt-2 text-center text-[12px]"
+              class="mt-2 text-center text-[14px]"
               style={{ color: props.colors.muted }}
             >
               {gameLibrary.error()}
@@ -170,7 +170,7 @@ export function GamesLibrary(props: {
               }}
             >
               <Text
-                class="text-[13px]"
+                class="text-[15px]"
                 style={{ color: props.colors.foreground }}
               >
                 Повторить
@@ -190,7 +190,7 @@ export function GamesLibrary(props: {
               hoverStyle={{ opacity: 0.88 }}
             >
               <Text
-                class="text-[13px]"
+                class="text-[15px]"
                 style={{ color: props.colors.background }}
               >
                 Добавить игру
@@ -220,12 +220,12 @@ export function GamesLibrary(props: {
                 class="min-w-0 flex-1"
               >
                 <Text
-                  class="text-[14px]"
+                  class="text-[16px]"
                   style={{ color: props.colors.foreground }}
                 >
                   {item.title}
                 </Text>
-                <Text class="text-[12px]" style={{ color: props.colors.muted }}>
+                <Text class="text-[14px]" style={{ color: props.colors.muted }}>
                   {byline ||
                     (usage
                       ? `${formatTime(usage.foregroundMs)} · ${usage.sessions} сесс.`

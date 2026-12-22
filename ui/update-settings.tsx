@@ -1,22 +1,28 @@
-import { Text, View, signal, Storage } from "nsh";
+import { Image, Text, View, signal, Storage } from "nsh";
+import { appIcon } from "./app-icon";
 import { Button } from "./kit";
 import { interfaceSize } from "./reading-size";
 import { SettingsRow, SettingsSection, Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
 import {
   UPDATE_CHANNEL_KEY,
-  canCheck,
-  channelArguments,
   channelFromStored,
-  downloadPercent,
-  failureText,
-  formatBytes,
-  idleText,
+  notesHeadline,
   notesText,
   storedChannel,
   versionLine,
 } from "./update-model";
 import type { UpdateChannel } from "./update-model";
+import {
+  canCheckUpdates,
+  checkForUpdates,
+  foundUpdate,
+  lastCheckedAt,
+  lastCheckedLabel,
+  runUpdateAction,
+  statusText,
+  updatePhase,
+} from "./update-state";
 
 /// What a newer release says about itself, as `nsh/updater` hands it over.
 export interface FoundUpdate {
@@ -45,113 +51,58 @@ export interface UpdatePorts {
   open: (url: string) => void;
 }
 
-type Phase =
-  | { kind: "idle" }
-  | { kind: "checking" }
-  | { kind: "current" }
-  | { kind: "found"; update: FoundUpdate }
-  | {
-      kind: "downloading";
-      update: FoundUpdate;
-      received: number;
-      total: number | null;
-    }
-  | { kind: "ready"; update: FoundUpdate }
-  | { kind: "failed"; message: string };
+/// The one action the card offers, by the phase the whole app shares: the
+/// same phase the corner notice reads, so the two never disagree. Called from
+/// JSX expressions, which nsh re-evaluates when the phase changes.
+function actionOf(ports: UpdatePorts): {
+  label: string;
+  disabled: boolean;
+  selected: boolean;
+} {
+  const phase = updatePhase();
+  switch (phase.kind) {
+    case "checking":
+      return { label: "Проверяем…", disabled: true, selected: false };
+    case "downloading":
+      return { label: "Скачиваем…", disabled: true, selected: false };
+    case "available":
+      return {
+        label: phase.update.canInstall ? "Скачать" : "Открыть страницу",
+        disabled: false,
+        selected: true,
+      };
+    case "ready":
+      return { label: "Перезапустить", disabled: false, selected: true };
+    default:
+      return {
+        label: "Проверить",
+        disabled: !canCheckUpdates(ports),
+        selected: false,
+      };
+  }
+}
 
-/// The updates section: the running version, which source to ask, and the one
-/// button that checks, downloads and stands the new version ready.
+/// The updates section: the update card with the app's own icon, the running
+/// version, and which source to ask. The card and the corner notice read one
+/// shared phase, so a check from either one shows in both.
+///
+/// Every read of the shared phase sits in a JSX expression: nsh re-evaluates
+/// those when the signals they touch change, while a component body runs once
+/// per mount. The press handler reads the phase at press time, so it is never
+/// stale either.
 export function UpdatesSection(props: {
   colors: ThemeColors;
   ports: UpdatePorts;
 }) {
   const colors = () => props.colors;
   const ports = props.ports;
-  const phase = signal<Phase>({ kind: "idle" });
   const beta = signal(channelFromStored(null) === "beta");
-  const channel = (): UpdateChannel => (beta() ? "beta" : "stable");
-  const installable = () =>
-    canCheck(ports.version()) && ports.version() !== null;
+  const installable = () => canCheckUpdates(ports);
+  const action = () => actionOf(ports);
 
   void Storage.getItem(UPDATE_CHANNEL_KEY).then((value) => {
     beta.set(channelFromStored(value) === "beta");
   });
-
-  const check = () => {
-    if (phase().kind === "checking" || phase().kind === "downloading") return;
-    phase.set({ kind: "checking" });
-    void ports
-      .check(channel())
-      .then((update) => {
-        phase.set(update ? { kind: "found", update } : { kind: "current" });
-      })
-      .catch((error: unknown) => {
-        phase.set({ kind: "failed", message: failureText(error) });
-      });
-  };
-
-  const download = (update: FoundUpdate) => {
-    phase.set({ kind: "downloading", update, received: 0, total: null });
-    void ports
-      .download((received, total) => {
-        phase.set({ kind: "downloading", update, received, total });
-      })
-      .then(() => {
-        phase.set({ kind: "ready", update });
-      })
-      .catch((error: unknown) => {
-        phase.set({ kind: "failed", message: failureText(error) });
-      });
-  };
-
-  const status = (): string => {
-    const state = phase();
-    switch (state.kind) {
-      case "checking":
-        return "Ищем обновление…";
-      case "current":
-        return "Установлена последняя версия.";
-      case "found":
-        return `Доступна версия ${state.update.version}.`;
-      case "downloading": {
-        const percent = downloadPercent(state.received, state.total);
-        if (percent === null) return "Скачиваем обновление…";
-        if (state.total === null)
-          return `Скачано ${formatBytes(state.received)}.`;
-        return `Скачано ${percent}% (${formatBytes(state.received)} из ${formatBytes(
-          state.total,
-        )}).`;
-      }
-      case "ready":
-        return `Версия ${state.update.version} скачана и ждёт перезапуска.`;
-      case "failed":
-        return state.message;
-      default:
-        return idleText(false, false);
-    }
-  };
-
-  // The standing update moves into place as this run ends, and then the app
-  // starts again: the swap and the start belong to the host, so the screen only
-  // asks for them.
-  const restart = () => {
-    void ports
-      .installOnQuit()
-      .then(() => {
-        ports.quit(true);
-      })
-      .catch((error: unknown) => {
-        phase.set({ kind: "failed", message: failureText(error) });
-      });
-  };
-
-  const found = (): FoundUpdate | null => {
-    const state = phase();
-    if (state.kind === "found" || state.kind === "downloading")
-      return state.update;
-    if (state.kind === "ready") return state.update;
-    return null;
-  };
 
   return (
     <SettingsSection
@@ -159,6 +110,68 @@ export function UpdatesSection(props: {
       title="Версия и канал"
       note="Atlas ставит новую версию сам: скачивает, проверяет подпись и заменяет приложение при выходе."
     >
+      {/* The update card: the app's own icon, the status of the shared phase,
+          the release's first line and the one action that fits it. */}
+      <View
+        style={{
+          paddingLeft: 14,
+          paddingRight: 14,
+          paddingTop: 12,
+          paddingBottom: 12,
+          borderBottomWidth: 1,
+          borderColor: colors().border,
+          gap: 8,
+        }}
+      >
+        <View class="flex-row items-center" style={{ gap: 12 }}>
+          <Image
+            src={appIcon}
+            style={{ width: 40, height: 40, borderRadius: 10 }}
+          />
+          <View class="flex-1" style={{ gap: 2 }}>
+            <Text
+              style={{
+                color: colors().foreground,
+                fontSize: interfaceSize(),
+                fontWeight: 600,
+              }}
+            >
+              {statusText()}
+            </Text>
+            {notesHeadline(foundUpdate()?.notes) ? (
+              <Text
+                style={{
+                  color: colors().muted,
+                  fontSize: interfaceSize() - 1,
+                }}
+              >
+                {notesHeadline(foundUpdate()?.notes)}
+              </Text>
+            ) : null}
+          </View>
+          <Button
+            colors={colors()}
+            label={action().label}
+            disabled={action().disabled}
+            selected={action().selected}
+            onPress={() => {
+              const kind = updatePhase().kind;
+              if (kind === "available" || kind === "ready")
+                void runUpdateAction(ports);
+              else if (kind !== "checking" && kind !== "downloading")
+                void checkForUpdates(ports);
+            }}
+          />
+        </View>
+        <Text
+          style={{
+            color: colors().muted,
+            fontSize: interfaceSize() - 2,
+          }}
+        >
+          {lastCheckedLabel(lastCheckedAt())}
+        </Text>
+      </View>
       <SettingsRow
         colors={colors()}
         title="Установленная версия"
@@ -194,44 +207,7 @@ export function UpdatesSection(props: {
           }}
         />
       </SettingsRow>
-      <SettingsRow
-        colors={colors()}
-        title="Проверка обновлений"
-        description={status()}
-      >
-        <View class="flex-row items-center" style={{ gap: 8 }}>
-          {found() && found()!.canInstall ? (
-            <Button
-              colors={colors()}
-              label={phase().kind === "ready" ? "Перезапустить" : "Скачать"}
-              selected
-              onPress={() => {
-                if (phase().kind === "ready") {
-                  restart();
-                  return;
-                }
-                const update = found();
-                if (update) download(update);
-              }}
-            />
-          ) : null}
-          {found() && !found()!.canInstall ? (
-            <Button
-              colors={colors()}
-              label="Открыть страницу"
-              selected
-              onPress={() => ports.open(found()!.url)}
-            />
-          ) : null}
-          <Button
-            colors={colors()}
-            label="Проверить"
-            disabled={!installable() || phase().kind === "downloading"}
-            onPress={check}
-          />
-        </View>
-      </SettingsRow>
-      {found() ? (
+      {foundUpdate() ? (
         <View
           style={{
             paddingLeft: 14,
@@ -250,7 +226,7 @@ export function UpdatesSection(props: {
               fontWeight: 600,
             }}
           >
-            Что нового в версии {found()!.version}
+            Что нового в версии {foundUpdate()?.version}
           </Text>
           <Text
             style={{
@@ -259,7 +235,7 @@ export function UpdatesSection(props: {
               lineHeight: interfaceSize() + 4,
             }}
           >
-            {notesText(found()!.notes)}
+            {notesText(foundUpdate()?.notes)}
           </Text>
         </View>
       ) : null}

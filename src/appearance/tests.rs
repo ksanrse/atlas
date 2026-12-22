@@ -17,7 +17,7 @@ fn omitted_optional_values_use_contract_defaults() {
     settings.remove("accent_color");
     value.as_object_mut().unwrap().remove("wallpaper_accent");
     let parsed = Response::parse(&value).unwrap();
-    assert_eq!(parsed.settings.font_size, 13.0);
+    assert_eq!(parsed.settings.font_size, 15.0);
 }
 #[test]
 fn rejects_invalid_contract_and_falls_back_for_missing_wallpaper_accent() {

@@ -497,7 +497,7 @@ function VoiceBubble(props: {
           cursor: "pointer",
         }}
       >
-        <Text class="text-[10px]" style={{ color: "#ffffff" }}>
+        <Text class="text-[13px]" style={{ color: "#ffffff" }}>
           {props.playing ? "■" : "▶"}
         </Text>
       </View>
@@ -519,7 +519,7 @@ function VoiceBubble(props: {
         </Each>
       </View>
       <Text
-        class="text-[12px]"
+        class="text-[14px]"
         style={{
           color: colorAlpha("#ffffff", 0.82),
           fontVariant: "tabular-nums",
@@ -583,7 +583,7 @@ function JournalBubble(props: {
     >
       {journalDateShown() === props.entry.id && (
         <Text
-          class="mr-2 text-[11px]"
+          class="mr-2 text-[13px]"
           style={{ color: props.colors.muted, pointerEvents: "none" }}
         >
           {formatJournalStamp(props.entry.createdAt)}
@@ -626,7 +626,7 @@ function JournalBubble(props: {
                 submitBehavior="newline"
                 caret={false}
                 accessibilityLabel="Текст записи"
-                class="min-h-[56px] w-full rounded-lg px-2 py-1 text-[15px]"
+                class="min-h-[56px] w-full rounded-lg px-2 py-1 text-[16px]"
                 style={{
                   fontSize: composerFont(),
                   lineHeight: composerLine(),
@@ -665,7 +665,7 @@ function JournalBubble(props: {
         ) : (
           <Text
             onContextMenu={openEntryMenu}
-            class="select-text text-[15px] leading-5"
+            class="select-text text-[16px] leading-5"
             style={{
               color: bubbleInk(),
               fontSize: composerFont(),
@@ -847,7 +847,7 @@ export function JournalPage(props: {
                 {(group) => (
                   <View class="mb-4">
                     <Text
-                      class="mb-3 text-center text-[12px]"
+                      class="mb-3 text-center text-[14px]"
                       style={{ color: props.colors.muted }}
                     >
                       {formatJournalDay(group())}
@@ -875,7 +875,7 @@ export function JournalPage(props: {
               {groups().length === 0 && !props.error() && (
                 <View class="flex-1 items-center justify-center py-12">
                   <Text
-                    class="text-[13px]"
+                    class="text-[15px]"
                     style={{ color: props.colors.muted }}
                   >
                     Записей пока нет
@@ -953,7 +953,7 @@ export function JournalPage(props: {
                     paddingTop: 8,
                   }}
                 >
-                  <Text class="text-[12px]" style={{ color: "#ff453a" }}>
+                  <Text class="text-[14px]" style={{ color: "#ff453a" }}>
                     {props.voiceError()}
                   </Text>
                 </View>
@@ -1033,7 +1033,7 @@ export function JournalPage(props: {
                           caret={false}
                           placeholder="Запись в дневник…"
                           accessibilityLabel="Новая запись в дневник"
-                          class="min-w-0 w-full text-[15px]"
+                          class="min-w-0 w-full text-[16px]"
                           style={{
                             height: composerInputHeight(),
                             maxHeight: composerInputHeight(),
@@ -1093,7 +1093,7 @@ export function JournalPage(props: {
                       }}
                     />
                     <Text
-                      class="text-[13px]"
+                      class="text-[15px]"
                       style={{
                         color: props.colors.foreground,
                         fontVariant: "tabular-nums",
@@ -1132,7 +1132,7 @@ export function JournalPage(props: {
                     }}
                   >
                     <Text
-                      class="text-[14px] font-semibold"
+                      class="text-[16px] font-semibold"
                       style={{
                         color: accentMark(props.colors.accent),
                       }}

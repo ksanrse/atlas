@@ -19,7 +19,7 @@ export type Appearance = {
 };
 
 export type Route =
-  "home" | "journal" | "notes" | "tasks" | "games" | "settings" | "developers";
+  "journal" | "notes" | "tasks" | "games" | "settings" | "developers";
 export type Todo = {
   id: string;
   title: string;
@@ -93,9 +93,6 @@ export type Snapshot = {
     state: "ok" | "loading" | "error";
     message: string | null;
   };
-  /// The home screen's «Сегодня»: how many tasks are waiting today. The
-  /// heatmap is slower and comes on its own event.
-  home?: { today: number };
   /// «Автоматически отправлять отчёты о сбоях»: the host keeps the switch
   /// (`src/nsh_bridge/report_crash.rs`), and a host that says nothing means on.
   report?: { crashReports: boolean };
@@ -106,8 +103,8 @@ export type Snapshot = {
 };
 
 export const fallback: Snapshot = {
-  route: "home",
-  title: "Сегодня",
+  route: "journal",
+  title: "Дневник",
   todos: [],
   journalEntries: [],
   version: "",
@@ -119,7 +116,7 @@ export const fallback: Snapshot = {
       dark_theme: "monoatlas",
       accent_source: "theme",
       material: "default",
-      font_size: 13,
+      font_size: 15,
       font_family: "Inter",
     },
     policy: { following: false },
@@ -195,7 +192,6 @@ export function isSnapshot(value: unknown): value is Snapshot {
 
 export function isRoute(value: unknown): value is Route {
   return (
-    value === "home" ||
     value === "journal" ||
     value === "notes" ||
     value === "tasks" ||

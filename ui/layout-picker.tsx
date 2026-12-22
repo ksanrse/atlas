@@ -139,7 +139,7 @@ function LayoutCard(props: {
       </View>
       <Text
         style={{
-          fontSize: 12,
+          fontSize: 14,
           lineHeight: 16,
           fontWeight: 500,
           textAlign: "center",

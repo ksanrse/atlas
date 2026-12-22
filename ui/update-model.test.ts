@@ -8,6 +8,7 @@ import {
   failureText,
   formatBytes,
   idleText,
+  notesHeadline,
   notesText,
   storedChannel,
   versionLine,
@@ -91,4 +92,13 @@ test("the idle line says whether a check happened", () => {
   expect(idleText(false, false)).toBe("Проверка ещё не выполнялась.");
   expect(idleText(true, false)).toBe("Установлена последняя версия.");
   expect(idleText(true, true)).toBe("");
+});
+
+test("the notes headline is the first line without its heading marks", () => {
+  expect(notesHeadline("## Голосовые заметки\n\nОбщий поиск.")).toBe(
+    "Голосовые заметки",
+  );
+  expect(notesHeadline("\n\n  Первая строка  \nвторая")).toBe("Первая строка");
+  expect(notesHeadline("")).toBe("");
+  expect(notesHeadline(null)).toBe("");
 });

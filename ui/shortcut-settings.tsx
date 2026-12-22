@@ -59,7 +59,7 @@ export function ShortcutSettings(props: { colors: () => ThemeColors }) {
           hoverStyle={{ opacity: 0.75 }}
           style={{ cursor: "pointer", paddingVertical: 4 }}
         >
-          <Text style={{ fontSize: 13, color: props.colors().muted }}>
+          <Text style={{ fontSize: 15, color: props.colors().muted }}>
             Восстановить по умолчанию
           </Text>
         </View>

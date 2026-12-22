@@ -36,7 +36,7 @@ test("a window with a failed Engine keeps the journal text in the field", async 
     height: 800,
     host: { params: { atlas: offline() } },
   });
-  // «Сегодня» is the landing screen; the journal's composer is a page away.
+  // The journal is the landing screen now; its composer takes the write.
   await app.press("Дневник");
   await app.type("Новая запись в дневник", "вторая мысль");
   await app.press("Отправить запись");
