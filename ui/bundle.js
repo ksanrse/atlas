@@ -13470,8 +13470,8 @@ function App() {
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {

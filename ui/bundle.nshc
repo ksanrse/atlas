@@ -1,4 +1,4 @@
-ÿ Èãbundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
+Ák≈•ãbundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
 clonecomponenteachelementinsertlistprop
 setuptemplatetextClipboardEasingLayoutAnimationStorage
 batchcolorSchemecreateMotioneffecthostkeymap
@@ -33219,13 +33219,13 @@ K≤  ¬K  æK‚  ªKã  d  Ù@Õ  @“  KI  (‚ái$ )À() => ({
        ¶0˙ d  ‰@  # ‚ïi$$ () => selectRailSection(item.id)B
        ˙ „@   (‚ói3() => item.labelB
       ‘Óöôôôôôπ?„d Ù@Õ  @Ÿ  ƒ ˆK–  (‚õi+4D() => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) })B
-     q ∫‘Ó333333√?{ÆG·z¥?ªKv  ¬$KW  ¬Kú  d  ‰d Ù@Õ  @—  ƒ ˆÚ‰d Ù@Õ  @Ÿ  ƒˆK–  d  ºÚ∫K°  d Ù@Õ  @—  K”  ¥  Ku  (‚úi& aBqáI ∑() => ({
+     u ∫‘Ó333333√?{ÆG·z¥?ªKv  ¬$KW  ¬Kú  d  ‰d Ù@Õ  @—  ƒ ˆÚ‰d Ù@Õ  @Ÿ  ƒˆK–  ºK°  d  d Ù@Õ  @—  ÚU  K”  ¥  Ku  (‚úi& aBêá√() => ({
 								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							})B       ˙ „@¢  (‚¶i	1get name() {
 									return item.icon;
@@ -33237,7 +33237,7 @@ K≤  ¬K  æK‚  ªKã  d  Ù@Õ  @“  KI  (‚ái$ )À() => ({
 N	?
 /\5e
 X	
-N	?  +¡	() => {
+N	?  +Õ	() => {
 							const __nsh_hv16 = element("view");
 							bindProp(__nsh_hv16, "key", () => item.id);
 							prop(__nsh_hv16, "onPress", () => selectRailSection(item.id));
@@ -33252,8 +33252,8 @@ N	?  +¡	() => {
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {
@@ -33267,7 +33267,7 @@ N	?  +¡	() => {
 							}));
 							return __nsh_hv16;
 						}`  d	 Ù◊@  ≠œ≈ #  ‚êiPs$ 
-<Añ
+<A¢
 (item) => {
 						const active = railSection() === item.id;
 						return (() => {
@@ -33285,8 +33285,8 @@ N	?  +¡	() => {
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {
@@ -33300,7 +33300,7 @@ N	?  +¡	() => {
 							}));
 							return __nsh_hv16;
 						})();
-					}d A%  ≈ $ A:  ≈% ‚êi*4N“
+					}d A%  ≈ $ A:  ≈% ‚êi*4Nﬁ
 () => railItems.filter((item) => offersRoute(item.id)).map((item) => {
 						const active = railSection() === item.id;
 						return (() => {
@@ -33318,8 +33318,8 @@ N	?  +¡	() => {
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {
@@ -33335,7 +33335,7 @@ N	?  +¡	() => {
 						})();
 					})`  d €  ıœd a     «
   ˜d a  ’  ≈ ˜d a  ≈ˆa  (‚Ñi?K5%
-N	  B ÿ() => {
+N	  B ‰() => {
 					const __nsh_hv15 = element("view");
 					prop(__nsh_hv15, "class", "flex-row");
 					bindProp(__nsh_hv15, "style", () => ({
@@ -33364,8 +33364,8 @@ N	  B ÿ() => {
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {
@@ -33381,7 +33381,7 @@ N	  B ÿ() => {
 						})();
 					}));
 					return __nsh_hv15;
-				}d Ùa  ≠≈ Ù(‚Ñi( \[Ç() => currentLayout() === "spaces" && (() => {
+				}d Ùa  ≠≈ Ù(‚Ñi( \[é() => currentLayout() === "spaces" && (() => {
 					const __nsh_hv15 = element("view");
 					prop(__nsh_hv15, "class", "flex-row");
 					bindProp(__nsh_hv15, "style", () => ({
@@ -33410,8 +33410,8 @@ N	  B ÿ() => {
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {
@@ -33896,7 +33896,7 @@ N	
 ?	 5%
 N	
  (	 & (  *% 
-®	 E() => {
+®	÷E() => {
 				const __nsh_hv13 = element("view");
 				prop(__nsh_hv13, "class", "absolute top-0 bottom-0 overflow-hidden");
 				bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
@@ -34003,8 +34003,8 @@ N	
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {
@@ -34189,7 +34189,7 @@ N	
 				})], __nsh_hv29);
 				append(__nsh_hv13, __nsh_hv14);
 				return __nsh_hv13;
-			}d d( Ùï]) Ù∫ß≈ Ù(‚∂h%/ "  aÑF() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
+			}d d( Ùï]) Ù∫ß≈ Ù(‚∂h%/ "  aêF() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
 				const __nsh_hv13 = element("view");
 				prop(__nsh_hv13, "class", "absolute top-0 bottom-0 overflow-hidden");
 				bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
@@ -34296,8 +34296,8 @@ N	
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {
@@ -35594,7 +35594,7 @@ N	
 N	
  	 :%
 N	
-X	 à% ∆%%# Ü‰++  -  ’√() => {
+X	 à% ∆%%# Ü‰++  -  ·√() => {
 		const __nsh_hv9 = element("view");
 		prop(__nsh_hv9, "class", "relative h-full w-full");
 		prop(__nsh_hv9, "onMouseUp", (event) => {
@@ -35747,8 +35747,8 @@ X	 à% ∆%%# Ü‰++  -  ’√() =>
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {
@@ -36445,7 +36445,7 @@ X	 à% ∆%%# Ü‰++  -  ’√() =>
 dí a	 Ù& Kä  ∫K_   ı»dë ≈ı≈L  »≈	L  »≈
 L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L	  »≈L
   »≈L  »dë ≈ıdë ≈ı≈L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L  » ≈L  »!dî ïdd @÷  ◊  ≠≈ LÉ  eï ≈!L  »"≈"#  ‚ﬁd; i&  "!!/,&}+0* '	n jÃ  (  jú
- *,* ™cäùfunction App() {
+ *,* ™cñùfunction App() {
 	effect(() => applyShellTheme(snapshot().nshTheme));
 	effect(() => windows()[0]?.set({ titleBar: {
 		style: "hidden",
@@ -37024,8 +37024,8 @@ L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L	  »≈L
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
-								borderWidth: active ? 2 : 0,
-								borderColor: snapshot().colors.accent,
+								borderWidth: 2,
+								borderColor: active ? snapshot().colors.accent : "transparent",
 								cursor: "pointer"
 							}));
 							insert(__nsh_hv16, component(Glyph, {

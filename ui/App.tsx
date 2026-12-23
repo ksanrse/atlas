@@ -1611,8 +1611,10 @@ function App() {
                               backgroundColor: active
                                 ? colorAlpha(snapshot().colors.accent, 0.15)
                                 : colorAlpha(snapshot().colors.muted, 0.08),
-                              borderWidth: active ? 2 : 0,
-                              borderColor: snapshot().colors.accent,
+                              borderWidth: 2,
+                              borderColor: active
+                                ? snapshot().colors.accent
+                                : "transparent",
                               cursor: "pointer",
                             }}
                           >
