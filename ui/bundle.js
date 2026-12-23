@@ -2152,6 +2152,10 @@ const CARET_BLINK_MS = 530;
 const COMPOSER_BOTTOM_MARGIN = 18;
 const COMPOSER_FEED_GAP = 14;
 const COMPOSER_FADE = 20;
+/** The feed's fading edges, and the breathing room kept above its first
+*  message so a scrolled-to-top feed does not glue to the edge. */
+const FEED_FADE = 24;
+const FEED_TOP_PAD_SHARE = .1;
 const BUBBLE_RADIUS = 18;
 const FEED_PAD = 16;
 const THREAD_WIDTH = 650;
@@ -2842,13 +2846,15 @@ function JournalPage(props) {
 		}));
 		prop(__nsh_hv18, "contentStyle", { flexGrow: 1 });
 		prop(__nsh_hv18, "class", "min-h-0 w-full flex-1");
+		prop(__nsh_hv18, "scrollbar", false);
+		prop(__nsh_hv18, "fadingEdgeLength", FEED_FADE);
 		const __nsh_hv19 = element("view");
 		prop(__nsh_hv19, "onMouseLeave", leaveJournalDates);
 		prop(__nsh_hv19, "class", "mx-auto justify-end");
 		bindProp(__nsh_hv19, "style", () => ({
 			width: threadSpan(),
 			minHeight: feedBox().height,
-			paddingTop: props.titlebarInset,
+			paddingTop: Math.max(props.titlebarInset, feedBox().height * FEED_TOP_PAD_SHARE),
 			paddingBottom: composerBottomInset(),
 			paddingLeft: FEED_PAD,
 			paddingRight: FEED_PAD
@@ -2900,93 +2906,84 @@ function JournalPage(props) {
 			return __nsh_hv22;
 		})()]);
 		append(__nsh_hv18, __nsh_hv19);
-		const __nsh_hv25 = element("view");
-		prop(__nsh_hv25, "class", "absolute right-0 top-0 bottom-0 w-[8px]");
-		bindProp(__nsh_hv25, "style", () => ({
-			backgroundColor: props.colors.background,
-			opacity: .86,
-			borderRadius: 14,
-			pointerEvents: "none"
-		}));
 		append(__nsh_hv17, __nsh_hv18);
-		append(__nsh_hv17, __nsh_hv25);
-		const __nsh_hv26 = element("view");
-		prop(__nsh_hv26, "class", "absolute left-0 right-0 bottom-0 items-center");
-		prop(__nsh_hv26, "style", {
+		const __nsh_hv25 = element("view");
+		prop(__nsh_hv25, "class", "absolute left-0 right-0 bottom-0 items-center");
+		prop(__nsh_hv25, "style", {
 			paddingBottom: COMPOSER_BOTTOM_MARGIN,
 			pointerEvents: "box-none"
 		});
-		const __nsh_hv27 = element("view");
-		prop(__nsh_hv27, "class", "mx-auto w-full");
-		prop(__nsh_hv27, "style", {
+		const __nsh_hv26 = element("view");
+		prop(__nsh_hv26, "class", "mx-auto w-full");
+		prop(__nsh_hv26, "style", {
 			maxWidth: THREAD_WIDTH,
 			paddingLeft: FEED_PAD,
 			paddingRight: FEED_PAD,
 			pointerEvents: "box-none"
 		});
-		const __nsh_hv28 = element("view");
-		prop(__nsh_hv28, "onPress", claimJournalComposer);
-		prop(__nsh_hv28, "class", "w-full overflow-hidden");
-		bindProp(__nsh_hv28, "style", () => ({
+		const __nsh_hv27 = element("view");
+		prop(__nsh_hv27, "onPress", claimJournalComposer);
+		prop(__nsh_hv27, "class", "w-full overflow-hidden");
+		bindProp(__nsh_hv27, "style", () => ({
 			borderRadius: composerCorners(composerExpanded(), scopeShown()).outer,
 			backgroundColor: props.colors.card
 		}));
-		const __nsh_hv34 = element("view");
-		prop(__nsh_hv34, "class", "w-full flex-row");
-		bindProp(__nsh_hv34, "style", () => ({
+		const __nsh_hv33 = element("view");
+		prop(__nsh_hv33, "class", "w-full flex-row");
+		bindProp(__nsh_hv33, "style", () => ({
 			height: composerPillHeight(),
 			alignItems: composerExpanded() ? "flex-end" : "center",
 			backgroundColor: "transparent"
 		}));
-		insert(__nsh_hv34, [
+		insert(__nsh_hv33, [
 			() => !props.recording() && (() => {
-				const __nsh_hv35 = element("view");
-				prop(__nsh_hv35, "class", "relative min-w-0 flex-1 overflow-hidden");
-				bindProp(__nsh_hv35, "style", () => ({ height: composerViewportHeight() }));
-				const __nsh_hv36 = element("scroll");
-				prop(__nsh_hv36, "ref", (node) => {
+				const __nsh_hv34 = element("view");
+				prop(__nsh_hv34, "class", "relative min-w-0 flex-1 overflow-hidden");
+				bindProp(__nsh_hv34, "style", () => ({ height: composerViewportHeight() }));
+				const __nsh_hv35 = element("scroll");
+				prop(__nsh_hv35, "ref", (node) => {
 					composerScrollRef = node;
 				});
-				prop(__nsh_hv36, "scrollbar", false);
-				prop(__nsh_hv36, "onScroll", (event) => journalScrollY.set(Math.max(0, Math.min(composerMaxScroll(), event.offset.y))));
-				prop(__nsh_hv36, "class", "w-full");
-				bindProp(__nsh_hv36, "style", () => ({ height: composerViewportHeight() }));
-				const __nsh_hv37 = element("view");
-				prop(__nsh_hv37, "class", "relative w-full overflow-hidden");
-				bindProp(__nsh_hv37, "style", () => ({ height: composerInputHeight() }));
-				const __nsh_hv38 = element("input");
-				prop(__nsh_hv38, "ref", (node) => {
+				prop(__nsh_hv35, "scrollbar", false);
+				prop(__nsh_hv35, "onScroll", (event) => journalScrollY.set(Math.max(0, Math.min(composerMaxScroll(), event.offset.y))));
+				prop(__nsh_hv35, "class", "w-full");
+				bindProp(__nsh_hv35, "style", () => ({ height: composerViewportHeight() }));
+				const __nsh_hv36 = element("view");
+				prop(__nsh_hv36, "class", "relative w-full overflow-hidden");
+				bindProp(__nsh_hv36, "style", () => ({ height: composerInputHeight() }));
+				const __nsh_hv37 = element("input");
+				prop(__nsh_hv37, "ref", (node) => {
 					composerRef = node;
 				});
-				prop(__nsh_hv38, "autoFocus", true);
-				bindProp(__nsh_hv38, "value", () => journalDraft());
-				prop(__nsh_hv38, "onChange", (e) => {
+				prop(__nsh_hv37, "autoFocus", true);
+				bindProp(__nsh_hv37, "value", () => journalDraft());
+				prop(__nsh_hv37, "onChange", (e) => {
 					journalDraft.set(e.value);
 					composerCaret.bump();
 				});
-				prop(__nsh_hv38, "onContentSizeChange", ({ size }) => {
+				prop(__nsh_hv37, "onContentSizeChange", ({ size }) => {
 					const raw = Math.max(composerLine(), Math.round(size.height));
 					if (raw === journalDraftContentHeight()) return;
 					if (clampDraftHeight(raw) !== clampDraftHeight(journalDraftContentHeight())) animateComposer();
 					journalDraftContentHeight.set(raw);
 					revealComposer(composerCaret.rect());
 				});
-				prop(__nsh_hv38, "onCaretMove", (event) => {
+				prop(__nsh_hv37, "onCaretMove", (event) => {
 					composerCaret.place(event.bounds);
 					revealComposer(composerCaret.rect());
 				});
-				prop(__nsh_hv38, "onSelectionChange", (range) => composerCaret.selection.set(range));
-				prop(__nsh_hv38, "onCompositionChange", (event) => composerCaret.composing.set(event.composing));
-				bindProp(__nsh_hv38, "onFocus", () => composerCaret.focus);
-				bindProp(__nsh_hv38, "onBlur", () => composerCaret.blur);
-				prop(__nsh_hv38, "onSubmit", (event) => send(event.text));
-				prop(__nsh_hv38, "multiline", true);
-				prop(__nsh_hv38, "submitBehavior", "submit");
-				prop(__nsh_hv38, "caret", false);
-				prop(__nsh_hv38, "placeholder", "Запись в дневник…");
-				prop(__nsh_hv38, "accessibilityLabel", "Новая запись в дневник");
-				prop(__nsh_hv38, "class", "min-w-0 w-full text-[16px]");
-				bindProp(__nsh_hv38, "style", () => ({
+				prop(__nsh_hv37, "onSelectionChange", (range) => composerCaret.selection.set(range));
+				prop(__nsh_hv37, "onCompositionChange", (event) => composerCaret.composing.set(event.composing));
+				bindProp(__nsh_hv37, "onFocus", () => composerCaret.focus);
+				bindProp(__nsh_hv37, "onBlur", () => composerCaret.blur);
+				prop(__nsh_hv37, "onSubmit", (event) => send(event.text));
+				prop(__nsh_hv37, "multiline", true);
+				prop(__nsh_hv37, "submitBehavior", "submit");
+				prop(__nsh_hv37, "caret", false);
+				prop(__nsh_hv37, "placeholder", "Запись в дневник…");
+				prop(__nsh_hv37, "accessibilityLabel", "Новая запись в дневник");
+				prop(__nsh_hv37, "class", "min-w-0 w-full text-[16px]");
+				bindProp(__nsh_hv37, "style", () => ({
 					height: composerInputHeight(),
 					maxHeight: composerInputHeight(),
 					fontSize: composerFont(),
@@ -3000,66 +2997,66 @@ function JournalPage(props) {
 					backgroundColor: "transparent",
 					color: props.colors.foreground
 				}));
-				append(__nsh_hv37, __nsh_hv38);
-				insert(__nsh_hv37, component(EditorCaret, {
+				append(__nsh_hv36, __nsh_hv37);
+				insert(__nsh_hv36, component(EditorCaret, {
 					caret: composerCaret,
 					get color() {
 						return props.colors.accent;
 					}
 				}));
-				append(__nsh_hv36, __nsh_hv37);
 				append(__nsh_hv35, __nsh_hv36);
-				insert(__nsh_hv35, [() => composerFadeTop() && (() => {
-					const __nsh_hv39 = element("view");
-					prop(__nsh_hv39, "class", "absolute left-0 right-0 top-0");
-					bindProp(__nsh_hv39, "style", () => ({
+				append(__nsh_hv34, __nsh_hv35);
+				insert(__nsh_hv34, [() => composerFadeTop() && (() => {
+					const __nsh_hv38 = element("view");
+					prop(__nsh_hv38, "class", "absolute left-0 right-0 top-0");
+					bindProp(__nsh_hv38, "style", () => ({
 						pointerEvents: "none",
 						height: COMPOSER_FADE,
 						backgroundImage: `linear-gradient(to bottom, ${props.colors.card}, ${colorAlpha(props.colors.card, 0)})`,
 						zIndex: 2
 					}));
-					return __nsh_hv39;
+					return __nsh_hv38;
 				})(), () => composerFadeBottom() && (() => {
-					const __nsh_hv40 = element("view");
-					prop(__nsh_hv40, "class", "absolute left-0 right-0 bottom-0");
-					bindProp(__nsh_hv40, "style", () => ({
+					const __nsh_hv39 = element("view");
+					prop(__nsh_hv39, "class", "absolute left-0 right-0 bottom-0");
+					bindProp(__nsh_hv39, "style", () => ({
 						pointerEvents: "none",
 						height: COMPOSER_FADE,
 						backgroundImage: `linear-gradient(to bottom, ${colorAlpha(props.colors.card, 0)}, ${props.colors.card})`,
 						zIndex: 2
 					}));
-					return __nsh_hv40;
+					return __nsh_hv39;
 				})()]);
-				return __nsh_hv35;
+				return __nsh_hv34;
 			})(),
 			() => props.recording() && (() => {
-				const __nsh_hv41 = element("view");
-				prop(__nsh_hv41, "class", "min-w-0 flex-1 flex-row items-center");
-				prop(__nsh_hv41, "style", {
+				const __nsh_hv40 = element("view");
+				prop(__nsh_hv40, "class", "min-w-0 flex-1 flex-row items-center");
+				prop(__nsh_hv40, "style", {
 					paddingLeft: COMPOSER_PAD_X,
 					gap: 8
 				});
-				const __nsh_hv42 = clone(__nsh_ht0$2);
-				const __nsh_hv43 = element("text");
-				prop(__nsh_hv43, "class", "text-[15px]");
-				bindProp(__nsh_hv43, "style", () => ({
+				const __nsh_hv41 = clone(__nsh_ht0$2);
+				const __nsh_hv42 = element("text");
+				prop(__nsh_hv42, "class", "text-[15px]");
+				bindProp(__nsh_hv42, "style", () => ({
 					color: props.colors.foreground,
 					fontVariant: "tabular-nums"
 				}));
-				insert(__nsh_hv43, () => formatVoiceDuration(props.elapsed()));
-				append(__nsh_hv41, __nsh_hv42);
-				append(__nsh_hv41, __nsh_hv43);
-				return __nsh_hv41;
+				insert(__nsh_hv42, () => formatVoiceDuration(props.elapsed()));
+				append(__nsh_hv40, __nsh_hv41);
+				append(__nsh_hv40, __nsh_hv42);
+				return __nsh_hv40;
 			})(),
 			() => journalDraft().trim() ? (() => {
-				const __nsh_hv44 = element("view");
-				prop(__nsh_hv44, "onPress", () => send(journalDraft()));
-				prop(__nsh_hv44, "role", "button");
-				prop(__nsh_hv44, "accessibilityLabel", "Отправить запись");
-				prop(__nsh_hv44, "class", "shrink-0 items-center justify-center");
-				bindProp(__nsh_hv44, "hoverStyle", () => ({ opacity: journalDraft().trim() ? .85 : .35 }));
-				bindProp(__nsh_hv44, "activeStyle", () => ({ opacity: journalDraft().trim() ? .7 : .35 }));
-				bindProp(__nsh_hv44, "style", () => ({
+				const __nsh_hv43 = element("view");
+				prop(__nsh_hv43, "onPress", () => send(journalDraft()));
+				prop(__nsh_hv43, "role", "button");
+				prop(__nsh_hv43, "accessibilityLabel", "Отправить запись");
+				prop(__nsh_hv43, "class", "shrink-0 items-center justify-center");
+				bindProp(__nsh_hv43, "hoverStyle", () => ({ opacity: journalDraft().trim() ? .85 : .35 }));
+				bindProp(__nsh_hv43, "activeStyle", () => ({ opacity: journalDraft().trim() ? .7 : .35 }));
+				bindProp(__nsh_hv43, "style", () => ({
 					width: COMPOSER_SEND,
 					height: COMPOSER_SEND,
 					borderRadius: composerCorners(composerExpanded(), scopeShown()).button,
@@ -3069,26 +3066,26 @@ function JournalPage(props) {
 					opacity: journalDraft().trim() ? 1 : .35,
 					cursor: journalDraft().trim() ? "pointer" : "default"
 				}));
-				const __nsh_hv45 = element("text");
-				prop(__nsh_hv45, "class", "text-[16px] font-semibold");
-				bindProp(__nsh_hv45, "style", () => ({ color: accentMark(props.colors.accent) }));
-				const __nsh_hv46 = text("↑");
-				append(__nsh_hv45, __nsh_hv46);
+				const __nsh_hv44 = element("text");
+				prop(__nsh_hv44, "class", "text-[16px] font-semibold");
+				bindProp(__nsh_hv44, "style", () => ({ color: accentMark(props.colors.accent) }));
+				const __nsh_hv45 = text("↑");
 				append(__nsh_hv44, __nsh_hv45);
-				return __nsh_hv44;
+				append(__nsh_hv43, __nsh_hv44);
+				return __nsh_hv43;
 			})() : props.recording() ? (() => {
-				const __nsh_hv47 = element("view");
-				prop(__nsh_hv47, "onPress", () => {
+				const __nsh_hv46 = element("view");
+				prop(__nsh_hv46, "onPress", () => {
 					animateComposer();
 					props.onStopRecording();
 				});
-				prop(__nsh_hv47, "role", "button");
-				prop(__nsh_hv47, "accessibilityLabel", "Остановить запись");
-				prop(__nsh_hv47, "accessibilityState", { selected: true });
-				prop(__nsh_hv47, "class", "shrink-0 items-center justify-center");
-				prop(__nsh_hv47, "hoverStyle", { opacity: .85 });
-				prop(__nsh_hv47, "activeStyle", { opacity: .7 });
-				bindProp(__nsh_hv47, "style", () => ({
+				prop(__nsh_hv46, "role", "button");
+				prop(__nsh_hv46, "accessibilityLabel", "Остановить запись");
+				prop(__nsh_hv46, "accessibilityState", { selected: true });
+				prop(__nsh_hv46, "class", "shrink-0 items-center justify-center");
+				prop(__nsh_hv46, "hoverStyle", { opacity: .85 });
+				prop(__nsh_hv46, "activeStyle", { opacity: .7 });
+				bindProp(__nsh_hv46, "style", () => ({
 					width: COMPOSER_SEND,
 					height: COMPOSER_SEND,
 					borderRadius: composerCorners(composerExpanded(), scopeShown()).button,
@@ -3097,21 +3094,21 @@ function JournalPage(props) {
 					backgroundColor: "#ff453a",
 					cursor: "pointer"
 				}));
-				const __nsh_hv48 = clone(__nsh_ht1);
-				append(__nsh_hv47, __nsh_hv48);
-				return __nsh_hv47;
+				const __nsh_hv47 = clone(__nsh_ht1);
+				append(__nsh_hv46, __nsh_hv47);
+				return __nsh_hv46;
 			})() : (() => {
-				const __nsh_hv49 = element("view");
-				prop(__nsh_hv49, "onPress", () => {
+				const __nsh_hv48 = element("view");
+				prop(__nsh_hv48, "onPress", () => {
 					animateComposer();
 					props.onStartRecording();
 				});
-				prop(__nsh_hv49, "role", "button");
-				prop(__nsh_hv49, "accessibilityLabel", "Записать голос");
-				prop(__nsh_hv49, "class", "shrink-0 items-center justify-center");
-				prop(__nsh_hv49, "hoverStyle", { opacity: .85 });
-				prop(__nsh_hv49, "activeStyle", { opacity: .7 });
-				bindProp(__nsh_hv49, "style", () => ({
+				prop(__nsh_hv48, "role", "button");
+				prop(__nsh_hv48, "accessibilityLabel", "Записать голос");
+				prop(__nsh_hv48, "class", "shrink-0 items-center justify-center");
+				prop(__nsh_hv48, "hoverStyle", { opacity: .85 });
+				prop(__nsh_hv48, "activeStyle", { opacity: .7 });
+				bindProp(__nsh_hv48, "style", () => ({
 					width: COMPOSER_SEND,
 					height: COMPOSER_SEND,
 					borderRadius: composerCorners(composerExpanded(), scopeShown()).button,
@@ -3120,28 +3117,28 @@ function JournalPage(props) {
 					backgroundColor: props.colors.accent,
 					cursor: "pointer"
 				}));
-				insert(__nsh_hv49, component(Glyph, {
+				insert(__nsh_hv48, component(Glyph, {
 					name: "mic",
 					size: 17,
 					get color() {
 						return accentMark(props.colors.accent);
 					}
 				}));
-				return __nsh_hv49;
+				return __nsh_hv48;
 			})()
 		]);
-		append(__nsh_hv28, __nsh_hv34);
-		insert(__nsh_hv28, [
+		append(__nsh_hv27, __nsh_hv33);
+		insert(__nsh_hv27, [
 			() => scopeShown() && (() => {
-				const __nsh_hv29 = element("view");
-				prop(__nsh_hv29, "class", "relative w-full overflow-hidden");
-				bindProp(__nsh_hv29, "style", () => ({
+				const __nsh_hv28 = element("view");
+				prop(__nsh_hv28, "class", "relative w-full overflow-hidden");
+				bindProp(__nsh_hv28, "style", () => ({
 					height: scopeHeight(),
 					opacity: scopeOpacity()
 				}));
-				const __nsh_hv30 = element("view");
-				prop(__nsh_hv30, "class", "absolute left-0 right-0 top-0 bottom-0");
-				insert(__nsh_hv30, component(VoiceLine, {
+				const __nsh_hv29 = element("view");
+				prop(__nsh_hv29, "class", "absolute left-0 right-0 top-0 bottom-0");
+				insert(__nsh_hv29, component(VoiceLine, {
 					get level() {
 						return props.level;
 					},
@@ -3152,38 +3149,38 @@ function JournalPage(props) {
 						return props.colors;
 					}
 				}));
-				append(__nsh_hv29, __nsh_hv30);
-				return __nsh_hv29;
+				append(__nsh_hv28, __nsh_hv29);
+				return __nsh_hv28;
 			})(),
 			() => scopeShown() && (() => {
-				const __nsh_hv31 = element("view");
-				prop(__nsh_hv31, "class", "w-full");
-				bindProp(__nsh_hv31, "style", () => ({
+				const __nsh_hv30 = element("view");
+				prop(__nsh_hv30, "class", "w-full");
+				bindProp(__nsh_hv30, "style", () => ({
 					height: scopeHeight() > .5 ? 1 : 0,
 					backgroundColor: props.colors.border
 				}));
-				return __nsh_hv31;
+				return __nsh_hv30;
 			})(),
 			() => props.voiceError() && (() => {
-				const __nsh_hv32 = element("view");
-				prop(__nsh_hv32, "class", "w-full");
-				prop(__nsh_hv32, "style", {
+				const __nsh_hv31 = element("view");
+				prop(__nsh_hv31, "class", "w-full");
+				prop(__nsh_hv31, "style", {
 					paddingLeft: COMPOSER_PAD_X,
 					paddingRight: COMPOSER_PAD_X,
 					paddingTop: 8
 				});
-				const __nsh_hv33 = element("text");
-				prop(__nsh_hv33, "class", "text-[14px]");
-				prop(__nsh_hv33, "style", { color: "#ff453a" });
-				insert(__nsh_hv33, () => props.voiceError());
-				append(__nsh_hv32, __nsh_hv33);
-				return __nsh_hv32;
+				const __nsh_hv32 = element("text");
+				prop(__nsh_hv32, "class", "text-[14px]");
+				prop(__nsh_hv32, "style", { color: "#ff453a" });
+				insert(__nsh_hv32, () => props.voiceError());
+				append(__nsh_hv31, __nsh_hv32);
+				return __nsh_hv31;
 			})()
-		], __nsh_hv34);
-		append(__nsh_hv27, __nsh_hv28);
+		], __nsh_hv33);
 		append(__nsh_hv26, __nsh_hv27);
+		append(__nsh_hv25, __nsh_hv26);
 		append(__nsh_hv16, __nsh_hv17);
-		append(__nsh_hv16, __nsh_hv26);
+		append(__nsh_hv16, __nsh_hv25);
 		insert(__nsh_hv16, component(EngineBanner, {
 			get message() {
 				return props.error;

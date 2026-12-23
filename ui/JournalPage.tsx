@@ -15,7 +15,7 @@ import {
 import { Input } from "nsh/base";
 import { Menu, windows } from "nsh/desktop";
 import type { ThemeColors } from "./themes";
-import { CARD_RADIUS, GhostButton, SolidButton, colorAlpha } from "./chrome";
+import { GhostButton, SolidButton, colorAlpha } from "./chrome";
 import { EngineBanner } from "./engine-banner";
 import { Glyph } from "./glyph";
 import { VoiceLine } from "./voice-line";
@@ -48,6 +48,10 @@ const CARET_BLINK_MS = 530;
 const COMPOSER_BOTTOM_MARGIN = 18;
 const COMPOSER_FEED_GAP = 14;
 const COMPOSER_FADE = 20;
+/** The feed's fading edges, and the breathing room kept above its first
+ *  message so a scrolled-to-top feed does not glue to the edge. */
+const FEED_FADE = 24;
+const FEED_TOP_PAD_SHARE = 0.1;
 const BUBBLE_RADIUS = 18;
 const FEED_PAD = 16;
 const THREAD_WIDTH = 650;
@@ -827,6 +831,8 @@ export function JournalPage(props: {
             }
             contentStyle={{ flexGrow: 1 }}
             class="min-h-0 w-full flex-1"
+            scrollbar={false}
+            fadingEdgeLength={FEED_FADE}
           >
             <View
               onMouseLeave={leaveJournalDates}
@@ -834,7 +840,10 @@ export function JournalPage(props: {
               style={{
                 width: threadSpan(),
                 minHeight: feedBox().height,
-                paddingTop: props.titlebarInset,
+                paddingTop: Math.max(
+                  props.titlebarInset,
+                  feedBox().height * FEED_TOP_PAD_SHARE,
+                ),
                 paddingBottom: composerBottomInset(),
                 paddingLeft: FEED_PAD,
                 paddingRight: FEED_PAD,
@@ -884,17 +893,6 @@ export function JournalPage(props: {
               )}
             </View>
           </Scroll>
-          <View
-            class="absolute right-0 top-0 bottom-0 w-[8px]"
-            style={{
-              backgroundColor: props.colors.background,
-              opacity: 0.86,
-              // The page is a rounded card now: the gutter follows its curve
-              // instead of squaring off the corner it sits in.
-              borderRadius: CARD_RADIUS,
-              pointerEvents: "none",
-            }}
-          />
         </View>
         <View
           class="absolute left-0 right-0 bottom-0 items-center"
