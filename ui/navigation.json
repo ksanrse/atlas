@@ -21,6 +21,13 @@
     "devOnly": true
   },
   {
+    "id": "trainings",
+    "label": "Тренировки",
+    "icon": "figure.run",
+    "footer": false,
+    "devOnly": true
+  },
+  {
     "id": "developers",
     "label": "Для разработчиков",
     "icon": "gearshape",

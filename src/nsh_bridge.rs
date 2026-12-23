@@ -2,6 +2,7 @@ mod benchmark;
 mod benchmark_session;
 mod games;
 mod report;
+mod trainings;
 pub(crate) mod toggle;
 mod toggle_widget;
 
@@ -191,6 +192,7 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
         "notes" => "Заметки",
         "tasks" => "Задачи",
         "games" => "Игры",
+        "trainings" => "Тренировки",
         "settings" => "Настройки",
         _ => "Дневник",
     };
@@ -1287,6 +1289,10 @@ impl NativeComponent for AtlasBridge {
             // emit a snapshot and start that motion over.
             "toggle-sidebar" => {
                 self.agenda.update(cx, |agenda, _| agenda.toggle_sidebar());
+            }
+            // The trainings screen's read: its own thread, like the games bridge.
+            "trainings.load" => {
+                trainings::load(self.context.clone(), self.agenda.read(cx).demo)
             }
             "games.pick"
             | "games.browse"

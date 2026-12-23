@@ -100,6 +100,8 @@ import {
 import { loadRecent } from "./recent";
 import { voiceFailureLine } from "./journal-model";
 import type { ProgramUsage } from "./games";
+import { TrainingsPage } from "./trainings";
+import type { Workout } from "./trainings-model";
 import {
   CARD_GAP,
   CARD_RADIUS,
@@ -287,6 +289,9 @@ const pickSource = signal("manual");
 /// reads its own from the snapshot (`storage`), which the app shell owns.
 const journalError = signal<string | null>(null);
 const notesError = signal<string | null>(null);
+/// The trainings screen's data and its Engine failure, from its own bridge.
+const trainingsData = signal<Workout[]>([]);
+const trainingsError = signal<string | null>(null);
 /// The ingest's answer to the last report, as the host relays it: the dialog in
 /// the settings page shows it and nothing else reads it.
 const reportResult = signal<ReportResult | null>(null);
@@ -296,7 +301,9 @@ const reportResult = signal<ReportResult | null>(null);
 function retryEngine() {
   journalError.set(null);
   notesError.set(null);
+  trainingsError.set(null);
   askEngine("reload");
+  askEngine("trainings.load");
 }
 /// The sidebar's page list. A component body runs once, so the list a
 /// setting hides lives in a signal the effect below keeps current.
@@ -358,6 +365,7 @@ const Bridge = nativeComponent<
     benchmarkStatus: import("./benchmark-plan").BenchStatus;
     appearanceImported: Appearance | null;
     report: ReportResult;
+    trainings: Workout[];
   }
 >("atlas.bridge", {
   props: ["route"],
@@ -388,6 +396,7 @@ const Bridge = nativeComponent<
     "benchmarkStatus",
     "appearanceImported",
     "report",
+    "trainings",
   ],
 });
 
@@ -401,6 +410,8 @@ function iconForNavigation(id: string): GlyphName {
       return "check";
     case "games":
       return "gamepad";
+    case "trainings":
+      return "week";
     // The developer pages are not the settings: an icon of their own, or the
     // foot of the bar would show the same gear twice.
     case "developers":
@@ -1138,6 +1149,7 @@ function App() {
       ...visibleNavigation(false).filter((item) => item.id === "tasks"),
       ...visibleNavigation(false).filter((item) => item.id === "notes"),
       ...visibleNavigation(false).filter((item) => item.id === "games"),
+      ...visibleNavigation(false).filter((item) => item.id === "trainings"),
     ],
   ];
   const stripIcon = (id: string): GlyphName =>
@@ -1293,6 +1305,7 @@ function App() {
           // диалогом, и ничего не ставится без действия человека.
           startUpdateChecks(updatePorts);
           gameLibrary.bindCommand((name, args) => node.command(name, args));
+          askEngine("trainings.load");
           bindNoteCommands({
             create: (title, doc) =>
               node.command("notes.create", { title, doc }),
@@ -1352,6 +1365,8 @@ function App() {
             // A save that did not reach the Engine must stay unsaved, so the
             // retry sends it again instead of trusting the old copy.
             if (event.message) failNoteSave(null);
+          } else if (event.scope === "trainings") {
+            trainingsError.set(event.message);
           }
         }}
         onNoteSaved={(event) => confirmNoteSave(event.id)}
@@ -1418,6 +1433,7 @@ function App() {
           finishAppearanceImport(appearance ?? undefined)
         }
         onReport={(value) => reportResult.set(value)}
+        onTrainings={(list) => trainingsData.set(list)}
       />
       <View class="relative h-full w-full flex-row">
         {/* The navigation layer: the bar and the sidebar, under the sheet. A
@@ -1691,6 +1707,16 @@ function App() {
                     pickedExes.set([]);
                     askEngine("games.clear-pick");
                   }}
+                />
+              </View>
+            )}
+            {!benchPanel() && route() === "trainings" && (
+              <View class="min-h-0 flex-1">
+                <TrainingsPage
+                  colors={snapshot().colors}
+                  workouts={() => trainingsData()}
+                  error={trainingsError}
+                  onRetry={retryEngine}
                 />
               </View>
             )}

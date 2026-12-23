@@ -2,12 +2,13 @@ import * as rt from "nsh:rt";
 import { append, bindProp, clone, component, each, element, insert, list, prop, setup, template, text } from "nsh:rt";
 import { Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, windows } from "nsh/desktop";
-import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
+import { DataTable, Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
 import { platform } from "os";
 import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/updater";
+import { Bar, Grid, Line, Plot, PlotAxis } from "nsh/base/plot";
 
 //#region \0nsh-app
-(0, rt.target)?.("0.10.0");
+(0, rt.target)?.("0.11.0");
 setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#96631a\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#e8ddcd\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#96631a\",\n      \"selection\": \"#96631a38\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#222118\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#cc9630\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#8f8a80\",\n      \"accent\": \"#4e4228\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#423b2d\",\n      \"input\": \"#423b2d\",\n      \"ring\": \"#cc9630\",\n      \"selection\": \"#cc963038\",\n      \"sidebar\": \"#1b1a14\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#262519\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"0.0.5\",\"build\":15,\"development\":true}");
 
 //#endregion
@@ -134,6 +135,13 @@ var navigation_default = [
 		"id": "games",
 		"label": "Игры",
 		"icon": "folder",
+		"footer": false,
+		"devOnly": true
+	},
+	{
+		"id": "trainings",
+		"label": "Тренировки",
+		"icon": "figure.run",
 		"footer": false,
 		"devOnly": true
 	},
@@ -313,7 +321,7 @@ function isSnapshot(value) {
 	return "version" in value && typeof value.version === "string" && "appearanceEditable" in value && typeof value.appearanceEditable === "boolean" && "themes" in value && Array.isArray(value.themes) && "colors" in value && isColors(value.colors) && "sidebarVisible" in value && typeof value.sidebarVisible === "boolean" && "chrome" in value && (value.chrome === "native" || value.chrome === "tsx");
 }
 function isRoute(value) {
-	return value === "journal" || value === "notes" || value === "tasks" || value === "games" || value === "settings" || value === "developers";
+	return value === "journal" || value === "notes" || value === "tasks" || value === "games" || value === "trainings" || value === "settings" || value === "developers";
 }
 function isTodo$1(value) {
 	return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string" && "title" in value && typeof value.title === "string" && "is_completed" in value && typeof value.is_completed === "boolean";
@@ -10503,7 +10511,9 @@ const PAGE_TITLE = {
 	notes: "Заметки",
 	tasks: "Задачи",
 	games: "Игры",
-	settings: "Настройки"
+	trainings: "Тренировки",
+	settings: "Настройки",
+	developers: "Для разработчиков"
 };
 const PAGES = [
 	"journal",
@@ -11549,6 +11559,440 @@ function BenchmarkPanel(props) {
 }
 
 //#endregion
+//#region trainings-model.ts
+function workoutVolume(workout) {
+	let total = 0;
+	for (const exercise of workout.exercises) for (const set of exercise.sets) if (set.weightKg != null && set.reps != null) total += set.weightKg * set.reps;
+	return total;
+}
+function workoutSetCount(workout) {
+	return workout.exercises.reduce((n, ex) => n + ex.sets.length, 0);
+}
+function volumeSeries(workouts) {
+	return [...workouts].sort((a, b) => a.startedAt.localeCompare(b.startedAt)).map((w) => ({
+		date: w.startedAt.slice(0, 10),
+		volume: Math.round(workoutVolume(w)),
+		title: w.title
+	}));
+}
+function durationSeries(workouts) {
+	return [...workouts].sort((a, b) => a.startedAt.localeCompare(b.startedAt)).map((w) => ({
+		date: w.startedAt.slice(0, 10),
+		minutes: Math.round(w.durationSec / 60),
+		title: w.title
+	}));
+}
+function exerciseVolumes(workouts) {
+	const byName = /* @__PURE__ */ new Map();
+	for (const workout of workouts) for (const exercise of workout.exercises) {
+		const entry = byName.get(exercise.name) ?? {
+			volume: 0,
+			sets: 0
+		};
+		for (const set of exercise.sets) {
+			entry.sets += 1;
+			if (set.weightKg != null && set.reps != null) entry.volume += set.weightKg * set.reps;
+		}
+		byName.set(exercise.name, entry);
+	}
+	return [...byName.entries()].map(([name, { volume, sets }]) => ({
+		name,
+		volume: Math.round(volume),
+		sets
+	})).sort((a, b) => b.volume - a.volume);
+}
+function formatDuration(seconds) {
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return `${minutes} мин`;
+	const hours = Math.floor(minutes / 60);
+	const rest = minutes % 60;
+	return rest > 0 ? `${hours} ч ${rest} мин` : `${hours} ч`;
+}
+function formatDistance(meters) {
+	if (meters == null) return "—";
+	return `${(meters / 1e3).toFixed(1)} км`;
+}
+function formatVolume(volume) {
+	return Math.round(volume).toLocaleString("ru-RU");
+}
+function workoutRows(workouts) {
+	return [...workouts].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map((w) => ({
+		id: w.id,
+		date: w.startedAt.slice(0, 10),
+		title: w.title,
+		activity: w.activity,
+		duration: formatDuration(w.durationSec),
+		distance: formatDistance(w.distanceM),
+		exercises: w.exercises.length,
+		sets: workoutSetCount(w),
+		volume: formatVolume(workoutVolume(w))
+	}));
+}
+
+//#endregion
+//#region trainings.tsx
+const PAGE_WIDTH = 860;
+const CHART_HEIGHT = 200;
+const CARD = {
+	borderWidth: 1,
+	borderRadius: 14,
+	padding: 16,
+	gap: 10
+};
+const columns = [
+	{
+		key: "date",
+		title: "Дата",
+		width: 100
+	},
+	{
+		key: "title",
+		title: "Название",
+		width: 200,
+		grow: 1
+	},
+	{
+		key: "activity",
+		title: "Тип",
+		width: 100
+	},
+	{
+		key: "duration",
+		title: "Длительность",
+		width: 110,
+		align: "end"
+	},
+	{
+		key: "distance",
+		title: "Дистанция",
+		width: 100,
+		align: "end"
+	},
+	{
+		key: "exercises",
+		title: "Упражнения",
+		width: 100,
+		align: "end"
+	},
+	{
+		key: "sets",
+		title: "Подходы",
+		width: 80,
+		align: "end"
+	},
+	{
+		key: "volume",
+		title: "Объём, кг",
+		width: 110,
+		align: "end"
+	}
+];
+function TrainingsPage(props) {
+	const colors = props.colors;
+	const workouts = props.workouts();
+	const rows = workoutRows(workouts);
+	const volume = volumeSeries(workouts);
+	const duration = durationSeries(workouts);
+	const exercises = exerciseVolumes(workouts).slice(0, 10);
+	const hasData = workouts.length > 0;
+	return (() => {
+		const __nsh_hv0 = element("scroll");
+		prop(__nsh_hv0, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
+		bindProp(__nsh_hv0, "style", () => ({ backgroundColor: colors.background }));
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "class", "mx-auto w-full");
+		prop(__nsh_hv1, "style", {
+			maxWidth: PAGE_WIDTH,
+			gap: 18
+		});
+		const __nsh_hv2 = element("view");
+		prop(__nsh_hv2, "style", { gap: 4 });
+		const __nsh_hv3 = element("text");
+		prop(__nsh_hv3, "class", "text-[26px] font-semibold");
+		bindProp(__nsh_hv3, "style", () => ({ color: colors.foreground }));
+		const __nsh_hv4 = text("Тренировки");
+		append(__nsh_hv3, __nsh_hv4);
+		const __nsh_hv5 = element("text");
+		prop(__nsh_hv5, "class", "text-[13px]");
+		bindProp(__nsh_hv5, "style", () => ({ color: colors.muted }));
+		insert(__nsh_hv5, () => hasData ? `${workouts.length} тренировок из Hevy` : "Данные появятся здесь после импорта из Hevy");
+		append(__nsh_hv2, __nsh_hv3);
+		append(__nsh_hv2, __nsh_hv5);
+		append(__nsh_hv1, __nsh_hv2);
+		insert(__nsh_hv1, [() => !hasData && !props.error() && (() => {
+			const __nsh_hv6 = element("view");
+			bindProp(__nsh_hv6, "style", () => ({
+				...CARD,
+				borderColor: colors.border,
+				backgroundColor: colors.card
+			}));
+			const __nsh_hv7 = element("text");
+			prop(__nsh_hv7, "class", "text-[13px]");
+			bindProp(__nsh_hv7, "style", () => ({ color: colors.muted }));
+			const __nsh_hv8 = text("Пока пусто. Импортируйте тренировки коннектором Hevy — они появятся здесь.");
+			append(__nsh_hv7, __nsh_hv8);
+			append(__nsh_hv6, __nsh_hv7);
+			return __nsh_hv6;
+		})(), () => hasData && [
+			(() => {
+				const __nsh_hv9 = element("view");
+				bindProp(__nsh_hv9, "style", () => ({
+					...CARD,
+					borderColor: colors.border,
+					backgroundColor: colors.card
+				}));
+				const __nsh_hv10 = element("text");
+				prop(__nsh_hv10, "class", "text-[12px]");
+				bindProp(__nsh_hv10, "style", () => ({ color: colors.muted }));
+				const __nsh_hv11 = text("Суммарный вес × повторения за каждую тренировку.");
+				append(__nsh_hv10, __nsh_hv11);
+				const __nsh_hv12 = element("view");
+				prop(__nsh_hv12, "style", { height: CHART_HEIGHT });
+				insert(__nsh_hv12, component(Plot, {
+					data: volume,
+					x: "date",
+					y: "volume",
+					xScale: { type: "band" },
+					accessibilityLabel: "Объём тренировок по дням",
+					get style() {
+						return {
+							stroke: colors.accent,
+							fill: colors.accent
+						};
+					},
+					get children() {
+						return [
+							component(Grid, {}),
+							component(Line, {
+								y: "volume",
+								curve: "natural",
+								dot: true,
+								style: { strokeWidth: 2 },
+								dotClass: "rounded-full",
+								get dotStyle() {
+									return {
+										backgroundColor: colors.accent,
+										width: 6,
+										height: 6
+									};
+								}
+							}),
+							component(PlotAxis, {
+								placement: "bottom",
+								get labelStyle() {
+									return {
+										color: colors.muted,
+										fontSize: 10
+									};
+								},
+								format: (value) => {
+									const point = volume[value];
+									return point ? point.date.slice(5) : "";
+								}
+							}),
+							component(PlotAxis, {
+								placement: "left",
+								get labelStyle() {
+									return {
+										color: colors.muted,
+										fontSize: 10
+									};
+								}
+							})
+						];
+					}
+				}));
+				append(__nsh_hv9, __nsh_hv10);
+				append(__nsh_hv9, __nsh_hv12);
+				insert(__nsh_hv9, component(SectionTitle, {
+					colors,
+					get children() {
+						return "Объём тренировок";
+					}
+				}), __nsh_hv10);
+				return __nsh_hv9;
+			})(),
+			(() => {
+				const __nsh_hv13 = element("view");
+				bindProp(__nsh_hv13, "style", () => ({
+					...CARD,
+					borderColor: colors.border,
+					backgroundColor: colors.card
+				}));
+				const __nsh_hv14 = element("text");
+				prop(__nsh_hv14, "class", "text-[12px]");
+				bindProp(__nsh_hv14, "style", () => ({ color: colors.muted }));
+				const __nsh_hv15 = text("Минуты за каждую тренировку.");
+				append(__nsh_hv14, __nsh_hv15);
+				const __nsh_hv16 = element("view");
+				prop(__nsh_hv16, "style", { height: CHART_HEIGHT });
+				insert(__nsh_hv16, component(Plot, {
+					data: duration,
+					x: "date",
+					y: "minutes",
+					xScale: { type: "band" },
+					accessibilityLabel: "Длительность тренировок по дням",
+					get style() {
+						return { fill: colorAlpha(colors.accent, .7) };
+					},
+					get children() {
+						return [
+							component(Grid, {}),
+							component(Bar, {
+								value: "minutes",
+								cornerRadii: 4
+							}),
+							component(PlotAxis, {
+								placement: "bottom",
+								get labelStyle() {
+									return {
+										color: colors.muted,
+										fontSize: 10
+									};
+								},
+								format: (value) => {
+									const point = duration[value];
+									return point ? point.date.slice(5) : "";
+								}
+							}),
+							component(PlotAxis, {
+								placement: "left",
+								get labelStyle() {
+									return {
+										color: colors.muted,
+										fontSize: 10
+									};
+								}
+							})
+						];
+					}
+				}));
+				append(__nsh_hv13, __nsh_hv14);
+				append(__nsh_hv13, __nsh_hv16);
+				insert(__nsh_hv13, component(SectionTitle, {
+					colors,
+					get children() {
+						return "Длительность";
+					}
+				}), __nsh_hv14);
+				return __nsh_hv13;
+			})(),
+			() => exercises.length > 0 && (() => {
+				const __nsh_hv17 = element("view");
+				bindProp(__nsh_hv17, "style", () => ({
+					...CARD,
+					borderColor: colors.border,
+					backgroundColor: colors.card
+				}));
+				const __nsh_hv18 = element("text");
+				prop(__nsh_hv18, "class", "text-[12px]");
+				bindProp(__nsh_hv18, "style", () => ({ color: colors.muted }));
+				const __nsh_hv19 = text("Топ-10 упражнений по суммарному весу × повторения.");
+				append(__nsh_hv18, __nsh_hv19);
+				const __nsh_hv20 = element("view");
+				bindProp(__nsh_hv20, "style", () => ({ height: Math.max(120, exercises.length * 28) }));
+				insert(__nsh_hv20, component(Plot, {
+					data: exercises,
+					y: "name",
+					x: "volume",
+					yScale: { type: "band" },
+					accessibilityLabel: "Упражнения по объёму",
+					get style() {
+						return { fill: colorAlpha(colors.accent, .7) };
+					},
+					get children() {
+						return [
+							component(Grid, {}),
+							component(Bar, {
+								value: "volume",
+								cornerRadii: 4
+							}),
+							component(PlotAxis, {
+								placement: "left",
+								get labelStyle() {
+									return {
+										color: colors.muted,
+										fontSize: 10
+									};
+								}
+							}),
+							component(PlotAxis, {
+								placement: "bottom",
+								get labelStyle() {
+									return {
+										color: colors.muted,
+										fontSize: 10
+									};
+								}
+							})
+						];
+					}
+				}));
+				append(__nsh_hv17, __nsh_hv18);
+				append(__nsh_hv17, __nsh_hv20);
+				insert(__nsh_hv17, component(SectionTitle, {
+					colors,
+					get children() {
+						return "Упражнения по объёму";
+					}
+				}), __nsh_hv18);
+				return __nsh_hv17;
+			})(),
+			(() => {
+				const __nsh_hv21 = element("view");
+				bindProp(__nsh_hv21, "style", () => ({
+					...CARD,
+					borderColor: colors.border,
+					backgroundColor: colors.card
+				}));
+				const __nsh_hv22 = element("view");
+				bindProp(__nsh_hv22, "style", () => ({ height: Math.min(400, rows.length * 36 + 40) }));
+				insert(__nsh_hv22, component(DataTable, {
+					columns,
+					data: rows,
+					rowHeight: 36,
+					stripe: true,
+					accessibilityLabel: "Таблица тренировок",
+					get empty() {
+						return (() => {
+							const __nsh_hv23 = element("text");
+							prop(__nsh_hv23, "class", "text-[13px]");
+							bindProp(__nsh_hv23, "style", () => ({
+								color: colors.muted,
+								padding: 16
+							}));
+							const __nsh_hv24 = text("Нет данных");
+							append(__nsh_hv23, __nsh_hv24);
+							return __nsh_hv23;
+						})();
+					}
+				}));
+				append(__nsh_hv21, __nsh_hv22);
+				insert(__nsh_hv21, component(SectionTitle, {
+					colors,
+					get children() {
+						return "Все тренировки";
+					}
+				}), __nsh_hv22);
+				return __nsh_hv21;
+			})()
+		]]);
+		append(__nsh_hv0, __nsh_hv1);
+		insert(__nsh_hv0, component(EngineBanner, {
+			get message() {
+				return props.error;
+			},
+			get onRetry() {
+				return props.onRetry;
+			},
+			colors,
+			retryLabel: "Повторить загрузку тренировок"
+		}), __nsh_hv1);
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region preview.ts
 const PREVIEW_STORAGE_KEY = "mundus.atlas.preview.v1";
 function persistPreview(store) {
@@ -12101,11 +12545,15 @@ const pickedExes = signal([]);
 const pickSource = signal("manual");
 const journalError = signal(null);
 const notesError = signal(null);
+const trainingsData = signal([]);
+const trainingsError = signal(null);
 const reportResult = signal(null);
 function retryEngine() {
 	journalError.set(null);
 	notesError.set(null);
+	trainingsError.set(null);
 	askEngine("reload");
+	askEngine("trainings.load");
 }
 function visibleNavigation(footer) {
 	const dev = snapshot().devPages !== false;
@@ -12155,7 +12603,8 @@ const Bridge = nativeComponent("atlas.bridge", {
 		"benchmarkDock",
 		"benchmarkStatus",
 		"appearanceImported",
-		"report"
+		"report",
+		"trainings"
 	]
 });
 function iconForNavigation(id) {
@@ -12164,6 +12613,7 @@ function iconForNavigation(id) {
 		case "notes": return "note";
 		case "tasks": return "check";
 		case "games": return "gamepad";
+		case "trainings": return "week";
 		case "developers": return "code";
 		default: return "settings";
 	}
@@ -12771,7 +13221,8 @@ function App() {
 		...visibleNavigation(false).filter((item) => item.id === "journal"),
 		...visibleNavigation(false).filter((item) => item.id === "tasks"),
 		...visibleNavigation(false).filter((item) => item.id === "notes"),
-		...visibleNavigation(false).filter((item) => item.id === "games")
+		...visibleNavigation(false).filter((item) => item.id === "games"),
+		...visibleNavigation(false).filter((item) => item.id === "trainings")
 	]];
 	const stripIcon = (id) => id === "search" ? "search" : iconForNavigation(id);
 	const openStripPage = (id) => {
@@ -13164,11 +13615,24 @@ function App() {
 				}));
 				return __nsh_hv19;
 			})(),
-			() => !benchPanel() && route() === "settings" && (() => {
+			() => !benchPanel() && route() === "trainings" && (() => {
 				const __nsh_hv20 = element("view");
 				prop(__nsh_hv20, "class", "min-h-0 flex-1");
-				insert(__nsh_hv20, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
+				insert(__nsh_hv20, component(TrainingsPage, {
+					get colors() {
+						return snapshot().colors;
+					},
+					workouts: () => trainingsData(),
+					error: trainingsError,
+					onRetry: retryEngine
+				}));
 				return __nsh_hv20;
+			})(),
+			() => !benchPanel() && route() === "settings" && (() => {
+				const __nsh_hv21 = element("view");
+				prop(__nsh_hv21, "class", "min-h-0 flex-1");
+				insert(__nsh_hv21, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
+				return __nsh_hv21;
 			})(),
 			() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
 				get colors() {
@@ -13242,10 +13706,10 @@ function App() {
 				onDismiss: () => addTaskOpen.set(false),
 				get footer() {
 					return (() => {
-						const __nsh_hv21 = element("view");
-						prop(__nsh_hv21, "class", "flex-row items-center justify-end");
-						prop(__nsh_hv21, "style", { gap: 8 });
-						insert(__nsh_hv21, [component(ModalGhost, {
+						const __nsh_hv22 = element("view");
+						prop(__nsh_hv22, "class", "flex-row items-center justify-end");
+						prop(__nsh_hv22, "style", { gap: 8 });
+						insert(__nsh_hv22, [component(ModalGhost, {
 							label: "Отмена",
 							get colors() {
 								return snapshot().colors;
@@ -13272,26 +13736,26 @@ function App() {
 								return snapshot().colors.background;
 							}
 						})]);
-						return __nsh_hv21;
+						return __nsh_hv22;
 					})();
 				},
 				get children() {
 					return (() => {
-						const __nsh_hv22 = element("input");
-						bindProp(__nsh_hv22, "value", () => newTaskTitle());
-						prop(__nsh_hv22, "onChange", (e) => newTaskTitle.set(e.value));
-						prop(__nsh_hv22, "onSubmit", (event) => {
+						const __nsh_hv23 = element("input");
+						bindProp(__nsh_hv23, "value", () => newTaskTitle());
+						prop(__nsh_hv23, "onChange", (e) => newTaskTitle.set(e.value));
+						prop(__nsh_hv23, "onSubmit", (event) => {
 							createTodo(event.text);
 							addTaskOpen.set(false);
 						});
-						prop(__nsh_hv22, "placeholder", "Название задачи");
-						prop(__nsh_hv22, "accessibilityLabel", "Название задачи");
-						prop(__nsh_hv22, "class", "h-10 rounded-lg px-3 text-[15px]");
-						bindProp(__nsh_hv22, "style", () => ({
+						prop(__nsh_hv23, "placeholder", "Название задачи");
+						prop(__nsh_hv23, "accessibilityLabel", "Название задачи");
+						prop(__nsh_hv23, "class", "h-10 rounded-lg px-3 text-[15px]");
+						bindProp(__nsh_hv23, "style", () => ({
 							backgroundColor: snapshot().colors.background,
 							color: snapshot().colors.foreground
 						}));
-						return __nsh_hv22;
+						return __nsh_hv23;
 					})();
 				}
 			}),
@@ -13320,6 +13784,7 @@ function App() {
 				atlasCrashCheck(askEngine);
 				startUpdateChecks(updatePorts);
 				gameLibrary.bindCommand((name, args) => node.command(name, args));
+				askEngine("trainings.load");
 				bindNoteCommands({
 					create: (title, doc) => node.command("notes.create", {
 						title,
@@ -13379,7 +13844,7 @@ function App() {
 				} else if (event.scope === "notes") {
 					notesError.set(event.message);
 					if (event.message) failNoteSave(null);
-				}
+				} else if (event.scope === "trainings") trainingsError.set(event.message);
 			},
 			onNoteSaved: (event) => confirmNoteSave(event.id),
 			onNotes: (next) => {
@@ -13437,7 +13902,8 @@ function App() {
 			},
 			onBenchmarkStatus: applyStatus,
 			onAppearanceImported: (appearance) => finishAppearanceImport(appearance ?? void 0),
-			onReport: (value) => reportResult.set(value)
+			onReport: (value) => reportResult.set(value),
+			onTrainings: (list) => trainingsData.set(list)
 		}), __nsh_hv10);
 		insert(__nsh_hv9, () => shell && component(SidebarEdge, {
 			dimmed: dialogOpen,

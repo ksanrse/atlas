@@ -8,7 +8,9 @@ const PAGE_TITLE: Record<Route, string> = {
   notes: "Заметки",
   tasks: "Задачи",
   games: "Игры",
+  trainings: "Тренировки",
   settings: "Настройки",
+  developers: "Для разработчиков",
 };
 
 export type PlanItem =
