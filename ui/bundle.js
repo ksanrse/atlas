@@ -14359,15 +14359,15 @@ function App() {
 					paddingRight: shell ? 0 : 8,
 					backgroundColor: shellFill(snapshot().colors)
 				}));
-				const __nsh_hv27 = element("view");
-				prop(__nsh_hv27, "class", "mt-auto flex-row items-center");
-				prop(__nsh_hv27, "style", {
+				const __nsh_hv25 = element("view");
+				prop(__nsh_hv25, "class", "mt-auto flex-row items-center");
+				prop(__nsh_hv25, "style", {
 					gap: 4,
 					paddingLeft: 10,
 					paddingBottom: 2,
 					pointerEvents: "box-none"
 				});
-				insert(__nsh_hv27, [
+				insert(__nsh_hv25, [
 					() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
 						get label() {
 							return item.label;
@@ -14416,7 +14416,7 @@ function App() {
 						onPress: () => selectSidebarPage(item.id)
 					}))
 				]);
-				append(__nsh_hv14, __nsh_hv27);
+				append(__nsh_hv14, __nsh_hv25);
 				insert(__nsh_hv14, [() => currentLayout() === "spaces" && (() => {
 					const __nsh_hv15 = element("view");
 					prop(__nsh_hv15, "class", "flex-col");
@@ -14546,48 +14546,37 @@ function App() {
 							append(__nsh_hv20, __nsh_hv21);
 							insert(__nsh_hv20, () => recentNotes().map((note) => {
 								const id = String(note.id);
-								const open = route() === "notes" && openNoteId() === id;
-								return (() => {
-									const __nsh_hv23 = element("view");
-									prop(__nsh_hv23, "key", id);
-									prop(__nsh_hv23, "onPress", () => openRecentEntry({
+								return component(SidebarRow, {
+									key: id,
+									compact: true,
+									get label() {
+										return noteLabel(note.title);
+									},
+									icon: "note",
+									get selected() {
+										return route() === "notes" && openNoteId() === id;
+									},
+									get colors() {
+										return snapshot().colors;
+									},
+									get dark() {
+										return dark();
+									},
+									onPress: () => openRecentEntry({
 										kind: "note",
 										id,
 										title: note.title
-									}));
-									prop(__nsh_hv23, "role", "button");
-									bindProp(__nsh_hv23, "accessibilityLabel", () => noteLabel(note.title));
-									prop(__nsh_hv23, "accessibilityState", { selected: open });
-									prop(__nsh_hv23, "desktop", { windowDrag: false });
-									prop(__nsh_hv23, "class", "justify-center");
-									bindProp(__nsh_hv23, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
-									bindProp(__nsh_hv23, "style", () => ({
-										height: 26,
-										paddingLeft: 10,
-										paddingRight: 10,
-										borderRadius: 6,
-										backgroundColor: open ? colorAlpha(snapshot().colors.muted, .14) : "transparent",
-										cursor: "pointer"
-									}));
-									const __nsh_hv24 = element("text");
-									bindProp(__nsh_hv24, "style", () => ({
-										color: open ? snapshot().colors.foreground : snapshot().colors.muted,
-										fontSize: 13,
-										overflow: "hidden"
-									}));
-									insert(__nsh_hv24, () => noteLabel(note.title));
-									append(__nsh_hv23, __nsh_hv24);
-									return __nsh_hv23;
-								})();
+									})
+								});
 							}));
 							return __nsh_hv20;
 						})()
 					]);
 					return __nsh_hv19;
 				})() : railSection() === "tasks" ? (() => {
-					const __nsh_hv25 = element("view");
-					prop(__nsh_hv25, "style", { gap: 1 });
-					insert(__nsh_hv25, component(SidebarRow, {
+					const __nsh_hv23 = element("view");
+					prop(__nsh_hv23, "style", { gap: 1 });
+					insert(__nsh_hv23, component(SidebarRow, {
 						compact: true,
 						label: "Все задачи",
 						icon: "check",
@@ -14602,11 +14591,11 @@ function App() {
 						},
 						onPress: () => selectSidebarPage("tasks")
 					}));
-					return __nsh_hv25;
+					return __nsh_hv23;
 				})() : (() => {
-					const __nsh_hv26 = element("view");
-					prop(__nsh_hv26, "style", { gap: 1 });
-					insert(__nsh_hv26, component(SidebarRow, {
+					const __nsh_hv24 = element("view");
+					prop(__nsh_hv24, "style", { gap: 1 });
+					insert(__nsh_hv24, component(SidebarRow, {
 						compact: true,
 						label: "Все игры",
 						icon: "gamepad",
@@ -14621,8 +14610,8 @@ function App() {
 						},
 						onPress: () => selectSidebarPage("games")
 					}));
-					return __nsh_hv26;
-				})()], __nsh_hv27);
+					return __nsh_hv24;
+				})()], __nsh_hv25);
 				append(__nsh_hv13, __nsh_hv14);
 				return __nsh_hv13;
 			})(),
@@ -14676,14 +14665,14 @@ function App() {
 				}
 			})
 		]);
-		const __nsh_hv28 = element("view");
-		prop(__nsh_hv28, "testID", "page");
-		prop(__nsh_hv28, "class", "relative min-h-0 min-w-0 flex-1");
-		prop(__nsh_hv28, "onLayout", (event) => {
+		const __nsh_hv26 = element("view");
+		prop(__nsh_hv26, "testID", "page");
+		prop(__nsh_hv26, "class", "relative min-h-0 min-w-0 flex-1");
+		prop(__nsh_hv26, "onLayout", (event) => {
 			pageLeft.set(event.bounds.origin.x);
 			pageWidth.set(event.bounds.size.width);
 		});
-		bindProp(__nsh_hv28, "style", () => ({ ...shell ? {
+		bindProp(__nsh_hv26, "style", () => ({ ...shell ? {
 			marginLeft: railOffset() + sidebarInset() + 8,
 			marginRight: 8,
 			marginTop: pageTopInset(),
@@ -14695,10 +14684,10 @@ function App() {
 			backgroundColor: snapshot().colors.background,
 			overflow: "hidden"
 		} : {} }));
-		const __nsh_hv29 = element("view");
-		prop(__nsh_hv29, "class", "min-h-0 min-w-0 flex-col");
-		prop(__nsh_hv29, "style", { flex: 1 });
-		insert(__nsh_hv29, [
+		const __nsh_hv27 = element("view");
+		prop(__nsh_hv27, "class", "min-h-0 min-w-0 flex-col");
+		prop(__nsh_hv27, "style", { flex: 1 });
+		insert(__nsh_hv27, [
 			() => benchPanel() && component(BenchmarkPanel, {
 				get colors() {
 					return snapshot().colors;
@@ -14744,16 +14733,16 @@ function App() {
 				onRetry: retryEngine
 			}),
 			() => !benchPanel() && route() === "tasks" && (() => {
-				const __nsh_hv30 = element("view");
-				prop(__nsh_hv30, "class", "min-h-0 flex-1");
-				insert(__nsh_hv30, [component(TaskPage, {}), () => shell && (() => {
-					const __nsh_hv31 = element("view");
-					prop(__nsh_hv31, "onPress", openNewTask);
-					prop(__nsh_hv31, "role", "button");
-					prop(__nsh_hv31, "accessibilityLabel", "Новая задача");
-					prop(__nsh_hv31, "class", "absolute items-center justify-center rounded-full");
-					prop(__nsh_hv31, "hoverStyle", { opacity: .85 });
-					bindProp(__nsh_hv31, "style", () => ({
+				const __nsh_hv28 = element("view");
+				prop(__nsh_hv28, "class", "min-h-0 flex-1");
+				insert(__nsh_hv28, [component(TaskPage, {}), () => shell && (() => {
+					const __nsh_hv29 = element("view");
+					prop(__nsh_hv29, "onPress", openNewTask);
+					prop(__nsh_hv29, "role", "button");
+					prop(__nsh_hv29, "accessibilityLabel", "Новая задача");
+					prop(__nsh_hv29, "class", "absolute items-center justify-center rounded-full");
+					prop(__nsh_hv29, "hoverStyle", { opacity: .85 });
+					bindProp(__nsh_hv29, "style", () => ({
 						right: 16,
 						bottom: 16,
 						width: 32,
@@ -14761,21 +14750,21 @@ function App() {
 						backgroundColor: snapshot().colors.foreground,
 						cursor: "pointer"
 					}));
-					insert(__nsh_hv31, component(Glyph, {
+					insert(__nsh_hv29, component(Glyph, {
 						name: "plus",
 						size: 16,
 						get color() {
 							return snapshot().colors.background;
 						}
 					}));
-					return __nsh_hv31;
+					return __nsh_hv29;
 				})()]);
-				return __nsh_hv30;
+				return __nsh_hv28;
 			})(),
 			() => !benchPanel() && route() === "games" && (() => {
-				const __nsh_hv32 = element("view");
-				prop(__nsh_hv32, "class", "min-h-0 flex-1");
-				insert(__nsh_hv32, component(GamesLibrary, {
+				const __nsh_hv30 = element("view");
+				prop(__nsh_hv30, "class", "min-h-0 flex-1");
+				insert(__nsh_hv30, component(GamesLibrary, {
 					get colors() {
 						return snapshot().colors;
 					},
@@ -14800,19 +14789,19 @@ function App() {
 						askEngine("games.clear-pick");
 					}
 				}));
-				return __nsh_hv32;
+				return __nsh_hv30;
 			})(),
 			() => !benchPanel() && route() === "trainings" && (() => {
-				const __nsh_hv33 = element("scroll");
-				prop(__nsh_hv33, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
-				bindProp(__nsh_hv33, "style", () => ({ backgroundColor: snapshot().colors.background }));
-				const __nsh_hv34 = element("view");
-				prop(__nsh_hv34, "class", "mx-auto w-full");
-				prop(__nsh_hv34, "style", {
+				const __nsh_hv31 = element("scroll");
+				prop(__nsh_hv31, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
+				bindProp(__nsh_hv31, "style", () => ({ backgroundColor: snapshot().colors.background }));
+				const __nsh_hv32 = element("view");
+				prop(__nsh_hv32, "class", "mx-auto w-full");
+				prop(__nsh_hv32, "style", {
 					maxWidth: 860,
 					gap: 18
 				});
-				insert(__nsh_hv34, [
+				insert(__nsh_hv32, [
 					component(TrainingsPageHeader, {
 						get colors() {
 							return snapshot().colors;
@@ -14839,22 +14828,22 @@ function App() {
 						}
 					})
 				]);
-				append(__nsh_hv33, __nsh_hv34);
-				insert(__nsh_hv33, component(EngineBanner, {
+				append(__nsh_hv31, __nsh_hv32);
+				insert(__nsh_hv31, component(EngineBanner, {
 					message: trainingsError,
 					onRetry: retryEngine,
 					get colors() {
 						return snapshot().colors;
 					},
 					retryLabel: "Повторить загрузку тренировок"
-				}), __nsh_hv34);
-				return __nsh_hv33;
+				}), __nsh_hv32);
+				return __nsh_hv31;
 			})(),
 			() => !benchPanel() && route() === "settings" && (() => {
-				const __nsh_hv35 = element("view");
-				prop(__nsh_hv35, "class", "min-h-0 flex-1");
-				insert(__nsh_hv35, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
-				return __nsh_hv35;
+				const __nsh_hv33 = element("view");
+				prop(__nsh_hv33, "class", "min-h-0 flex-1");
+				insert(__nsh_hv33, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
+				return __nsh_hv33;
 			})(),
 			() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
 				get colors() {
@@ -14894,8 +14883,8 @@ function App() {
 				}
 			})
 		]);
-		append(__nsh_hv28, __nsh_hv29);
-		insert(__nsh_hv28, [
+		append(__nsh_hv26, __nsh_hv27);
+		insert(__nsh_hv26, [
 			() => searchOpen() && component(QuickSearch, {
 				get colors() {
 					return snapshot().colors;
@@ -14928,10 +14917,10 @@ function App() {
 				onDismiss: () => addTaskOpen.set(false),
 				get footer() {
 					return (() => {
-						const __nsh_hv36 = element("view");
-						prop(__nsh_hv36, "class", "flex-row items-center justify-end");
-						prop(__nsh_hv36, "style", { gap: 8 });
-						insert(__nsh_hv36, [component(ModalGhost, {
+						const __nsh_hv34 = element("view");
+						prop(__nsh_hv34, "class", "flex-row items-center justify-end");
+						prop(__nsh_hv34, "style", { gap: 8 });
+						insert(__nsh_hv34, [component(ModalGhost, {
 							label: "Отмена",
 							get colors() {
 								return snapshot().colors;
@@ -14958,26 +14947,26 @@ function App() {
 								return snapshot().colors.background;
 							}
 						})]);
-						return __nsh_hv36;
+						return __nsh_hv34;
 					})();
 				},
 				get children() {
 					return (() => {
-						const __nsh_hv37 = element("input");
-						bindProp(__nsh_hv37, "value", () => newTaskTitle());
-						prop(__nsh_hv37, "onChange", (e) => newTaskTitle.set(e.value));
-						prop(__nsh_hv37, "onSubmit", (event) => {
+						const __nsh_hv35 = element("input");
+						bindProp(__nsh_hv35, "value", () => newTaskTitle());
+						prop(__nsh_hv35, "onChange", (e) => newTaskTitle.set(e.value));
+						prop(__nsh_hv35, "onSubmit", (event) => {
 							createTodo(event.text);
 							addTaskOpen.set(false);
 						});
-						prop(__nsh_hv37, "placeholder", "Название задачи");
-						prop(__nsh_hv37, "accessibilityLabel", "Название задачи");
-						prop(__nsh_hv37, "class", "h-10 rounded-lg px-3 text-[15px]");
-						bindProp(__nsh_hv37, "style", () => ({
+						prop(__nsh_hv35, "placeholder", "Название задачи");
+						prop(__nsh_hv35, "accessibilityLabel", "Название задачи");
+						prop(__nsh_hv35, "class", "h-10 rounded-lg px-3 text-[15px]");
+						bindProp(__nsh_hv35, "style", () => ({
 							backgroundColor: snapshot().colors.background,
 							color: snapshot().colors.foreground
 						}));
-						return __nsh_hv37;
+						return __nsh_hv35;
 					})();
 				}
 			}),
@@ -14995,7 +14984,7 @@ function App() {
 			})
 		]);
 		append(__nsh_hv10, __nsh_hv11);
-		append(__nsh_hv10, __nsh_hv28);
+		append(__nsh_hv10, __nsh_hv26);
 		append(__nsh_hv9, __nsh_hv10);
 		insert(__nsh_hv9, component(Bridge, {
 			class: "absolute left-0 top-0 h-px w-px",

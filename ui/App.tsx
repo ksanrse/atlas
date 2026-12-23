@@ -1718,11 +1718,15 @@ function App() {
                         </Text>
                         {recentNotes().map((note) => {
                           const id = String(note.id);
-                          const open =
-                            route() === "notes" && openNoteId() === id;
                           return (
-                            <View
+                            <SidebarRow
                               key={id}
+                              compact
+                              label={noteLabel(note.title)}
+                              icon="note"
+                              selected={route() === "notes" && openNoteId() === id}
+                              colors={snapshot().colors}
+                              dark={dark()}
                               onPress={() =>
                                 openRecentEntry({
                                   kind: "note",
@@ -1730,40 +1734,7 @@ function App() {
                                   title: note.title,
                                 })
                               }
-                              role="button"
-                              accessibilityLabel={noteLabel(note.title)}
-                              accessibilityState={{ selected: open }}
-                              desktop={{ windowDrag: false }}
-                              class="justify-center"
-                              hoverStyle={{
-                                backgroundColor: colorAlpha(
-                                  snapshot().colors.muted,
-                                  0.1,
-                                ),
-                              }}
-                              style={{
-                                height: 26,
-                                paddingLeft: 10,
-                                paddingRight: 10,
-                                borderRadius: 6,
-                                backgroundColor: open
-                                  ? colorAlpha(snapshot().colors.muted, 0.14)
-                                  : "transparent",
-                                cursor: "pointer",
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  color: open
-                                    ? snapshot().colors.foreground
-                                    : snapshot().colors.muted,
-                                  fontSize: 13,
-                                  overflow: "hidden",
-                                }}
-                              >
-                                {noteLabel(note.title)}
-                              </Text>
-                            </View>
+                            />
                           );
                         })}
                       </View>
