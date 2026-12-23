@@ -2937,7 +2937,6 @@ function JournalPage(props) {
 				prop(__nsh_hv38, "onContentSizeChange", ({ size }) => {
 					const raw = Math.max(composerLine(), Math.round(size.height));
 					if (raw === journalDraftContentHeight()) return;
-					if (clampDraftHeight(raw) !== clampDraftHeight(journalDraftContentHeight())) animateComposer();
 					journalDraftContentHeight.set(raw);
 					revealComposer(composerCaret.rect());
 				});
