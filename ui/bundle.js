@@ -2810,6 +2810,7 @@ function JournalPage(props) {
 			height: e.bounds.size.height
 		}));
 		prop(__nsh_hv18, "contentStyle", { flexGrow: 1 });
+		prop(__nsh_hv18, "scrollbar", false);
 		prop(__nsh_hv18, "testID", "journal-feed");
 		prop(__nsh_hv18, "class", "min-h-0 w-full flex-1");
 		const __nsh_hv19 = element("view");
