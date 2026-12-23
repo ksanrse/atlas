@@ -321,6 +321,14 @@ function chunkSpaceRows<T>(items: T[]): T[][] {
   return rows;
 }
 
+/// The ten most recently touched notes for the Notes space sidebar: quiet
+/// rows without icons, newest first. Read during render so the list follows
+/// the notes signal.
+const recentNotes = () =>
+  [...notes()]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 10);
+
 /// Keep the rail in sync with the route: navigating to a space activates
 /// it. Utility pages don't change the rail — only the top-level route does.
 effect(() => {
@@ -1697,6 +1705,69 @@ function App() {
                       dark={dark()}
                       onPress={() => selectSidebarPage("notes")}
                     />
+                    {recentNotes().length > 0 && (
+                      <View style={{ gap: 1, marginTop: 10 }}>
+                        <Text
+                          class="mb-1 text-[12px] font-medium"
+                          style={{
+                            color: snapshot().colors.muted,
+                            paddingLeft: 10,
+                          }}
+                        >
+                          Недавние
+                        </Text>
+                        {recentNotes().map((note) => {
+                          const id = String(note.id);
+                          const open =
+                            route() === "notes" && openNoteId() === id;
+                          return (
+                            <View
+                              key={id}
+                              onPress={() =>
+                                openRecentEntry({
+                                  kind: "note",
+                                  id,
+                                  title: note.title,
+                                })
+                              }
+                              role="button"
+                              accessibilityLabel={noteLabel(note.title)}
+                              accessibilityState={{ selected: open }}
+                              desktop={{ windowDrag: false }}
+                              class="justify-center"
+                              hoverStyle={{
+                                backgroundColor: colorAlpha(
+                                  snapshot().colors.muted,
+                                  0.1,
+                                ),
+                              }}
+                              style={{
+                                height: 26,
+                                paddingLeft: 10,
+                                paddingRight: 10,
+                                borderRadius: 6,
+                                backgroundColor: open
+                                  ? colorAlpha(snapshot().colors.muted, 0.14)
+                                  : "transparent",
+                                cursor: "pointer",
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  color: open
+                                    ? snapshot().colors.foreground
+                                    : snapshot().colors.muted,
+                                  fontSize: 13,
+                                  overflow: "hidden",
+                                }}
+                              >
+                                {noteLabel(note.title)}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    )}
                   </View>
                 ) : railSection() === "tasks" ? (
                   <View style={{ gap: 1 }}>
