@@ -2,10 +2,9 @@ import * as rt from "nsh:rt";
 import { append, bindProp, clone, component, each, element, insert, list, prop, setup, template, text } from "nsh:rt";
 import { Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, windows } from "nsh/desktop";
-import { DataTable, Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
+import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
 import { platform } from "os";
 import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/updater";
-import { Bar, Grid, Line, Plot, PlotAxis } from "nsh/base/plot";
 
 //#region \0nsh-app
 (0, rt.target)?.("0.11.0");
@@ -11615,370 +11614,341 @@ function formatDistance(meters) {
 function formatVolume(volume) {
 	return Math.round(volume).toLocaleString("ru-RU");
 }
-function workoutRows(workouts) {
-	return [...workouts].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map((w) => ({
-		id: w.id,
-		date: w.startedAt.slice(0, 10),
-		title: w.title,
-		activity: w.activity,
-		duration: formatDuration(w.durationSec),
-		distance: formatDistance(w.distanceM),
-		exercises: w.exercises.length,
-		sets: workoutSetCount(w),
-		volume: formatVolume(workoutVolume(w))
-	}));
-}
 
 //#endregion
 //#region trainings.tsx
 const PAGE_WIDTH = 860;
-const CHART_HEIGHT = 200;
+const CHART_HEIGHT = 180;
 const CARD = {
 	borderWidth: 1,
 	borderRadius: 14,
 	padding: 16,
 	gap: 10
 };
-const columns = [
-	{
-		key: "date",
-		title: "Дата",
-		width: 100
-	},
-	{
-		key: "title",
-		title: "Название",
-		width: 200,
-		grow: 1
-	},
-	{
-		key: "activity",
-		title: "Тип",
-		width: 100
-	},
-	{
-		key: "duration",
-		title: "Длительность",
-		width: 110,
-		align: "end"
-	},
-	{
-		key: "distance",
-		title: "Дистанция",
-		width: 100,
-		align: "end"
-	},
-	{
-		key: "exercises",
-		title: "Упражнения",
-		width: 100,
-		align: "end"
-	},
-	{
-		key: "sets",
-		title: "Подходы",
-		width: 80,
-		align: "end"
-	},
-	{
-		key: "volume",
-		title: "Объём, кг",
-		width: 110,
-		align: "end"
-	}
-];
+function ChartBar(props) {
+	const ratio = props.max > 0 ? props.value / props.max : 0;
+	const barHeight = Math.max(2, Math.round(ratio * (props.height - 30)));
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "flex-1 items-center justify-end");
+		prop(__nsh_hv0, "style", { gap: 4 });
+		const __nsh_hv1 = element("text");
+		prop(__nsh_hv1, "class", "text-[10px]");
+		bindProp(__nsh_hv1, "style", () => ({ color: props.colors.muted }));
+		insert(__nsh_hv1, () => props.value > 0 ? formatVolume(props.value) : "");
+		const __nsh_hv2 = element("view");
+		bindProp(__nsh_hv2, "style", () => ({
+			width: "70%",
+			height: barHeight,
+			borderRadius: 4,
+			backgroundColor: colorAlpha(props.colors.accent, .75)
+		}));
+		const __nsh_hv3 = element("text");
+		prop(__nsh_hv3, "class", "text-[10px]");
+		bindProp(__nsh_hv3, "style", () => ({
+			color: props.colors.muted,
+			width: 40,
+			overflow: "hidden"
+		}));
+		insert(__nsh_hv3, () => props.label);
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv2);
+		append(__nsh_hv0, __nsh_hv3);
+		return __nsh_hv0;
+	})();
+}
+function BarChart(props) {
+	const max = props.data.reduce((m, d) => Math.max(m, d.value), 0);
+	return (() => {
+		const __nsh_hv4 = element("view");
+		prop(__nsh_hv4, "class", "flex-row items-end");
+		bindProp(__nsh_hv4, "style", () => ({
+			height: props.height,
+			gap: 4
+		}));
+		insert(__nsh_hv4, () => props.data.map((d) => component(ChartBar, {
+			get label() {
+				return d.label;
+			},
+			get value() {
+				return d.value;
+			},
+			max,
+			get colors() {
+				return props.colors;
+			},
+			get height() {
+				return props.height;
+			}
+		})));
+		return __nsh_hv4;
+	})();
+}
+function HBarRow(props) {
+	const ratio = props.max > 0 ? props.value / props.max : 0;
+	return (() => {
+		const __nsh_hv5 = element("view");
+		prop(__nsh_hv5, "class", "flex-row items-center");
+		prop(__nsh_hv5, "style", {
+			gap: 8,
+			height: 28
+		});
+		const __nsh_hv6 = element("text");
+		prop(__nsh_hv6, "class", "text-[12px]");
+		bindProp(__nsh_hv6, "style", () => ({
+			color: props.colors.foreground,
+			width: 140,
+			overflow: "hidden"
+		}));
+		insert(__nsh_hv6, () => props.label);
+		const __nsh_hv7 = element("view");
+		prop(__nsh_hv7, "class", "flex-1");
+		bindProp(__nsh_hv7, "style", () => ({
+			height: 16,
+			borderRadius: 4,
+			backgroundColor: colorAlpha(props.colors.muted, .15)
+		}));
+		const __nsh_hv8 = element("view");
+		bindProp(__nsh_hv8, "style", () => ({
+			width: `${Math.round(ratio * 100)}%`,
+			height: "100%",
+			borderRadius: 4,
+			backgroundColor: colorAlpha(props.colors.accent, .75)
+		}));
+		append(__nsh_hv7, __nsh_hv8);
+		const __nsh_hv9 = element("text");
+		prop(__nsh_hv9, "class", "text-[11px]");
+		bindProp(__nsh_hv9, "style", () => ({
+			color: props.colors.muted,
+			width: 60,
+			textAlign: "right"
+		}));
+		insert(__nsh_hv9, () => formatVolume(props.value));
+		append(__nsh_hv5, __nsh_hv6);
+		append(__nsh_hv5, __nsh_hv7);
+		append(__nsh_hv5, __nsh_hv9);
+		return __nsh_hv5;
+	})();
+}
+function HistoryRow(props) {
+	const w = props.workout;
+	const date = w.startedAt.slice(0, 10);
+	const volume = workoutVolume(w);
+	const sets = workoutSetCount(w);
+	const parts = [
+		formatDuration(w.durationSec),
+		w.distanceM != null ? formatDistance(w.distanceM) : null,
+		`${w.exercises.length} упр.`,
+		`${sets} подходов`,
+		volume > 0 ? `${formatVolume(volume)} кг` : null
+	].filter(Boolean);
+	return (() => {
+		const __nsh_hv10 = element("view");
+		prop(__nsh_hv10, "class", "flex-row items-center border-b px-3");
+		bindProp(__nsh_hv10, "style", () => ({
+			height: 44,
+			borderColor: props.colors.border,
+			gap: 12
+		}));
+		const __nsh_hv11 = element("text");
+		prop(__nsh_hv11, "class", "text-[12px]");
+		bindProp(__nsh_hv11, "style", () => ({
+			color: props.colors.muted,
+			width: 80
+		}));
+		insert(__nsh_hv11, () => date.slice(5));
+		const __nsh_hv12 = element("text");
+		prop(__nsh_hv12, "class", "text-[13px] flex-1");
+		bindProp(__nsh_hv12, "style", () => ({
+			color: props.colors.foreground,
+			overflow: "hidden"
+		}));
+		insert(__nsh_hv12, () => w.title);
+		const __nsh_hv13 = element("text");
+		prop(__nsh_hv13, "class", "text-[12px]");
+		bindProp(__nsh_hv13, "style", () => ({
+			color: props.colors.muted,
+			overflow: "hidden"
+		}));
+		insert(__nsh_hv13, () => parts.join(" · "));
+		append(__nsh_hv10, __nsh_hv11);
+		append(__nsh_hv10, __nsh_hv12);
+		append(__nsh_hv10, __nsh_hv13);
+		return __nsh_hv10;
+	})();
+}
 function TrainingsPage(props) {
 	const colors = props.colors;
 	const workouts = props.workouts();
-	const rows = workoutRows(workouts);
 	const volume = volumeSeries(workouts);
 	const duration = durationSeries(workouts);
 	const exercises = exerciseVolumes(workouts).slice(0, 10);
 	const hasData = workouts.length > 0;
+	const volumeBars = volume.map((v) => ({
+		label: v.date.slice(5),
+		value: v.volume
+	}));
+	const durationBars = duration.map((d) => ({
+		label: d.date.slice(5),
+		value: d.minutes
+	}));
+	const maxExerciseVolume = exercises.reduce((m, e) => Math.max(m, e.volume), 0);
+	const history = [...workouts].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 	return (() => {
-		const __nsh_hv0 = element("scroll");
-		prop(__nsh_hv0, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
-		bindProp(__nsh_hv0, "style", () => ({ backgroundColor: colors.background }));
-		const __nsh_hv1 = element("view");
-		prop(__nsh_hv1, "class", "mx-auto w-full");
-		prop(__nsh_hv1, "style", {
+		const __nsh_hv14 = element("scroll");
+		prop(__nsh_hv14, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
+		bindProp(__nsh_hv14, "style", () => ({ backgroundColor: colors.background }));
+		const __nsh_hv15 = element("view");
+		prop(__nsh_hv15, "class", "mx-auto w-full");
+		prop(__nsh_hv15, "style", {
 			maxWidth: PAGE_WIDTH,
 			gap: 18
 		});
-		const __nsh_hv2 = element("view");
-		prop(__nsh_hv2, "style", { gap: 4 });
-		const __nsh_hv3 = element("text");
-		prop(__nsh_hv3, "class", "text-[26px] font-semibold");
-		bindProp(__nsh_hv3, "style", () => ({ color: colors.foreground }));
-		const __nsh_hv4 = text("Тренировки");
-		append(__nsh_hv3, __nsh_hv4);
-		const __nsh_hv5 = element("text");
-		prop(__nsh_hv5, "class", "text-[13px]");
-		bindProp(__nsh_hv5, "style", () => ({ color: colors.muted }));
-		insert(__nsh_hv5, () => hasData ? `${workouts.length} тренировок из Hevy` : "Данные появятся здесь после импорта из Hevy");
-		append(__nsh_hv2, __nsh_hv3);
-		append(__nsh_hv2, __nsh_hv5);
-		append(__nsh_hv1, __nsh_hv2);
-		insert(__nsh_hv1, [() => !hasData && !props.error() && (() => {
-			const __nsh_hv6 = element("view");
-			bindProp(__nsh_hv6, "style", () => ({
+		const __nsh_hv16 = element("view");
+		prop(__nsh_hv16, "style", { gap: 4 });
+		const __nsh_hv17 = element("text");
+		prop(__nsh_hv17, "class", "text-[26px] font-semibold");
+		bindProp(__nsh_hv17, "style", () => ({ color: colors.foreground }));
+		const __nsh_hv18 = text("Тренировки");
+		append(__nsh_hv17, __nsh_hv18);
+		const __nsh_hv19 = element("text");
+		prop(__nsh_hv19, "class", "text-[13px]");
+		bindProp(__nsh_hv19, "style", () => ({ color: colors.muted }));
+		insert(__nsh_hv19, () => hasData ? `${workouts.length} тренировок из Hevy` : "Данные появятся здесь после импорта из Hevy");
+		append(__nsh_hv16, __nsh_hv17);
+		append(__nsh_hv16, __nsh_hv19);
+		append(__nsh_hv15, __nsh_hv16);
+		insert(__nsh_hv15, [() => !hasData && !props.error() && (() => {
+			const __nsh_hv20 = element("view");
+			bindProp(__nsh_hv20, "style", () => ({
 				...CARD,
 				borderColor: colors.border,
 				backgroundColor: colors.card
 			}));
-			const __nsh_hv7 = element("text");
-			prop(__nsh_hv7, "class", "text-[13px]");
-			bindProp(__nsh_hv7, "style", () => ({ color: colors.muted }));
-			const __nsh_hv8 = text("Пока пусто. Импортируйте тренировки коннектором Hevy — они появятся здесь.");
-			append(__nsh_hv7, __nsh_hv8);
-			append(__nsh_hv6, __nsh_hv7);
-			return __nsh_hv6;
+			const __nsh_hv21 = element("text");
+			prop(__nsh_hv21, "class", "text-[13px]");
+			bindProp(__nsh_hv21, "style", () => ({ color: colors.muted }));
+			const __nsh_hv22 = text("Пока пусто. Импортируйте тренировки коннектором Hevy — они появятся здесь.");
+			append(__nsh_hv21, __nsh_hv22);
+			append(__nsh_hv20, __nsh_hv21);
+			return __nsh_hv20;
 		})(), () => hasData && [
 			(() => {
-				const __nsh_hv9 = element("view");
-				bindProp(__nsh_hv9, "style", () => ({
+				const __nsh_hv23 = element("view");
+				bindProp(__nsh_hv23, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card
 				}));
-				const __nsh_hv10 = element("text");
-				prop(__nsh_hv10, "class", "text-[12px]");
-				bindProp(__nsh_hv10, "style", () => ({ color: colors.muted }));
-				const __nsh_hv11 = text("Суммарный вес × повторения за каждую тренировку.");
-				append(__nsh_hv10, __nsh_hv11);
-				const __nsh_hv12 = element("view");
-				prop(__nsh_hv12, "style", { height: CHART_HEIGHT });
-				insert(__nsh_hv12, component(Plot, {
-					data: volume,
-					x: "date",
-					y: "volume",
-					xScale: { type: "band" },
-					accessibilityLabel: "Объём тренировок по дням",
-					get style() {
-						return {
-							stroke: colors.accent,
-							fill: colors.accent
-						};
-					},
-					get children() {
-						return [
-							component(Grid, {}),
-							component(Line, {
-								y: "volume",
-								curve: "natural",
-								dot: true,
-								style: { strokeWidth: 2 },
-								dotClass: "rounded-full",
-								get dotStyle() {
-									return {
-										backgroundColor: colors.accent,
-										width: 6,
-										height: 6
-									};
-								}
-							}),
-							component(PlotAxis, {
-								placement: "bottom",
-								get labelStyle() {
-									return {
-										color: colors.muted,
-										fontSize: 10
-									};
-								},
-								format: (value) => {
-									const point = volume[value];
-									return point ? point.date.slice(5) : "";
-								}
-							}),
-							component(PlotAxis, {
-								placement: "left",
-								get labelStyle() {
-									return {
-										color: colors.muted,
-										fontSize: 10
-									};
-								}
-							})
-						];
-					}
-				}));
-				append(__nsh_hv9, __nsh_hv10);
-				append(__nsh_hv9, __nsh_hv12);
-				insert(__nsh_hv9, component(SectionTitle, {
+				const __nsh_hv24 = element("text");
+				prop(__nsh_hv24, "class", "text-[12px]");
+				bindProp(__nsh_hv24, "style", () => ({ color: colors.muted }));
+				const __nsh_hv25 = text("Суммарный вес × повторения за каждую тренировку, кг.");
+				append(__nsh_hv24, __nsh_hv25);
+				append(__nsh_hv23, __nsh_hv24);
+				insert(__nsh_hv23, component(SectionTitle, {
 					colors,
 					get children() {
 						return "Объём тренировок";
 					}
-				}), __nsh_hv10);
-				return __nsh_hv9;
+				}), __nsh_hv24);
+				insert(__nsh_hv23, component(BarChart, {
+					data: volumeBars,
+					colors,
+					height: CHART_HEIGHT
+				}));
+				return __nsh_hv23;
 			})(),
 			(() => {
-				const __nsh_hv13 = element("view");
-				bindProp(__nsh_hv13, "style", () => ({
+				const __nsh_hv26 = element("view");
+				bindProp(__nsh_hv26, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card
 				}));
-				const __nsh_hv14 = element("text");
-				prop(__nsh_hv14, "class", "text-[12px]");
-				bindProp(__nsh_hv14, "style", () => ({ color: colors.muted }));
-				const __nsh_hv15 = text("Минуты за каждую тренировку.");
-				append(__nsh_hv14, __nsh_hv15);
-				const __nsh_hv16 = element("view");
-				prop(__nsh_hv16, "style", { height: CHART_HEIGHT });
-				insert(__nsh_hv16, component(Plot, {
-					data: duration,
-					x: "date",
-					y: "minutes",
-					xScale: { type: "band" },
-					accessibilityLabel: "Длительность тренировок по дням",
-					get style() {
-						return { fill: colorAlpha(colors.accent, .7) };
-					},
-					get children() {
-						return [
-							component(Grid, {}),
-							component(Bar, {
-								value: "minutes",
-								cornerRadii: 4
-							}),
-							component(PlotAxis, {
-								placement: "bottom",
-								get labelStyle() {
-									return {
-										color: colors.muted,
-										fontSize: 10
-									};
-								},
-								format: (value) => {
-									const point = duration[value];
-									return point ? point.date.slice(5) : "";
-								}
-							}),
-							component(PlotAxis, {
-								placement: "left",
-								get labelStyle() {
-									return {
-										color: colors.muted,
-										fontSize: 10
-									};
-								}
-							})
-						];
-					}
-				}));
-				append(__nsh_hv13, __nsh_hv14);
-				append(__nsh_hv13, __nsh_hv16);
-				insert(__nsh_hv13, component(SectionTitle, {
+				const __nsh_hv27 = element("text");
+				prop(__nsh_hv27, "class", "text-[12px]");
+				bindProp(__nsh_hv27, "style", () => ({ color: colors.muted }));
+				const __nsh_hv28 = text("Минуты за каждую тренировку.");
+				append(__nsh_hv27, __nsh_hv28);
+				append(__nsh_hv26, __nsh_hv27);
+				insert(__nsh_hv26, component(SectionTitle, {
 					colors,
 					get children() {
 						return "Длительность";
 					}
-				}), __nsh_hv14);
-				return __nsh_hv13;
+				}), __nsh_hv27);
+				insert(__nsh_hv26, component(BarChart, {
+					data: durationBars,
+					colors,
+					height: CHART_HEIGHT
+				}));
+				return __nsh_hv26;
 			})(),
 			() => exercises.length > 0 && (() => {
-				const __nsh_hv17 = element("view");
-				bindProp(__nsh_hv17, "style", () => ({
+				const __nsh_hv29 = element("view");
+				bindProp(__nsh_hv29, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card
 				}));
-				const __nsh_hv18 = element("text");
-				prop(__nsh_hv18, "class", "text-[12px]");
-				bindProp(__nsh_hv18, "style", () => ({ color: colors.muted }));
-				const __nsh_hv19 = text("Топ-10 упражнений по суммарному весу × повторения.");
-				append(__nsh_hv18, __nsh_hv19);
-				const __nsh_hv20 = element("view");
-				bindProp(__nsh_hv20, "style", () => ({ height: Math.max(120, exercises.length * 28) }));
-				insert(__nsh_hv20, component(Plot, {
-					data: exercises,
-					y: "name",
-					x: "volume",
-					yScale: { type: "band" },
-					accessibilityLabel: "Упражнения по объёму",
-					get style() {
-						return { fill: colorAlpha(colors.accent, .7) };
+				const __nsh_hv30 = element("text");
+				prop(__nsh_hv30, "class", "text-[12px]");
+				bindProp(__nsh_hv30, "style", () => ({ color: colors.muted }));
+				const __nsh_hv31 = text("Топ-10 упражнений по суммарному весу × повторения, кг.");
+				append(__nsh_hv30, __nsh_hv31);
+				const __nsh_hv32 = element("view");
+				prop(__nsh_hv32, "style", { gap: 2 });
+				insert(__nsh_hv32, () => exercises.map((e) => component(HBarRow, {
+					get label() {
+						return e.name;
 					},
-					get children() {
-						return [
-							component(Grid, {}),
-							component(Bar, {
-								value: "volume",
-								cornerRadii: 4
-							}),
-							component(PlotAxis, {
-								placement: "left",
-								get labelStyle() {
-									return {
-										color: colors.muted,
-										fontSize: 10
-									};
-								}
-							}),
-							component(PlotAxis, {
-								placement: "bottom",
-								get labelStyle() {
-									return {
-										color: colors.muted,
-										fontSize: 10
-									};
-								}
-							})
-						];
-					}
-				}));
-				append(__nsh_hv17, __nsh_hv18);
-				append(__nsh_hv17, __nsh_hv20);
-				insert(__nsh_hv17, component(SectionTitle, {
+					get value() {
+						return e.volume;
+					},
+					max: maxExerciseVolume,
+					colors
+				})));
+				append(__nsh_hv29, __nsh_hv30);
+				append(__nsh_hv29, __nsh_hv32);
+				insert(__nsh_hv29, component(SectionTitle, {
 					colors,
 					get children() {
 						return "Упражнения по объёму";
 					}
-				}), __nsh_hv18);
-				return __nsh_hv17;
+				}), __nsh_hv30);
+				return __nsh_hv29;
 			})(),
 			(() => {
-				const __nsh_hv21 = element("view");
-				bindProp(__nsh_hv21, "style", () => ({
+				const __nsh_hv33 = element("view");
+				bindProp(__nsh_hv33, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
-					backgroundColor: colors.card
+					backgroundColor: colors.card,
+					padding: 0,
+					gap: 0
 				}));
-				const __nsh_hv22 = element("view");
-				bindProp(__nsh_hv22, "style", () => ({ height: Math.min(400, rows.length * 36 + 40) }));
-				insert(__nsh_hv22, component(DataTable, {
-					columns,
-					data: rows,
-					rowHeight: 36,
-					stripe: true,
-					accessibilityLabel: "Таблица тренировок",
-					get empty() {
-						return (() => {
-							const __nsh_hv23 = element("text");
-							prop(__nsh_hv23, "class", "text-[13px]");
-							bindProp(__nsh_hv23, "style", () => ({
-								color: colors.muted,
-								padding: 16
-							}));
-							const __nsh_hv24 = text("Нет данных");
-							append(__nsh_hv23, __nsh_hv24);
-							return __nsh_hv23;
-						})();
-					}
-				}));
-				append(__nsh_hv21, __nsh_hv22);
-				insert(__nsh_hv21, component(SectionTitle, {
+				const __nsh_hv34 = element("view");
+				prop(__nsh_hv34, "style", {
+					padding: 16,
+					paddingBottom: 8
+				});
+				insert(__nsh_hv34, component(SectionTitle, {
 					colors,
 					get children() {
-						return "Все тренировки";
+						return "История тренировок";
 					}
-				}), __nsh_hv22);
-				return __nsh_hv21;
+				}));
+				append(__nsh_hv33, __nsh_hv34);
+				insert(__nsh_hv33, () => history.map((w) => component(HistoryRow, {
+					workout: w,
+					colors
+				})));
+				return __nsh_hv33;
 			})()
 		]]);
-		append(__nsh_hv0, __nsh_hv1);
-		insert(__nsh_hv0, component(EngineBanner, {
+		append(__nsh_hv14, __nsh_hv15);
+		insert(__nsh_hv14, component(EngineBanner, {
 			get message() {
 				return props.error;
 			},
@@ -11987,8 +11957,8 @@ function TrainingsPage(props) {
 			},
 			colors,
 			retryLabel: "Повторить загрузку тренировок"
-		}), __nsh_hv1);
-		return __nsh_hv0;
+		}), __nsh_hv15);
+		return __nsh_hv14;
 	})();
 }
 

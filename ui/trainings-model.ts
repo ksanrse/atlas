@@ -121,19 +121,6 @@ export function exerciseVolumes(
     .sort((a, b) => b.volume - a.volume);
 }
 
-/// A row of the table: one workout flattened for DataTable.
-export type WorkoutRow = {
-  id: string;
-  date: string;
-  title: string;
-  activity: string;
-  duration: string;
-  distance: string;
-  exercises: number;
-  sets: number;
-  volume: string;
-};
-
 /// Format a duration in seconds as «N мин» or «H ч M мин».
 export function formatDuration(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -153,21 +140,4 @@ export function formatDistance(meters: number | null): string {
 /// Format a volume number with thousands separators.
 export function formatVolume(volume: number): string {
   return Math.round(volume).toLocaleString("ru-RU");
-}
-
-/// Flatten workouts into table rows, newest first.
-export function workoutRows(workouts: readonly Workout[]): WorkoutRow[] {
-  return [...workouts]
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-    .map((w) => ({
-      id: w.id,
-      date: w.startedAt.slice(0, 10),
-      title: w.title,
-      activity: w.activity,
-      duration: formatDuration(w.durationSec),
-      distance: formatDistance(w.distanceM),
-      exercises: w.exercises.length,
-      sets: workoutSetCount(w),
-      volume: formatVolume(workoutVolume(w)),
-    }));
 }

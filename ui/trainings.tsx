@@ -1,7 +1,4 @@
 import { Scroll, Text, View } from "nsh";
-import { DataTable } from "nsh/base";
-import type { DataTableColumn } from "nsh/base";
-import { Plot, Line, Bar, PlotAxis, Grid } from "nsh/base/plot";
 import { CARD_RADIUS, colorAlpha } from "./chrome";
 import { EngineBanner } from "./engine-banner";
 import { SectionTitle } from "./kit";
@@ -10,12 +7,17 @@ import type { Workout } from "./trainings-model";
 import {
   durationSeries,
   exerciseVolumes,
+  formatDistance,
+  formatDuration,
+  formatVolume,
   volumeSeries,
-  workoutRows,
+  workoutSetCount,
+  workoutVolume,
 } from "./trainings-model";
 
 const PAGE_WIDTH = 860;
-const CHART_HEIGHT = 200;
+const CHART_HEIGHT = 180;
+const BAR_MAX_WIDTH = 560;
 const CARD = {
   borderWidth: 1,
   borderRadius: CARD_RADIUS,
@@ -23,19 +25,157 @@ const CARD = {
   gap: 10,
 };
 
-const columns: DataTableColumn[] = [
-  { key: "date", title: "Дата", width: 100 },
-  { key: "title", title: "Название", width: 200, grow: 1 },
-  { key: "activity", title: "Тип", width: 100 },
-  { key: "duration", title: "Длительность", width: 110, align: "end" },
-  { key: "distance", title: "Дистанция", width: 100, align: "end" },
-  { key: "exercises", title: "Упражнения", width: 100, align: "end" },
-  { key: "sets", title: "Подходы", width: 80, align: "end" },
-  { key: "volume", title: "Объём, кг", width: 110, align: "end" },
-];
+/// A single bar in a vertical bar chart. Height is a share of the max value.
+function ChartBar(props: {
+  label: string;
+  value: number;
+  max: number;
+  colors: ThemeColors;
+  height: number;
+}) {
+  const ratio = props.max > 0 ? props.value / props.max : 0;
+  const barHeight = Math.max(2, Math.round(ratio * (props.height - 30)));
+  return (
+    <View class="flex-1 items-center justify-end" style={{ gap: 4 }}>
+      <Text class="text-[10px]" style={{ color: props.colors.muted }}>
+        {props.value > 0 ? formatVolume(props.value) : ""}
+      </Text>
+      <View
+        style={{
+          width: "70%",
+          height: barHeight,
+          borderRadius: 4,
+          backgroundColor: colorAlpha(props.colors.accent, 0.75),
+        }}
+      />
+      <Text
+        class="text-[10px]"
+        style={{ color: props.colors.muted, width: 40, overflow: "hidden" }}
+      >
+        {props.label}
+      </Text>
+    </View>
+  );
+}
 
-/// The trainings screen: a table of every `core.workout` the Engine holds,
-/// and charts of how the numbers move over time. Read-only — the Hevy
+/// A vertical bar chart built from plain views: one bar per data point.
+function BarChart(props: {
+  data: { label: string; value: number }[];
+  colors: ThemeColors;
+  height: number;
+}) {
+  const max = props.data.reduce((m, d) => Math.max(m, d.value), 0);
+  return (
+    <View
+      class="flex-row items-end"
+      style={{ height: props.height, gap: 4 }}
+    >
+      {props.data.map((d) => (
+        <ChartBar
+          label={d.label}
+          value={d.value}
+          max={max}
+          colors={props.colors}
+          height={props.height}
+        />
+      ))}
+    </View>
+  );
+}
+
+/// A horizontal bar row: label on the left, bar filling a share of the width.
+function HBarRow(props: {
+  label: string;
+  value: number;
+  max: number;
+  colors: ThemeColors;
+}) {
+  const ratio = props.max > 0 ? props.value / props.max : 0;
+  return (
+    <View class="flex-row items-center" style={{ gap: 8, height: 28 }}>
+      <Text
+        class="text-[12px]"
+        style={{
+          color: props.colors.foreground,
+          width: 140,
+          overflow: "hidden",
+        }}
+      >
+        {props.label}
+      </Text>
+      <View
+        class="flex-1"
+        style={{
+          height: 16,
+          borderRadius: 4,
+          backgroundColor: colorAlpha(props.colors.muted, 0.15),
+        }}
+      >
+        <View
+          style={{
+            width: `${Math.round(ratio * 100)}%`,
+            height: "100%",
+            borderRadius: 4,
+            backgroundColor: colorAlpha(props.colors.accent, 0.75),
+          }}
+        />
+      </View>
+      <Text
+        class="text-[11px]"
+        style={{ color: props.colors.muted, width: 60, textAlign: "right" }}
+      >
+        {formatVolume(props.value)}
+      </Text>
+    </View>
+  );
+}
+
+/// One row of the workout history: date, title, and the key numbers.
+function HistoryRow(props: { workout: Workout; colors: ThemeColors }) {
+  const w = props.workout;
+  const date = w.startedAt.slice(0, 10);
+  const volume = workoutVolume(w);
+  const sets = workoutSetCount(w);
+  const parts = [
+    formatDuration(w.durationSec),
+    w.distanceM != null ? formatDistance(w.distanceM) : null,
+    `${w.exercises.length} упр.`,
+    `${sets} подходов`,
+    volume > 0 ? `${formatVolume(volume)} кг` : null,
+  ].filter(Boolean);
+  return (
+    <View
+      class="flex-row items-center border-b px-3"
+      style={{
+        height: 44,
+        borderColor: props.colors.border,
+        gap: 12,
+      }}
+    >
+      <Text
+        class="text-[12px]"
+        style={{ color: props.colors.muted, width: 80 }}
+      >
+        {date.slice(5)}
+      </Text>
+      <Text
+        class="text-[13px] flex-1"
+        style={{ color: props.colors.foreground, overflow: "hidden" }}
+      >
+        {w.title}
+      </Text>
+      <Text
+        class="text-[12px]"
+        style={{ color: props.colors.muted, overflow: "hidden" }}
+      >
+        {parts.join(" · ")}
+      </Text>
+    </View>
+  );
+}
+
+/// The trainings screen: charts of how the numbers move over time, and a
+/// simple history of every workout at the bottom. Read-only — the Hevy
 /// connector writes these objects, Atlas only lists them.
 export function TrainingsPage(props: {
   colors: ThemeColors;
@@ -45,11 +185,29 @@ export function TrainingsPage(props: {
 }) {
   const colors = props.colors;
   const workouts = props.workouts();
-  const rows = workoutRows(workouts);
   const volume = volumeSeries(workouts);
   const duration = durationSeries(workouts);
   const exercises = exerciseVolumes(workouts).slice(0, 10);
   const hasData = workouts.length > 0;
+
+  // Chart data: label is the short date (MM-DD), value is the metric.
+  const volumeBars = volume.map((v) => ({
+    label: v.date.slice(5),
+    value: v.volume,
+  }));
+  const durationBars = duration.map((d) => ({
+    label: d.date.slice(5),
+    value: d.minutes,
+  }));
+  const maxExerciseVolume = exercises.reduce(
+    (m, e) => Math.max(m, e.volume),
+    0,
+  );
+
+  // History: newest first.
+  const history = [...workouts].sort((a, b) =>
+    b.startedAt.localeCompare(a.startedAt),
+  );
 
   return (
     <Scroll
@@ -94,7 +252,7 @@ export function TrainingsPage(props: {
 
         {hasData && (
           <>
-            {/* Volume over time: a line chart of total kg per workout. */}
+            {/* Volume per workout: vertical bars, oldest on the left. */}
             <View
               style={{
                 ...CARD,
@@ -104,47 +262,16 @@ export function TrainingsPage(props: {
             >
               <SectionTitle colors={colors}>Объём тренировок</SectionTitle>
               <Text class="text-[12px]" style={{ color: colors.muted }}>
-                Суммарный вес × повторения за каждую тренировку.
+                Суммарный вес × повторения за каждую тренировку, кг.
               </Text>
-              <View style={{ height: CHART_HEIGHT }}>
-                <Plot
-                  data={volume}
-                  x="date"
-                  y="volume"
-                  xScale={{ type: "band" }}
-                  accessibilityLabel="Объём тренировок по дням"
-                  style={{ stroke: colors.accent, fill: colors.accent }}
-                >
-                  <Grid />
-                  <Line
-                    y="volume"
-                    curve="natural"
-                    dot
-                    style={{ strokeWidth: 2 }}
-                    dotClass="rounded-full"
-                    dotStyle={{
-                      backgroundColor: colors.accent,
-                      width: 6,
-                      height: 6,
-                    }}
-                  />
-                  <PlotAxis
-                    placement="bottom"
-                    labelStyle={{ color: colors.muted, fontSize: 10 }}
-                    format={(value: number) => {
-                      const point = volume[value];
-                      return point ? point.date.slice(5) : "";
-                    }}
-                  />
-                  <PlotAxis
-                    placement="left"
-                    labelStyle={{ color: colors.muted, fontSize: 10 }}
-                  />
-                </Plot>
-              </View>
+              <BarChart
+                data={volumeBars}
+                colors={colors}
+                height={CHART_HEIGHT}
+              />
             </View>
 
-            {/* Duration per workout: a bar chart of minutes. */}
+            {/* Duration per workout: vertical bars of minutes. */}
             <View
               style={{
                 ...CARD,
@@ -156,34 +283,14 @@ export function TrainingsPage(props: {
               <Text class="text-[12px]" style={{ color: colors.muted }}>
                 Минуты за каждую тренировку.
               </Text>
-              <View style={{ height: CHART_HEIGHT }}>
-                <Plot
-                  data={duration}
-                  x="date"
-                  y="minutes"
-                  xScale={{ type: "band" }}
-                  accessibilityLabel="Длительность тренировок по дням"
-                  style={{ fill: colorAlpha(colors.accent, 0.7) }}
-                >
-                  <Grid />
-                  <Bar value="minutes" cornerRadii={4} />
-                  <PlotAxis
-                    placement="bottom"
-                    labelStyle={{ color: colors.muted, fontSize: 10 }}
-                    format={(value: number) => {
-                      const point = duration[value];
-                      return point ? point.date.slice(5) : "";
-                    }}
-                  />
-                  <PlotAxis
-                    placement="left"
-                    labelStyle={{ color: colors.muted, fontSize: 10 }}
-                  />
-                </Plot>
-              </View>
+              <BarChart
+                data={durationBars}
+                colors={colors}
+                height={CHART_HEIGHT}
+              />
             </View>
 
-            {/* Top exercises by volume: a horizontal bar chart. */}
+            {/* Top exercises by volume: horizontal bars. */}
             {exercises.length > 0 && (
               <View
                 style={{
@@ -196,60 +303,37 @@ export function TrainingsPage(props: {
                   Упражнения по объёму
                 </SectionTitle>
                 <Text class="text-[12px]" style={{ color: colors.muted }}>
-                  Топ-10 упражнений по суммарному весу × повторения.
+                  Топ-10 упражнений по суммарному весу × повторения, кг.
                 </Text>
-                <View
-                  style={{ height: Math.max(120, exercises.length * 28) }}
-                >
-                  <Plot
-                    data={exercises}
-                    y="name"
-                    x="volume"
-                    yScale={{ type: "band" }}
-                    accessibilityLabel="Упражнения по объёму"
-                    style={{ fill: colorAlpha(colors.accent, 0.7) }}
-                  >
-                    <Grid />
-                    <Bar value="volume" cornerRadii={4} />
-                    <PlotAxis
-                      placement="left"
-                      labelStyle={{ color: colors.muted, fontSize: 10 }}
+                <View style={{ gap: 2 }}>
+                  {exercises.map((e) => (
+                    <HBarRow
+                      label={e.name}
+                      value={e.volume}
+                      max={maxExerciseVolume}
+                      colors={colors}
                     />
-                    <PlotAxis
-                      placement="bottom"
-                      labelStyle={{ color: colors.muted, fontSize: 10 }}
-                    />
-                  </Plot>
+                  ))}
                 </View>
               </View>
             )}
 
-            {/* The full table of every workout. */}
+            {/* Workout history: a simple list, newest first. */}
             <View
               style={{
                 ...CARD,
                 borderColor: colors.border,
                 backgroundColor: colors.card,
+                padding: 0,
+                gap: 0,
               }}
             >
-              <SectionTitle colors={colors}>Все тренировки</SectionTitle>
-              <View style={{ height: Math.min(400, rows.length * 36 + 40) }}>
-                <DataTable
-                  columns={columns}
-                  data={rows}
-                  rowHeight={36}
-                  stripe
-                  accessibilityLabel="Таблица тренировок"
-                  empty={
-                    <Text
-                      class="text-[13px]"
-                      style={{ color: colors.muted, padding: 16 }}
-                    >
-                      Нет данных
-                    </Text>
-                  }
-                />
+              <View style={{ padding: 16, paddingBottom: 8 }}>
+                <SectionTitle colors={colors}>История тренировок</SectionTitle>
               </View>
+              {history.map((w) => (
+                <HistoryRow workout={w} colors={colors} />
+              ))}
             </View>
           </>
         )}
