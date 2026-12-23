@@ -1,5 +1,6 @@
 import { Text, View, signal } from "nsh";
 import { CARD_RADIUS, colorAlpha } from "./chrome";
+import { BodyMap } from "./body-map";
 import { SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
 import type { Workout } from "./trainings-model";
@@ -9,6 +10,7 @@ import {
   formatDistance,
   formatDuration,
   formatVolume,
+  muscleGroupVolumes,
   volumeSeries,
   workoutSetCount,
   workoutVolume,
@@ -322,7 +324,54 @@ export function TrainingsChartsView(props: {
           </View>
         </View>
       )}
+
+      <TrainingsMusclesCard colors={colors} workouts={props.workouts} />
     </>
+  );
+}
+
+/// The body map card: which muscle groups the training volume actually
+/// lands on. Restored as a card on the Charts page after the muscles
+/// sub-page was dropped in the two-sub-page restructure.
+function TrainingsMusclesCard(props: {
+  colors: ThemeColors;
+  workouts: Workout[];
+}) {
+  const colors = props.colors;
+  const muscleGroups = muscleGroupVolumes(props.workouts);
+  const maxMuscleVolume = muscleGroups.reduce((m, g) => Math.max(m, g.volume), 0);
+
+  if (muscleGroups.length === 0) return null;
+
+  return (
+    <View
+      style={{
+        ...CARD,
+        borderColor: colors.border,
+        backgroundColor: colors.card,
+      }}
+    >
+      <SectionTitle colors={colors}>Группы мышц</SectionTitle>
+      <Text class="text-[12px]" style={{ color: colors.muted }}>
+        Насколько прокачаны части тела. Чем темнее область, тем больше объём.
+      </Text>
+      <View
+        class="flex-row items-start"
+        style={{ gap: 24, alignItems: "center" }}
+      >
+        <BodyMap groups={muscleGroups} colors={colors} width={180} />
+        <View style={{ flex: 1, gap: 2 }}>
+          {muscleGroups.map((g) => (
+            <HBarRow
+              label={g.group}
+              value={g.volume}
+              max={maxMuscleVolume}
+              colors={colors}
+            />
+          ))}
+        </View>
+      </View>
+    </View>
   );
 }
 
