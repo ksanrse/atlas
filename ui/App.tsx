@@ -1656,7 +1656,6 @@ function App() {
                       compact
                       label="Дневник"
                       icon="journal"
-                      tileRoute="journal"
                       selected={route() === "journal"}
                       colors={snapshot().colors}
                       dark={dark()}
@@ -1666,7 +1665,6 @@ function App() {
                       compact
                       label="Все заметки"
                       icon="note"
-                      tileRoute="notes"
                       selected={route() === "notes" && !openNoteId()}
                       colors={snapshot().colors}
                       dark={dark()}
@@ -1679,7 +1677,6 @@ function App() {
                       compact
                       label="Все задачи"
                       icon="check"
-                      tileRoute="tasks"
                       selected={route() === "tasks"}
                       colors={snapshot().colors}
                       dark={dark()}
@@ -1692,7 +1689,6 @@ function App() {
                       compact
                       label="Все игры"
                       icon="gamepad"
-                      tileRoute="games"
                       selected={route() === "games"}
                       colors={snapshot().colors}
                       dark={dark()}

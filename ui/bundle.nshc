@@ -1,4 +1,4 @@
-@ñ8Šbundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
+ÒµNÔŠbundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
 clonecomponenteachelementinsertlistprop
 setuptemplatetextClipboardEasingLayoutAnimationStorage
 batchcolorSchemecreateMotioneffecthostkeymap
@@ -33519,34 +33519,33 @@ X	 , †() => {
 					return __nsh_hv17;
 				}B
     
-Ğ¤ 0Š
-îø¤0Šú€ü	öğB       Š d  ô  ­(âÔi=get selected() {
+¼¤ 0Š
+îø¤0Šú€ü	öğB       Š d  ô  ­(âÓi=get selected() {
 							return route() === "journal";
 						}B      
- îd  ô@Í  (â×i7get colors() {
+ îd  ô@Í  (âÖi7get colors() {
 							return snapshot().colors;
-						}B       ød  #  âÚi*get dark() {
+						}B       ød  #  âÙi*get dark() {
 							return dark();
 						}B
-       ¤0d    # âİi"() => selectSidebarPage("journal")B       Š Šd  ô|  ­ğd ô•(âãi4Lget selected() {
+       ¤0d    # âÜi"() => selectSidebarPage("journal")B       Š Šd  ô|  ­ğd ô•(âái4Lget selected() {
 							return route() === "notes" && !openNoteId();
 						}B      
- îd  ô@Í  (âæi7get colors() {
+ îd  ô@Í  (âäi7get colors() {
 							return snapshot().colors;
-						}B       ød  #  âéi*get dark() {
+						}B       ød  #  âçi*get dark() {
 							return dark();
 						}B
-       ¤0d  |  # âìi () => selectSidebarPage("notes")`  d Û  õÏd a  Õ  »K³  ÷d a  d ]	 
-K›  Ä  KÊ    K¢    K`  Å S  ÅSÍ  ÅSü  ÅLÇ  KÇ  öd ]	 
-K›  e  KÊ  ”  K¢  |  K`  ÅS  ÅSÍ  ÅSü  ÅLÇ  KÇ  ö& öa  (âÌi(5%
-X	 M3 R „() => {
+       ¤0d  |  # âêi () => selectSidebarPage("notes")`  d Û  õÏd a  Õ  »K³  ÷d a  d ]	 
+K›  Ä  KÊ    K¢  Å S  ÅSÍ  ÅSü  ÅLÇ  KÇ  öd ]	 
+K›  e  KÊ  ”  K¢  ÅS  ÅSÍ  ÅSü  ÅLÇ  KÇ  ö& öa  (âÌi(5%
+X	 C3 HÎ() => {
 					const __nsh_hv18 = element("view");
 					prop(__nsh_hv18, "style", { gap: 1 });
 					insert(__nsh_hv18, [component(SidebarRow, {
 						compact: true,
 						label: "Ğ”Ğ½ĞµĞ²Ğ½Ğ¸Ğº",
 						icon: "journal",
-						tileRoute: "journal",
 						get selected() {
 							return route() === "journal";
 						},
@@ -33561,7 +33560,6 @@ X	 M3 R „() => {
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ¼ĞµÑ‚ĞºĞ¸",
 						icon: "note",
-						tileRoute: "notes",
 						get selected() {
 							return route() === "notes" && !openNoteId();
 						},
@@ -33575,25 +33573,24 @@ X	 M3 R „() => {
 					})]);
 					return __nsh_hv18;
 				}B
-    	}² 0Š
-îø¤0ú€ü	öğB       Š d  ô  ­(â÷i;get selected() {
+    	s² 0Š
+îø¤0ú€ü	öğB       Š d  ô  ­(âôi;get selected() {
 							return route() === "tasks";
 						}B      
- îd  ô@Í  (âúi7get colors() {
+ îd  ô@Í  (â÷i7get colors() {
 							return snapshot().colors;
-						}B       ød  #  âıi*get dark() {
+						}B       ød  #  âúi*get dark() {
 							return dark();
 						}B
-       ¤0d    # â€j () => selectSidebarPage("tasks")`  d Û  õÏd a  Õ  »K³  ÷d a  d ] 
-K›  L  KÊ  “  K¢    K`  Å S  ÅSÍ  ÅSü  ÅLÇ  KÇ  ööa  (âïi(5%
-X	 O +€() => {
+       ¤0d    # âıi () => selectSidebarPage("tasks")`  d Û  õÏd a  Õ  »K³  ÷d a  d ] 
+K›  L  KÊ  “  K¢  Å S  ÅSÍ  ÅSü  ÅLÇ  KÇ  ööa  (âíi(5%
+X	 E+æ() => {
 					const __nsh_hv19 = element("view");
 					prop(__nsh_hv19, "style", { gap: 1 });
 					insert(__nsh_hv19, component(SidebarRow, {
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ´Ğ°Ñ‡Ğ¸",
 						icon: "check",
-						tileRoute: "tasks",
 						get selected() {
 							return route() === "tasks";
 						},
@@ -33607,25 +33604,24 @@ X	 O +€() => {
 					}));
 					return __nsh_hv19;
 				}B
-    	}´ 0Š
-îø¤0ú€ü	öğB       Š d  ô  ­(â‹j;get selected() {
+    	s´ 0Š
+îø¤0ú€ü	öğB       Š d  ô  ­(â‡j;get selected() {
 							return route() === "games";
 						}B      
- îd  ô@Í  (âj7get colors() {
+ îd  ô@Í  (âŠj7get colors() {
 							return snapshot().colors;
-						}B       ød  #  â‘j*get dark() {
+						}B       ød  #  âj*get dark() {
 							return dark();
 						}B
-       ¤0d    # â”j () => selectSidebarPage("games")`  d Û  õÏd a  Õ  »K³  ÷d a  d ] 
-K›  M  KÊ  ’  K¢    K`  Å S  ÅSÍ  ÅSü  ÅLÇ  KÇ  ööa  (âƒj(5%
-X	 O +ş() => {
+       ¤0d    # âj () => selectSidebarPage("games")`  d Û  õÏd a  Õ  »K³  ÷d a  d ] 
+K›  M  KÊ  ’  K¢  Å S  ÅSÍ  ÅSü  ÅLÇ  KÇ  ööa  (â€j(5%
+X	 E+ä() => {
 					const __nsh_hv20 = element("view");
 					prop(__nsh_hv20, "style", { gap: 1 });
 					insert(__nsh_hv20, component(SidebarRow, {
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ¸Ğ³Ñ€Ñ‹",
 						icon: "gamepad",
-						tileRoute: "games",
 						get selected() {
 							return route() === "games";
 						},
@@ -33639,28 +33635,28 @@ X	 O +ş() => {
 					}));
 					return __nsh_hv20;
 				}B      
- îd  ô@Í  (â˜j5get colors() {
+ îd  ô@Í  (â”j5get colors() {
 						return snapshot().colors;
-					}B       ød  #  â›j(get dark() {
+					}B       ød  #  â—j(get dark() {
 						return dark();
-					}B       ¼ã	# âj$;get pages() {
+					}B       ¼ã	# âšj$;get pages() {
 						return visibleNavigation(false);
 					}B       Š
-d  #  â¡j*get route() {
+d  #  âj*get route() {
 						return route();
-					}B       Šd  #  â¤j0get noteId() {
+					}B       Šd  #  â j0get noteId() {
 						return openNoteId();
-					}B       ˆ0d  #  â§j,get tabs() {
+					}B       ˆ0d  #  â£j,get tabs() {
 						return tabViews();
 					}B      
- îd  ô@  (â­j3get todos() {
+ îd  ô@  (â©j3get todos() {
 						return snapshot().todos;
 					}d ô  ­ğÅ ô(d ô|  ­ğÅô(d ô  ­ğÅô(d ô  ­ğÅô(d ] ÅSÍ  ÅSü  ÅS  ÅS…  ÅSÑ  Å	S  ] K¢  d K  d KN  Å
 S  ] KO  d K«  d K·  d K¬  ö(â²i6$ 
 4;$ 
-F1$ 
-(1$ 
-(1 4&++ +++‹() => railSection() === "trainings" ? (() => {
+B1$ 
+&1$ 
+&1 4&++ +++¡() => railSection() === "trainings" ? (() => {
 					const __nsh_hv17 = element("view");
 					prop(__nsh_hv17, "style", { gap: 1 });
 					insert(__nsh_hv17, () => TRAININGS_SUBPAGES.map((sub) => component(SidebarRow, {
@@ -33693,7 +33689,6 @@ F1$ 
 						compact: true,
 						label: "Ğ”Ğ½ĞµĞ²Ğ½Ğ¸Ğº",
 						icon: "journal",
-						tileRoute: "journal",
 						get selected() {
 							return route() === "journal";
 						},
@@ -33708,7 +33703,6 @@ F1$ 
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ¼ĞµÑ‚ĞºĞ¸",
 						icon: "note",
-						tileRoute: "notes",
 						get selected() {
 							return route() === "notes" && !openNoteId();
 						},
@@ -33728,7 +33722,6 @@ F1$ 
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ´Ğ°Ñ‡Ğ¸",
 						icon: "check",
-						tileRoute: "tasks",
 						get selected() {
 							return route() === "tasks";
 						},
@@ -33748,7 +33741,6 @@ F1$ 
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ¸Ğ³Ñ€Ñ‹",
 						icon: "gamepad",
-						tileRoute: "games",
 						get selected() {
 							return route() === "games";
 						},
@@ -33798,7 +33790,7 @@ N	
 ?	 5%
 N	
  (	 & (  *% 
-à	€;() => {
+Ø	–:() => {
 				const __nsh_hv13 = element("view");
 				prop(__nsh_hv13, "class", "absolute top-0 bottom-0 overflow-hidden");
 				bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
@@ -33955,7 +33947,6 @@ N	
 						compact: true,
 						label: "Ğ”Ğ½ĞµĞ²Ğ½Ğ¸Ğº",
 						icon: "journal",
-						tileRoute: "journal",
 						get selected() {
 							return route() === "journal";
 						},
@@ -33970,7 +33961,6 @@ N	
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ¼ĞµÑ‚ĞºĞ¸",
 						icon: "note",
-						tileRoute: "notes",
 						get selected() {
 							return route() === "notes" && !openNoteId();
 						},
@@ -33990,7 +33980,6 @@ N	
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ´Ğ°Ñ‡Ğ¸",
 						icon: "check",
-						tileRoute: "tasks",
 						get selected() {
 							return route() === "tasks";
 						},
@@ -34010,7 +33999,6 @@ N	
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ¸Ğ³Ñ€Ñ‹",
 						icon: "gamepad",
-						tileRoute: "games",
 						get selected() {
 							return route() === "games";
 						},
@@ -34055,7 +34043,7 @@ N	
 				})], __nsh_hv21);
 				append(__nsh_hv13, __nsh_hv14);
 				return __nsh_hv13;
-			}d ğd' ô•ğ]( ôº§ğÅ ô(â¶h%/ " ‚aº;() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
+			}d ğd' ô•ğ]( ôº§ğÅ ô(â¶h%/ " úaĞ:() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
 				const __nsh_hv13 = element("view");
 				prop(__nsh_hv13, "class", "absolute top-0 bottom-0 overflow-hidden");
 				bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
@@ -34212,7 +34200,6 @@ N	
 						compact: true,
 						label: "Ğ”Ğ½ĞµĞ²Ğ½Ğ¸Ğº",
 						icon: "journal",
-						tileRoute: "journal",
 						get selected() {
 							return route() === "journal";
 						},
@@ -34227,7 +34214,6 @@ N	
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ¼ĞµÑ‚ĞºĞ¸",
 						icon: "note",
-						tileRoute: "notes",
 						get selected() {
 							return route() === "notes" && !openNoteId();
 						},
@@ -34247,7 +34233,6 @@ N	
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ´Ğ°Ñ‡Ğ¸",
 						icon: "check",
-						tileRoute: "tasks",
 						get selected() {
 							return route() === "tasks";
 						},
@@ -34267,7 +34252,6 @@ N	
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ¸Ğ³Ñ€Ñ‹",
 						icon: "gamepad",
-						tileRoute: "games",
 						get selected() {
 							return route() === "games";
 						},
@@ -34314,36 +34298,36 @@ N	
 				return __nsh_hv13;
 			})()B
      Ó îøŠö/,æ”+¼-š0. 0/0ˆ0"01š2Ú3Ôˆø/öâ4œ0506¢07Š0&Œ0'’0(08Î9B      
- î d  ô@Í  (â¹j3get colors() {
+ î d  ô@Í  (âµj3get colors() {
 					return snapshot().colors;
-				}B       ød  #  â¼j&get dark() {
+				}B       ød  #  â¸j&get dark() {
 					return dark();
-				}B       Šd  ô  ­(â¿j:get showAddGame() {
+				}B       Šd  ô  ­(â»j:get showAddGame() {
 					return route() === "games";
-				}B       ö/æ”d  ôº§ğd  ô(d ôåôœÂœ(âÂj"dget pageInset() {
+				}B       ö/æ”d  ôº§ğd  ô(d ôåôœÂœ(â¾j"dget pageInset() {
 					return pageLeft() > 0 ? pageLeft() : railOffset() + sidebarInset() + 8;
-				}B       ¼š0d  ôğd ô(&  (âÅj @get pages() {
+				}B       ¼š0d  ôğd ô(&  (âÁj @get pages() {
 					return tabsShown() ? stripPages() : [];
-				}B       ¼ 0d  ôğd ô(&  (âÈj >get foot() {
+				}B       ¼ 0d  ôğd ô(&  (âÄj >get foot() {
 					return tabsShown() ? stripFoot() : [];
-				}B       Šd  #  âËj(get route() {
+				}B       Šd  #  âÇj(get route() {
 					return route();
-				}B       	d  #  âÑj0get pageWidth() {
+				}B       	d  #  âÍj0get pageWidth() {
 					return pageWidth();
 				}B       ¼ˆ0
-d  ôğd ô(&  (âÔj =get tabs() {
+d  ôğd ô(&  (âĞj =get tabs() {
 					return tabsShown() ? tabViews() : [];
-				}B       0d  #  âÚj7get windowMenu() {
+				}B       0d  #  âÖj7get windowMenu() {
 					return windowMenuItems();
 				}B
        šd  AF   
-% âàj*() => searchOpen.set(true)B      	 Úd  @Û  (âáj>get onAddGame() {
+% âÜj*() => searchOpen.set(true)B      	 Úd  @Û  (âİj>get onAddGame() {
 					return gameLibrary.openAddDialog;
 				}B
-    ¼  Ôã×# âäj(command) => askEngine(command)B       ˆd  #  âåj,get bare() {
+    ¼  Ôã×# âàj(command) => askEngine(command)B       ˆd  #  âáj,get bare() {
 					return benchPanel();
 				}d hÍ   d ] Å SÍ  ÅSü  ÅS1  ÅS  ÅS  ÅS  ÅS…  d K¢  d K  d K  ÅS  ÅS  d K  d K  d K  Å	S$  d K%  ] K'  d K  Å
-L*  K*  ÅS.  ÅL  K  ÅS  ö(â¸j4 <,#++  
+L*  K*  ÅS.  ÅL  K  ÅS  ö(â´j4 <,#++  
 ++ +ü() => shell && component(TitlebarOverlay, {
 				get colors() {
 					return snapshot().colors;
@@ -34393,12 +34377,12 @@ L*  K*  ÅS.  ÅL  K  ÅS  ö(â¸j4 <,#++  
 					return benchPanel();
 				}
 			})B
-    8ô  ö/,0d  AF   ×@N  @«  @i  $ d AF   ×@N  @2   @V  $ )âíj 7*g*c(event) => {
+    8ô  ö/,0d  AF   ×@N  @«  @i  $ d AF   ×@N  @2   @V  $ )âéj 7*g*c(event) => {
 			pageLeft.set(event.bounds.origin.x);
 			pageWidth.set(event.bounds.size.width);
 		}B
       x ø/æ”+¢:îd  ğld ôåôœÂœKq  ÂK&  æôK˜  ÂKâ  Â
-Ks  ÂKœ  »K¡  d ô@Í  @Ò  KÓ  d ô@Í  @Ï  KĞ  Å  KÆ  òR(âñj!!9"OA "
+Ks  ÂKœ  »K¡  d ô@Í  @Ò  KÓ  d ô@Í  @Ï  KĞ  Å  KÆ  òR(âíj!!9"OA "
 bÁ() => ({ ...shell ? {
 			marginLeft: railOffset() + sidebarInset() + 8,
 			marginRight: 8,
@@ -34412,12 +34396,12 @@ Ks  ÂKœ  »K¡  d ô@Í  @Ò  KÓ  d ô@Í  @Ï  KĞ  Å  KÆ  òR(âñj!
 			overflow: "hidden"
 		} : {} })B
      - îÔˆö;®0<B      
- î d  ô@Í  (â‚k3get colors() {
+ î d  ô@Í  (âşj3get colors() {
 					return snapshot().colors;
 				}B
-    t  Ôã×# â…k
+    t  Ôã×# âk
 (name) => askEngine(name)d ôğ&d ] Å SÍ  ÅLy  Ky  d K
-  ö(âk
+  ö(âıj
 *  
 '°() => benchPanel() && component(BenchmarkPanel, {
 				get colors() {
@@ -34428,14 +34412,14 @@ Ks  ÂKœ  »K¡  d ô@Í  @Ò  KÓ  d ô@Í  @Ï  KĞ  Å  KÆ  òR(âñj!
 			})B
      ° îøˆŠöü=°>º?Ü@èAêB C¢D¤E¦F¨GàHäIæJB
       
- î d  ô@  (â‰k() => snapshot().journalEntriesB      
- î d  ô@Í  (âŠk3get colors() {
+ î d  ô@  (â…k() => snapshot().journalEntriesB      
+ î d  ô@Í  (â†k3get colors() {
 					return snapshot().colors;
-				}B       ød  #  â›k&get dark() {
+				}B       ød  #  â—k&get dark() {
 					return dark();
 				}d ô•h¨   d ô  ­h—   d ] Å LŠ  KŠ  ÅSÍ  d K7   ] Kq  ] K  ]	 Kß  ]
  KÕ  d KM  d Kº  d Kl  d KÇ  d K”  ] K1  ] K-  ] K  ºK
-  ÅSü  ö(âˆk$> C 
+  ÅSü  ö(â„k$> C 
 c+++ + ++++ T++â() => !benchPanel() && route() === "journal" && component(JournalPage, {
 				entries: () => snapshot().journalEntries,
 				get colors() {
@@ -34460,14 +34444,14 @@ c+++ + ++++ T++â() => !benchPanel() && route() === "journal" && compone
 				}
 			})B
      	N îø„KˆŠö¾L²Mº?B      
- î d  ô@Í  (â k3get colors() {
+ î d  ô@Í  (âœk3get colors() {
 					return snapshot().colors;
-				}B       ød  #  â£k&get dark() {
+				}B       ød  #  âŸk&get dark() {
 					return dark();
-				}B       „d  #  â§k:get benchmarkNotes() {
+				}B       „d  #  â£k:get benchmarkNotes() {
 					return benchmarkNotes();
 				}d ô•ğFd ô|  ­ğ8d ] Å SÍ  ÅSü  ºK
-  ÅS‚  d K7   ] Kq  ö(âŸk/ 4 "_+µ() => !benchPanel() && route() === "notes" && component(NotesPage, {
+  ÅS‚  d K7   ] Kq  ö(â›k/ 4 "_+µ() => !benchPanel() && route() === "notes" && component(NotesPage, {
 				get colors() {
 					return snapshot().colors;
 				},
@@ -34487,7 +34471,7 @@ c+++ + ++++ T++â() => !benchPanel() && route() === "journal" && compone
 8Ú 0î ú€ô/òüö²ø/Ì	B
      	 î ú€ô/òüö²ø/B
     ¤ì 0î ú€ô/òüö²333333ë?B
-      ; î ÂK›  ÂK  Â KV  Â KW  d  ô@Í  @Ø  KĞ  ´  Ku  (â·k$ 
+      ; î ÂK›  ÂK  Â KV  Â KW  d  ô@Í  @Ø  KĞ  ´  Ku  (â³k$ 
 £() => ({
 						right: 16,
 						bottom: 16,
@@ -34495,9 +34479,9 @@ c+++ + ++++ T++â() => !benchPanel() && route() === "journal" && compone
 						height: 32,
 						backgroundColor: snapshot().colors.foreground,
 						cursor: "pointer"
-					})B       î d  ô@Í  @Ï  (âÂkAget color() {
+					})B       î d  ô@Í  @Ï  (â¾kAget color() {
 							return snapshot().colors.background;
-						}`  d Û  õÏd a  Ç  d ÷d a  Ü  İ  ÷d a  Ş  S  ÷d a     T  ÷d a  È  Ä KÔ  ÷d a  Õ  Å÷d a  d ] 0  K:   ÂK2   ÅSÚ  ööa  (â°kA*O5%
+						}`  d Û  õÏd a  Ç  d ÷d a  Ü  İ  ÷d a  Ş  S  ÷d a     T  ÷d a  È  Ä KÔ  ÷d a  Õ  Å÷d a  d ] 0  K:   ÂK2   ÅSÚ  ööa  (â¬kA*O5%
 *.7
 N	
 N	
@@ -34525,7 +34509,7 @@ N	
 						}
 					}));
 					return __nsh_hv25;
-				}d ğÅ ô(â°k2 	.e÷() => shell && (() => {
+				}d ğÅ ô(â¬k2 	.e÷() => shell && (() => {
 					const __nsh_hv25 = element("view");
 					prop(__nsh_hv25, "onPress", openNewTask);
 					prop(__nsh_hv25, "role", "button");
@@ -34548,7 +34532,7 @@ N	
 						}
 					}));
 					return __nsh_hv25;
-				})()`  d Û  õÏd a     €  ÷d a  d ]	 öÅ & öa  (â­k235%
+				})()`  d Û  õÏd a     €  ÷d a  d ]	 öÅ & öa  (â©k235%
 N	 0-¨() => {
 				const __nsh_hv24 = element("view");
 				prop(__nsh_hv24, "class", "min-h-0 flex-1");
@@ -34578,7 +34562,7 @@ N	 0-¨() => {
 				})()]);
 				return __nsh_hv24;
 			}d
- ô•ğd ô  ­ğÅ ô(â­k
+ ô•ğd ô  ­ğÅ ô(â©k
 /  8EÚ() => !benchPanel() && route() === "tasks" && (() => {
 				const __nsh_hv24 = element("view");
 				prop(__nsh_hv24, "class", "min-h-0 flex-1");
@@ -34611,25 +34595,25 @@ N	 0-¨() => {
       î¬P®QÔú	€
 üöªRˆŠB
     	‡î 0î ¬®Ôú€üöªB      
- î d  ô@Í  (âÎk5get colors() {
+ î d  ô@Í  (âÊk5get colors() {
 						return snapshot().colors;
-					}B       ¬d  #  âÑk4get pickedExes() {
+					}B       ¬d  #  âÍk4get pickedExes() {
 						return pickedExes();
-					}B       ®d  #  âÔk4get pickSource() {
+					}B       ®d  #  âĞk4get pickSource() {
 						return pickSource();
 					}B
-    º'  ÔãU  ×Kİ	  # â×k+(path) => askEngine("games.pick", { path })B
-       ®Ôd  AF   û	  $ äV  õ)âØk*0O() => {
+    º'  ÔãU  ×Kİ	  # âÓk+(path) => askEngine("games.pick", { path })B
+       ®Ôd  AF   û	  $ äV  õ)âÔk*0O() => {
 						pickSource.set("manual");
 						askEngine("games.browse");
 					}B
        ®Ôd  AF   \
-  $ äW  õ)âÜk*0V() => {
+  $ äW  õ)âØk*0V() => {
 						pickSource.set("folder");
 						askEngine("games.browse-folder");
 					}B
-    º'  ÔãX  ×Kİ	  # âàk-(path) => askEngine("games.launch", { path })B
-       ¬Ôd  AF   &  $ äY  õ)âák*&M() => {
+    º'  ÔãX  ×Kİ	  # âÜk-(path) => askEngine("games.launch", { path })B
+       ¬Ôd  AF   &  $ äY  õ)âİk*&M() => {
 						pickedExes.set([]);
 						askEngine("games.clear-pick");
 					}`  d Û  õÏd a     €  ÷d a  d ] Å SÍ  ÅS–  ÅS—  ÅL¬
@@ -34642,7 +34626,7 @@ N	 0-¨() => {
   K¼
   ÅL«
   K«
-  ööa  (âÊk235%
+  ööa  (âÆk235%
 N	 [2+() => {
 				const __nsh_hv26 = element("view");
 				prop(__nsh_hv26, "class", "min-h-0 flex-1");
@@ -34673,7 +34657,7 @@ N	 [2+() => {
 				}));
 				return __nsh_hv26;
 			}d	 ô•ğd
- ô  ­ğÅ ô(âÊk
+ ô  ­ğÅ ô(âÆk
 /  :E¿() => !benchPanel() && route() === "games" && (() => {
 				const __nsh_hv26 = element("view");
 				prop(__nsh_hv26, "class", "min-h-0 flex-1");
@@ -34708,18 +34692,18 @@ N	 [2+() => {
 òüÈV¶Wğ*øXº?ˆŠB
     İğ 0ò0î ´´öÄÆú€òü	È
 ¶ğøºB
-       î d  ô@Í  @Ï  KĞ  (âëk#49() => ({ backgroundColor: snapshot().colors.background })B      
- î d  ô@Í  (âôk7get colors() {
+       î d  ô@Í  @Ï  KĞ  (âçk#49() => ({ backgroundColor: snapshot().colors.background })B      
+ î d  ô@Í  (âğk7get colors() {
 							return snapshot().colors;
-						}B       ´d  #  â÷k7get workouts() {
+						}B       ´d  #  âók7get workouts() {
 							return trainingsData();
 						}B
      2 î ´´öÄB      
- î d  ô@Í  (âık7get colors() {
+ î d  ô@Í  (âùk7get colors() {
 							return snapshot().colors;
-						}B       ´d  #  â€l7get workouts() {
+						}B       ´d  #  âük7get workouts() {
 							return trainingsData();
-						}d ôïº§ğ(d ô@  ­ğd ] Å SÍ  ÅS  ö(âük2 
+						}d ôïº§ğ(d ô@  ­ğd ] Å SÍ  ÅS  ö(âøk2 
 (4í() => trainingsData().length > 0 && trainingsView() === "activity" && component(TrainingsActivityView, {
 						get colors() {
 							return snapshot().colors;
@@ -34729,11 +34713,11 @@ N	 [2+() => {
 						}
 					})B
      2 î ´´öÆB      
- î d  ô@Í  (â…l7get colors() {
+ î d  ô@Í  (âl7get colors() {
 							return snapshot().colors;
-						}B       ´d  #  âˆl7get workouts() {
+						}B       ´d  #  â„l7get workouts() {
 							return trainingsData();
-						}d ôïº§ğ(d ôZ  ­ğd ] Å SÍ  ÅS  ö(â„l2 
+						}d ôïº§ğ(d ôZ  ­ğd ] Å SÍ  ÅS  ö(â€l2 
 (4é() => trainingsData().length > 0 && trainingsView() === "charts" && component(TrainingsChartsView, {
 						get colors() {
 							return snapshot().colors;
@@ -34742,10 +34726,10 @@ N	 [2+() => {
 							return trainingsData();
 						}
 					})B      
- î d  ô@Í  (â‘l5get colors() {
+ î d  ô@Í  (âl5get colors() {
 						return snapshot().colors;
 					}` `  d ç  õÏd a     é  ÷d a  Õ  Å ÷d Û  õĞd a    >  ÷d a Õ  Ã\K?  ÂK³  ÷d	 a d ]
- ÅSÍ  ÅS  d K7   öÅÅ& öd a  a öd	 a  d ] d K4   ] Kq  ÅSÍ  [  Kr  öa ÷a  (âèk6<!;5%
+ ÅSÍ  ÅS  d K7   öÅÅ& öd a  a öd	 a  d ] d K4   ] Kq  ÅSÍ  [  Kr  öa ÷a  (âäk6<!;5%
 N	?5%
 N	
  	  &%%+  
@@ -34796,7 +34780,7 @@ N	
 					retryLabel: "ĞŸĞ¾Ğ²Ñ‚Ğ¾Ñ€Ğ¸Ñ‚ÑŒ Ğ·Ğ°Ğ³Ñ€ÑƒĞ·ĞºÑƒ Ñ‚Ñ€ĞµĞ½Ğ¸Ñ€Ğ¾Ğ²Ğ¾Ğº"
 				}), __nsh_hv28);
 				return __nsh_hv27;
-			}d ô•ğd ô  ­ğÅ ô(âèk
+			}d ô•ğd ô  ­ğÅ ô(âäk
 /  ^E»() => !benchPanel() && route() === "trainings" && (() => {
 				const __nsh_hv27 = element("scroll");
 				prop(__nsh_hv27, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
@@ -34849,13 +34833,13 @@ N	
  ‚0Y„0 ˜0Zú	€
 üöğ[ˆŠB
     ?  0‚0 „0˜0ú€üöğB
-       ‚0 „0˜0d  ¹õº¨ğd ¹õ(d   õ(â›l:* $G() => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal")`  d Û  õÏd a     €  ÷d a  d ] Å LU  KU  ööa  (â˜l595%
+       ‚0 „0˜0d  ¹õº¨ğd ¹õ(d   õ(â—l:* $G() => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal")`  d Û  õÏd a     €  ÷d a  d ] Å LU  KU  ööa  (â”l595%
 N	b+‚() => {
 				const __nsh_hv29 = element("view");
 				prop(__nsh_hv29, "class", "min-h-0 flex-1");
 				insert(__nsh_hv29, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
 				return __nsh_hv29;
-			}d ô•ğd	 ôû  ­ğÅ ô(â˜l
+			}d ô•ğd	 ôû  ­ğÅ ô(â”l
 /  
 E·() => !benchPanel() && route() === "settings" && (() => {
 				const __nsh_hv29 = element("view");
@@ -34864,31 +34848,31 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 				return __nsh_hv29;
 			})()B
      0 îøø	\ê]ì^_Ô¬0`öîa†-bˆŠìcB      
- î d  ô@Í  (âŸl3get colors() {
+ î d  ô@Í  (â›l3get colors() {
 					return snapshot().colors;
 				}B     	f î øø	êìÔ¬0öî	†-
 B      
- î d  ô@Í  (â¤l7get colors() {
+ î d  ô@Í  (â l7get colors() {
 							return snapshot().colors;
-						}B       ød  #  â§l*get dark() {
+						}B       ød  #  â£l*get dark() {
 							return dark();
-						}B       î 8¢   d  ô@?  # âªl<get demo() {
+						}B       î 8¢   d  ô@?  # â¦l<get demo() {
 							return Boolean(snapshot().demo);
-						}B       ø	d  ôï(â­l2get size() {
+						}B       ø	d  ôï(â©l2get size() {
 							return notes().length;
-						}B       êìd  ğd @Ö  ×  ®(â°l%*,Uget separateWindow() {
+						}B       êìd  ğd @Ö  ×  ®(â¬l%*,Uget separateWindow() {
 							return hosted && initial.benchRole !== "guest";
-						}B       d  #  â³l2get notice() {
+						}B       d  #  â¯l2get notice() {
 							return benchError();
-						}B      " êìÔ¬0d  ğd @Ö  ×  ®ğ	å\  õ)d ô)â¶l
+						}B      " êìÔ¬0d  ğd @Ö  ×  ®ğ	å\  õ)d ô)â²l
  *,+E-Ÿ() => {
 							if (hosted && initial.benchRole !== "guest") {
 								askEngine("benchmark.dock");
 								return;
 							}
 							runLocalBenchmark();
-						}B    ”  Ôã]  ×KŠ  # â½l/(count) => askEngine("notes.stress", { count })B      	 Ôã^  # â¾l() => askEngine("notes.reset")d ]	 Å SÍ  ÅSü  ÅS?  ÅS2   ÅS:  ÅS9  ÅLË  KË  ÅL>  K>  ÅLª  Kª  d
- KC  # â¢l÷get children() {
+						}B    ”  Ôã]  ×KŠ  # â¹l/(count) => askEngine("notes.stress", { count })B      	 Ôã^  # âºl() => askEngine("notes.reset")d ]	 Å SÍ  ÅSü  ÅS?  ÅS2   ÅS:  ÅS9  ÅLË  KË  ÅL>  K>  ÅLª  Kª  d
+ KC  # âl÷get children() {
 					return component(DevelopersPage, {
 						get colors() {
 							return snapshot().colors;
@@ -34919,7 +34903,7 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 						reset: () => askEngine("notes.reset"),
 						updatePorts
 					});
-				}d ô•ğ(d ô  ­ğd ] Å SÍ  ÅSå  ö(âl
+				}d ô•ğ(d ô  ­ğd ] Å SÍ  ÅSå  ö(âšl
 / 4 ‰() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
 				get colors() {
 					return snapshot().colors;
@@ -34958,16 +34942,16 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 				}
 			})B
      M îø	\š2ª0$˜0ZöâdB      
- î d  ô@Í  (âÇl3get colors() {
+ î d  ô@Í  (âÃl3get colors() {
 					return snapshot().colors;
-				}B       ø	d  #  âÊl(get notes() {
+				}B       ø	d  #  âÆl(get notes() {
 					return notes();
 				}B      
- î d  ô@  (âÍl<get journal() {
+ î d  ô@  (âÉl<get journal() {
 					return snapshot().journalEntries;
 				}B
-       šd  AF   	% âĞl*() => searchOpen.set(false)B
-    )¢  šª0d  AF   	$ d ”  K¿  ×K  ÆKõ  õ)âÑl*y(id) => {
+       šd  AF   	% âÌl*() => searchOpen.set(false)B
+    )¢  šª0d  AF   	$ d ”  K¿  ×K  ÆKõ  õ)âÍl*y(id) => {
 					searchOpen.set(false);
 					openRecentEntry({
 						kind: "note",
@@ -34975,12 +34959,12 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 						title: ""
 					});
 				}B
-       š˜0d  AF   	$ d   õ)âÙl*F() => {
+       š˜0d  AF   	$ d   õ)âÕl*F() => {
 					searchOpen.set(false);
 					changeRoute("journal");
 				}d ôğFd ] Å SÍ  ÅS|  ÅS  ÅL
   K
-  ÅLÂ  KÂ  ÅLÅ  KÅ  ö(âÆl* æ() => searchOpen() && component(QuickSearch, {
+  ÅLÂ  KÂ  ÅLÅ  KÅ  ö(âÂl* æ() => searchOpen() && component(QuickSearch, {
 				get colors() {
 					return snapshot().colors;
 				},
@@ -35006,31 +34990,31 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 			})B
      ? î˜eìfœgú	€
 üöŞhîiòÜjB      
- î d  ô@Í  (âàl3get colors() {
+ î d  ô@Í  (âÜl3get colors() {
 					return snapshot().colors;
 				}B
-       ˜d  AF   	% âãl* () => addTaskOpen.set(false)B     
+       ˜d  AF   	% âßl* () => addTaskOpen.set(false)B     
  î ˜ìœú€üöŞî	B    
 ¯¢ 0î ˜ìœú€üöŞî	B      
- î d  ô@Í  (âël9get colors() {
+ î d  ô@Í  (âçl9get colors() {
 								return snapshot().colors;
-							}B       ˜d  AF   	% âîl* () => addTaskOpen.set(false)B      
- î d  ô@Í  (âñl9get colors() {
+							}B       ˜d  AF   	% âêl* () => addTaskOpen.set(false)B      
+ î d  ô@Í  (âíl9get colors() {
 								return snapshot().colors;
-							}B       ìœ˜ãd ôõd AF   	$ )âôl!* T() => {
+							}B       ìœ˜ãd ôõd AF   	$ )âğl!* T() => {
 								createTodo(newTaskTitle());
 								addTaskOpen.set(false);
-							}B       î d  ô@Í  @Ñ  KĞ  U  KÓ  (âúl	&Šget style() {
+							}B       î d  ô@Í  @Ñ  KĞ  U  KÓ  (âöl	&Šget style() {
 								return {
 									backgroundColor: snapshot().colors.accent,
 									borderColor: "transparent"
 								};
-							}B       î d  ô@Í  @Ï  (â€mGget textColor() {
+							}B       î d  ô@Í  @Ï  (âülGget textColor() {
 								return snapshot().colors.background;
 							}`  d Û  õÏd a     _  ÷d a  Õ  ÂK³  ÷d a  d ] ï  KÊ  Å SÍ  ÅLÇ  KÇ  öd ]	 :
   KÊ  ÅSÍ  ÅLÇ  KÇ  
 K  e
-  KÌ  ÅSÕ  ÅS×  ö& öa  (âål5%
+  KÌ  ÅSÕ  ÅS×  ö& öa  (âál5%
 N	
 ]	 #3 H*¯() => {
 						const __nsh_hv30 = element("view");
@@ -35064,7 +35048,7 @@ N	
 							}
 						})]);
 						return __nsh_hv30;
-					}Å #  âäl BÕget footer() {
+					}Å #  âàl BÕget footer() {
 					return (() => {
 						const __nsh_hv30 = element("view");
 						prop(__nsh_hv30, "class", "flex-row items-center justify-end");
@@ -35099,13 +35083,13 @@ N	
 						return __nsh_hv30;
 					})();
 				}B      œì˜î úò
-€B    ƒ¤ 0œ ì˜îúò€B       œ d  #  âŠm%() => newTaskTitle()B    º  œ d  AF   ×@D   % â‹m$*" (e) => newTaskTitle.set(e.value)B    ô  ì˜ã×@  õd AF   	$ )âŒm$7+* R(event) => {
+€B    ƒ¤ 0œ ì˜îúò€B       œ d  #  â†m%() => newTaskTitle()B    º  œ d  AF   ×@D   % â‡m$*" (e) => newTaskTitle.set(e.value)B    ô  ì˜ã×@  õd AF   	$ )âˆm$7+* R(event) => {
 							createTodo(event.text);
 							addTaskOpen.set(false);
-						}B      ( îd  ô@Í  @Ï  KĞ  d  ô@Í  @Ø  KÚ  (â“m%br() => ({
+						}B      ( îd  ô@Í  @Ï  KĞ  d  ô@Í  @Ø  KÚ  (âm%br() => ({
 							backgroundColor: snapshot().colors.background,
 							color: snapshot().colors.foreground
-						})`  d `   õÏd a  D   Å ÷d a  ã  Å÷d a    Å÷d a    `  ÷d a  Ş  `  ÷d a     a  ÷d a  Õ  Å÷a  (âˆm$5%?
+						})`  d `   õÏd a  D   Å ÷d a  ã  Å÷d a    Å÷d a    `  ÷d a  Ş  `  ÷d a     a  ÷d a  Õ  Å÷a  (â„m$5%?
 ?	
  	
 N	
@@ -35126,7 +35110,7 @@ N	 À() => {
 							color: snapshot().colors.foreground
 						}));
 						return __nsh_hv31;
-					}Å #  â‡m "èget children() {
+					}Å #  âƒm "èget children() {
 					return (() => {
 						const __nsh_hv31 = element("input");
 						bindProp(__nsh_hv31, "value", () => newTaskTitle());
@@ -35147,7 +35131,7 @@ N	 À() => {
 				}d ôğ8d ] S  Kõ  Å SÍ  ÅL
   K
   ÅS
-  ÅSå  ö(âŞl*"ƒ() => addTaskOpen() && component(Modal, {
+  ÅSå  ö(âÚl*"ƒ() => addTaskOpen() && component(Modal, {
 				title: "ĞĞ¾Ğ²Ğ°Ñ Ğ·Ğ°Ğ´Ğ°Ñ‡Ğ°",
 				get colors() {
 					return snapshot().colors;
@@ -35209,9 +35193,9 @@ N	 À() => {
 				}
 			})B
       îøkö€lÚmB      
- î d  ô@Í  (âœm3get colors() {
+ î d  ô@Í  (â˜m3get colors() {
 					return snapshot().colors;
-				}äôğd æÅ SÍ  d K›	  ö(â›m
+				}äôğd æÅ SÍ  d K›	  ö(â—m
  * 
 9Š() => reportComposing() && component(ReportDialog, {
 				get colors() {
@@ -35220,9 +35204,9 @@ N	 À() => {
 				ports: reportPorts
 			})B
       îÆnöèo†-bB      
- î d  ô@Í  (â¢m3get colors() {
+ î d  ô@Í  (âm3get colors() {
 					return snapshot().colors;
-				}äôğd æÅ SÍ  d K›	  ö(â¡m
+				}äôğd æÅ SÍ  d K›	  ö(âm
  2 
 A() => updateNoticeVisible() && component(UpdateNotice, {
 				get colors() {
@@ -35232,23 +35216,23 @@ N	 À() => {
 			})B
   	z¸ @ Æp€qÔör„sÜt†-bÚ3ì
 uB
-    t  Ö/  ¸ ãA  ×Ø% â®m  ((name, args) => node.command(name, args)B
-    t  Ö/  ¸ ãA  ×Ø% â³m8 ((name, args) => node.command(name, args)B
-    ê  ¦  ¸ ãA  b  ×Kõ  ØKÓ  % â¶m  
+    t  Ö/  ¸ ãA  ×Ø% âªm  ((name, args) => node.command(name, args)B
+    t  Ö/  ¸ ãA  ×Ø% â¯m8 ((name, args) => node.command(name, args)B
+    ê  ¦  ¸ ãA  b  ×Kõ  ØKÓ  % â²m  
 M(title, doc) => node.command("notes.create", {
 						title,
 						doc
 					})B
-    !¢  ê  ¦  ¸ ãA  c  ×K  ØKõ  ÙKÓ  % âºm( 
+    !¢  ê  ¦  ¸ ãA  c  ×K  ØKõ  ÙKÓ  % â¶m( 
 Y(id, title, doc) => node.command("notes.save", {
 						id,
 						title,
 						doc
 					})B
-    ¢  ¸ ãA  d  ×K  % â¿m 
+    ¢  ¸ ãA  d  ×K  % â»m 
 ,(id) => node.command("notes.delete", { id })B
-       ¸ ãA  e  % âÀm 
-"() => node.command("notes.reload")Å L£  e  äôåã  d ô@û  ö] åõ] d õd AØ  Å$ åÜ  õ] ÅL^  K^  ÅLM  KM  ÅLP  KP  ÅLÜ  KÜ  õ)â­m	?   8:7 $#*!+ Ÿ(node) => {
+       ¸ ãA  e  % â¼m 
+"() => node.command("notes.reload")Å L£  e  äôåã  d ô@û  ö] åõ] d õd AØ  Å$ åÜ  õ] ÅL^  K^  ÅLM  KM  ÅLP  KP  ÅLÜ  KÜ  õ)â©m	?   8:7 $#*!+ Ÿ(node) => {
 				commandRef = (name, args) => node.command(name, args);
 				requestAppearanceImport();
 				askEngine("appearance.set", localAppearance().settings);
@@ -35269,12 +35253,12 @@ Y(id, title, doc) => node.command("notes.save", {
 					remove: (id) => node.command("notes.delete", { id }),
 					reload: () => node.command("notes.reload")
 				});
-			}B       Šd  #  âÃm&get route() {
+			}B       Šd  #  â¿m&get route() {
 				return route();
 			}B
  
 fâ @ ğ 0ŠÌ.vş/w–xyörîúz‚{B
-      1 Š â Ì.ş/d  AF   ä@…  $ d AF   d ô& KŠ  ºK_   $ )âÉm
+      1 Š â Ì.ş/d  AF   ä@…  $ d AF   d ô& KŠ  ºK_   $ )âÅm
 *5*z() => {
 						route.set(next.route);
 						history.set({
@@ -35283,7 +35267,7 @@ Y(id, title, doc) => node.command("notes.save", {
 						});
 					}`  d ñ
 e d Å õd ôÏd AF   ×Ra  Kø  
-K  d Kù  d ô@  K  d ôK  ]	 a  õKÍ  $ )âÆm!  $%*	i
+K  d Kù  d ô@  K  d ôK  ]	 a  õKÍ  $ )âÂm!  $%*	i
 +I 0è(next) => {
 				if (!routeReady) {
 					routeReady = true;
@@ -35306,12 +35290,12 @@ K  d Kù  d ô@  K  d ôK  ]	 a  õKÍ  $ )âÆm!  $%*	i
 					colors: localColors(appearance)
 				});
 			}B
-    ”  îd  AF   d  ôR×K  % âÜm*90P(entries) => snapshot.set({
+    ”  îd  AF   d  ôR×K  % âØm*90P(entries) => snapshot.set({
 				...snapshot(),
 				journalEntries: entries
 			})B
  eô @ ” 0¤|¾}îB
-    –  ô ×@  ã@‹  @  ®(âãm/$ &(entry) => entry.id !== event.entry.id`  ã×@®  ×@‹  @  öä×@‹  @  õd ô@  A%  Å $ Ïd AF   d ôR&  ºa  Q×@‹  PK  $ )âàm!* "DK(DH4!S*	D"±(event) => {
+    –  ô ×@  ã@‹  @  ®(âßm/$ &(entry) => entry.id !== event.entry.id`  ã×@®  ×@‹  @  öä×@‹  @  õd ô@  A%  Å $ Ïd AF   d ôR&  ºa  Q×@‹  PK  $ )âÜm!* "DK(DH4!S*	D"±(event) => {
 				confirmJournalCreate(event.requestId, event.entry.id);
 				markJournalArriving(event.entry.id);
 				const entries = snapshot().journalEntries.filter((entry) => entry.id !== event.entry.id);
@@ -35320,7 +35304,7 @@ K  d Kù  d ô@  K  d ôK  ]	 a  õKÍ  $ )âÆm!  $%*	i
 					journalEntries: [...entries, event.entry]
 				});
 			}B
-    zô  °>¦~²M®¶W×@f    ­ğd  AF   ×@4   $ ×@4   ğRäô)×@f  |  ­ğ d AF   ×@4   $ ×@4   ğ&æõ)×@f    ­ğd AF   ×@4   $ )âém"  +%*"5*  +3*5*+  **&Ò(event) => {
+    zô  °>¦~²M®¶W×@f    ­ğd  AF   ×@4   $ ×@4   ğRäô)×@f  |  ­ğ d AF   ×@4   $ ×@4   ğ&æõ)×@f    ­ğd AF   ×@4   $ )âåm"  +%*"5*  +3*5*+  **&Ò(event) => {
 				if (event.scope === "journal") {
 					journalError.set(event.message);
 					if (event.message) failJournalCreate();
@@ -35330,10 +35314,10 @@ K  d Kù  d ô@  K  d ôK  ]	 a  õKÍ  $ )âÆm!  $%*	i
 				} else if (event.scope === "trainings") trainingsError.set(event.message);
 			}B
     
-ô  ¬€ã×@  # âòm $(event) => confirmNoteSave(event.id)B
+ô  ¬€ã×@  # âîm $(event) => confirmNoteSave(event.id)B
  *â  ¢$ p šÌ.vş/wğ
 ‚î”ƒyB
-      % š ¢$ Ì.ş/ãd õd AF   d ô& KŠ  ºK_   $ )âøm
+      % š ¢$ Ì.ş/ãd õd AF   d ô& KŠ  ºK_   $ )âôm
 *x() => {
 						openNoteById(first);
 						history.set({
@@ -35341,7 +35325,7 @@ K  d Kù  d ô@  K  d ôK  ]	 a  õKÍ  $ )âÆm!  $%*	i
 							index: 0
 						});
 					}`  æ×õd ô@g  Ïa  ğd •ğ
-e d Å õ)âóm
+e d Å õ)âïm
 5!! ™(next) => {
 				setNotes(next);
 				const first = snapshot().openNote;
@@ -35357,16 +35341,16 @@ K  d Kù  d ô@  K  d ôK  ]	 a  õKÍ  $ )âÆm!  $%*	i
 				}
 			}B
     ¨  î
-„ã×# ân(note) => addNote(note)B
-    ˆ  Ú3d  Aê  ×% â‚n*6,(value) => gameLibrary.receiveLibrary(value)B
-    ˆ  Ú3d  Aë  ×% âƒn*:.(value) => gameLibrary.receiveDiscovery(value)B
-    ˆ  Ú3d  Aì  ×% â„n*4+(value) => gameLibrary.receiveImport(value)B
-    ˆ  Ú3d  Aè  ×% â…n*4+(value) => gameLibrary.receiveLaunch(value)B
-    ˆ  Ú3d  A½  ×% â†n*8-(value) => gameLibrary.receiveMetadata(value)B
-    Ğ1  ¬Pd  AF   ×% â‡n* (paths) => pickedExes.set(paths)B
-    ¸*  ’…d  AF   ×% âˆn*"((programs) => livePrograms.set(programs)B
-    ô  ¢Dd  AF   ×@º  % â‰n*&(event) => voiceLevel.set(event.level)B
-    Y¨   Câ†Ş‡d  AF   	$ d ¯ğòôe å×@  K  ×@  K  ×@  K  Â  8§   Am  $  qœö)âŠn*&%D ! :	:S
+„ã×# âım(note) => addNote(note)B
+    ˆ  Ú3d  Aê  ×% âşm*6,(value) => gameLibrary.receiveLibrary(value)B
+    ˆ  Ú3d  Aë  ×% âÿm*:.(value) => gameLibrary.receiveDiscovery(value)B
+    ˆ  Ú3d  Aì  ×% â€n*4+(value) => gameLibrary.receiveImport(value)B
+    ˆ  Ú3d  Aè  ×% ân*4+(value) => gameLibrary.receiveLaunch(value)B
+    ˆ  Ú3d  A½  ×% â‚n*8-(value) => gameLibrary.receiveMetadata(value)B
+    Ğ1  ¬Pd  AF   ×% âƒn* (paths) => pickedExes.set(paths)B
+    ¸*  ’…d  AF   ×% â„n*"((programs) => livePrograms.set(programs)B
+    ô  ¢Dd  AF   ×@º  % â…n*&(event) => voiceLevel.set(event.level)B
+    Y¨   Câ†Ş‡d  AF   	$ d ¯ğòôe å×@  K  ×@  K  ×@  K  Â  8§   Am  $  qœö)â†n*&%D ! :	:S
 4
 ï(voice) => {
 				voiceRecording.set(false);
@@ -35378,16 +35362,16 @@ K  d Kù  d ô@  K  d ôK  ]	 a  õKÍ  $ )âÆm!  $%*	i
 					data: voice.data
 				}, `local-${Date.now()}`);
 			}B
-       ¦Fd  AF   % â”n*"() => voicePlaying.set(null)B
-    Aô   C¦F¨GÀˆâ†d  AF   	$ d AF   $ d AF   æ×@“   õ$ d ¯ğòôe )â•n*&%*"!*":?D µ(event) => {
+       ¦Fd  AF   % ân*"() => voicePlaying.set(null)B
+    Aô   C¦F¨GÀˆâ†d  AF   	$ d AF   $ d AF   æ×@“   õ$ d ¯ğòôe )â‘n*&%*"!*":?D µ(event) => {
 				voiceRecording.set(false);
 				voicePlaying.set(null);
 				voiceError.set(voiceFailureLine(event.reason));
 				stopVoiceTicker?.();
 				stopVoiceTicker = null;
 			}B
-    ô  ˜0Zd  ×@…  # âœn#(event) => changeRoute(event.route)B
-    !ô  –‰îŠ’‹ã×õ×@˜   ğäôd AF   	$ æ	õ)â n+ *&%˜(event) => {
+    ô  ˜0Zd  ×@…  # â˜n#(event) => changeRoute(event.route)B
+    !ô  –‰îŠ’‹ã×õ×@˜   ğäôd AF   	$ æ	õ)âœn+ *&%˜(event) => {
 				applyDock(event);
 				if (event.ok) {
 					animateSearchLeave();
@@ -35395,10 +35379,10 @@ K  d Kù  d ô@  K  d ôK  ]	 a  õKÍ  $ )âÆm!  $%*	i
 					animateSidebar(false);
 				}
 			}B
-    ğ  şŒã×¯ğ# â©n .<(appearance) => finishAppearanceImport(appearance ?? void 0)B
-    ˆ  ¸d  AF   ×% âªn*""(value) => reportResult.set(value)B
-    ş  ´Sd  AF   ×% â«n*$!(list) => trainingsData.set(list)B
-       ø/ö–ÒĞd  ğd åæKv  ] K|  ö(â­n
+    ğ  şŒã×¯ğ# â¥n .<(appearance) => finishAppearanceImport(appearance ?? void 0)B
+    ˆ  ¸d  AF   ×% â¦n*""(value) => reportResult.set(value)B
+    ş  ´Sd  AF   ×% â§n*$!(list) => trainingsData.set(list)B
+       ø/ö–ÒĞd  ğd åæKv  ] K|  ö(â©n
 %C!b() => shell && component(SidebarEdge, {
 			dimmed: dialogOpen,
 			onCollapse: collapseSidebar
@@ -35419,12 +35403,12 @@ N	
  	?5%
 N5%
 N	
- 	 ¤5%
+ 	 œ5%
 N	
 N	
  	 :%
 N	
-X	 ˆ% Æ%%# †ä++  -  ‹¹() => {
+X	 ˆ% Æ%%# †ä++  -  ¡¸() => {
 		const __nsh_hv9 = element("view");
 		prop(__nsh_hv9, "class", "relative h-full w-full");
 		prop(__nsh_hv9, "onMouseUp", (event) => {
@@ -35627,7 +35611,6 @@ X	 ˆ% Æ%%# †ä++  -  ‹¹() =>
 						compact: true,
 						label: "Ğ”Ğ½ĞµĞ²Ğ½Ğ¸Ğº",
 						icon: "journal",
-						tileRoute: "journal",
 						get selected() {
 							return route() === "journal";
 						},
@@ -35642,7 +35625,6 @@ X	 ˆ% Æ%%# †ä++  -  ‹¹() =>
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ¼ĞµÑ‚ĞºĞ¸",
 						icon: "note",
-						tileRoute: "notes",
 						get selected() {
 							return route() === "notes" && !openNoteId();
 						},
@@ -35662,7 +35644,6 @@ X	 ˆ% Æ%%# †ä++  -  ‹¹() =>
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ´Ğ°Ñ‡Ğ¸",
 						icon: "check",
-						tileRoute: "tasks",
 						get selected() {
 							return route() === "tasks";
 						},
@@ -35682,7 +35663,6 @@ X	 ˆ% Æ%%# †ä++  -  ‹¹() =>
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ¸Ğ³Ñ€Ñ‹",
 						icon: "gamepad",
-						tileRoute: "games",
 						get selected() {
 							return route() === "games";
 						},
@@ -36239,7 +36219,7 @@ X	 ˆ% Æ%%# †ä++  -  ‹¹() =>
 d‘ a	 ô& KŠ  ºK_   õÈd ÅõÅL  ÈÅ	L  ÈÅ
 L  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL	  ÈÅL
   ÈÅL  Èd Åõd ÅõÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  È ÅL  È!d“ •ğdc @Ö  ×  ­ğÅ Lƒ  e” Å!L  È"Å"#  âŞd; i&  "!!/,&}+0* '	n jÌ  (  jœ
- *,* âcÀ’function App() {
+ *,* ÚcÖ‘function App() {
 	effect(() => applyShellTheme(snapshot().nshTheme));
 	effect(() => windows()[0]?.set({ titleBar: {
 		style: "hidden",
@@ -36868,7 +36848,6 @@ L  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL	  ÈÅL
 						compact: true,
 						label: "Ğ”Ğ½ĞµĞ²Ğ½Ğ¸Ğº",
 						icon: "journal",
-						tileRoute: "journal",
 						get selected() {
 							return route() === "journal";
 						},
@@ -36883,7 +36862,6 @@ L  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL	  ÈÅL
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ¼ĞµÑ‚ĞºĞ¸",
 						icon: "note",
-						tileRoute: "notes",
 						get selected() {
 							return route() === "notes" && !openNoteId();
 						},
@@ -36903,7 +36881,6 @@ L  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL	  ÈÅL
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ·Ğ°Ğ´Ğ°Ñ‡Ğ¸",
 						icon: "check",
-						tileRoute: "tasks",
 						get selected() {
 							return route() === "tasks";
 						},
@@ -36923,7 +36900,6 @@ L  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL  ÈÅL	  ÈÅL
 						compact: true,
 						label: "Ğ’ÑĞµ Ğ¸Ğ³Ñ€Ñ‹",
 						icon: "gamepad",
-						tileRoute: "games",
 						get selected() {
 							return route() === "games";
 						},
@@ -37551,4 +37527,4 @@ $ kÌ' 
 %*Z37*+++ 15 ?5 7
 / 	 ­¢ 
 * " ì{ 
-’  
+Š  

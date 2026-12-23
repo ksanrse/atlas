@@ -13520,7 +13520,6 @@ function App() {
 						compact: true,
 						label: "Дневник",
 						icon: "journal",
-						tileRoute: "journal",
 						get selected() {
 							return route() === "journal";
 						},
@@ -13535,7 +13534,6 @@ function App() {
 						compact: true,
 						label: "Все заметки",
 						icon: "note",
-						tileRoute: "notes",
 						get selected() {
 							return route() === "notes" && !openNoteId();
 						},
@@ -13555,7 +13553,6 @@ function App() {
 						compact: true,
 						label: "Все задачи",
 						icon: "check",
-						tileRoute: "tasks",
 						get selected() {
 							return route() === "tasks";
 						},
@@ -13575,7 +13572,6 @@ function App() {
 						compact: true,
 						label: "Все игры",
 						icon: "gamepad",
-						tileRoute: "games",
 						get selected() {
 							return route() === "games";
 						},
