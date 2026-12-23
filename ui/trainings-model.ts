@@ -141,3 +141,59 @@ export function formatDistance(meters: number | null): string {
 export function formatVolume(volume: number): string {
   return Math.round(volume).toLocaleString("ru-RU");
 }
+
+/// Maps an exercise name to its primary muscle group. Hevy does not export
+/// muscle group data — only exercise titles — so the group is inferred from
+/// the name. Unknown exercises fall back to «Другое».
+const MUSCLE_GROUP_PATTERNS: [RegExp, string][] = [
+  [/bench|push.?up|chest|fly|pec/i, "Грудь"],
+  [/row|pull.?up|pulldown|lat|deadlift|back/i, "Спина"],
+  [/squat|leg|lunge|calf|quad|hamstring/i, "Ноги"],
+  [/shoulder|overhead|lateral|press|deltoid/i, "Плечи"],
+  [/bicep|curl|tricep|pushdown|hammer|arm/i, "Руки"],
+  [/plank|crunch|ab|core|leg.?raise/i, "Пресс"],
+  [/run|treadmill|cycl|rowing|cardio|jump/i, "Кардио"],
+];
+
+/// The muscle group an exercise targets, inferred from its name.
+export function muscleGroupForExercise(name: string): string {
+  for (const [pattern, group] of MUSCLE_GROUP_PATTERNS) {
+    if (pattern.test(name)) return group;
+  }
+  return "Другое";
+}
+
+/// One row of the muscle-group chart: the group name and its total volume.
+export type MuscleGroupVolume = {
+  group: string;
+  volume: number;
+  sets: number;
+};
+
+/// Total volume per muscle group across all workouts, heaviest first.
+/// Answers «what body parts am I actually training».
+export function muscleGroupVolumes(
+  workouts: readonly Workout[],
+): MuscleGroupVolume[] {
+  const byGroup = new Map<string, { volume: number; sets: number }>();
+  for (const workout of workouts) {
+    for (const exercise of workout.exercises) {
+      const group = muscleGroupForExercise(exercise.name);
+      const entry = byGroup.get(group) ?? { volume: 0, sets: 0 };
+      for (const set of exercise.sets) {
+        entry.sets += 1;
+        if (set.weightKg != null && set.reps != null) {
+          entry.volume += set.weightKg * set.reps;
+        }
+      }
+      byGroup.set(group, entry);
+    }
+  }
+  return [...byGroup.entries()]
+    .map(([group, { volume, sets }]) => ({
+      group,
+      volume: Math.round(volume),
+      sets,
+    }))
+    .sort((a, b) => b.volume - a.volume);
+}

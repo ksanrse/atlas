@@ -10,6 +10,7 @@ import {
   formatDistance,
   formatDuration,
   formatVolume,
+  muscleGroupVolumes,
   volumeSeries,
   workoutSetCount,
   workoutVolume,
@@ -203,6 +204,11 @@ export function TrainingsPage(props: {
     (m, e) => Math.max(m, e.volume),
     0,
   );
+  const muscleGroups = muscleGroupVolumes(workouts);
+  const maxMuscleVolume = muscleGroups.reduce(
+    (m, g) => Math.max(m, g.volume),
+    0,
+  );
 
   // History: newest first.
   const history = [...workouts].sort((a, b) =>
@@ -252,6 +258,32 @@ export function TrainingsPage(props: {
 
         {hasData && (
           <>
+            {/* Muscle groups: which body parts are trained most. */}
+            {muscleGroups.length > 0 && (
+              <View
+                style={{
+                  ...CARD,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                }}
+              >
+                <SectionTitle colors={colors}>Группы мышц</SectionTitle>
+                <Text class="text-[12px]" style={{ color: colors.muted }}>
+                  Насколько прокачаны части тела: объём по группам мышц, кг.
+                </Text>
+                <View style={{ gap: 2 }}>
+                  {muscleGroups.map((g) => (
+                    <HBarRow
+                      label={g.group}
+                      value={g.volume}
+                      max={maxMuscleVolume}
+                      colors={colors}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
+
             {/* Volume per workout: vertical bars, oldest on the left. */}
             <View
               style={{

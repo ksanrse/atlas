@@ -11614,6 +11614,39 @@ function formatDistance(meters) {
 function formatVolume(volume) {
 	return Math.round(volume).toLocaleString("ru-RU");
 }
+const MUSCLE_GROUP_PATTERNS = [
+	[/bench|push.?up|chest|fly|pec/i, "Грудь"],
+	[/row|pull.?up|pulldown|lat|deadlift|back/i, "Спина"],
+	[/squat|leg|lunge|calf|quad|hamstring/i, "Ноги"],
+	[/shoulder|overhead|lateral|press|deltoid/i, "Плечи"],
+	[/bicep|curl|tricep|pushdown|hammer|arm/i, "Руки"],
+	[/plank|crunch|ab|core|leg.?raise/i, "Пресс"],
+	[/run|treadmill|cycl|rowing|cardio|jump/i, "Кардио"]
+];
+function muscleGroupForExercise(name) {
+	for (const [pattern, group] of MUSCLE_GROUP_PATTERNS) if (pattern.test(name)) return group;
+	return "Другое";
+}
+function muscleGroupVolumes(workouts) {
+	const byGroup = /* @__PURE__ */ new Map();
+	for (const workout of workouts) for (const exercise of workout.exercises) {
+		const group = muscleGroupForExercise(exercise.name);
+		const entry = byGroup.get(group) ?? {
+			volume: 0,
+			sets: 0
+		};
+		for (const set of exercise.sets) {
+			entry.sets += 1;
+			if (set.weightKg != null && set.reps != null) entry.volume += set.weightKg * set.reps;
+		}
+		byGroup.set(group, entry);
+	}
+	return [...byGroup.entries()].map(([group, { volume, sets }]) => ({
+		group,
+		volume: Math.round(volume),
+		sets
+	})).sort((a, b) => b.volume - a.volume);
+}
 
 //#endregion
 //#region trainings.tsx
@@ -11793,6 +11826,8 @@ function TrainingsPage(props) {
 		value: d.minutes
 	}));
 	const maxExerciseVolume = exercises.reduce((m, e) => Math.max(m, e.volume), 0);
+	const muscleGroups = muscleGroupVolumes(workouts);
+	const maxMuscleVolume = muscleGroups.reduce((m, g) => Math.max(m, g.volume), 0);
 	const history = [...workouts].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 	return (() => {
 		const __nsh_hv14 = element("scroll");
@@ -11833,7 +11868,7 @@ function TrainingsPage(props) {
 			append(__nsh_hv20, __nsh_hv21);
 			return __nsh_hv20;
 		})(), () => hasData && [
-			(() => {
+			() => muscleGroups.length > 0 && (() => {
 				const __nsh_hv23 = element("view");
 				bindProp(__nsh_hv23, "style", () => ({
 					...CARD,
@@ -11843,63 +11878,97 @@ function TrainingsPage(props) {
 				const __nsh_hv24 = element("text");
 				prop(__nsh_hv24, "class", "text-[12px]");
 				bindProp(__nsh_hv24, "style", () => ({ color: colors.muted }));
-				const __nsh_hv25 = text("Суммарный вес × повторения за каждую тренировку, кг.");
+				const __nsh_hv25 = text("Насколько прокачаны части тела: объём по группам мышц, кг.");
 				append(__nsh_hv24, __nsh_hv25);
+				const __nsh_hv26 = element("view");
+				prop(__nsh_hv26, "style", { gap: 2 });
+				insert(__nsh_hv26, () => muscleGroups.map((g) => component(HBarRow, {
+					get label() {
+						return g.group;
+					},
+					get value() {
+						return g.volume;
+					},
+					max: maxMuscleVolume,
+					colors
+				})));
 				append(__nsh_hv23, __nsh_hv24);
+				append(__nsh_hv23, __nsh_hv26);
 				insert(__nsh_hv23, component(SectionTitle, {
+					colors,
+					get children() {
+						return "Группы мышц";
+					}
+				}), __nsh_hv24);
+				return __nsh_hv23;
+			})(),
+			(() => {
+				const __nsh_hv27 = element("view");
+				bindProp(__nsh_hv27, "style", () => ({
+					...CARD,
+					borderColor: colors.border,
+					backgroundColor: colors.card
+				}));
+				const __nsh_hv28 = element("text");
+				prop(__nsh_hv28, "class", "text-[12px]");
+				bindProp(__nsh_hv28, "style", () => ({ color: colors.muted }));
+				const __nsh_hv29 = text("Суммарный вес × повторения за каждую тренировку, кг.");
+				append(__nsh_hv28, __nsh_hv29);
+				append(__nsh_hv27, __nsh_hv28);
+				insert(__nsh_hv27, component(SectionTitle, {
 					colors,
 					get children() {
 						return "Объём тренировок";
 					}
-				}), __nsh_hv24);
-				insert(__nsh_hv23, component(BarChart, {
+				}), __nsh_hv28);
+				insert(__nsh_hv27, component(BarChart, {
 					data: volumeBars,
 					colors,
 					height: CHART_HEIGHT
 				}));
-				return __nsh_hv23;
+				return __nsh_hv27;
 			})(),
 			(() => {
-				const __nsh_hv26 = element("view");
-				bindProp(__nsh_hv26, "style", () => ({
+				const __nsh_hv30 = element("view");
+				bindProp(__nsh_hv30, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card
 				}));
-				const __nsh_hv27 = element("text");
-				prop(__nsh_hv27, "class", "text-[12px]");
-				bindProp(__nsh_hv27, "style", () => ({ color: colors.muted }));
-				const __nsh_hv28 = text("Минуты за каждую тренировку.");
-				append(__nsh_hv27, __nsh_hv28);
-				append(__nsh_hv26, __nsh_hv27);
-				insert(__nsh_hv26, component(SectionTitle, {
+				const __nsh_hv31 = element("text");
+				prop(__nsh_hv31, "class", "text-[12px]");
+				bindProp(__nsh_hv31, "style", () => ({ color: colors.muted }));
+				const __nsh_hv32 = text("Минуты за каждую тренировку.");
+				append(__nsh_hv31, __nsh_hv32);
+				append(__nsh_hv30, __nsh_hv31);
+				insert(__nsh_hv30, component(SectionTitle, {
 					colors,
 					get children() {
 						return "Длительность";
 					}
-				}), __nsh_hv27);
-				insert(__nsh_hv26, component(BarChart, {
+				}), __nsh_hv31);
+				insert(__nsh_hv30, component(BarChart, {
 					data: durationBars,
 					colors,
 					height: CHART_HEIGHT
 				}));
-				return __nsh_hv26;
+				return __nsh_hv30;
 			})(),
 			() => exercises.length > 0 && (() => {
-				const __nsh_hv29 = element("view");
-				bindProp(__nsh_hv29, "style", () => ({
+				const __nsh_hv33 = element("view");
+				bindProp(__nsh_hv33, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card
 				}));
-				const __nsh_hv30 = element("text");
-				prop(__nsh_hv30, "class", "text-[12px]");
-				bindProp(__nsh_hv30, "style", () => ({ color: colors.muted }));
-				const __nsh_hv31 = text("Топ-10 упражнений по суммарному весу × повторения, кг.");
-				append(__nsh_hv30, __nsh_hv31);
-				const __nsh_hv32 = element("view");
-				prop(__nsh_hv32, "style", { gap: 2 });
-				insert(__nsh_hv32, () => exercises.map((e) => component(HBarRow, {
+				const __nsh_hv34 = element("text");
+				prop(__nsh_hv34, "class", "text-[12px]");
+				bindProp(__nsh_hv34, "style", () => ({ color: colors.muted }));
+				const __nsh_hv35 = text("Топ-10 упражнений по суммарному весу × повторения, кг.");
+				append(__nsh_hv34, __nsh_hv35);
+				const __nsh_hv36 = element("view");
+				prop(__nsh_hv36, "style", { gap: 2 });
+				insert(__nsh_hv36, () => exercises.map((e) => component(HBarRow, {
 					get label() {
 						return e.name;
 					},
@@ -11909,42 +11978,42 @@ function TrainingsPage(props) {
 					max: maxExerciseVolume,
 					colors
 				})));
-				append(__nsh_hv29, __nsh_hv30);
-				append(__nsh_hv29, __nsh_hv32);
-				insert(__nsh_hv29, component(SectionTitle, {
+				append(__nsh_hv33, __nsh_hv34);
+				append(__nsh_hv33, __nsh_hv36);
+				insert(__nsh_hv33, component(SectionTitle, {
 					colors,
 					get children() {
 						return "Упражнения по объёму";
 					}
-				}), __nsh_hv30);
-				return __nsh_hv29;
+				}), __nsh_hv34);
+				return __nsh_hv33;
 			})(),
 			(() => {
-				const __nsh_hv33 = element("view");
-				bindProp(__nsh_hv33, "style", () => ({
+				const __nsh_hv37 = element("view");
+				bindProp(__nsh_hv37, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card,
 					padding: 0,
 					gap: 0
 				}));
-				const __nsh_hv34 = element("view");
-				prop(__nsh_hv34, "style", {
+				const __nsh_hv38 = element("view");
+				prop(__nsh_hv38, "style", {
 					padding: 16,
 					paddingBottom: 8
 				});
-				insert(__nsh_hv34, component(SectionTitle, {
+				insert(__nsh_hv38, component(SectionTitle, {
 					colors,
 					get children() {
 						return "История тренировок";
 					}
 				}));
-				append(__nsh_hv33, __nsh_hv34);
-				insert(__nsh_hv33, () => history.map((w) => component(HistoryRow, {
+				append(__nsh_hv37, __nsh_hv38);
+				insert(__nsh_hv37, () => history.map((w) => component(HistoryRow, {
 					workout: w,
 					colors
 				})));
-				return __nsh_hv33;
+				return __nsh_hv37;
 			})()
 		]]);
 		append(__nsh_hv14, __nsh_hv15);
