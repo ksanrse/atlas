@@ -1603,11 +1603,11 @@ function App() {
                   // The card's own gap and no more: the last rows of the list
                   // end on the page's bottom edge, not above it.
                   paddingBottom: CARD_GAP,
-                  paddingLeft: 8,
-                  // The card brings its own gap: the sidebar keeps only the
-                  // window's, so the page sits as far from the rows as from the
-                  // window's edge.
-                  paddingRight: shell ? 0 : 8,
+                  // One grid on both sides: the same card gap left and right,
+                  // so tiles, row highlights and the foot all keep equal
+                  // margins inside the bar instead of touching its right edge.
+                  paddingLeft: CARD_GAP,
+                  paddingRight: CARD_GAP,
                   backgroundColor: shellFill(snapshot().colors),
                 }}
               >

@@ -552,12 +552,6 @@ export function PageTile(props: {
   );
 }
 
-/// The mark of what a recent row holds: the same icon the page wears.
-/// A note reads as an open book, a game as its pad.
-function recentIcon(kind: string): "note" | "gamepad" {
-  return kind === "game" ? "gamepad" : "note";
-}
-
 /// One chip of the bar's row, the way MonoCode's title tabs are built: a flat
 /// plate on the bar, a small gradient tile under the icon, and room for the
 /// close button kept on every chip so nothing moves when it appears.
@@ -1079,7 +1073,7 @@ export function TitlebarOverlay(props: {
                     cursor: "pointer",
                   }}
                 >
-                  <Glyph name="menu" size={14} color={props.colors.muted} />
+                  <Glyph name="menu" size={16} color={props.colors.muted} />
                 </View>
               }
               open={menuOpen()}
@@ -1127,7 +1121,7 @@ export function TitlebarOverlay(props: {
                 cursor: "pointer",
               }}
             >
-              <Glyph name="sidebar" size={14} color={props.colors.muted} />
+              <Glyph name="sidebar" size={18} color={props.colors.muted} />
             </View>
           )}
           {!tabsShown() &&
@@ -1153,7 +1147,7 @@ export function TitlebarOverlay(props: {
                   cursor: "pointer",
                 }}
               >
-                <Glyph name="search" size={14} color={props.colors.muted} />
+                <Glyph name="search" size={18} color={props.colors.muted} />
               </View>
             )}
           {props.showAddGame && (
@@ -1490,6 +1484,40 @@ export function TitlebarTabs(props: {
   );
 }
 
+/// The row's icon plate: a rounded square the way the Rex reference wears
+/// its session icons — a raised neutral plate with the glyph centered
+/// inside, so the icon reads bigger than a bare glyph without shouting.
+function RowIconPlate(props: {
+  icon: GlyphName;
+  selected: boolean;
+  colors: ThemeColors;
+  dark: boolean;
+}) {
+  return (
+    <View
+      class="items-center justify-center"
+      style={{
+        width: 22,
+        height: 22,
+        borderRadius: 6,
+        backgroundColor: props.dark
+          ? colorAlpha("#ffffff", 0.1)
+          : colorAlpha("#000000", 0.05),
+        borderWidth: 1,
+        borderColor: props.dark
+          ? colorAlpha("#ffffff", 0.12)
+          : colorAlpha("#000000", 0.08),
+      }}
+    >
+      <Glyph
+        name={props.icon}
+        size={13}
+        color={navInk(props.selected, false, props.colors)}
+      />
+    </View>
+  );
+}
+
 export function SidebarRow(props: {
   label: string;
   tabKey?: string;
@@ -1503,9 +1531,6 @@ export function SidebarRow(props: {
   onPress: () => void;
   /// Sidebar rows match the recent list: shorter rows, same icon.
   compact?: boolean;
-  /// A page row wears the page's plate instead of the bare glyph: the same
-  /// tile the tab chips carry, with the row's own glyph on it.
-  tileRoute?: string;
 }) {
   const wash = hoverWash(props.dark);
   return (
@@ -1533,21 +1558,12 @@ export function SidebarRow(props: {
         cursor: "pointer",
       }}
     >
-      {props.tileRoute ? (
-        <PageTile
-          route={props.tileRoute}
-          icon={props.icon}
-          colors={props.colors}
-          dark={props.dark}
-          testID={`page-tile:${props.tileRoute}`}
-        />
-      ) : (
-        <Glyph
-          name={props.icon}
-          size={16}
-          color={navInk(props.selected, false, props.colors)}
-        />
-      )}
+      <RowIconPlate
+        icon={props.icon}
+        selected={props.selected}
+        colors={props.colors}
+        dark={props.dark}
+      />
       <Text
         class="min-w-0 flex-1 truncate"
         style={{
@@ -1617,28 +1633,6 @@ export function SidebarFootButton(props: {
     >
       <Glyph name={props.icon} size={FOOT_GLYPH_SIZE} color={ink} />
     </View>
-  );
-}
-
-/// A row under the widgets: something opened not long ago. Quieter than a
-/// widget: smaller text and no icon, lit with the same raised fill when active.
-export function RecentRow(props: {
-  entry: { kind: string; id: string; title: string };
-  selected?: boolean;
-  colors: ThemeColors;
-  dark: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <SidebarRow
-      compact
-      label={props.entry.title}
-      icon={recentIcon(props.entry.kind)}
-      selected={!!props.selected}
-      dark={props.dark}
-      colors={props.colors}
-      onPress={props.onPress}
-    />
   );
 }
 

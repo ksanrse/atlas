@@ -1300,7 +1300,7 @@ function TitlebarOverlay(props) {
 								}));
 								insert(__nsh_hv21, component(Glyph, {
 									name: "menu",
-									size: 14,
+									size: 16,
 									get color() {
 										return props.colors.muted;
 									}
@@ -1362,7 +1362,7 @@ function TitlebarOverlay(props) {
 						}));
 						insert(__nsh_hv22, component(Glyph, {
 							name: "sidebar",
-							size: 14,
+							size: 18,
 							get color() {
 								return props.colors.muted;
 							}
@@ -1387,7 +1387,7 @@ function TitlebarOverlay(props) {
 						}));
 						insert(__nsh_hv23, component(Glyph, {
 							name: "search",
-							size: 14,
+							size: 18,
 							get color() {
 								return props.colors.muted;
 							}
@@ -1663,20 +1663,44 @@ function TitlebarTabs(props) {
 		return __nsh_hv29;
 	})();
 }
+function RowIconPlate(props) {
+	return (() => {
+		const __nsh_hv35 = element("view");
+		prop(__nsh_hv35, "class", "items-center justify-center");
+		bindProp(__nsh_hv35, "style", () => ({
+			width: 22,
+			height: 22,
+			borderRadius: 6,
+			backgroundColor: props.dark ? colorAlpha("#ffffff", .1) : colorAlpha("#000000", .05),
+			borderWidth: 1,
+			borderColor: props.dark ? colorAlpha("#ffffff", .12) : colorAlpha("#000000", .08)
+		}));
+		insert(__nsh_hv35, component(Glyph, {
+			get name() {
+				return props.icon;
+			},
+			size: 13,
+			get color() {
+				return navInk(props.selected, false, props.colors);
+			}
+		}));
+		return __nsh_hv35;
+	})();
+}
 function SidebarRow(props) {
 	const wash = hoverWash(props.dark);
 	return (() => {
-		const __nsh_hv35 = element("view");
-		bindProp(__nsh_hv35, "sharedBounds", () => props.tabKey ? `tab-${props.tabKey}` : props.sharedKey ?? void 0);
-		prop(__nsh_hv35, "sharedTransition", layoutGlide);
-		bindProp(__nsh_hv35, "onPress", () => props.onPress);
-		prop(__nsh_hv35, "role", "button");
-		bindProp(__nsh_hv35, "accessibilityLabel", () => props.label);
-		bindProp(__nsh_hv35, "accessibilityState", () => ({ selected: props.selected }));
-		prop(__nsh_hv35, "desktop", { windowDrag: false });
-		prop(__nsh_hv35, "class", "flex-row items-center");
-		prop(__nsh_hv35, "hoverStyle", { backgroundColor: wash });
-		bindProp(__nsh_hv35, "style", () => ({
+		const __nsh_hv36 = element("view");
+		bindProp(__nsh_hv36, "sharedBounds", () => props.tabKey ? `tab-${props.tabKey}` : props.sharedKey ?? void 0);
+		prop(__nsh_hv36, "sharedTransition", layoutGlide);
+		bindProp(__nsh_hv36, "onPress", () => props.onPress);
+		prop(__nsh_hv36, "role", "button");
+		bindProp(__nsh_hv36, "accessibilityLabel", () => props.label);
+		bindProp(__nsh_hv36, "accessibilityState", () => ({ selected: props.selected }));
+		prop(__nsh_hv36, "desktop", { windowDrag: false });
+		prop(__nsh_hv36, "class", "flex-row items-center");
+		prop(__nsh_hv36, "hoverStyle", { backgroundColor: wash });
+		bindProp(__nsh_hv36, "style", () => ({
 			height: props.compact ? 34 : 40,
 			gap: 10,
 			paddingLeft: 10,
@@ -1685,42 +1709,31 @@ function SidebarRow(props) {
 			backgroundColor: props.selected ? raisedFill(props.colors, props.dark) : "transparent",
 			cursor: "pointer"
 		}));
-		const __nsh_hv36 = element("text");
-		prop(__nsh_hv36, "class", "min-w-0 flex-1 truncate");
-		bindProp(__nsh_hv36, "style", () => ({
+		const __nsh_hv37 = element("text");
+		prop(__nsh_hv37, "class", "min-w-0 flex-1 truncate");
+		bindProp(__nsh_hv37, "style", () => ({
 			color: navInk(props.selected, false, props.colors),
 			fontSize: navSize(),
 			fontWeight: 500,
 			lineHeight: navLine()
 		}));
-		insert(__nsh_hv36, () => props.label);
-		append(__nsh_hv35, __nsh_hv36);
-		insert(__nsh_hv35, () => props.tileRoute ? component(PageTile, {
-			get route() {
-				return props.tileRoute;
-			},
+		insert(__nsh_hv37, () => props.label);
+		append(__nsh_hv36, __nsh_hv37);
+		insert(__nsh_hv36, component(RowIconPlate, {
 			get icon() {
 				return props.icon;
+			},
+			get selected() {
+				return props.selected;
 			},
 			get colors() {
 				return props.colors;
 			},
 			get dark() {
 				return props.dark;
-			},
-			get testID() {
-				return `page-tile:${props.tileRoute}`;
 			}
-		}) : component(Glyph, {
-			get name() {
-				return props.icon;
-			},
-			size: 16,
-			get color() {
-				return navInk(props.selected, false, props.colors);
-			}
-		}), __nsh_hv36);
-		return __nsh_hv35;
+		}), __nsh_hv37);
+		return __nsh_hv36;
 	})();
 }
 /**
@@ -1732,79 +1745,79 @@ function SidebarRow(props) {
 function SidebarFootButton(props) {
 	const ink = navInk(!!props.selected, false, props.colors);
 	return (() => {
-		const __nsh_hv37 = element("view");
-		bindProp(__nsh_hv37, "onPress", () => props.onPress);
-		prop(__nsh_hv37, "role", "button");
-		bindProp(__nsh_hv37, "accessibilityLabel", () => props.label);
-		bindProp(__nsh_hv37, "accessibilityState", () => ({ selected: !!props.selected }));
-		prop(__nsh_hv37, "desktop", { windowDrag: false });
-		prop(__nsh_hv37, "class", "items-center justify-center");
-		bindProp(__nsh_hv37, "hoverStyle", () => ({ backgroundColor: hoverWash(props.dark) }));
-		bindProp(__nsh_hv37, "tooltip", () => (() => {
-			const __nsh_hv38 = element("view");
-			prop(__nsh_hv38, "class", "rounded-md border px-2 py-1");
-			bindProp(__nsh_hv38, "style", () => ({
+		const __nsh_hv38 = element("view");
+		bindProp(__nsh_hv38, "onPress", () => props.onPress);
+		prop(__nsh_hv38, "role", "button");
+		bindProp(__nsh_hv38, "accessibilityLabel", () => props.label);
+		bindProp(__nsh_hv38, "accessibilityState", () => ({ selected: !!props.selected }));
+		prop(__nsh_hv38, "desktop", { windowDrag: false });
+		prop(__nsh_hv38, "class", "items-center justify-center");
+		bindProp(__nsh_hv38, "hoverStyle", () => ({ backgroundColor: hoverWash(props.dark) }));
+		bindProp(__nsh_hv38, "tooltip", () => (() => {
+			const __nsh_hv39 = element("view");
+			prop(__nsh_hv39, "class", "rounded-md border px-2 py-1");
+			bindProp(__nsh_hv39, "style", () => ({
 				backgroundColor: props.colors.card,
 				borderColor: props.colors.border
 			}));
-			const __nsh_hv39 = element("text");
-			bindProp(__nsh_hv39, "style", () => ({
+			const __nsh_hv40 = element("text");
+			bindProp(__nsh_hv40, "style", () => ({
 				color: props.colors.foreground,
 				fontSize: interfaceSize() - 1
 			}));
-			insert(__nsh_hv39, () => props.label);
-			append(__nsh_hv38, __nsh_hv39);
-			return __nsh_hv38;
+			insert(__nsh_hv40, () => props.label);
+			append(__nsh_hv39, __nsh_hv40);
+			return __nsh_hv39;
 		})());
-		bindProp(__nsh_hv37, "style", () => ({
+		bindProp(__nsh_hv38, "style", () => ({
 			width: FOOT_BUTTON_SIZE,
 			height: FOOT_BUTTON_SIZE,
 			borderRadius: NAV_ROW_RADIUS,
 			backgroundColor: props.selected ? raisedFill(props.colors, props.dark) : "transparent",
 			cursor: "pointer"
 		}));
-		insert(__nsh_hv37, component(Glyph, {
+		insert(__nsh_hv38, component(Glyph, {
 			get name() {
 				return props.icon;
 			},
 			size: FOOT_GLYPH_SIZE,
 			color: ink
 		}));
-		return __nsh_hv37;
+		return __nsh_hv38;
 	})();
 }
 function GhostButton(props) {
 	return (() => {
-		const __nsh_hv40 = element("view");
-		bindProp(__nsh_hv40, "onPress", () => props.onPress);
-		prop(__nsh_hv40, "role", "button");
-		bindProp(__nsh_hv40, "accessibilityLabel", () => props.label);
-		prop(__nsh_hv40, "class", "items-center justify-center");
-		bindProp(__nsh_hv40, "hoverStyle", () => ({ backgroundColor: props.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }));
-		prop(__nsh_hv40, "style", {
+		const __nsh_hv41 = element("view");
+		bindProp(__nsh_hv41, "onPress", () => props.onPress);
+		prop(__nsh_hv41, "role", "button");
+		bindProp(__nsh_hv41, "accessibilityLabel", () => props.label);
+		prop(__nsh_hv41, "class", "items-center justify-center");
+		bindProp(__nsh_hv41, "hoverStyle", () => ({ backgroundColor: props.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }));
+		prop(__nsh_hv41, "style", {
 			height: 32,
 			paddingLeft: 12,
 			paddingRight: 12,
 			borderRadius: ROW_RADIUS,
 			cursor: "pointer"
 		});
-		const __nsh_hv41 = element("text");
-		bindProp(__nsh_hv41, "class", () => `text-[15px] hover:text-[${props.colors.foreground}]`);
-		bindProp(__nsh_hv41, "style", () => ({ color: props.colors.muted }));
-		insert(__nsh_hv41, () => props.label);
-		append(__nsh_hv40, __nsh_hv41);
-		return __nsh_hv40;
+		const __nsh_hv42 = element("text");
+		bindProp(__nsh_hv42, "class", () => `text-[15px] hover:text-[${props.colors.foreground}]`);
+		bindProp(__nsh_hv42, "style", () => ({ color: props.colors.muted }));
+		insert(__nsh_hv42, () => props.label);
+		append(__nsh_hv41, __nsh_hv42);
+		return __nsh_hv41;
 	})();
 }
 function SolidButton(props) {
 	return (() => {
-		const __nsh_hv42 = element("view");
-		bindProp(__nsh_hv42, "onPress", () => props.onPress);
-		prop(__nsh_hv42, "role", "button");
-		bindProp(__nsh_hv42, "accessibilityLabel", () => props.label);
-		prop(__nsh_hv42, "class", "items-center justify-center");
-		prop(__nsh_hv42, "hoverStyle", { opacity: .9 });
-		bindProp(__nsh_hv42, "style", () => ({
+		const __nsh_hv43 = element("view");
+		bindProp(__nsh_hv43, "onPress", () => props.onPress);
+		prop(__nsh_hv43, "role", "button");
+		bindProp(__nsh_hv43, "accessibilityLabel", () => props.label);
+		prop(__nsh_hv43, "class", "items-center justify-center");
+		prop(__nsh_hv43, "hoverStyle", { opacity: .9 });
+		bindProp(__nsh_hv43, "style", () => ({
 			height: 32,
 			paddingLeft: 12,
 			paddingRight: 12,
@@ -1812,12 +1825,12 @@ function SolidButton(props) {
 			backgroundColor: props.background,
 			cursor: "pointer"
 		}));
-		const __nsh_hv43 = element("text");
-		prop(__nsh_hv43, "class", "text-[15px] font-medium");
-		bindProp(__nsh_hv43, "style", () => ({ color: props.foreground }));
-		insert(__nsh_hv43, () => props.label);
-		append(__nsh_hv42, __nsh_hv43);
-		return __nsh_hv42;
+		const __nsh_hv44 = element("text");
+		prop(__nsh_hv44, "class", "text-[15px] font-medium");
+		bindProp(__nsh_hv44, "style", () => ({ color: props.foreground }));
+		insert(__nsh_hv44, () => props.label);
+		append(__nsh_hv43, __nsh_hv44);
+		return __nsh_hv43;
 	})();
 }
 
@@ -14356,7 +14369,7 @@ function App() {
 					paddingTop: 48 + 8,
 					paddingBottom: 8,
 					paddingLeft: 8,
-					paddingRight: shell ? 0 : 8,
+					paddingRight: 8,
 					backgroundColor: shellFill(snapshot().colors)
 				}));
 				const __nsh_hv25 = element("view");
