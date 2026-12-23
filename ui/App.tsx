@@ -100,7 +100,14 @@ import {
 import { loadRecent } from "./recent";
 import { voiceFailureLine } from "./journal-model";
 import type { ProgramUsage } from "./games";
-import { TrainingsPage, trainingsView, TRAININGS_SUBPAGES } from "./trainings";
+import {
+  TrainingsActivityView,
+  TrainingsChartsView,
+  TrainingsPageHeader,
+  TRAININGS_PAGE_WIDTH,
+  trainingsView,
+  TRAININGS_SUBPAGES,
+} from "./trainings";
 import type { TrainingsView } from "./trainings";
 import type { Workout } from "./trainings-model";
 import { NavigationRail, RAIL_WIDTH } from "./navigation-rail";
@@ -1959,15 +1966,39 @@ function App() {
               </View>
             )}
             {!benchPanel() && route() === "trainings" && (
-              <View class="min-h-0 flex-1">
-                <TrainingsPage
-                  colors={snapshot().colors}
-                  workouts={() => trainingsData()}
-                  error={trainingsError}
+              <Scroll
+                class="min-h-0 flex-1 px-7 pt-4 pb-8"
+                style={{ backgroundColor: snapshot().colors.background }}
+              >
+                <EngineBanner
+                  message={trainingsError}
                   onRetry={retryEngine}
-                  view={trainingsView()}
+                  colors={snapshot().colors}
+                  retryLabel="Повторить загрузку тренировок"
                 />
-              </View>
+                <View
+                  class="mx-auto w-full"
+                  style={{ maxWidth: TRAININGS_PAGE_WIDTH, gap: 18 }}
+                >
+                  <TrainingsPageHeader
+                    colors={snapshot().colors}
+                    workouts={trainingsData()}
+                    error={trainingsError}
+                  />
+                  {trainingsData().length > 0 && trainingsView() === "activity" && (
+                    <TrainingsActivityView
+                      colors={snapshot().colors}
+                      workouts={trainingsData()}
+                    />
+                  )}
+                  {trainingsData().length > 0 && trainingsView() === "charts" && (
+                    <TrainingsChartsView
+                      colors={snapshot().colors}
+                      workouts={trainingsData()}
+                    />
+                  )}
+                </View>
+              </Scroll>
             )}
             {!benchPanel() && route() === "settings" && (
               <View class="min-h-0 flex-1">

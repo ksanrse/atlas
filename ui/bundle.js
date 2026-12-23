@@ -11666,7 +11666,6 @@ function formatVolume(volume) {
 
 //#endregion
 //#region trainings.tsx
-const PAGE_WIDTH = 860;
 const CHART_HEIGHT = 180;
 const CARD = {
 	borderWidth: 1,
@@ -12004,73 +12003,39 @@ function TrainingsChartsView(props) {
 		})()
 	];
 }
-function TrainingsPage(props) {
+function TrainingsPageHeader(props) {
 	const colors = props.colors;
-	const workouts = props.workouts();
-	const hasData = workouts.length > 0;
-	const view = props.view;
-	return (() => {
-		const __nsh_hv31 = element("scroll");
-		prop(__nsh_hv31, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
-		bindProp(__nsh_hv31, "style", () => ({ backgroundColor: colors.background }));
-		const __nsh_hv32 = element("view");
-		prop(__nsh_hv32, "class", "mx-auto w-full");
-		prop(__nsh_hv32, "style", {
-			maxWidth: PAGE_WIDTH,
-			gap: 18
-		});
-		const __nsh_hv33 = element("view");
-		prop(__nsh_hv33, "style", { gap: 4 });
+	const hasData = props.workouts.length > 0;
+	return [(() => {
+		const __nsh_hv31 = element("view");
+		prop(__nsh_hv31, "style", { gap: 4 });
+		const __nsh_hv32 = element("text");
+		prop(__nsh_hv32, "class", "text-[26px] font-semibold");
+		bindProp(__nsh_hv32, "style", () => ({ color: colors.foreground }));
+		const __nsh_hv33 = text("Тренировки");
+		append(__nsh_hv32, __nsh_hv33);
 		const __nsh_hv34 = element("text");
-		prop(__nsh_hv34, "class", "text-[26px] font-semibold");
-		bindProp(__nsh_hv34, "style", () => ({ color: colors.foreground }));
-		const __nsh_hv35 = text("Тренировки");
-		append(__nsh_hv34, __nsh_hv35);
+		prop(__nsh_hv34, "class", "text-[13px]");
+		bindProp(__nsh_hv34, "style", () => ({ color: colors.muted }));
+		insert(__nsh_hv34, () => hasData ? `${props.workouts.length} тренировок из Hevy` : "Данные появятся здесь после импорта из Hevy");
+		append(__nsh_hv31, __nsh_hv32);
+		append(__nsh_hv31, __nsh_hv34);
+		return __nsh_hv31;
+	})(), () => !hasData && !props.error() && (() => {
+		const __nsh_hv35 = element("view");
+		bindProp(__nsh_hv35, "style", () => ({
+			...CARD,
+			borderColor: colors.border,
+			backgroundColor: colors.card
+		}));
 		const __nsh_hv36 = element("text");
 		prop(__nsh_hv36, "class", "text-[13px]");
 		bindProp(__nsh_hv36, "style", () => ({ color: colors.muted }));
-		insert(__nsh_hv36, () => hasData ? `${workouts.length} тренировок из Hevy` : "Данные появятся здесь после импорта из Hevy");
-		append(__nsh_hv33, __nsh_hv34);
-		append(__nsh_hv33, __nsh_hv36);
-		append(__nsh_hv32, __nsh_hv33);
-		insert(__nsh_hv32, [
-			() => !hasData && !props.error() && (() => {
-				const __nsh_hv37 = element("view");
-				bindProp(__nsh_hv37, "style", () => ({
-					...CARD,
-					borderColor: colors.border,
-					backgroundColor: colors.card
-				}));
-				const __nsh_hv38 = element("text");
-				prop(__nsh_hv38, "class", "text-[13px]");
-				bindProp(__nsh_hv38, "style", () => ({ color: colors.muted }));
-				const __nsh_hv39 = text("Пока пусто. Импортируйте тренировки коннектором Hevy — они появятся здесь.");
-				append(__nsh_hv38, __nsh_hv39);
-				append(__nsh_hv37, __nsh_hv38);
-				return __nsh_hv37;
-			})(),
-			() => hasData && view === "activity" && component(TrainingsActivityView, {
-				colors,
-				workouts
-			}),
-			() => hasData && view === "charts" && component(TrainingsChartsView, {
-				colors,
-				workouts
-			})
-		]);
-		append(__nsh_hv31, __nsh_hv32);
-		insert(__nsh_hv31, component(EngineBanner, {
-			get message() {
-				return props.error;
-			},
-			get onRetry() {
-				return props.onRetry;
-			},
-			colors,
-			retryLabel: "Повторить загрузку тренировок"
-		}), __nsh_hv32);
-		return __nsh_hv31;
-	})();
+		const __nsh_hv37 = text("Пока пусто. Импортируйте тренировки коннектором Hevy — они появятся здесь.");
+		append(__nsh_hv36, __nsh_hv37);
+		append(__nsh_hv35, __nsh_hv36);
+		return __nsh_hv35;
+	})()];
 }
 
 //#endregion
@@ -13869,26 +13834,58 @@ function App() {
 				return __nsh_hv34;
 			})(),
 			() => !benchPanel() && route() === "trainings" && (() => {
-				const __nsh_hv35 = element("view");
-				prop(__nsh_hv35, "class", "min-h-0 flex-1");
-				insert(__nsh_hv35, component(TrainingsPage, {
+				const __nsh_hv35 = element("scroll");
+				prop(__nsh_hv35, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
+				bindProp(__nsh_hv35, "style", () => ({ backgroundColor: snapshot().colors.background }));
+				const __nsh_hv36 = element("view");
+				prop(__nsh_hv36, "class", "mx-auto w-full");
+				prop(__nsh_hv36, "style", {
+					maxWidth: 860,
+					gap: 18
+				});
+				insert(__nsh_hv36, [
+					component(TrainingsPageHeader, {
+						get colors() {
+							return snapshot().colors;
+						},
+						get workouts() {
+							return trainingsData();
+						},
+						error: trainingsError
+					}),
+					() => trainingsData().length > 0 && trainingsView() === "activity" && component(TrainingsActivityView, {
+						get colors() {
+							return snapshot().colors;
+						},
+						get workouts() {
+							return trainingsData();
+						}
+					}),
+					() => trainingsData().length > 0 && trainingsView() === "charts" && component(TrainingsChartsView, {
+						get colors() {
+							return snapshot().colors;
+						},
+						get workouts() {
+							return trainingsData();
+						}
+					})
+				]);
+				append(__nsh_hv35, __nsh_hv36);
+				insert(__nsh_hv35, component(EngineBanner, {
+					message: trainingsError,
+					onRetry: retryEngine,
 					get colors() {
 						return snapshot().colors;
 					},
-					workouts: () => trainingsData(),
-					error: trainingsError,
-					onRetry: retryEngine,
-					get view() {
-						return trainingsView();
-					}
-				}));
+					retryLabel: "Повторить загрузку тренировок"
+				}), __nsh_hv36);
 				return __nsh_hv35;
 			})(),
 			() => !benchPanel() && route() === "settings" && (() => {
-				const __nsh_hv36 = element("view");
-				prop(__nsh_hv36, "class", "min-h-0 flex-1");
-				insert(__nsh_hv36, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
-				return __nsh_hv36;
+				const __nsh_hv37 = element("view");
+				prop(__nsh_hv37, "class", "min-h-0 flex-1");
+				insert(__nsh_hv37, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
+				return __nsh_hv37;
 			})(),
 			() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
 				get colors() {
@@ -13962,10 +13959,10 @@ function App() {
 				onDismiss: () => addTaskOpen.set(false),
 				get footer() {
 					return (() => {
-						const __nsh_hv37 = element("view");
-						prop(__nsh_hv37, "class", "flex-row items-center justify-end");
-						prop(__nsh_hv37, "style", { gap: 8 });
-						insert(__nsh_hv37, [component(ModalGhost, {
+						const __nsh_hv38 = element("view");
+						prop(__nsh_hv38, "class", "flex-row items-center justify-end");
+						prop(__nsh_hv38, "style", { gap: 8 });
+						insert(__nsh_hv38, [component(ModalGhost, {
 							label: "Отмена",
 							get colors() {
 								return snapshot().colors;
@@ -13992,26 +13989,26 @@ function App() {
 								return snapshot().colors.background;
 							}
 						})]);
-						return __nsh_hv37;
+						return __nsh_hv38;
 					})();
 				},
 				get children() {
 					return (() => {
-						const __nsh_hv38 = element("input");
-						bindProp(__nsh_hv38, "value", () => newTaskTitle());
-						prop(__nsh_hv38, "onChange", (e) => newTaskTitle.set(e.value));
-						prop(__nsh_hv38, "onSubmit", (event) => {
+						const __nsh_hv39 = element("input");
+						bindProp(__nsh_hv39, "value", () => newTaskTitle());
+						prop(__nsh_hv39, "onChange", (e) => newTaskTitle.set(e.value));
+						prop(__nsh_hv39, "onSubmit", (event) => {
 							createTodo(event.text);
 							addTaskOpen.set(false);
 						});
-						prop(__nsh_hv38, "placeholder", "Название задачи");
-						prop(__nsh_hv38, "accessibilityLabel", "Название задачи");
-						prop(__nsh_hv38, "class", "h-10 rounded-lg px-3 text-[15px]");
-						bindProp(__nsh_hv38, "style", () => ({
+						prop(__nsh_hv39, "placeholder", "Название задачи");
+						prop(__nsh_hv39, "accessibilityLabel", "Название задачи");
+						prop(__nsh_hv39, "class", "h-10 rounded-lg px-3 text-[15px]");
+						bindProp(__nsh_hv39, "style", () => ({
 							backgroundColor: snapshot().colors.background,
 							color: snapshot().colors.foreground
 						}));
-						return __nsh_hv38;
+						return __nsh_hv39;
 					})();
 				}
 			}),

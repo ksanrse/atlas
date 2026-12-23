@@ -1,6 +1,5 @@
-import { Scroll, Text, View, signal } from "nsh";
+import { Text, View, signal } from "nsh";
 import { CARD_RADIUS, colorAlpha } from "./chrome";
-import { EngineBanner } from "./engine-banner";
 import { SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
 import type { Workout } from "./trainings-model";
@@ -206,7 +205,7 @@ function WorkoutSquare(props: { workout: Workout; colors: ThemeColors; maxVolume
   );
 }
 
-function TrainingsActivityView(props: {
+export function TrainingsActivityView(props: {
   colors: ThemeColors;
   workouts: Workout[];
 }) {
@@ -250,7 +249,7 @@ function TrainingsActivityView(props: {
 // Sub-page: Графики (charts)
 // ---------------------------------------------------------------------------
 
-function TrainingsChartsView(props: {
+export function TrainingsChartsView(props: {
   colors: ThemeColors;
   workouts: Workout[];
 }) {
@@ -328,69 +327,51 @@ function TrainingsChartsView(props: {
 }
 
 // ---------------------------------------------------------------------------
-// Main page: renders the active sub-view
+// Page header: title, subtitle, empty state. The sub-view below is rendered
+// by the caller (App.tsx) so the trainingsView() signal is read in the
+// rendering component's JSX — NSH only tracks signals read there.
 // ---------------------------------------------------------------------------
 
-export function TrainingsPage(props: {
+export const TRAININGS_PAGE_WIDTH = PAGE_WIDTH;
+
+export function TrainingsPageHeader(props: {
   colors: ThemeColors;
-  workouts: () => Workout[];
+  workouts: Workout[];
   error: () => string | null;
-  onRetry: () => void;
-  view: TrainingsView;
 }) {
   const colors = props.colors;
-  const workouts = props.workouts();
-  const hasData = workouts.length > 0;
-  const view = props.view;
+  const hasData = props.workouts.length > 0;
 
   return (
-    <Scroll
-      class="min-h-0 flex-1 px-7 pt-4 pb-8"
-      style={{ backgroundColor: colors.background }}
-    >
-      <EngineBanner
-        message={props.error}
-        onRetry={props.onRetry}
-        colors={colors}
-        retryLabel="Повторить загрузку тренировок"
-      />
-      <View class="mx-auto w-full" style={{ maxWidth: PAGE_WIDTH, gap: 18 }}>
-        <View style={{ gap: 4 }}>
-          <Text
-            class="text-[26px] font-semibold"
-            style={{ color: colors.foreground }}
-          >
-            Тренировки
-          </Text>
+    <>
+      <View style={{ gap: 4 }}>
+        <Text
+          class="text-[26px] font-semibold"
+          style={{ color: colors.foreground }}
+        >
+          Тренировки
+        </Text>
+        <Text class="text-[13px]" style={{ color: colors.muted }}>
+          {hasData
+            ? `${props.workouts.length} тренировок из Hevy`
+            : "Данные появятся здесь после импорта из Hevy"}
+        </Text>
+      </View>
+
+      {!hasData && !props.error() && (
+        <View
+          style={{
+            ...CARD,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+          }}
+        >
           <Text class="text-[13px]" style={{ color: colors.muted }}>
-            {hasData
-              ? `${workouts.length} тренировок из Hevy`
-              : "Данные появятся здесь после импорта из Hevy"}
+            Пока пусто. Импортируйте тренировки коннектором Hevy — они
+            появятся здесь.
           </Text>
         </View>
-
-        {!hasData && !props.error() && (
-          <View
-            style={{
-              ...CARD,
-              borderColor: colors.border,
-              backgroundColor: colors.card,
-            }}
-          >
-            <Text class="text-[13px]" style={{ color: colors.muted }}>
-              Пока пусто. Импортируйте тренировки коннектором Hevy — они
-              появятся здесь.
-            </Text>
-          </View>
-        )}
-
-        {hasData && view === "activity" && (
-          <TrainingsActivityView colors={colors} workouts={workouts} />
-        )}
-        {hasData && view === "charts" && (
-          <TrainingsChartsView colors={colors} workouts={workouts} />
-        )}
-      </View>
-    </Scroll>
+      )}
+    </>
   );
 }
