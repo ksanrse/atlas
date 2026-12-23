@@ -738,10 +738,16 @@ export function JournalPage(props: {
     }
   });
   const groups = () => buildJournalDays(props.entries());
+  // The first scroll to the end is the page opening: it lands instantly so
+  // the feed does not glide into place; later ones (a new entry arriving)
+  // keep the glide.
+  let feedOpened = false;
   effect(() => {
     const entries = props.entries();
-    if (entries.length)
-      queueMicrotask(() => feedRef?.scrollToEnd({ animated: true }));
+    if (!entries.length) return;
+    const opening = !feedOpened;
+    feedOpened = true;
+    queueMicrotask(() => feedRef?.scrollToEnd({ animated: !opening }));
   });
   let prevEditing = editingJournalId();
   effect(() => {

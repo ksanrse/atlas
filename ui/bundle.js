@@ -2767,8 +2767,12 @@ function JournalPage(props) {
 		}
 	});
 	const groups = () => buildJournalDays(props.entries());
+	let feedOpened = false;
 	effect(() => {
-		if (props.entries().length) queueMicrotask(() => feedRef?.scrollToEnd({ animated: true }));
+		if (!props.entries().length) return;
+		const opening = !feedOpened;
+		feedOpened = true;
+		queueMicrotask(() => feedRef?.scrollToEnd({ animated: !opening }));
 	});
 	let prevEditing = editingJournalId();
 	effect(() => {
