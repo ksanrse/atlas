@@ -278,7 +278,7 @@ const railSection = signal<string>(initial.route);
 const railItems: RailItem[] = [
   { id: "notes", icon: "note", label: "Заметки" },
   { id: "tasks", icon: "check", label: "Задачи" },
-  { id: "trainings", icon: "week", label: "Тренировки" },
+  { id: "trainings", icon: "dumbbell", label: "Тренировки" },
   { id: "games", icon: "gamepad", label: "Игры" },
 ];
 const railFooterItems: RailItem[] = [
@@ -456,7 +456,7 @@ function iconForNavigation(id: string): GlyphName {
     case "games":
       return "gamepad";
     case "trainings":
-      return "week";
+      return "dumbbell";
     // The developer pages are not the settings: an icon of their own, or the
     // foot of the bar would show the same gear twice.
     case "developers":
