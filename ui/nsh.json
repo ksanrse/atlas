@@ -6,7 +6,8 @@
   "capabilities": {
     "host": [],
     "clipboard": true,
-    "openUrl": true
+    "openUrl": true,
+    "windows": { "max": 2 }
   },
   "updater": {
     "github": "ksanrse/atlas",

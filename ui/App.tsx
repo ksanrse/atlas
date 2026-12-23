@@ -16,7 +16,7 @@ import {
 } from "nsh";
 import { Input } from "nsh/base";
 import type { Point } from "nsh";
-import { Menu, windows } from "nsh/desktop";
+import { Menu, Window, windows } from "nsh/desktop";
 import { Button } from "./kit";
 import navigation from "./navigation.json";
 import {
@@ -1213,8 +1213,40 @@ function App() {
       activeTabKey.set(key);
     });
   });
+  /// Settings live in a window of their own: Window.open renders the page in
+  /// a second OS window and focuses it when it is already open, so pressing
+  /// the gear again never stacks windows. The window shares this app's
+  /// signals, so the theme and every setting follow live in both. Returns
+  /// false when the windows capability is not granted (a stale dev server):
+  /// the caller then keeps the in-window page as the fallback.
+  const openSettingsWindow = (): boolean => {
+    try {
+      Window.open(
+        () => (
+          <View
+            class="min-h-0 flex-1"
+            style={{ backgroundColor: snapshot().colors.background }}
+          >
+            <SettingsPage onBack={() => Window.get("settings")?.close()} />
+          </View>
+        ),
+        {
+          id: "settings",
+          title: "Настройки",
+          defaultSize: { width: 720, height: 560 },
+          restoreBounds: true,
+        },
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const changeRoute = (target: string) => {
     if (!isRoute(target)) return;
+    // Settings are a window of their own now, not a page in this one.
+    if (target === "settings" && openSettingsWindow()) return;
     // A main page is the buttons' own job now: the route changes and no tab
     // opens for it — the tabs that remain belong to the content inside the
     // pages, a note of its own. No tab stays active on a main page: the
