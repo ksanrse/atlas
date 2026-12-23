@@ -121,6 +121,7 @@ import {
   SidebarEdge,
   SidebarFootButton,
   SidebarRow,
+  colorAlpha,
 } from "./chrome";
 import type { TabView, WindowMenuItem } from "./chrome";
 import { loadPreview, persistPreview } from "./preview";
@@ -130,7 +131,11 @@ import { applyShellTheme } from "./shell-theme";
 import { QuickSearch } from "./quick-search";
 import { interfaceSize } from "./reading-size";
 import { SidebarNavigation } from "./sidebar-navigation";
-import { tabsShown } from "./interface-layout";
+import { tabsShown, currentLayout } from "./interface-layout";
+
+/// Horizontal offset the rail adds to the sidebar and page. Zero when the
+/// spaces layout is active (no icon rail, spaces live inside the sidebar).
+const railOffset = () => (currentLayout() === "rail" ? RAIL_WIDTH : 0);
 
 const initialValue: unknown =
   Reflect.get(globalThis, "__MUNDUS_ATLAS_INITIAL__") ?? host.params.atlas;
@@ -1499,8 +1504,8 @@ function App() {
         >
           {/* The navigation rail: a narrow icon strip on the far left, always
               visible. It picks the top-level section; the sidebar beside it
-              lists the pages within that section. */}
-          {shell && !benchPanel() && (
+              lists the pages within that section. Only in the rail layout. */}
+          {shell && !benchPanel() && currentLayout() === "rail" && (
             <View
               class="absolute top-0 bottom-0"
               style={{
@@ -1529,7 +1534,7 @@ function App() {
               class="absolute top-0 bottom-0 overflow-hidden"
               accessibilityElementsHidden={!sidebarVisible()}
               style={{
-                left: RAIL_WIDTH,
+                left: railOffset(),
                 width: sidebarRestingWidth(),
                 pointerEvents: sidebarVisible() ? "auto" : "none",
               }}
@@ -1558,6 +1563,66 @@ function App() {
                   backgroundColor: shellFill(snapshot().colors),
                 }}
               >
+                {/* Arc-style spaces: horizontal section switcher at the top
+                    of the sidebar. Only in the spaces layout. */}
+                {currentLayout() === "spaces" && (
+                  <View
+                    class="flex-row"
+                    style={{
+                      gap: 8,
+                      paddingLeft: 10,
+                      paddingRight: 10,
+                      paddingBottom: 12,
+                      marginBottom: 4,
+                      borderBottomWidth: 1,
+                      borderBottomColor: snapshot().colors.border,
+                    }}
+                  >
+                    {railItems
+                      .filter((item) => offersRoute(item.id))
+                      .map((item) => {
+                        const active = railSection() === item.id;
+                        return (
+                          <View
+                            key={item.id}
+                            onPress={() => selectRailSection(item.id)}
+                            role="button"
+                            accessibilityLabel={item.label}
+                            accessibilityState={{ selected: active }}
+                            desktop={{ windowDrag: false }}
+                            class="items-center justify-center"
+                            hoverStyle={{
+                              backgroundColor: colorAlpha(
+                                snapshot().colors.muted,
+                                0.1,
+                              ),
+                            }}
+                            style={{
+                              width: 36,
+                              height: 36,
+                              borderRadius: 18,
+                              backgroundColor: active
+                                ? colorAlpha(snapshot().colors.accent, 0.15)
+                                : colorAlpha(snapshot().colors.muted, 0.08),
+                              borderWidth: active ? 2 : 0,
+                              borderColor: snapshot().colors.accent,
+                              cursor: "pointer",
+                            }}
+                          >
+                            <Glyph
+                              name={item.icon}
+                              size={18}
+                              color={
+                                active
+                                  ? snapshot().colors.accent
+                                  : snapshot().colors.muted
+                              }
+                            />
+                          </View>
+                        );
+                      })}
+                  </View>
+                )}
                 {/* Contextual sidebar content: when the rail has trainings
                     active, show its sub-pages instead of the global nav. */}
                 {railSection() === "trainings" ? (
@@ -1665,7 +1730,7 @@ function App() {
               pageInset={
                 pageLeft() > 0
                   ? pageLeft()
-                  : RAIL_WIDTH + sidebarInset() + CARD_GAP
+                  : railOffset() + sidebarInset() + CARD_GAP
               }
               pages={tabsShown() ? stripPages() : []}
               foot={tabsShown() ? stripFoot() : []}
@@ -1704,7 +1769,7 @@ function App() {
             ...(shell
               ? {
                   // The bar's inset, not its width: the page is what moves.
-                  marginLeft: RAIL_WIDTH + sidebarInset() + CARD_GAP,
+                  marginLeft: railOffset() + sidebarInset() + CARD_GAP,
                   marginRight: CARD_GAP,
                   // MonoCode's rhythm: the bar is 48 with its row of tabs,
                   // and the page starts right under it. Without the row the

@@ -516,10 +516,10 @@ const layoutGlide = {
 	duration: 320
 };
 const key = "mundus.atlas.layout.v1";
-const layout = signal("top");
+const layout = signal("rail");
 let chosen = false;
 const currentLayout = () => layout();
-const tabsShown = () => layout() === "top";
+const tabsShown = () => false;
 function chooseLayout(next) {
 	chosen = true;
 	if (layout() !== next) {
@@ -536,8 +536,8 @@ function chooseLayout(next) {
 	}
 	Storage.setItem(key, next);
 }
-Storage.getItem(key).then(async (value) => {
-	const saved = value === "top" || value === "side" || value === "inbox" ? value : await Storage.getItem("mundus.atlas.tabs-shown.v1") === "0" ? "inbox" : "top";
+Storage.getItem(key).then((value) => {
+	const saved = value === "rail" || value === "spaces" ? value : "rail";
 	if (!chosen) layout.set(saved);
 });
 
@@ -2092,7 +2092,7 @@ function voiceFailureLine(reason) {
 
 //#endregion
 //#region JournalPage.tsx
-const __nsh_ht0$3 = template(["view", {
+const __nsh_ht0$2 = template(["view", {
 	class: "shrink-0 rounded-full",
 	style: {
 		width: 8,
@@ -3014,7 +3014,7 @@ function JournalPage(props) {
 					paddingLeft: COMPOSER_PAD_X,
 					gap: 8
 				});
-				const __nsh_hv42 = clone(__nsh_ht0$3);
+				const __nsh_hv42 = clone(__nsh_ht0$2);
 				const __nsh_hv43 = element("text");
 				prop(__nsh_hv43, "class", "text-[15px]");
 				bindProp(__nsh_hv43, "style", () => ({
@@ -3777,7 +3777,7 @@ function NotesOutlineRail(props) {
 
 //#endregion
 //#region notes.tsx
-const __nsh_ht0$2 = template(["view", { class: "h-full" }]);
+const __nsh_ht0$1 = template(["view", { class: "h-full" }]);
 let commands = {
 	create() {},
 	save() {},
@@ -6345,7 +6345,7 @@ function NoteView(props) {
 				get styles() {
 					return noteStyles(colors, props.dark, pagePad() - TABLE_BLEED, false, noteTopPad() + titleHeight() + 20 + NOTE_TOP_PAD, singleBodyEmpty());
 				}
-			}) : clone(__nsh_ht0$2), ((row) => row.stamp)),
+			}) : clone(__nsh_ht0$1), ((row) => row.stamp)),
 			() => slashOpen() && slashKeyboard(),
 			() => slashOpen() && slashMenu(colors, wash)
 		]);
@@ -6785,12 +6785,7 @@ function stamp(value) {
 
 //#endregion
 //#region layout-picker.tsx
-const __nsh_ht0$1 = template(["view", { style: { width: 15 } }]);
-const choices = [
-	["top", "Вкладки сверху"],
-	["side", "Вкладки сбоку"],
-	["inbox", "Входящие"]
-];
+const choices = [["rail", "Rail (Slack)"], ["spaces", "Spaces (Arc)"]];
 const fade = {
 	transitionProperty: "opacity",
 	transitionDuration: "120ms",
@@ -6801,7 +6796,6 @@ function LayoutCard(props) {
 	const active = () => currentLayout() === props.mode;
 	const ink = (amount) => mixHex(c.background, c.foreground, amount);
 	const marker = () => active() ? colorAlpha(c.accent, .44) : ink(.16);
-	const inbox = props.mode === "inbox";
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "role", "radio");
@@ -6840,107 +6834,162 @@ function LayoutCard(props) {
 			borderColor: ink(.1),
 			opacity: active() ? 1 : .45
 		}));
-		insert(__nsh_hv2, () => props.mode === "top" ? (() => {
+		insert(__nsh_hv2, () => props.mode === "rail" ? (() => {
 			const __nsh_hv3 = element("view");
-			prop(__nsh_hv3, "class", "flex-row border-b");
-			bindProp(__nsh_hv3, "style", () => ({
+			prop(__nsh_hv3, "class", "h-full flex-row");
+			const __nsh_hv4 = element("view");
+			prop(__nsh_hv4, "class", "h-full items-center border-r");
+			bindProp(__nsh_hv4, "style", () => ({
+				width: 18,
+				padding: 3,
 				gap: 3,
-				padding: 4,
-				borderColor: ink(.14)
+				borderColor: ink(.1)
 			}));
-			const __nsh_hv5 = clone(__nsh_ht0$1);
-			append(__nsh_hv3, __nsh_hv5);
-			insert(__nsh_hv3, () => [
+			insert(__nsh_hv4, () => [
 				0,
 				1,
-				2
+				2,
+				3
 			].map((i) => (() => {
-				const __nsh_hv4 = element("view");
-				prop(__nsh_hv4, "class", "flex-1 rounded-sm");
-				bindProp(__nsh_hv4, "style", () => ({
-					height: 8,
-					backgroundColor: i === 0 ? marker() : ink(.1)
+				const __nsh_hv5 = element("view");
+				bindProp(__nsh_hv5, "style", () => ({
+					width: 10,
+					height: 10,
+					borderRadius: 3,
+					backgroundColor: i === 0 ? marker() : ink(.15)
 				}));
-				return __nsh_hv4;
-			})()), __nsh_hv5);
-			return __nsh_hv3;
-		})() : (() => {
+				return __nsh_hv5;
+			})()));
 			const __nsh_hv6 = element("view");
 			prop(__nsh_hv6, "class", "h-full border-r");
 			bindProp(__nsh_hv6, "style", () => ({
-				width: inbox ? "52%" : "43%",
+				width: "38%",
 				padding: 4,
 				gap: 3,
 				borderColor: ink(.1)
 			}));
-			insert(__nsh_hv6, () => (inbox ? [
-				0,
-				1,
-				2,
-				3,
-				4,
-				5
-			] : [
+			insert(__nsh_hv6, () => [
 				1,
 				2,
 				3
-			]).map((i) => inbox && i % 3 === 0 ? (() => {
+			].map((i) => (() => {
 				const __nsh_hv7 = element("view");
+				prop(__nsh_hv7, "class", "flex-row items-center rounded-sm");
 				bindProp(__nsh_hv7, "style", () => ({
-					height: 2,
-					width: "46%",
-					backgroundColor: ink(.28)
-				}));
-				return __nsh_hv7;
-			})() : (() => {
-				const __nsh_hv8 = element("view");
-				prop(__nsh_hv8, "class", "flex-row items-center rounded-sm");
-				bindProp(__nsh_hv8, "style", () => ({
-					height: inbox ? 5 : 8,
+					height: 8,
 					gap: 3,
 					paddingLeft: 2,
-					backgroundColor: !inbox && i === 2 ? marker() : "transparent"
+					backgroundColor: i === 1 ? marker() : "transparent"
+				}));
+				const __nsh_hv8 = element("view");
+				bindProp(__nsh_hv8, "style", () => ({
+					width: 4,
+					height: 4,
+					borderRadius: 1,
+					backgroundColor: ink(.23)
 				}));
 				const __nsh_hv9 = element("view");
 				bindProp(__nsh_hv9, "style", () => ({
-					width: 4,
-					height: 4,
-					borderRadius: inbox ? 2 : 1,
-					backgroundColor: inbox ? marker() : ink(.23)
-				}));
-				const __nsh_hv10 = element("view");
-				bindProp(__nsh_hv10, "style", () => ({
 					width: i % 2 ? "55%" : "70%",
 					height: 2,
 					backgroundColor: ink(.2)
 				}));
-				append(__nsh_hv8, __nsh_hv9);
-				append(__nsh_hv8, __nsh_hv10);
-				return __nsh_hv8;
+				append(__nsh_hv7, __nsh_hv8);
+				append(__nsh_hv7, __nsh_hv9);
+				return __nsh_hv7;
 			})()));
-			return __nsh_hv6;
+			append(__nsh_hv3, __nsh_hv4);
+			append(__nsh_hv3, __nsh_hv6);
+			return __nsh_hv3;
+		})() : (() => {
+			const __nsh_hv10 = element("view");
+			prop(__nsh_hv10, "class", "h-full");
+			const __nsh_hv11 = element("view");
+			prop(__nsh_hv11, "class", "flex-row border-b");
+			bindProp(__nsh_hv11, "style", () => ({
+				gap: 4,
+				padding: 4,
+				borderColor: ink(.1)
+			}));
+			insert(__nsh_hv11, () => [
+				0,
+				1,
+				2
+			].map((i) => (() => {
+				const __nsh_hv12 = element("view");
+				bindProp(__nsh_hv12, "style", () => ({
+					width: 12,
+					height: 12,
+					borderRadius: 6,
+					backgroundColor: i === 0 ? marker() : ink(.15),
+					borderWidth: i === 0 ? 1.5 : 0,
+					borderColor: marker()
+				}));
+				return __nsh_hv12;
+			})()));
+			const __nsh_hv13 = element("view");
+			prop(__nsh_hv13, "class", "h-full border-r");
+			bindProp(__nsh_hv13, "style", () => ({
+				width: "43%",
+				padding: 4,
+				gap: 3,
+				borderColor: ink(.1)
+			}));
+			insert(__nsh_hv13, () => [
+				1,
+				2,
+				3
+			].map((i) => (() => {
+				const __nsh_hv14 = element("view");
+				prop(__nsh_hv14, "class", "flex-row items-center rounded-sm");
+				bindProp(__nsh_hv14, "style", () => ({
+					height: 8,
+					gap: 3,
+					paddingLeft: 2,
+					backgroundColor: i === 1 ? marker() : "transparent"
+				}));
+				const __nsh_hv15 = element("view");
+				bindProp(__nsh_hv15, "style", () => ({
+					width: 4,
+					height: 4,
+					borderRadius: 1,
+					backgroundColor: ink(.23)
+				}));
+				const __nsh_hv16 = element("view");
+				bindProp(__nsh_hv16, "style", () => ({
+					width: i % 2 ? "55%" : "70%",
+					height: 2,
+					backgroundColor: ink(.2)
+				}));
+				append(__nsh_hv14, __nsh_hv15);
+				append(__nsh_hv14, __nsh_hv16);
+				return __nsh_hv14;
+			})()));
+			append(__nsh_hv10, __nsh_hv11);
+			append(__nsh_hv10, __nsh_hv13);
+			return __nsh_hv10;
 		})());
-		const __nsh_hv11 = element("view");
-		prop(__nsh_hv11, "class", "absolute left-0 right-0");
-		bindProp(__nsh_hv11, "style", () => ({
+		const __nsh_hv17 = element("view");
+		prop(__nsh_hv17, "class", "absolute left-0 right-0");
+		bindProp(__nsh_hv17, "style", () => ({
 			top: 28,
 			height: 38,
 			backgroundImage: `linear-gradient(180deg, ${colorAlpha(c.background, 0)} 0%, ${c.background} 65%)`
 		}));
 		append(__nsh_hv1, __nsh_hv2);
-		append(__nsh_hv1, __nsh_hv11);
-		const __nsh_hv12 = element("text");
-		bindProp(__nsh_hv12, "style", () => ({
+		append(__nsh_hv1, __nsh_hv17);
+		const __nsh_hv18 = element("text");
+		bindProp(__nsh_hv18, "style", () => ({
 			fontSize: 14,
 			lineHeight: 16,
 			fontWeight: 500,
 			textAlign: "center",
 			color: active() ? c.foreground : c.muted
 		}));
-		insert(__nsh_hv12, () => props.label);
-		const __nsh_hv13 = element("view");
-		prop(__nsh_hv13, "class", "absolute rounded-lg");
-		bindProp(__nsh_hv13, "style", () => ({
+		insert(__nsh_hv18, () => props.label);
+		const __nsh_hv19 = element("view");
+		prop(__nsh_hv19, "class", "absolute rounded-lg");
+		bindProp(__nsh_hv19, "style", () => ({
 			...fade,
 			top: -1,
 			left: -1,
@@ -6951,9 +7000,9 @@ function LayoutCard(props) {
 			opacity: active() ? 1 : 0,
 			pointerEvents: "none"
 		}));
-		const __nsh_hv14 = element("view");
-		prop(__nsh_hv14, "class", "absolute items-center justify-center");
-		bindProp(__nsh_hv14, "style", () => ({
+		const __nsh_hv20 = element("view");
+		prop(__nsh_hv20, "class", "absolute items-center justify-center");
+		bindProp(__nsh_hv20, "style", () => ({
 			...fade,
 			top: 3,
 			right: 3,
@@ -6966,7 +7015,7 @@ function LayoutCard(props) {
 			opacity: active() ? 1 : 0,
 			pointerEvents: "none"
 		}));
-		insert(__nsh_hv14, component(Glyph, {
+		insert(__nsh_hv20, component(Glyph, {
 			name: "check",
 			size: 12,
 			get color() {
@@ -6974,63 +7023,63 @@ function LayoutCard(props) {
 			}
 		}));
 		append(__nsh_hv0, __nsh_hv1);
-		append(__nsh_hv0, __nsh_hv12);
-		append(__nsh_hv0, __nsh_hv13);
-		append(__nsh_hv0, __nsh_hv14);
+		append(__nsh_hv0, __nsh_hv18);
+		append(__nsh_hv0, __nsh_hv19);
+		append(__nsh_hv0, __nsh_hv20);
 		return __nsh_hv0;
 	})();
 }
 function LayoutPicker(props) {
 	const narrow = signal(false);
 	return (() => {
-		const __nsh_hv15 = element("view");
-		prop(__nsh_hv15, "onLayout", (e) => narrow.set(e.bounds.size.width < 620));
-		bindProp(__nsh_hv15, "style", () => ({
+		const __nsh_hv21 = element("view");
+		prop(__nsh_hv21, "onLayout", (e) => narrow.set(e.bounds.size.width < 620));
+		bindProp(__nsh_hv21, "style", () => ({
 			padding: 18,
 			gap: 16,
 			flexDirection: narrow() ? "column" : "row"
 		}));
-		const __nsh_hv16 = element("view");
-		prop(__nsh_hv16, "class", "min-w-0");
-		bindProp(__nsh_hv16, "style", () => ({
+		const __nsh_hv22 = element("view");
+		prop(__nsh_hv22, "class", "min-w-0");
+		bindProp(__nsh_hv22, "style", () => ({
 			flexGrow: 1,
 			flexBasis: narrow() ? "auto" : 0,
 			gap: 4
 		}));
-		const __nsh_hv17 = element("text");
-		bindProp(__nsh_hv17, "style", () => ({
+		const __nsh_hv23 = element("text");
+		bindProp(__nsh_hv23, "style", () => ({
 			color: props.colors.foreground,
 			fontSize: interfaceSize(),
 			fontWeight: 500
 		}));
-		const __nsh_hv18 = text("Макет интерфейса");
-		append(__nsh_hv17, __nsh_hv18);
-		const __nsh_hv19 = element("text");
-		bindProp(__nsh_hv19, "style", () => ({
+		const __nsh_hv24 = text("Макет интерфейса");
+		append(__nsh_hv23, __nsh_hv24);
+		const __nsh_hv25 = element("text");
+		bindProp(__nsh_hv25, "style", () => ({
 			color: props.colors.muted,
 			fontSize: interfaceSize() - 1,
 			lineHeight: interfaceSize() + 5
 		}));
-		const __nsh_hv20 = text("Выберите, как переключаться между страницами и заметками.");
-		append(__nsh_hv19, __nsh_hv20);
-		append(__nsh_hv16, __nsh_hv17);
-		append(__nsh_hv16, __nsh_hv19);
-		const __nsh_hv21 = element("view");
-		prop(__nsh_hv21, "class", "flex-row flex-wrap");
-		bindProp(__nsh_hv21, "style", () => ({
+		const __nsh_hv26 = text("Выберите, как переключаться между страницами и заметками.");
+		append(__nsh_hv25, __nsh_hv26);
+		append(__nsh_hv22, __nsh_hv23);
+		append(__nsh_hv22, __nsh_hv25);
+		const __nsh_hv27 = element("view");
+		prop(__nsh_hv27, "class", "flex-row flex-wrap");
+		bindProp(__nsh_hv27, "style", () => ({
 			gap: 10,
-			width: narrow() ? "100%" : 404
+			width: narrow() ? "100%" : 280
 		}));
-		insert(__nsh_hv21, () => choices.map(([mode, label]) => component(LayoutCard, {
+		insert(__nsh_hv27, () => choices.map(([mode, label]) => component(LayoutCard, {
 			mode,
 			label,
 			get colors() {
 				return props.colors;
 			}
 		})));
-		append(__nsh_hv15, __nsh_hv16);
-		append(__nsh_hv15, __nsh_hv21);
-		return __nsh_hv15;
+		append(__nsh_hv21, __nsh_hv22);
+		append(__nsh_hv21, __nsh_hv27);
+		return __nsh_hv21;
 	})();
 }
 
@@ -12853,16 +12902,6 @@ function QuickSearch(props) {
 //#endregion
 //#region sidebar-navigation.tsx
 function SidebarNavigation(props) {
-	const heading = (name) => (() => {
-		const __nsh_hv0 = element("text");
-		prop(__nsh_hv0, "class", "mb-1 mt-4 text-[13px] font-medium");
-		bindProp(__nsh_hv0, "style", () => ({
-			color: props.colors.muted,
-			paddingLeft: 10
-		}));
-		insert(__nsh_hv0, name);
-		return __nsh_hv0;
-	})();
 	const page = (item) => component(SidebarRow, {
 		get key() {
 			return "page:" + item.id;
@@ -12891,185 +12930,25 @@ function SidebarNavigation(props) {
 		},
 		onPress: () => props.onPage(item.id)
 	});
-	const inbox = () => currentLayout() === "inbox";
-	const limit = signal(20);
-	const expandedTask = signal(null);
-	const tasks = () => props.pages.some((p) => p.id === "tasks") ? props.todos.filter((t) => !t.is_completed) : [];
-	const games = () => props.pages.some((p) => p.id === "games") ? visibleGameCards(gameLibrary.cards(), "") : [];
-	const more = () => Math.max(tasks().length, notes().length, games().length) > limit();
 	return (() => {
-		const __nsh_hv1 = element("scroll");
-		prop(__nsh_hv1, "class", "min-h-0 flex-1");
-		const __nsh_hv2 = element("view");
-		prop(__nsh_hv2, "style", { gap: 1 });
-		insert(__nsh_hv2, [
+		const __nsh_hv0 = element("scroll");
+		prop(__nsh_hv0, "class", "min-h-0 flex-1");
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "style", { gap: 1 });
+		insert(__nsh_hv1, [
 			() => props.pages.filter((item) => item.id === "journal").map(page),
 			() => props.pages.filter((item) => item.id === "notes").map(page),
 			() => props.pages.filter((item) => item.id === "tasks").map(page),
-			() => currentLayout() === "side" && (() => {
-				const __nsh_hv3 = element("view");
-				prop(__nsh_hv3, "key", "side-tabs");
-				prop(__nsh_hv3, "style", {
-					gap: 3,
-					marginTop: 12
-				});
-				insert(__nsh_hv3, () => props.tabs.map((tab) => component(TabChip, {
-					get key() {
-						return tab.key;
-					},
-					tab,
-					get colors() {
-						return props.colors;
-					},
-					get dark() {
-						return props.dark;
-					},
-					get width() {
-						return sidebarRestingWidth() - 16;
-					},
-					compact: false,
-					onSelect: () => props.onSelect(tab.key),
-					onClose: () => props.onClose(tab.key),
-					onMenu: (at) => props.onMenu(tab.key, at)
-				})));
-				return __nsh_hv3;
-			})(),
-			() => inbox() && (() => {
-				const __nsh_hv4 = element("view");
-				prop(__nsh_hv4, "key", "inbox");
-				prop(__nsh_hv4, "testID", "inbox");
-				insert(__nsh_hv4, [
-					() => heading("Недавние"),
-					() => tasks().length > 0 && heading("Открытые задачи"),
-					() => tasks().slice(0, limit()).map((task) => (() => {
-						const __nsh_hv5 = element("view");
-						insert(__nsh_hv5, [component(SidebarRow, {
-							compact: true,
-							get label() {
-								return task.title;
-							},
-							icon: "check",
-							get selected() {
-								return expandedTask() === task.id;
-							},
-							get colors() {
-								return props.colors;
-							},
-							get dark() {
-								return props.dark;
-							},
-							onPress: () => expandedTask.set(expandedTask() === task.id ? null : task.id)
-						}), () => expandedTask() === task.id && (() => {
-							const __nsh_hv6 = element("view");
-							prop(__nsh_hv6, "class", "px-3 py-1");
-							const __nsh_hv9 = element("view");
-							prop(__nsh_hv9, "role", "button");
-							prop(__nsh_hv9, "onPress", () => props.onComplete(task.id));
-							prop(__nsh_hv9, "style", {
-								paddingVertical: 6,
-								cursor: "pointer"
-							});
-							const __nsh_hv10 = element("text");
-							bindProp(__nsh_hv10, "style", () => ({ color: props.colors.accent }));
-							const __nsh_hv11 = text("Завершить задачу");
-							append(__nsh_hv10, __nsh_hv11);
-							append(__nsh_hv9, __nsh_hv10);
-							append(__nsh_hv6, __nsh_hv9);
-							insert(__nsh_hv6, [() => task.scheduled_date && (() => {
-								const __nsh_hv7 = element("text");
-								bindProp(__nsh_hv7, "style", () => ({ color: props.colors.muted }));
-								insert(__nsh_hv7, () => task.scheduled_date);
-								return __nsh_hv7;
-							})(), () => task.notes && (() => {
-								const __nsh_hv8 = element("text");
-								bindProp(__nsh_hv8, "style", () => ({ color: props.colors.foreground }));
-								insert(__nsh_hv8, () => task.notes);
-								return __nsh_hv8;
-							})()], __nsh_hv9);
-							return __nsh_hv6;
-						})()]);
-						return __nsh_hv5;
-					})()),
-					() => notes().length > 0 && heading("Заметки"),
-					() => notes().slice(0, limit()).map((note) => component(SidebarRow, {
-						compact: true,
-						get tabKey() {
-							return `note:${note.id}`;
-						},
-						get label() {
-							return noteLabel(note.title);
-						},
-						icon: "note",
-						get selected() {
-							return props.route === "notes" && props.noteId === String(note.id);
-						},
-						get colors() {
-							return props.colors;
-						},
-						get dark() {
-							return props.dark;
-						},
-						onPress: () => props.onRecent({
-							kind: "note",
-							id: String(note.id),
-							title: note.title
-						})
-					})),
-					() => games().length > 0 && heading("Игры"),
-					() => games().slice(0, limit()).map((game) => component(SidebarRow, {
-						compact: true,
-						get label() {
-							return game.title;
-						},
-						icon: "gamepad",
-						selected: false,
-						get colors() {
-							return props.colors;
-						},
-						get dark() {
-							return props.dark;
-						},
-						onPress: () => props.onRecent({
-							kind: "game",
-							id: game.id,
-							title: game.title
-						})
-					})),
-					() => more() && component(SidebarRow, {
-						compact: true,
-						label: "Показать ещё",
-						icon: "plus",
-						selected: false,
-						get colors() {
-							return props.colors;
-						},
-						get dark() {
-							return props.dark;
-						},
-						onPress: () => limit.set(limit() + 20)
-					}),
-					() => tasks().length + notes().length + games().length === 0 && (() => {
-						const __nsh_hv12 = element("text");
-						bindProp(__nsh_hv12, "style", () => ({
-							padding: 10,
-							color: props.colors.muted,
-							fontSize: 15
-						}));
-						const __nsh_hv13 = text("Пока ничего нет");
-						append(__nsh_hv12, __nsh_hv13);
-						return __nsh_hv12;
-					})()
-				]);
-				return __nsh_hv4;
-			})()
+			() => props.pages.filter((item) => item.id === "games").map(page)
 		]);
-		append(__nsh_hv1, __nsh_hv2);
-		return __nsh_hv1;
+		append(__nsh_hv0, __nsh_hv1);
+		return __nsh_hv0;
 	})();
 }
 
 //#endregion
 //#region App.tsx
+const railOffset = () => currentLayout() === "rail" ? 52 : 0;
 const initialValue = Reflect.get(globalThis, "__MUNDUS_ATLAS_INITIAL__") ?? host.params.atlas;
 const hosted = isSnapshot(initialValue);
 const initial = hosted ? initialValue : fallback;
@@ -14041,7 +13920,7 @@ function App() {
 			pointerEvents: "box-none"
 		});
 		insert(__nsh_hv11, [
-			() => shell && !benchPanel() && (() => {
+			() => shell && !benchPanel() && currentLayout() === "rail" && (() => {
 				const __nsh_hv12 = element("view");
 				prop(__nsh_hv12, "class", "absolute top-0 bottom-0");
 				prop(__nsh_hv12, "style", {
@@ -14075,7 +13954,7 @@ function App() {
 				prop(__nsh_hv13, "class", "absolute top-0 bottom-0 overflow-hidden");
 				bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
 				bindProp(__nsh_hv13, "style", () => ({
-					left: 52,
+					left: railOffset(),
 					width: sidebarRestingWidth(),
 					pointerEvents: sidebarVisible() ? "auto" : "none"
 				}));
@@ -14090,15 +13969,15 @@ function App() {
 					paddingRight: shell ? 0 : 8,
 					backgroundColor: shellFill(snapshot().colors)
 				}));
-				const __nsh_hv18 = element("view");
-				prop(__nsh_hv18, "class", "mt-auto flex-row items-center");
-				prop(__nsh_hv18, "style", {
+				const __nsh_hv20 = element("view");
+				prop(__nsh_hv20, "class", "mt-auto flex-row items-center");
+				prop(__nsh_hv20, "style", {
 					gap: 4,
 					paddingLeft: 10,
 					paddingBottom: 2,
 					pointerEvents: "box-none"
 				});
-				insert(__nsh_hv18, [
+				insert(__nsh_hv20, [
 					() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
 						get label() {
 							return item.label;
@@ -14147,20 +14026,66 @@ function App() {
 						onPress: () => selectSidebarPage(item.id)
 					}))
 				]);
-				append(__nsh_hv14, __nsh_hv18);
-				insert(__nsh_hv14, () => railSection() === "trainings" ? (() => {
+				append(__nsh_hv14, __nsh_hv20);
+				insert(__nsh_hv14, [() => currentLayout() === "spaces" && (() => {
 					const __nsh_hv15 = element("view");
-					prop(__nsh_hv15, "style", { gap: 1 });
-					const __nsh_hv16 = element("text");
-					prop(__nsh_hv16, "class", "mb-1 mt-4 text-[13px] font-medium");
-					bindProp(__nsh_hv16, "style", () => ({
+					prop(__nsh_hv15, "class", "flex-row");
+					bindProp(__nsh_hv15, "style", () => ({
+						gap: 8,
+						paddingLeft: 10,
+						paddingRight: 10,
+						paddingBottom: 12,
+						marginBottom: 4,
+						borderBottomWidth: 1,
+						borderBottomColor: snapshot().colors.border
+					}));
+					insert(__nsh_hv15, () => railItems.filter((item) => offersRoute(item.id)).map((item) => {
+						const active = railSection() === item.id;
+						return (() => {
+							const __nsh_hv16 = element("view");
+							bindProp(__nsh_hv16, "key", () => item.id);
+							prop(__nsh_hv16, "onPress", () => selectRailSection(item.id));
+							prop(__nsh_hv16, "role", "button");
+							bindProp(__nsh_hv16, "accessibilityLabel", () => item.label);
+							prop(__nsh_hv16, "accessibilityState", { selected: active });
+							prop(__nsh_hv16, "desktop", { windowDrag: false });
+							prop(__nsh_hv16, "class", "items-center justify-center");
+							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
+							bindProp(__nsh_hv16, "style", () => ({
+								width: 36,
+								height: 36,
+								borderRadius: 18,
+								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
+								borderWidth: active ? 2 : 0,
+								borderColor: snapshot().colors.accent,
+								cursor: "pointer"
+							}));
+							insert(__nsh_hv16, component(Glyph, {
+								get name() {
+									return item.icon;
+								},
+								size: 18,
+								get color() {
+									return active ? snapshot().colors.accent : snapshot().colors.muted;
+								}
+							}));
+							return __nsh_hv16;
+						})();
+					}));
+					return __nsh_hv15;
+				})(), () => railSection() === "trainings" ? (() => {
+					const __nsh_hv17 = element("view");
+					prop(__nsh_hv17, "style", { gap: 1 });
+					const __nsh_hv18 = element("text");
+					prop(__nsh_hv18, "class", "mb-1 mt-4 text-[13px] font-medium");
+					bindProp(__nsh_hv18, "style", () => ({
 						color: snapshot().colors.muted,
 						paddingLeft: 10
 					}));
-					const __nsh_hv17 = text("Тренировки");
-					append(__nsh_hv16, __nsh_hv17);
-					append(__nsh_hv15, __nsh_hv16);
-					insert(__nsh_hv15, () => TRAININGS_SUBPAGES.map((sub) => component(SidebarRow, {
+					const __nsh_hv19 = text("Тренировки");
+					append(__nsh_hv18, __nsh_hv19);
+					append(__nsh_hv17, __nsh_hv18);
+					insert(__nsh_hv17, () => TRAININGS_SUBPAGES.map((sub) => component(SidebarRow, {
 						get key() {
 							return "trainings:" + sub.id;
 						},
@@ -14182,7 +14107,7 @@ function App() {
 						},
 						onPress: () => selectTrainingsView(sub.id)
 					})));
-					return __nsh_hv15;
+					return __nsh_hv17;
 				})() : component(SidebarNavigation, {
 					get colors() {
 						return snapshot().colors;
@@ -14212,7 +14137,7 @@ function App() {
 					onSelect: activateTab,
 					onClose: closeTab,
 					onMenu: tabMenu
-				}), __nsh_hv18);
+				})], __nsh_hv20);
 				append(__nsh_hv13, __nsh_hv14);
 				return __nsh_hv13;
 			})(),
@@ -14227,7 +14152,7 @@ function App() {
 					return route() === "games";
 				},
 				get pageInset() {
-					return pageLeft() > 0 ? pageLeft() : 52 + sidebarInset() + 8;
+					return pageLeft() > 0 ? pageLeft() : railOffset() + sidebarInset() + 8;
 				},
 				get pages() {
 					return tabsShown() ? stripPages() : [];
@@ -14266,15 +14191,15 @@ function App() {
 				}
 			})
 		]);
-		const __nsh_hv19 = element("view");
-		prop(__nsh_hv19, "testID", "page");
-		prop(__nsh_hv19, "class", "relative min-h-0 min-w-0 flex-1");
-		prop(__nsh_hv19, "onLayout", (event) => {
+		const __nsh_hv21 = element("view");
+		prop(__nsh_hv21, "testID", "page");
+		prop(__nsh_hv21, "class", "relative min-h-0 min-w-0 flex-1");
+		prop(__nsh_hv21, "onLayout", (event) => {
 			pageLeft.set(event.bounds.origin.x);
 			pageWidth.set(event.bounds.size.width);
 		});
-		bindProp(__nsh_hv19, "style", () => ({ ...shell ? {
-			marginLeft: 52 + sidebarInset() + 8,
+		bindProp(__nsh_hv21, "style", () => ({ ...shell ? {
+			marginLeft: railOffset() + sidebarInset() + 8,
 			marginRight: 8,
 			marginTop: pageTopInset(),
 			marginBottom: 8,
@@ -14285,10 +14210,10 @@ function App() {
 			backgroundColor: snapshot().colors.background,
 			overflow: "hidden"
 		} : {} }));
-		const __nsh_hv20 = element("view");
-		prop(__nsh_hv20, "class", "min-h-0 min-w-0 flex-col");
-		prop(__nsh_hv20, "style", { flex: 1 });
-		insert(__nsh_hv20, [
+		const __nsh_hv22 = element("view");
+		prop(__nsh_hv22, "class", "min-h-0 min-w-0 flex-col");
+		prop(__nsh_hv22, "style", { flex: 1 });
+		insert(__nsh_hv22, [
 			() => benchPanel() && component(BenchmarkPanel, {
 				get colors() {
 					return snapshot().colors;
@@ -14334,16 +14259,16 @@ function App() {
 				onRetry: retryEngine
 			}),
 			() => !benchPanel() && route() === "tasks" && (() => {
-				const __nsh_hv21 = element("view");
-				prop(__nsh_hv21, "class", "min-h-0 flex-1");
-				insert(__nsh_hv21, [component(TaskPage, {}), () => shell && (() => {
-					const __nsh_hv22 = element("view");
-					prop(__nsh_hv22, "onPress", openNewTask);
-					prop(__nsh_hv22, "role", "button");
-					prop(__nsh_hv22, "accessibilityLabel", "Новая задача");
-					prop(__nsh_hv22, "class", "absolute items-center justify-center rounded-full");
-					prop(__nsh_hv22, "hoverStyle", { opacity: .85 });
-					bindProp(__nsh_hv22, "style", () => ({
+				const __nsh_hv23 = element("view");
+				prop(__nsh_hv23, "class", "min-h-0 flex-1");
+				insert(__nsh_hv23, [component(TaskPage, {}), () => shell && (() => {
+					const __nsh_hv24 = element("view");
+					prop(__nsh_hv24, "onPress", openNewTask);
+					prop(__nsh_hv24, "role", "button");
+					prop(__nsh_hv24, "accessibilityLabel", "Новая задача");
+					prop(__nsh_hv24, "class", "absolute items-center justify-center rounded-full");
+					prop(__nsh_hv24, "hoverStyle", { opacity: .85 });
+					bindProp(__nsh_hv24, "style", () => ({
 						right: 16,
 						bottom: 16,
 						width: 32,
@@ -14351,21 +14276,21 @@ function App() {
 						backgroundColor: snapshot().colors.foreground,
 						cursor: "pointer"
 					}));
-					insert(__nsh_hv22, component(Glyph, {
+					insert(__nsh_hv24, component(Glyph, {
 						name: "plus",
 						size: 16,
 						get color() {
 							return snapshot().colors.background;
 						}
 					}));
-					return __nsh_hv22;
+					return __nsh_hv24;
 				})()]);
-				return __nsh_hv21;
+				return __nsh_hv23;
 			})(),
 			() => !benchPanel() && route() === "games" && (() => {
-				const __nsh_hv23 = element("view");
-				prop(__nsh_hv23, "class", "min-h-0 flex-1");
-				insert(__nsh_hv23, component(GamesLibrary, {
+				const __nsh_hv25 = element("view");
+				prop(__nsh_hv25, "class", "min-h-0 flex-1");
+				insert(__nsh_hv25, component(GamesLibrary, {
 					get colors() {
 						return snapshot().colors;
 					},
@@ -14390,12 +14315,12 @@ function App() {
 						askEngine("games.clear-pick");
 					}
 				}));
-				return __nsh_hv23;
+				return __nsh_hv25;
 			})(),
 			() => !benchPanel() && route() === "trainings" && (() => {
-				const __nsh_hv24 = element("view");
-				prop(__nsh_hv24, "class", "min-h-0 flex-1");
-				insert(__nsh_hv24, component(TrainingsPage, {
+				const __nsh_hv26 = element("view");
+				prop(__nsh_hv26, "class", "min-h-0 flex-1");
+				insert(__nsh_hv26, component(TrainingsPage, {
 					get colors() {
 						return snapshot().colors;
 					},
@@ -14403,13 +14328,13 @@ function App() {
 					error: trainingsError,
 					onRetry: retryEngine
 				}));
-				return __nsh_hv24;
+				return __nsh_hv26;
 			})(),
 			() => !benchPanel() && route() === "settings" && (() => {
-				const __nsh_hv25 = element("view");
-				prop(__nsh_hv25, "class", "min-h-0 flex-1");
-				insert(__nsh_hv25, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
-				return __nsh_hv25;
+				const __nsh_hv27 = element("view");
+				prop(__nsh_hv27, "class", "min-h-0 flex-1");
+				insert(__nsh_hv27, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
+				return __nsh_hv27;
 			})(),
 			() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
 				get colors() {
@@ -14449,8 +14374,8 @@ function App() {
 				}
 			})
 		]);
-		append(__nsh_hv19, __nsh_hv20);
-		insert(__nsh_hv19, [
+		append(__nsh_hv21, __nsh_hv22);
+		insert(__nsh_hv21, [
 			() => searchOpen() && component(QuickSearch, {
 				get colors() {
 					return snapshot().colors;
@@ -14483,10 +14408,10 @@ function App() {
 				onDismiss: () => addTaskOpen.set(false),
 				get footer() {
 					return (() => {
-						const __nsh_hv26 = element("view");
-						prop(__nsh_hv26, "class", "flex-row items-center justify-end");
-						prop(__nsh_hv26, "style", { gap: 8 });
-						insert(__nsh_hv26, [component(ModalGhost, {
+						const __nsh_hv28 = element("view");
+						prop(__nsh_hv28, "class", "flex-row items-center justify-end");
+						prop(__nsh_hv28, "style", { gap: 8 });
+						insert(__nsh_hv28, [component(ModalGhost, {
 							label: "Отмена",
 							get colors() {
 								return snapshot().colors;
@@ -14513,26 +14438,26 @@ function App() {
 								return snapshot().colors.background;
 							}
 						})]);
-						return __nsh_hv26;
+						return __nsh_hv28;
 					})();
 				},
 				get children() {
 					return (() => {
-						const __nsh_hv27 = element("input");
-						bindProp(__nsh_hv27, "value", () => newTaskTitle());
-						prop(__nsh_hv27, "onChange", (e) => newTaskTitle.set(e.value));
-						prop(__nsh_hv27, "onSubmit", (event) => {
+						const __nsh_hv29 = element("input");
+						bindProp(__nsh_hv29, "value", () => newTaskTitle());
+						prop(__nsh_hv29, "onChange", (e) => newTaskTitle.set(e.value));
+						prop(__nsh_hv29, "onSubmit", (event) => {
 							createTodo(event.text);
 							addTaskOpen.set(false);
 						});
-						prop(__nsh_hv27, "placeholder", "Название задачи");
-						prop(__nsh_hv27, "accessibilityLabel", "Название задачи");
-						prop(__nsh_hv27, "class", "h-10 rounded-lg px-3 text-[15px]");
-						bindProp(__nsh_hv27, "style", () => ({
+						prop(__nsh_hv29, "placeholder", "Название задачи");
+						prop(__nsh_hv29, "accessibilityLabel", "Название задачи");
+						prop(__nsh_hv29, "class", "h-10 rounded-lg px-3 text-[15px]");
+						bindProp(__nsh_hv29, "style", () => ({
 							backgroundColor: snapshot().colors.background,
 							color: snapshot().colors.foreground
 						}));
-						return __nsh_hv27;
+						return __nsh_hv29;
 					})();
 				}
 			}),
@@ -14550,7 +14475,7 @@ function App() {
 			})
 		]);
 		append(__nsh_hv10, __nsh_hv11);
-		append(__nsh_hv10, __nsh_hv19);
+		append(__nsh_hv10, __nsh_hv21);
 		append(__nsh_hv9, __nsh_hv10);
 		insert(__nsh_hv9, component(Bridge, {
 			class: "absolute left-0 top-0 h-px w-px",

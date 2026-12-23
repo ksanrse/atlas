@@ -6,9 +6,8 @@ import { chooseLayout, currentLayout, type Layout } from "./interface-layout";
 import { accentMark, type ThemeColors } from "./themes";
 
 const choices = [
-  ["top", "Вкладки сверху"],
-  ["side", "Вкладки сбоку"],
-  ["inbox", "Входящие"],
+  ["rail", "Rail (Slack)"],
+  ["spaces", "Spaces (Arc)"],
 ] as const;
 const fade = {
   transitionProperty: "opacity",
@@ -25,7 +24,6 @@ function LayoutCard(props: {
   const active = () => currentLayout() === props.mode;
   const ink = (amount: number) => mixHex(c.background, c.foreground, amount);
   const marker = () => (active() ? colorAlpha(c.accent, 0.44) : ink(0.16));
-  const inbox = props.mode === "inbox";
   return (
     <View
       role="radio"
@@ -61,58 +59,55 @@ function LayoutCard(props: {
             opacity: active() ? 1 : 0.45,
           }}
         >
-          {props.mode === "top" ? (
-            <View
-              class="flex-row border-b"
-              style={{ gap: 3, padding: 4, borderColor: ink(0.14) }}
-            >
-              {[0, 1, 2].map((i) => (
-                <View
-                  class="flex-1 rounded-sm"
-                  style={{
-                    height: 8,
-                    backgroundColor: i === 0 ? marker() : ink(0.1),
-                  }}
-                />
-              ))}
-              <View style={{ width: 15 }} />
-            </View>
-          ) : (
-            <View
-              class="h-full border-r"
-              style={{
-                width: inbox ? "52%" : "43%",
-                padding: 4,
-                gap: 3,
-                borderColor: ink(0.1),
-              }}
-            >
-              {(inbox ? [0, 1, 2, 3, 4, 5] : [1, 2, 3]).map((i) =>
-                inbox && i % 3 === 0 ? (
+          {props.mode === "rail" ? (
+            <View class="h-full flex-row">
+              {/* Narrow icon rail */}
+              <View
+                class="h-full items-center border-r"
+                style={{
+                  width: 18,
+                  padding: 3,
+                  gap: 3,
+                  borderColor: ink(0.1),
+                }}
+              >
+                {[0, 1, 2, 3].map((i) => (
                   <View
                     style={{
-                      height: 2,
-                      width: "46%",
-                      backgroundColor: ink(0.28),
+                      width: 10,
+                      height: 10,
+                      borderRadius: 3,
+                      backgroundColor: i === 0 ? marker() : ink(0.15),
                     }}
                   />
-                ) : (
+                ))}
+              </View>
+              {/* Sidebar next to rail */}
+              <View
+                class="h-full border-r"
+                style={{
+                  width: "38%",
+                  padding: 4,
+                  gap: 3,
+                  borderColor: ink(0.1),
+                }}
+              >
+                {[1, 2, 3].map((i) => (
                   <View
                     class="flex-row items-center rounded-sm"
                     style={{
-                      height: inbox ? 5 : 8,
+                      height: 8,
                       gap: 3,
                       paddingLeft: 2,
-                      backgroundColor:
-                        !inbox && i === 2 ? marker() : "transparent",
+                      backgroundColor: i === 1 ? marker() : "transparent",
                     }}
                   >
                     <View
                       style={{
                         width: 4,
                         height: 4,
-                        borderRadius: inbox ? 2 : 1,
-                        backgroundColor: inbox ? marker() : ink(0.23),
+                        borderRadius: 1,
+                        backgroundColor: ink(0.23),
                       }}
                     />
                     <View
@@ -123,8 +118,72 @@ function LayoutCard(props: {
                       }}
                     />
                   </View>
-                ),
-              )}
+                ))}
+              </View>
+            </View>
+          ) : (
+            /* spaces: Arc-style */
+            <View class="h-full">
+              {/* Spaces row at top */}
+              <View
+                class="flex-row border-b"
+                style={{
+                  gap: 4,
+                  padding: 4,
+                  borderColor: ink(0.1),
+                }}
+              >
+                {[0, 1, 2].map((i) => (
+                  <View
+                    style={{
+                      width: 12,
+                      height: 12,
+                      borderRadius: 6,
+                      backgroundColor: i === 0 ? marker() : ink(0.15),
+                      borderWidth: i === 0 ? 1.5 : 0,
+                      borderColor: marker(),
+                    }}
+                  />
+                ))}
+              </View>
+              {/* Sidebar below spaces */}
+              <View
+                class="h-full border-r"
+                style={{
+                  width: "43%",
+                  padding: 4,
+                  gap: 3,
+                  borderColor: ink(0.1),
+                }}
+              >
+                {[1, 2, 3].map((i) => (
+                  <View
+                    class="flex-row items-center rounded-sm"
+                    style={{
+                      height: 8,
+                      gap: 3,
+                      paddingLeft: 2,
+                      backgroundColor: i === 1 ? marker() : "transparent",
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 4,
+                        height: 4,
+                        borderRadius: 1,
+                        backgroundColor: ink(0.23),
+                      }}
+                    />
+                    <View
+                      style={{
+                        width: i % 2 ? "55%" : "70%",
+                        height: 2,
+                        backgroundColor: ink(0.2),
+                      }}
+                    />
+                  </View>
+                ))}
+              </View>
             </View>
           )}
         </View>
@@ -220,7 +279,7 @@ export function LayoutPicker(props: { colors: ThemeColors }) {
       </View>
       <View
         class="flex-row flex-wrap"
-        style={{ gap: 10, width: narrow() ? "100%" : 404 }}
+        style={{ gap: 10, width: narrow() ? "100%" : 280 }}
       >
         {choices.map(([mode, label]) => (
           <LayoutCard mode={mode} label={label} colors={props.colors} />
