@@ -1582,7 +1582,7 @@ function App() {
                       paddingBottom: 12,
                       marginBottom: 4,
                       borderBottomWidth: 1,
-                      borderBottomColor: snapshot().colors.border,
+                      borderBottomColor: colorAlpha(snapshot().colors.border, 0.4),
                     }}
                   >
                     {railItems
@@ -1637,15 +1637,6 @@ function App() {
                     show their relevant page rows. */}
                 {railSection() === "trainings" ? (
                   <View style={{ gap: 1 }}>
-                    <Text
-                      class="mb-1 mt-4 text-[13px] font-medium"
-                      style={{
-                        color: snapshot().colors.muted,
-                        paddingLeft: 10,
-                      }}
-                    >
-                      Тренировки
-                    </Text>
                     {TRAININGS_SUBPAGES.map((sub) => (
                       <SidebarRow
                         key={"trainings:" + sub.id}
@@ -1661,15 +1652,6 @@ function App() {
                   </View>
                 ) : railSection() === "notes" ? (
                   <View style={{ gap: 1 }}>
-                    <Text
-                      class="mb-1 mt-4 text-[13px] font-medium"
-                      style={{
-                        color: snapshot().colors.muted,
-                        paddingLeft: 10,
-                      }}
-                    >
-                      Заметки
-                    </Text>
                     <SidebarRow
                       compact
                       label="Дневник"
@@ -1693,15 +1675,6 @@ function App() {
                   </View>
                 ) : railSection() === "tasks" ? (
                   <View style={{ gap: 1 }}>
-                    <Text
-                      class="mb-1 mt-4 text-[13px] font-medium"
-                      style={{
-                        color: snapshot().colors.muted,
-                        paddingLeft: 10,
-                      }}
-                    >
-                      Задачи
-                    </Text>
                     <SidebarRow
                       compact
                       label="Все задачи"
@@ -1715,15 +1688,6 @@ function App() {
                   </View>
                 ) : railSection() === "games" ? (
                   <View style={{ gap: 1 }}>
-                    <Text
-                      class="mb-1 mt-4 text-[13px] font-medium"
-                      style={{
-                        color: snapshot().colors.muted,
-                        paddingLeft: 10,
-                      }}
-                    >
-                      Игры
-                    </Text>
                     <SidebarRow
                       compact
                       label="Все игры"
