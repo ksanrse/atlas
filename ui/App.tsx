@@ -1605,7 +1605,7 @@ function App() {
                               ),
                             }}
                             style={{
-                              width: 36,
+                              flex: 1,
                               height: 36,
                               borderRadius: 18,
                               backgroundColor: active

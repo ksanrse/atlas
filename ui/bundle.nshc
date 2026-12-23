@@ -1,4 +1,4 @@
-í2Åãbundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
+ÿ Èãbundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
 clonecomponenteachelementinsertlistprop
 setuptemplatetextClipboardEasingLayoutAnimationStorage
 batchcolorSchemecreateMotioneffecthostkeymap
@@ -33219,8 +33219,8 @@ K≤  ¬K  æK‚  ªKã  d  Ù@Õ  @“  KI  (‚ái$ )À() => ({
        ¶0˙ d  ‰@  # ‚ïi$$ () => selectRailSection(item.id)B
        ˙ „@   (‚ói3() => item.labelB
       ‘Óöôôôôôπ?„d Ù@Õ  @Ÿ  ƒ ˆK–  (‚õi+4D() => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) })B
-     r ∫‘Ó333333√?{ÆG·z¥?¬$KV  ¬$KW  ¬Kú  d  ‰d Ù@Õ  @—  ƒ ˆÚ‰d Ù@Õ  @Ÿ  ƒˆK–  d  ºÚ∫K°  d Ù@Õ  @—  K”  ¥  Ku  (‚úi& aBqáI π() => ({
-								width: 36,
+     q ∫‘Ó333333√?{ÆG·z¥?ªKv  ¬$KW  ¬Kú  d  ‰d Ù@Õ  @—  ƒ ˆÚ‰d Ù@Õ  @Ÿ  ƒˆK–  d  ºÚ∫K°  d Ù@Õ  @—  K”  ¥  Ku  (‚úi& aBqáI ∑() => ({
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
@@ -33237,7 +33237,7 @@ K≤  ¬K  æK‚  ªKã  d  Ù@Õ  @“  KI  (‚ái$ )À() => ({
 N	?
 /\5e
 X	
-N	?  +√	() => {
+N	?  +¡	() => {
 							const __nsh_hv16 = element("view");
 							bindProp(__nsh_hv16, "key", () => item.id);
 							prop(__nsh_hv16, "onPress", () => selectRailSection(item.id));
@@ -33248,7 +33248,7 @@ N	?  +√	() => {
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
@@ -33267,7 +33267,7 @@ N	?  +√	() => {
 							}));
 							return __nsh_hv16;
 						}`  d	 Ù◊@  ≠œ≈ #  ‚êiPs$ 
-<Aò
+<Añ
 (item) => {
 						const active = railSection() === item.id;
 						return (() => {
@@ -33281,7 +33281,7 @@ N	?  +√	() => {
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
@@ -33300,7 +33300,7 @@ N	?  +√	() => {
 							}));
 							return __nsh_hv16;
 						})();
-					}d A%  ≈ $ A:  ≈% ‚êi*4N‘
+					}d A%  ≈ $ A:  ≈% ‚êi*4N“
 () => railItems.filter((item) => offersRoute(item.id)).map((item) => {
 						const active = railSection() === item.id;
 						return (() => {
@@ -33314,7 +33314,7 @@ N	?  +√	() => {
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
@@ -33335,7 +33335,7 @@ N	?  +√	() => {
 						})();
 					})`  d €  ıœd a     «
   ˜d a  ’  ≈ ˜d a  ≈ˆa  (‚Ñi?K5%
-N	  B ⁄() => {
+N	  B ÿ() => {
 					const __nsh_hv15 = element("view");
 					prop(__nsh_hv15, "class", "flex-row");
 					bindProp(__nsh_hv15, "style", () => ({
@@ -33360,7 +33360,7 @@ N	  B ⁄() => {
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
@@ -33381,7 +33381,7 @@ N	  B ⁄() => {
 						})();
 					}));
 					return __nsh_hv15;
-				}d Ùa  ≠≈ Ù(‚Ñi( \[Ñ() => currentLayout() === "spaces" && (() => {
+				}d Ùa  ≠≈ Ù(‚Ñi( \[Ç() => currentLayout() === "spaces" && (() => {
 					const __nsh_hv15 = element("view");
 					prop(__nsh_hv15, "class", "flex-row");
 					bindProp(__nsh_hv15, "style", () => ({
@@ -33406,7 +33406,7 @@ N	  B ⁄() => {
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
@@ -33896,7 +33896,7 @@ N	
 ?	 5%
 N	
  (	 & (  *% 
-®	ÃE() => {
+®	 E() => {
 				const __nsh_hv13 = element("view");
 				prop(__nsh_hv13, "class", "absolute top-0 bottom-0 overflow-hidden");
 				bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
@@ -33999,7 +33999,7 @@ N	
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
@@ -34189,7 +34189,7 @@ N	
 				})], __nsh_hv29);
 				append(__nsh_hv13, __nsh_hv14);
 				return __nsh_hv13;
-			}d d( Ùï]) Ù∫ß≈ Ù(‚∂h%/ "  aÜF() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
+			}d d( Ùï]) Ù∫ß≈ Ù(‚∂h%/ "  aÑF() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
 				const __nsh_hv13 = element("view");
 				prop(__nsh_hv13, "class", "absolute top-0 bottom-0 overflow-hidden");
 				bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
@@ -34292,7 +34292,7 @@ N	
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
@@ -35594,7 +35594,7 @@ N	
 N	
  	 :%
 N	
-X	 à% ∆%%# Ü‰++  -  ◊√() => {
+X	 à% ∆%%# Ü‰++  -  ’√() => {
 		const __nsh_hv9 = element("view");
 		prop(__nsh_hv9, "class", "relative h-full w-full");
 		prop(__nsh_hv9, "onMouseUp", (event) => {
@@ -35743,7 +35743,7 @@ X	 à% ∆%%# Ü‰++  -  ◊√() =>
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
@@ -36445,7 +36445,7 @@ X	 à% ∆%%# Ü‰++  -  ◊√() =>
 dí a	 Ù& Kä  ∫K_   ı»dë ≈ı≈L  »≈	L  »≈
 L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L	  »≈L
   »≈L  »dë ≈ıdë ≈ı≈L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L  » ≈L  »!dî ïdd @÷  ◊  ≠≈ LÉ  eï ≈!L  »"≈"#  ‚ﬁd; i&  "!!/,&}+0* '	n jÃ  (  jú
- *,* ™cåùfunction App() {
+ *,* ™cäùfunction App() {
 	effect(() => applyShellTheme(snapshot().nshTheme));
 	effect(() => windows()[0]?.set({ titleBar: {
 		style: "hidden",
@@ -37020,7 +37020,7 @@ L  »≈L  »≈L  »≈L  »≈L  »≈L  »≈L	  »≈L
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),

@@ -13466,7 +13466,7 @@ function App() {
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
 							bindProp(__nsh_hv16, "style", () => ({
-								width: 36,
+								flex: 1,
 								height: 36,
 								borderRadius: 18,
 								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
