@@ -268,7 +268,6 @@ const railSection = signal<string>(initial.route);
 
 /// Rail items: top-level sections as icons. Footer items sit at the bottom.
 const railItems: RailItem[] = [
-  { id: "journal", icon: "journal", label: "Дневник" },
   { id: "notes", icon: "note", label: "Заметки" },
   { id: "tasks", icon: "check", label: "Задачи" },
   { id: "trainings", icon: "week", label: "Тренировки" },
@@ -284,7 +283,8 @@ const railFooterItems: RailItem[] = [
 /// don't change the rail — only the top-level route does.
 effect(() => {
   const r = route();
-  const section = r === "trainings" ? "trainings" : r;
+  // Journal lives inside the Notes space; trainings has its own sub-pages.
+  const section = r === "journal" ? "notes" : r === "trainings" ? "trainings" : r;
   if (railSection() !== section) railSection.set(section);
 });
 
@@ -1238,7 +1238,7 @@ function App() {
   /// section's route directly.
   const selectRailSection = (id: string) => {
     if (id === "trainings") {
-      trainingsView.set("list");
+      trainingsView.set("activity");
     }
     if (id === "developers" && !offersRoute("developers")) return;
     if (id === "tasks" && !offersRoute("tasks")) return;
@@ -1652,6 +1652,15 @@ function App() {
                   </View>
                 ) : railSection() === "notes" ? (
                   <View style={{ gap: 1 }}>
+                    <Text
+                      class="mb-1 mt-4 text-[13px] font-medium"
+                      style={{
+                        color: snapshot().colors.muted,
+                        paddingLeft: 10,
+                      }}
+                    >
+                      Заметки
+                    </Text>
                     <SidebarRow
                       compact
                       label="Дневник"
@@ -1664,7 +1673,7 @@ function App() {
                     />
                     <SidebarRow
                       compact
-                      label="Заметки"
+                      label="Все заметки"
                       icon="note"
                       tileRoute="notes"
                       selected={route() === "notes" && !openNoteId()}
@@ -1673,24 +1682,20 @@ function App() {
                       onPress={() => selectSidebarPage("notes")}
                     />
                   </View>
-                ) : railSection() === "journal" ? (
-                  <View style={{ gap: 1 }}>
-                    <SidebarRow
-                      compact
-                      label="Дневник"
-                      icon="journal"
-                      tileRoute="journal"
-                      selected={route() === "journal"}
-                      colors={snapshot().colors}
-                      dark={dark()}
-                      onPress={() => selectSidebarPage("journal")}
-                    />
-                  </View>
                 ) : railSection() === "tasks" ? (
                   <View style={{ gap: 1 }}>
+                    <Text
+                      class="mb-1 mt-4 text-[13px] font-medium"
+                      style={{
+                        color: snapshot().colors.muted,
+                        paddingLeft: 10,
+                      }}
+                    >
+                      Задачи
+                    </Text>
                     <SidebarRow
                       compact
-                      label="Задачи"
+                      label="Все задачи"
                       icon="check"
                       tileRoute="tasks"
                       selected={route() === "tasks"}
@@ -1701,9 +1706,18 @@ function App() {
                   </View>
                 ) : railSection() === "games" ? (
                   <View style={{ gap: 1 }}>
+                    <Text
+                      class="mb-1 mt-4 text-[13px] font-medium"
+                      style={{
+                        color: snapshot().colors.muted,
+                        paddingLeft: 10,
+                      }}
+                    >
+                      Игры
+                    </Text>
                     <SidebarRow
                       compact
-                      label="Игры"
+                      label="Все игры"
                       icon="gamepad"
                       tileRoute="games"
                       selected={route() === "games"}
