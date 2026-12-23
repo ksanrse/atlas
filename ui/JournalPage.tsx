@@ -712,6 +712,8 @@ export function JournalPage(props: {
   let composerScrollRef:
     | { scrollTo: (options: { y?: number; animated?: boolean }) => void }
     | undefined;
+  /// Room above the first day's date, over the window's own inset.
+  const feedTopInset = () => props.titlebarInset + FEED_PAD;
   const revealComposer = (caret: { y: number; height: number }) => {
     const viewport = composerViewportHeight();
     const max = composerMaxScroll();
@@ -826,6 +828,7 @@ export function JournalPage(props: {
               })
             }
             contentStyle={{ flexGrow: 1 }}
+            testID="journal-feed"
             class="min-h-0 w-full flex-1"
           >
             <View
@@ -833,8 +836,11 @@ export function JournalPage(props: {
               class="mx-auto justify-end"
               style={{
                 width: threadSpan(),
-                minHeight: feedBox().height,
-                paddingTop: props.titlebarInset,
+                // The inset is taken out of the floor: padding adds to it, and a
+                // feed that is exactly one viewport tall must not scroll.
+                minHeight: Math.max(0, feedBox().height - feedTopInset()),
+                // Without it the first day's date sits on the card's edge.
+                paddingTop: feedTopInset(),
                 paddingBottom: composerBottomInset(),
                 paddingLeft: FEED_PAD,
                 paddingRight: FEED_PAD,
