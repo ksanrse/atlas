@@ -13455,6 +13455,8 @@ function App() {
 					}));
 					insert(__nsh_hv15, () => railItems.filter((item) => offersRoute(item.id)).map((item) => {
 						const active = railSection() === item.id;
+						const face = tabTileGradient(item.id, snapshot().colors, dark());
+						const ink = dark() ? "#ffffff" : colorAlpha("#ffffff", .95);
 						return (() => {
 							const __nsh_hv16 = element("view");
 							bindProp(__nsh_hv16, "key", () => item.id);
@@ -13464,24 +13466,23 @@ function App() {
 							prop(__nsh_hv16, "accessibilityState", { selected: active });
 							prop(__nsh_hv16, "desktop", { windowDrag: false });
 							prop(__nsh_hv16, "class", "items-center justify-center");
-							bindProp(__nsh_hv16, "hoverStyle", () => ({ backgroundColor: colorAlpha(snapshot().colors.muted, .1) }));
+							prop(__nsh_hv16, "hoverStyle", { opacity: .85 });
 							bindProp(__nsh_hv16, "style", () => ({
 								flex: 1,
 								height: 36,
-								borderRadius: 18,
-								backgroundColor: active ? colorAlpha(snapshot().colors.accent, .15) : colorAlpha(snapshot().colors.muted, .08),
+								borderRadius: 8,
+								backgroundImage: `linear-gradient(180deg, ${face.top} 0%, ${face.bottom} 100%)`,
 								borderWidth: 2,
 								borderColor: active ? snapshot().colors.accent : "transparent",
-								cursor: "pointer"
+								cursor: "pointer",
+								opacity: active ? 1 : .55
 							}));
 							insert(__nsh_hv16, component(Glyph, {
 								get name() {
 									return item.icon;
 								},
 								size: 18,
-								get color() {
-									return active ? snapshot().colors.accent : snapshot().colors.muted;
-								}
+								color: ink
 							}));
 							return __nsh_hv16;
 						})();

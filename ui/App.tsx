@@ -129,6 +129,7 @@ import {
   SidebarFootButton,
   SidebarRow,
   colorAlpha,
+  tabTileGradient,
 } from "./chrome";
 import type { TabView, WindowMenuItem } from "./chrome";
 import { loadPreview, persistPreview } from "./preview";
@@ -1589,6 +1590,8 @@ function App() {
                       .filter((item) => offersRoute(item.id))
                       .map((item) => {
                         const active = railSection() === item.id;
+                        const face = tabTileGradient(item.id, snapshot().colors, dark());
+                        const ink = dark() ? "#ffffff" : colorAlpha("#ffffff", 0.95);
                         return (
                           <View
                             key={item.id}
@@ -1599,33 +1602,25 @@ function App() {
                             desktop={{ windowDrag: false }}
                             class="items-center justify-center"
                             hoverStyle={{
-                              backgroundColor: colorAlpha(
-                                snapshot().colors.muted,
-                                0.1,
-                              ),
+                              opacity: 0.85,
                             }}
                             style={{
                               flex: 1,
                               height: 36,
-                              borderRadius: 18,
-                              backgroundColor: active
-                                ? colorAlpha(snapshot().colors.accent, 0.15)
-                                : colorAlpha(snapshot().colors.muted, 0.08),
+                              borderRadius: 8,
+                              backgroundImage: `linear-gradient(180deg, ${face.top} 0%, ${face.bottom} 100%)`,
                               borderWidth: 2,
                               borderColor: active
                                 ? snapshot().colors.accent
                                 : "transparent",
                               cursor: "pointer",
+                              opacity: active ? 1 : 0.55,
                             }}
                           >
                             <Glyph
                               name={item.icon}
                               size={18}
-                              color={
-                                active
-                                  ? snapshot().colors.accent
-                                  : snapshot().colors.muted
-                              }
+                              color={ink}
                             />
                           </View>
                         );
