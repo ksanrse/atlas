@@ -297,6 +297,30 @@ const railFooterItems: RailItem[] = [
   { id: "developers", icon: "code", label: "Для разработчиков" },
 ];
 
+/// Chunk space tiles into rows for the Circles switcher: at most two per
+/// row while there are four or fewer spaces, at most three beyond that,
+/// spread as evenly as possible (2 -> [2], 3 -> [2,1], 4 -> [2,2],
+/// 5 -> [3,2], 6 -> [3,3], 7 -> [3,2,2]). Each row is rendered as its own
+/// flex-row whose tiles share the width, so a row with fewer tiles gives
+/// each tile a proportionally larger share — the pair in a 3:2 layout is
+/// one and a half times as wide as the triple above it.
+function chunkSpaceRows<T>(items: T[]): T[][] {
+  const n = items.length;
+  if (n === 0) return [];
+  const maxPerRow = n <= 4 ? 2 : 3;
+  const rowCount = Math.ceil(n / maxPerRow);
+  const base = Math.floor(n / rowCount);
+  const extra = n % rowCount;
+  const rows: T[][] = [];
+  let at = 0;
+  for (let r = 0; r < rowCount; r++) {
+    const size = base + (r < extra ? 1 : 0);
+    rows.push(items.slice(at, at + size));
+    at += size;
+  }
+  return rows;
+}
+
 /// Keep the rail in sync with the route: navigating to a space activates
 /// it. Utility pages don't change the rail — only the top-level route does.
 effect(() => {
@@ -1583,7 +1607,7 @@ function App() {
                     of the sidebar. Only in the spaces layout. */}
                 {currentLayout() === "spaces" && (
                   <View
-                    class="flex-row flex-wrap"
+                    class="flex-col"
                     style={{
                       gap: 8,
                       paddingBottom: 12,
@@ -1592,45 +1616,47 @@ function App() {
                       borderBottomColor: colorAlpha(snapshot().colors.border, 0.4),
                     }}
                   >
-                    {railItems
-                      .filter((item) => offersRoute(item.id))
-                      .map((item) => {
-                        const active = railSection() === item.id;
-                        const face = tabTileGradient(item.id, snapshot().colors, dark());
-                        const ink = dark() ? "#ffffff" : colorAlpha("#ffffff", 0.95);
-                        return (
-                          <View
-                            key={item.id}
-                            onPress={() => selectRailSection(item.id)}
-                            role="button"
-                            accessibilityLabel={item.label}
-                            accessibilityState={{ selected: active }}
-                            desktop={{ windowDrag: false }}
-                            class="items-center justify-center"
-                            hoverStyle={{
-                              opacity: 0.85,
-                            }}
-                            style={{
-                              width: "48%",
-                              height: 36,
-                              borderRadius: 8,
-                              backgroundImage: `linear-gradient(180deg, ${face.top} 0%, ${face.bottom} 100%)`,
-                              borderWidth: 2,
-                              borderColor: active
-                                ? snapshot().colors.accent
-                                : "transparent",
-                              cursor: "pointer",
-                              opacity: active ? 1 : 0.55,
-                            }}
-                          >
-                            <Glyph
-                              name={item.icon}
-                              size={18}
-                              color={ink}
-                            />
-                          </View>
-                        );
-                      })}
+                    {chunkSpaceRows(railItems.filter((item) => offersRoute(item.id))).map((row) => (
+                      <View key={row[0].id} class="flex-row" style={{ gap: 8 }}>
+                        {row.map((item) => {
+                          const active = railSection() === item.id;
+                          const face = tabTileGradient(item.id, snapshot().colors, dark());
+                          const ink = dark() ? "#ffffff" : colorAlpha("#ffffff", 0.95);
+                          return (
+                            <View
+                              key={item.id}
+                              onPress={() => selectRailSection(item.id)}
+                              role="button"
+                              accessibilityLabel={item.label}
+                              accessibilityState={{ selected: active }}
+                              desktop={{ windowDrag: false }}
+                              class="items-center justify-center"
+                              hoverStyle={{
+                                opacity: 0.85,
+                              }}
+                              style={{
+                                flex: 1,
+                                height: 36,
+                                borderRadius: 8,
+                                backgroundImage: `linear-gradient(180deg, ${face.top} 0%, ${face.bottom} 100%)`,
+                                borderWidth: 2,
+                                borderColor: active
+                                  ? snapshot().colors.accent
+                                  : "transparent",
+                                cursor: "pointer",
+                                opacity: active ? 1 : 0.55,
+                              }}
+                            >
+                              <Glyph
+                                name={item.icon}
+                                size={18}
+                                color={ink}
+                              />
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ))}
                   </View>
                 )}
                 {/* Contextual sidebar content: each space shows its own
