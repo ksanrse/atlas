@@ -1623,8 +1623,9 @@ function App() {
                       })}
                   </View>
                 )}
-                {/* Contextual sidebar content: when the rail has trainings
-                    active, show its sub-pages instead of the global nav. */}
+                {/* Contextual sidebar content: each space shows its own
+                    set of buttons. Trainings has sub-pages; other spaces
+                    show their relevant page rows. */}
                 {railSection() === "trainings" ? (
                   <View style={{ gap: 1 }}>
                     <Text
@@ -1648,6 +1649,68 @@ function App() {
                         onPress={() => selectTrainingsView(sub.id)}
                       />
                     ))}
+                  </View>
+                ) : railSection() === "notes" ? (
+                  <View style={{ gap: 1 }}>
+                    <SidebarRow
+                      compact
+                      label="Дневник"
+                      icon="journal"
+                      tileRoute="journal"
+                      selected={route() === "journal"}
+                      colors={snapshot().colors}
+                      dark={dark()}
+                      onPress={() => selectSidebarPage("journal")}
+                    />
+                    <SidebarRow
+                      compact
+                      label="Заметки"
+                      icon="note"
+                      tileRoute="notes"
+                      selected={route() === "notes" && !openNoteId()}
+                      colors={snapshot().colors}
+                      dark={dark()}
+                      onPress={() => selectSidebarPage("notes")}
+                    />
+                  </View>
+                ) : railSection() === "journal" ? (
+                  <View style={{ gap: 1 }}>
+                    <SidebarRow
+                      compact
+                      label="Дневник"
+                      icon="journal"
+                      tileRoute="journal"
+                      selected={route() === "journal"}
+                      colors={snapshot().colors}
+                      dark={dark()}
+                      onPress={() => selectSidebarPage("journal")}
+                    />
+                  </View>
+                ) : railSection() === "tasks" ? (
+                  <View style={{ gap: 1 }}>
+                    <SidebarRow
+                      compact
+                      label="Задачи"
+                      icon="check"
+                      tileRoute="tasks"
+                      selected={route() === "tasks"}
+                      colors={snapshot().colors}
+                      dark={dark()}
+                      onPress={() => selectSidebarPage("tasks")}
+                    />
+                  </View>
+                ) : railSection() === "games" ? (
+                  <View style={{ gap: 1 }}>
+                    <SidebarRow
+                      compact
+                      label="Игры"
+                      icon="gamepad"
+                      tileRoute="games"
+                      selected={route() === "games"}
+                      colors={snapshot().colors}
+                      dark={dark()}
+                      onPress={() => selectSidebarPage("games")}
+                    />
                   </View>
                 ) : (
                   <SidebarNavigation

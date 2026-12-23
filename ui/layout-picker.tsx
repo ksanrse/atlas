@@ -6,8 +6,8 @@ import { chooseLayout, currentLayout, type Layout } from "./interface-layout";
 import { accentMark, type ThemeColors } from "./themes";
 
 const choices = [
-  ["rail", "Rail (Slack)"],
-  ["spaces", "Spaces (Arc)"],
+  ["rail", "Spaces — Rail"],
+  ["spaces", "Spaces — Circles"],
 ] as const;
 const fade = {
   transitionProperty: "opacity",
@@ -274,7 +274,7 @@ export function LayoutPicker(props: { colors: ThemeColors }) {
             lineHeight: interfaceSize() + 5,
           }}
         >
-          Выберите, как переключаться между страницами и заметками.
+          Выберите стиль пространств — наборов кнопок в сайдбаре для каждого раздела.
         </Text>
       </View>
       <View
