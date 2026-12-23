@@ -1013,11 +1013,11 @@ export function JournalPage(props: {
                               Math.round(size.height),
                             );
                             if (raw === journalDraftContentHeight()) return;
-                            if (
-                              clampDraftHeight(raw) !==
-                              clampDraftHeight(journalDraftContentHeight())
-                            )
-                              animateComposer();
+                            // Not animated, on purpose: a layout transition
+                            // grows the field's own frame after its text, so
+                            // the new line sits in a frame too short for it
+                            // and the platform scrolls the text up to the
+                            // caret and back — the jump a line break makes.
                             journalDraftContentHeight.set(raw);
                             revealComposer(composerCaret.rect());
                           }}
