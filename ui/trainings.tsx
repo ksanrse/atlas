@@ -1,4 +1,4 @@
-import { Scroll, Text, View } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
 import { CARD_RADIUS, colorAlpha } from "./chrome";
 import { BodyMap } from "./body-map";
 import { EngineBanner } from "./engine-banner";
@@ -19,7 +19,6 @@ import {
 
 const PAGE_WIDTH = 860;
 const CHART_HEIGHT = 180;
-const BAR_MAX_WIDTH = 560;
 const CARD = {
   borderWidth: 1,
   borderRadius: CARD_RADIUS,
@@ -27,7 +26,24 @@ const CARD = {
   gap: 10,
 };
 
-/// A single bar in a vertical bar chart. Height is a share of the max value.
+/// Which sub-page of the trainings section is showing. The sidebar lists
+/// these; the rail picks the section, the sidebar picks the page within it.
+export type TrainingsView = "list" | "stats" | "muscles";
+
+/// The active trainings sub-page. The sidebar sets this; the page reads it.
+export const trainingsView = signal<TrainingsView>("list");
+
+/// The sub-pages of the trainings section, for the sidebar to list.
+export const TRAININGS_SUBPAGES: { id: TrainingsView; label: string; icon: string }[] = [
+  { id: "list", label: "Список", icon: "note" },
+  { id: "stats", label: "Статистика", icon: "week" },
+  { id: "muscles", label: "Группы мышц", icon: "sliders" },
+];
+
+// ---------------------------------------------------------------------------
+// Shared chart primitives
+// ---------------------------------------------------------------------------
+
 function ChartBar(props: {
   label: string;
   value: number;
@@ -60,7 +76,6 @@ function ChartBar(props: {
   );
 }
 
-/// A vertical bar chart built from plain views: one bar per data point.
 function BarChart(props: {
   data: { label: string; value: number }[];
   colors: ThemeColors;
@@ -68,10 +83,7 @@ function BarChart(props: {
 }) {
   const max = props.data.reduce((m, d) => Math.max(m, d.value), 0);
   return (
-    <View
-      class="flex-row items-end"
-      style={{ height: props.height, gap: 4 }}
-    >
+    <View class="flex-row items-end" style={{ height: props.height, gap: 4 }}>
       {props.data.map((d) => (
         <ChartBar
           label={d.label}
@@ -85,7 +97,6 @@ function BarChart(props: {
   );
 }
 
-/// A horizontal bar row: label on the left, bar filling a share of the width.
 function HBarRow(props: {
   label: string;
   value: number;
@@ -97,11 +108,7 @@ function HBarRow(props: {
     <View class="flex-row items-center" style={{ gap: 8, height: 28 }}>
       <Text
         class="text-[12px]"
-        style={{
-          color: props.colors.foreground,
-          width: 140,
-          overflow: "hidden",
-        }}
+        style={{ color: props.colors.foreground, width: 140, overflow: "hidden" }}
       >
         {props.label}
       </Text>
@@ -132,7 +139,6 @@ function HBarRow(props: {
   );
 }
 
-/// One row of the workout history: date, title, and the key numbers.
 function HistoryRow(props: { workout: Workout; colors: ThemeColors }) {
   const w = props.workout;
   const date = w.startedAt.slice(0, 10);
@@ -148,16 +154,9 @@ function HistoryRow(props: { workout: Workout; colors: ThemeColors }) {
   return (
     <View
       class="flex-row items-center border-b px-3"
-      style={{
-        height: 44,
-        borderColor: props.colors.border,
-        gap: 12,
-      }}
+      style={{ height: 44, borderColor: props.colors.border, gap: 12 }}
     >
-      <Text
-        class="text-[12px]"
-        style={{ color: props.colors.muted, width: 80 }}
-      >
+      <Text class="text-[12px]" style={{ color: props.colors.muted, width: 80 }}>
         {date.slice(5)}
       </Text>
       <Text
@@ -176,23 +175,52 @@ function HistoryRow(props: { workout: Workout; colors: ThemeColors }) {
   );
 }
 
-/// The trainings screen: charts of how the numbers move over time, and a
-/// simple history of every workout at the bottom. Read-only — the Hevy
-/// connector writes these objects, Atlas only lists them.
-export function TrainingsPage(props: {
+// ---------------------------------------------------------------------------
+// Sub-page: Список (history list)
+// ---------------------------------------------------------------------------
+
+function TrainingsListView(props: {
   colors: ThemeColors;
-  workouts: () => Workout[];
-  error: () => string | null;
-  onRetry: () => void;
+  workouts: Workout[];
 }) {
   const colors = props.colors;
-  const workouts = props.workouts();
-  const volume = volumeSeries(workouts);
-  const duration = durationSeries(workouts);
-  const exercises = exerciseVolumes(workouts).slice(0, 10);
-  const hasData = workouts.length > 0;
+  const history = [...props.workouts].sort((a, b) =>
+    b.startedAt.localeCompare(a.startedAt),
+  );
+  return (
+    <View
+      style={{
+        ...CARD,
+        borderColor: colors.border,
+        backgroundColor: colors.card,
+        padding: 0,
+        gap: 0,
+      }}
+    >
+      <View style={{ padding: 16, paddingBottom: 8 }}>
+        <SectionTitle colors={colors}>История тренировок</SectionTitle>
+      </View>
+      {history.map((w) => (
+        <HistoryRow workout={w} colors={colors} />
+      ))}
+    </View>
+  );
+}
 
-  // Chart data: label is the short date (MM-DD), value is the metric.
+// ---------------------------------------------------------------------------
+// Sub-page: Статистика (charts)
+// ---------------------------------------------------------------------------
+
+function TrainingsStatsView(props: {
+  colors: ThemeColors;
+  workouts: Workout[];
+}) {
+  const colors = props.colors;
+  const volume = volumeSeries(props.workouts);
+  const duration = durationSeries(props.workouts);
+  const exercises = exerciseVolumes(props.workouts).slice(0, 10);
+  const maxExerciseVolume = exercises.reduce((m, e) => Math.max(m, e.volume), 0);
+
   const volumeBars = volume.map((v) => ({
     label: v.date.slice(5),
     value: v.volume,
@@ -201,20 +229,125 @@ export function TrainingsPage(props: {
     label: d.date.slice(5),
     value: d.minutes,
   }));
-  const maxExerciseVolume = exercises.reduce(
-    (m, e) => Math.max(m, e.volume),
-    0,
-  );
-  const muscleGroups = muscleGroupVolumes(workouts);
-  const maxMuscleVolume = muscleGroups.reduce(
-    (m, g) => Math.max(m, g.volume),
-    0,
-  );
 
-  // History: newest first.
-  const history = [...workouts].sort((a, b) =>
-    b.startedAt.localeCompare(a.startedAt),
+  return (
+    <>
+      <View
+        style={{
+          ...CARD,
+          borderColor: colors.border,
+          backgroundColor: colors.card,
+        }}
+      >
+        <SectionTitle colors={colors}>Объём тренировок</SectionTitle>
+        <Text class="text-[12px]" style={{ color: colors.muted }}>
+          Суммарный вес × повторения за каждую тренировку, кг.
+        </Text>
+        <BarChart data={volumeBars} colors={colors} height={CHART_HEIGHT} />
+      </View>
+
+      <View
+        style={{
+          ...CARD,
+          borderColor: colors.border,
+          backgroundColor: colors.card,
+        }}
+      >
+        <SectionTitle colors={colors}>Длительность</SectionTitle>
+        <Text class="text-[12px]" style={{ color: colors.muted }}>
+          Минуты за каждую тренировку.
+        </Text>
+        <BarChart data={durationBars} colors={colors} height={CHART_HEIGHT} />
+      </View>
+
+      {exercises.length > 0 && (
+        <View
+          style={{
+            ...CARD,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+          }}
+        >
+          <SectionTitle colors={colors}>Упражнения по объёму</SectionTitle>
+          <Text class="text-[12px]" style={{ color: colors.muted }}>
+            Топ-10 упражнений по суммарному весу × повторения, кг.
+          </Text>
+          <View style={{ gap: 2 }}>
+            {exercises.map((e) => (
+              <HBarRow
+                label={e.name}
+                value={e.volume}
+                max={maxExerciseVolume}
+                colors={colors}
+              />
+            ))}
+          </View>
+        </View>
+      )}
+    </>
   );
+}
+
+// ---------------------------------------------------------------------------
+// Sub-page: Группы мышц (body map)
+// ---------------------------------------------------------------------------
+
+function TrainingsMusclesView(props: {
+  colors: ThemeColors;
+  workouts: Workout[];
+}) {
+  const colors = props.colors;
+  const muscleGroups = muscleGroupVolumes(props.workouts);
+  const maxMuscleVolume = muscleGroups.reduce((m, g) => Math.max(m, g.volume), 0);
+
+  if (muscleGroups.length === 0) return null;
+
+  return (
+    <View
+      style={{
+        ...CARD,
+        borderColor: colors.border,
+        backgroundColor: colors.card,
+      }}
+    >
+      <SectionTitle colors={colors}>Группы мышц</SectionTitle>
+      <Text class="text-[12px]" style={{ color: colors.muted }}>
+        Насколько прокачаны части тела. Чем темнее область, тем больше объём.
+      </Text>
+      <View
+        class="flex-row items-start"
+        style={{ gap: 24, alignItems: "center" }}
+      >
+        <BodyMap groups={muscleGroups} colors={colors} width={180} />
+        <View style={{ flex: 1, gap: 2 }}>
+          {muscleGroups.map((g) => (
+            <HBarRow
+              label={g.group}
+              value={g.volume}
+              max={maxMuscleVolume}
+              colors={colors}
+            />
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Main page: renders the active sub-view
+// ---------------------------------------------------------------------------
+
+export function TrainingsPage(props: {
+  colors: ThemeColors;
+  workouts: () => Workout[];
+  error: () => string | null;
+  onRetry: () => void;
+}) {
+  const colors = props.colors;
+  const workouts = props.workouts();
+  const hasData = workouts.length > 0;
+  const view = trainingsView();
 
   return (
     <Scroll
@@ -257,125 +390,14 @@ export function TrainingsPage(props: {
           </View>
         )}
 
-        {hasData && (
-          <>
-            {/* Muscle groups: body map shaded by training volume. */}
-            {muscleGroups.length > 0 && (
-              <View
-                style={{
-                  ...CARD,
-                  borderColor: colors.border,
-                  backgroundColor: colors.card,
-                }}
-              >
-                <SectionTitle colors={colors}>Группы мышц</SectionTitle>
-                <Text class="text-[12px]" style={{ color: colors.muted }}>
-                  Насколько прокачаны части тела. Чем темнее область, тем
-                  больше объём.
-                </Text>
-                <View
-                  class="flex-row items-start"
-                  style={{ gap: 24, alignItems: "center" }}
-                >
-                  <BodyMap groups={muscleGroups} colors={colors} width={180} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    {muscleGroups.map((g) => (
-                      <HBarRow
-                        label={g.group}
-                        value={g.volume}
-                        max={maxMuscleVolume}
-                        colors={colors}
-                      />
-                    ))}
-                  </View>
-                </View>
-              </View>
-            )}
-
-            {/* Volume per workout: vertical bars, oldest on the left. */}
-            <View
-              style={{
-                ...CARD,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-              }}
-            >
-              <SectionTitle colors={colors}>Объём тренировок</SectionTitle>
-              <Text class="text-[12px]" style={{ color: colors.muted }}>
-                Суммарный вес × повторения за каждую тренировку, кг.
-              </Text>
-              <BarChart
-                data={volumeBars}
-                colors={colors}
-                height={CHART_HEIGHT}
-              />
-            </View>
-
-            {/* Duration per workout: vertical bars of minutes. */}
-            <View
-              style={{
-                ...CARD,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-              }}
-            >
-              <SectionTitle colors={colors}>Длительность</SectionTitle>
-              <Text class="text-[12px]" style={{ color: colors.muted }}>
-                Минуты за каждую тренировку.
-              </Text>
-              <BarChart
-                data={durationBars}
-                colors={colors}
-                height={CHART_HEIGHT}
-              />
-            </View>
-
-            {/* Top exercises by volume: horizontal bars. */}
-            {exercises.length > 0 && (
-              <View
-                style={{
-                  ...CARD,
-                  borderColor: colors.border,
-                  backgroundColor: colors.card,
-                }}
-              >
-                <SectionTitle colors={colors}>
-                  Упражнения по объёму
-                </SectionTitle>
-                <Text class="text-[12px]" style={{ color: colors.muted }}>
-                  Топ-10 упражнений по суммарному весу × повторения, кг.
-                </Text>
-                <View style={{ gap: 2 }}>
-                  {exercises.map((e) => (
-                    <HBarRow
-                      label={e.name}
-                      value={e.volume}
-                      max={maxExerciseVolume}
-                      colors={colors}
-                    />
-                  ))}
-                </View>
-              </View>
-            )}
-
-            {/* Workout history: a simple list, newest first. */}
-            <View
-              style={{
-                ...CARD,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-                padding: 0,
-                gap: 0,
-              }}
-            >
-              <View style={{ padding: 16, paddingBottom: 8 }}>
-                <SectionTitle colors={colors}>История тренировок</SectionTitle>
-              </View>
-              {history.map((w) => (
-                <HistoryRow workout={w} colors={colors} />
-              ))}
-            </View>
-          </>
+        {hasData && view === "list" && (
+          <TrainingsListView colors={colors} workouts={workouts} />
+        )}
+        {hasData && view === "stats" && (
+          <TrainingsStatsView colors={colors} workouts={workouts} />
+        )}
+        {hasData && view === "muscles" && (
+          <TrainingsMusclesView colors={colors} workouts={workouts} />
         )}
       </View>
     </Scroll>

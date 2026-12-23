@@ -2092,7 +2092,7 @@ function voiceFailureLine(reason) {
 
 //#endregion
 //#region JournalPage.tsx
-const __nsh_ht0$2 = template(["view", {
+const __nsh_ht0$3 = template(["view", {
 	class: "shrink-0 rounded-full",
 	style: {
 		width: 8,
@@ -3014,7 +3014,7 @@ function JournalPage(props) {
 					paddingLeft: COMPOSER_PAD_X,
 					gap: 8
 				});
-				const __nsh_hv42 = clone(__nsh_ht0$2);
+				const __nsh_hv42 = clone(__nsh_ht0$3);
 				const __nsh_hv43 = element("text");
 				prop(__nsh_hv43, "class", "text-[15px]");
 				bindProp(__nsh_hv43, "style", () => ({
@@ -3777,7 +3777,7 @@ function NotesOutlineRail(props) {
 
 //#endregion
 //#region notes.tsx
-const __nsh_ht0$1 = template(["view", { class: "h-full" }]);
+const __nsh_ht0$2 = template(["view", { class: "h-full" }]);
 let commands = {
 	create() {},
 	save() {},
@@ -6345,7 +6345,7 @@ function NoteView(props) {
 				get styles() {
 					return noteStyles(colors, props.dark, pagePad() - TABLE_BLEED, false, noteTopPad() + titleHeight() + 20 + NOTE_TOP_PAD, singleBodyEmpty());
 				}
-			}) : clone(__nsh_ht0$1), ((row) => row.stamp)),
+			}) : clone(__nsh_ht0$2), ((row) => row.stamp)),
 			() => slashOpen() && slashKeyboard(),
 			() => slashOpen() && slashMenu(colors, wash)
 		]);
@@ -6785,7 +6785,7 @@ function stamp(value) {
 
 //#endregion
 //#region layout-picker.tsx
-const __nsh_ht0 = template(["view", { style: { width: 15 } }]);
+const __nsh_ht0$1 = template(["view", { style: { width: 15 } }]);
 const choices = [
 	["top", "Вкладки сверху"],
 	["side", "Вкладки сбоку"],
@@ -6848,7 +6848,7 @@ function LayoutCard(props) {
 				padding: 4,
 				borderColor: ink(.14)
 			}));
-			const __nsh_hv5 = clone(__nsh_ht0);
+			const __nsh_hv5 = clone(__nsh_ht0$1);
 			append(__nsh_hv3, __nsh_hv5);
 			insert(__nsh_hv3, () => [
 				0,
@@ -12138,6 +12138,24 @@ const CARD = {
 	padding: 16,
 	gap: 10
 };
+const trainingsView = signal("list");
+const TRAININGS_SUBPAGES = [
+	{
+		id: "list",
+		label: "Список",
+		icon: "note"
+	},
+	{
+		id: "stats",
+		label: "Статистика",
+		icon: "week"
+	},
+	{
+		id: "muscles",
+		label: "Группы мышц",
+		icon: "sliders"
+	}
+];
 function ChartBar(props) {
 	const ratio = props.max > 0 ? props.value / props.max : 0;
 	const barHeight = Math.max(2, Math.round(ratio * (props.height - 30)));
@@ -12290,13 +12308,43 @@ function HistoryRow(props) {
 		return __nsh_hv10;
 	})();
 }
-function TrainingsPage(props) {
+function TrainingsListView(props) {
 	const colors = props.colors;
-	const workouts = props.workouts();
-	const volume = volumeSeries(workouts);
-	const duration = durationSeries(workouts);
-	const exercises = exerciseVolumes(workouts).slice(0, 10);
-	const hasData = workouts.length > 0;
+	const history = [...props.workouts].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+	return (() => {
+		const __nsh_hv14 = element("view");
+		bindProp(__nsh_hv14, "style", () => ({
+			...CARD,
+			borderColor: colors.border,
+			backgroundColor: colors.card,
+			padding: 0,
+			gap: 0
+		}));
+		const __nsh_hv15 = element("view");
+		prop(__nsh_hv15, "style", {
+			padding: 16,
+			paddingBottom: 8
+		});
+		insert(__nsh_hv15, component(SectionTitle, {
+			colors,
+			get children() {
+				return "История тренировок";
+			}
+		}));
+		append(__nsh_hv14, __nsh_hv15);
+		insert(__nsh_hv14, () => history.map((w) => component(HistoryRow, {
+			workout: w,
+			colors
+		})));
+		return __nsh_hv14;
+	})();
+}
+function TrainingsStatsView(props) {
+	const colors = props.colors;
+	const volume = volumeSeries(props.workouts);
+	const duration = durationSeries(props.workouts);
+	const exercises = exerciseVolumes(props.workouts).slice(0, 10);
+	const maxExerciseVolume = exercises.reduce((m, e) => Math.max(m, e.volume), 0);
 	const volumeBars = volume.map((v) => ({
 		label: v.date.slice(5),
 		value: v.volume
@@ -12305,214 +12353,210 @@ function TrainingsPage(props) {
 		label: d.date.slice(5),
 		value: d.minutes
 	}));
-	const maxExerciseVolume = exercises.reduce((m, e) => Math.max(m, e.volume), 0);
-	const muscleGroups = muscleGroupVolumes(workouts);
-	const maxMuscleVolume = muscleGroups.reduce((m, g) => Math.max(m, g.volume), 0);
-	const history = [...workouts].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-	return (() => {
-		const __nsh_hv14 = element("scroll");
-		prop(__nsh_hv14, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
-		bindProp(__nsh_hv14, "style", () => ({ backgroundColor: colors.background }));
-		const __nsh_hv15 = element("view");
-		prop(__nsh_hv15, "class", "mx-auto w-full");
-		prop(__nsh_hv15, "style", {
-			maxWidth: PAGE_WIDTH,
-			gap: 18
-		});
-		const __nsh_hv16 = element("view");
-		prop(__nsh_hv16, "style", { gap: 4 });
-		const __nsh_hv17 = element("text");
-		prop(__nsh_hv17, "class", "text-[26px] font-semibold");
-		bindProp(__nsh_hv17, "style", () => ({ color: colors.foreground }));
-		const __nsh_hv18 = text("Тренировки");
-		append(__nsh_hv17, __nsh_hv18);
-		const __nsh_hv19 = element("text");
-		prop(__nsh_hv19, "class", "text-[13px]");
-		bindProp(__nsh_hv19, "style", () => ({ color: colors.muted }));
-		insert(__nsh_hv19, () => hasData ? `${workouts.length} тренировок из Hevy` : "Данные появятся здесь после импорта из Hevy");
-		append(__nsh_hv16, __nsh_hv17);
-		append(__nsh_hv16, __nsh_hv19);
-		append(__nsh_hv15, __nsh_hv16);
-		insert(__nsh_hv15, [() => !hasData && !props.error() && (() => {
-			const __nsh_hv20 = element("view");
-			bindProp(__nsh_hv20, "style", () => ({
+	return [
+		(() => {
+			const __nsh_hv16 = element("view");
+			bindProp(__nsh_hv16, "style", () => ({
 				...CARD,
 				borderColor: colors.border,
 				backgroundColor: colors.card
 			}));
-			const __nsh_hv21 = element("text");
-			prop(__nsh_hv21, "class", "text-[13px]");
-			bindProp(__nsh_hv21, "style", () => ({ color: colors.muted }));
-			const __nsh_hv22 = text("Пока пусто. Импортируйте тренировки коннектором Hevy — они появятся здесь.");
-			append(__nsh_hv21, __nsh_hv22);
+			const __nsh_hv17 = element("text");
+			prop(__nsh_hv17, "class", "text-[12px]");
+			bindProp(__nsh_hv17, "style", () => ({ color: colors.muted }));
+			const __nsh_hv18 = text("Суммарный вес × повторения за каждую тренировку, кг.");
+			append(__nsh_hv17, __nsh_hv18);
+			append(__nsh_hv16, __nsh_hv17);
+			insert(__nsh_hv16, component(SectionTitle, {
+				colors,
+				get children() {
+					return "Объём тренировок";
+				}
+			}), __nsh_hv17);
+			insert(__nsh_hv16, component(BarChart, {
+				data: volumeBars,
+				colors,
+				height: CHART_HEIGHT
+			}));
+			return __nsh_hv16;
+		})(),
+		(() => {
+			const __nsh_hv19 = element("view");
+			bindProp(__nsh_hv19, "style", () => ({
+				...CARD,
+				borderColor: colors.border,
+				backgroundColor: colors.card
+			}));
+			const __nsh_hv20 = element("text");
+			prop(__nsh_hv20, "class", "text-[12px]");
+			bindProp(__nsh_hv20, "style", () => ({ color: colors.muted }));
+			const __nsh_hv21 = text("Минуты за каждую тренировку.");
 			append(__nsh_hv20, __nsh_hv21);
-			return __nsh_hv20;
-		})(), () => hasData && [
-			() => muscleGroups.length > 0 && (() => {
-				const __nsh_hv23 = element("view");
-				bindProp(__nsh_hv23, "style", () => ({
-					...CARD,
-					borderColor: colors.border,
-					backgroundColor: colors.card
-				}));
-				const __nsh_hv24 = element("text");
-				prop(__nsh_hv24, "class", "text-[12px]");
-				bindProp(__nsh_hv24, "style", () => ({ color: colors.muted }));
-				const __nsh_hv25 = text("Насколько прокачаны части тела. Чем темнее область, тем больше объём.");
-				append(__nsh_hv24, __nsh_hv25);
-				const __nsh_hv26 = element("view");
-				prop(__nsh_hv26, "class", "flex-row items-start");
-				prop(__nsh_hv26, "style", {
-					gap: 24,
-					alignItems: "center"
-				});
-				const __nsh_hv27 = element("view");
-				prop(__nsh_hv27, "style", {
-					flex: 1,
-					gap: 2
-				});
-				insert(__nsh_hv27, () => muscleGroups.map((g) => component(HBarRow, {
-					get label() {
-						return g.group;
-					},
-					get value() {
-						return g.volume;
-					},
-					max: maxMuscleVolume,
-					colors
-				})));
-				append(__nsh_hv26, __nsh_hv27);
-				insert(__nsh_hv26, component(BodyMap, {
-					groups: muscleGroups,
-					colors,
-					width: 180
-				}), __nsh_hv27);
-				append(__nsh_hv23, __nsh_hv24);
-				append(__nsh_hv23, __nsh_hv26);
-				insert(__nsh_hv23, component(SectionTitle, {
-					colors,
-					get children() {
-						return "Группы мышц";
-					}
-				}), __nsh_hv24);
-				return __nsh_hv23;
-			})(),
-			(() => {
-				const __nsh_hv28 = element("view");
-				bindProp(__nsh_hv28, "style", () => ({
-					...CARD,
-					borderColor: colors.border,
-					backgroundColor: colors.card
-				}));
-				const __nsh_hv29 = element("text");
-				prop(__nsh_hv29, "class", "text-[12px]");
-				bindProp(__nsh_hv29, "style", () => ({ color: colors.muted }));
-				const __nsh_hv30 = text("Суммарный вес × повторения за каждую тренировку, кг.");
-				append(__nsh_hv29, __nsh_hv30);
-				append(__nsh_hv28, __nsh_hv29);
-				insert(__nsh_hv28, component(SectionTitle, {
-					colors,
-					get children() {
-						return "Объём тренировок";
-					}
-				}), __nsh_hv29);
-				insert(__nsh_hv28, component(BarChart, {
-					data: volumeBars,
-					colors,
-					height: CHART_HEIGHT
-				}));
-				return __nsh_hv28;
-			})(),
-			(() => {
-				const __nsh_hv31 = element("view");
-				bindProp(__nsh_hv31, "style", () => ({
-					...CARD,
-					borderColor: colors.border,
-					backgroundColor: colors.card
-				}));
-				const __nsh_hv32 = element("text");
-				prop(__nsh_hv32, "class", "text-[12px]");
-				bindProp(__nsh_hv32, "style", () => ({ color: colors.muted }));
-				const __nsh_hv33 = text("Минуты за каждую тренировку.");
-				append(__nsh_hv32, __nsh_hv33);
-				append(__nsh_hv31, __nsh_hv32);
-				insert(__nsh_hv31, component(SectionTitle, {
-					colors,
-					get children() {
-						return "Длительность";
-					}
-				}), __nsh_hv32);
-				insert(__nsh_hv31, component(BarChart, {
-					data: durationBars,
-					colors,
-					height: CHART_HEIGHT
-				}));
-				return __nsh_hv31;
-			})(),
-			() => exercises.length > 0 && (() => {
-				const __nsh_hv34 = element("view");
-				bindProp(__nsh_hv34, "style", () => ({
-					...CARD,
-					borderColor: colors.border,
-					backgroundColor: colors.card
-				}));
-				const __nsh_hv35 = element("text");
-				prop(__nsh_hv35, "class", "text-[12px]");
-				bindProp(__nsh_hv35, "style", () => ({ color: colors.muted }));
-				const __nsh_hv36 = text("Топ-10 упражнений по суммарному весу × повторения, кг.");
-				append(__nsh_hv35, __nsh_hv36);
+			append(__nsh_hv19, __nsh_hv20);
+			insert(__nsh_hv19, component(SectionTitle, {
+				colors,
+				get children() {
+					return "Длительность";
+				}
+			}), __nsh_hv20);
+			insert(__nsh_hv19, component(BarChart, {
+				data: durationBars,
+				colors,
+				height: CHART_HEIGHT
+			}));
+			return __nsh_hv19;
+		})(),
+		() => exercises.length > 0 && (() => {
+			const __nsh_hv22 = element("view");
+			bindProp(__nsh_hv22, "style", () => ({
+				...CARD,
+				borderColor: colors.border,
+				backgroundColor: colors.card
+			}));
+			const __nsh_hv23 = element("text");
+			prop(__nsh_hv23, "class", "text-[12px]");
+			bindProp(__nsh_hv23, "style", () => ({ color: colors.muted }));
+			const __nsh_hv24 = text("Топ-10 упражнений по суммарному весу × повторения, кг.");
+			append(__nsh_hv23, __nsh_hv24);
+			const __nsh_hv25 = element("view");
+			prop(__nsh_hv25, "style", { gap: 2 });
+			insert(__nsh_hv25, () => exercises.map((e) => component(HBarRow, {
+				get label() {
+					return e.name;
+				},
+				get value() {
+					return e.volume;
+				},
+				max: maxExerciseVolume,
+				colors
+			})));
+			append(__nsh_hv22, __nsh_hv23);
+			append(__nsh_hv22, __nsh_hv25);
+			insert(__nsh_hv22, component(SectionTitle, {
+				colors,
+				get children() {
+					return "Упражнения по объёму";
+				}
+			}), __nsh_hv23);
+			return __nsh_hv22;
+		})()
+	];
+}
+function TrainingsMusclesView(props) {
+	const colors = props.colors;
+	const muscleGroups = muscleGroupVolumes(props.workouts);
+	const maxMuscleVolume = muscleGroups.reduce((m, g) => Math.max(m, g.volume), 0);
+	if (muscleGroups.length === 0) return null;
+	return (() => {
+		const __nsh_hv26 = element("view");
+		bindProp(__nsh_hv26, "style", () => ({
+			...CARD,
+			borderColor: colors.border,
+			backgroundColor: colors.card
+		}));
+		const __nsh_hv27 = element("text");
+		prop(__nsh_hv27, "class", "text-[12px]");
+		bindProp(__nsh_hv27, "style", () => ({ color: colors.muted }));
+		const __nsh_hv28 = text("Насколько прокачаны части тела. Чем темнее область, тем больше объём.");
+		append(__nsh_hv27, __nsh_hv28);
+		const __nsh_hv29 = element("view");
+		prop(__nsh_hv29, "class", "flex-row items-start");
+		prop(__nsh_hv29, "style", {
+			gap: 24,
+			alignItems: "center"
+		});
+		const __nsh_hv30 = element("view");
+		prop(__nsh_hv30, "style", {
+			flex: 1,
+			gap: 2
+		});
+		insert(__nsh_hv30, () => muscleGroups.map((g) => component(HBarRow, {
+			get label() {
+				return g.group;
+			},
+			get value() {
+				return g.volume;
+			},
+			max: maxMuscleVolume,
+			colors
+		})));
+		append(__nsh_hv29, __nsh_hv30);
+		insert(__nsh_hv29, component(BodyMap, {
+			groups: muscleGroups,
+			colors,
+			width: 180
+		}), __nsh_hv30);
+		append(__nsh_hv26, __nsh_hv27);
+		append(__nsh_hv26, __nsh_hv29);
+		insert(__nsh_hv26, component(SectionTitle, {
+			colors,
+			get children() {
+				return "Группы мышц";
+			}
+		}), __nsh_hv27);
+		return __nsh_hv26;
+	})();
+}
+function TrainingsPage(props) {
+	const colors = props.colors;
+	const workouts = props.workouts();
+	const hasData = workouts.length > 0;
+	const view = trainingsView();
+	return (() => {
+		const __nsh_hv31 = element("scroll");
+		prop(__nsh_hv31, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
+		bindProp(__nsh_hv31, "style", () => ({ backgroundColor: colors.background }));
+		const __nsh_hv32 = element("view");
+		prop(__nsh_hv32, "class", "mx-auto w-full");
+		prop(__nsh_hv32, "style", {
+			maxWidth: PAGE_WIDTH,
+			gap: 18
+		});
+		const __nsh_hv33 = element("view");
+		prop(__nsh_hv33, "style", { gap: 4 });
+		const __nsh_hv34 = element("text");
+		prop(__nsh_hv34, "class", "text-[26px] font-semibold");
+		bindProp(__nsh_hv34, "style", () => ({ color: colors.foreground }));
+		const __nsh_hv35 = text("Тренировки");
+		append(__nsh_hv34, __nsh_hv35);
+		const __nsh_hv36 = element("text");
+		prop(__nsh_hv36, "class", "text-[13px]");
+		bindProp(__nsh_hv36, "style", () => ({ color: colors.muted }));
+		insert(__nsh_hv36, () => hasData ? `${workouts.length} тренировок из Hevy` : "Данные появятся здесь после импорта из Hevy");
+		append(__nsh_hv33, __nsh_hv34);
+		append(__nsh_hv33, __nsh_hv36);
+		append(__nsh_hv32, __nsh_hv33);
+		insert(__nsh_hv32, [
+			() => !hasData && !props.error() && (() => {
 				const __nsh_hv37 = element("view");
-				prop(__nsh_hv37, "style", { gap: 2 });
-				insert(__nsh_hv37, () => exercises.map((e) => component(HBarRow, {
-					get label() {
-						return e.name;
-					},
-					get value() {
-						return e.volume;
-					},
-					max: maxExerciseVolume,
-					colors
-				})));
-				append(__nsh_hv34, __nsh_hv35);
-				append(__nsh_hv34, __nsh_hv37);
-				insert(__nsh_hv34, component(SectionTitle, {
-					colors,
-					get children() {
-						return "Упражнения по объёму";
-					}
-				}), __nsh_hv35);
-				return __nsh_hv34;
-			})(),
-			(() => {
-				const __nsh_hv38 = element("view");
-				bindProp(__nsh_hv38, "style", () => ({
+				bindProp(__nsh_hv37, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
-					backgroundColor: colors.card,
-					padding: 0,
-					gap: 0
+					backgroundColor: colors.card
 				}));
-				const __nsh_hv39 = element("view");
-				prop(__nsh_hv39, "style", {
-					padding: 16,
-					paddingBottom: 8
-				});
-				insert(__nsh_hv39, component(SectionTitle, {
-					colors,
-					get children() {
-						return "История тренировок";
-					}
-				}));
+				const __nsh_hv38 = element("text");
+				prop(__nsh_hv38, "class", "text-[13px]");
+				bindProp(__nsh_hv38, "style", () => ({ color: colors.muted }));
+				const __nsh_hv39 = text("Пока пусто. Импортируйте тренировки коннектором Hevy — они появятся здесь.");
 				append(__nsh_hv38, __nsh_hv39);
-				insert(__nsh_hv38, () => history.map((w) => component(HistoryRow, {
-					workout: w,
-					colors
-				})));
-				return __nsh_hv38;
-			})()
-		]]);
-		append(__nsh_hv14, __nsh_hv15);
-		insert(__nsh_hv14, component(EngineBanner, {
+				append(__nsh_hv37, __nsh_hv38);
+				return __nsh_hv37;
+			})(),
+			() => hasData && view === "list" && component(TrainingsListView, {
+				colors,
+				workouts
+			}),
+			() => hasData && view === "stats" && component(TrainingsStatsView, {
+				colors,
+				workouts
+			}),
+			() => hasData && view === "muscles" && component(TrainingsMusclesView, {
+				colors,
+				workouts
+			})
+		]);
+		append(__nsh_hv31, __nsh_hv32);
+		insert(__nsh_hv31, component(EngineBanner, {
 			get message() {
 				return props.error;
 			},
@@ -12521,8 +12565,86 @@ function TrainingsPage(props) {
 			},
 			colors,
 			retryLabel: "Повторить загрузку тренировок"
-		}), __nsh_hv15);
-		return __nsh_hv14;
+		}), __nsh_hv32);
+		return __nsh_hv31;
+	})();
+}
+
+//#endregion
+//#region navigation-rail.tsx
+const __nsh_ht0 = template(["view", { class: "flex-1" }]);
+const RAIL_WIDTH = 52;
+function RailButton(props) {
+	const ink = props.active ? props.colors.accent : props.colors.muted;
+	const bg = props.active ? colorAlpha(props.colors.accent, .15) : "transparent";
+	return (() => {
+		const __nsh_hv0 = element("view");
+		bindProp(__nsh_hv0, "onPress", () => props.onPress);
+		prop(__nsh_hv0, "role", "button");
+		bindProp(__nsh_hv0, "accessibilityLabel", () => props.item.label);
+		bindProp(__nsh_hv0, "accessibilityState", () => ({ selected: props.active }));
+		prop(__nsh_hv0, "desktop", { windowDrag: false });
+		prop(__nsh_hv0, "class", "items-center justify-center");
+		bindProp(__nsh_hv0, "hoverStyle", () => ({ backgroundColor: colorAlpha(props.colors.muted, .1) }));
+		prop(__nsh_hv0, "style", {
+			width: 44,
+			height: 44,
+			borderRadius: 10,
+			backgroundColor: bg,
+			cursor: "pointer"
+		});
+		insert(__nsh_hv0, component(Glyph, {
+			get name() {
+				return props.item.icon;
+			},
+			size: 20,
+			color: ink
+		}));
+		return __nsh_hv0;
+	})();
+}
+function NavigationRail(props) {
+	return (() => {
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "class", "items-center");
+		bindProp(__nsh_hv1, "style", () => ({
+			width: 52,
+			paddingTop: 8,
+			paddingBottom: 8,
+			gap: 4,
+			backgroundColor: props.colors.sidebar,
+			borderRightWidth: 1,
+			borderRightColor: props.colors.border
+		}));
+		const __nsh_hv2 = clone(__nsh_ht0);
+		append(__nsh_hv1, __nsh_hv2);
+		insert(__nsh_hv1, () => props.items.map((item) => component(RailButton, {
+			item,
+			get active() {
+				return props.activeId === item.id;
+			},
+			get colors() {
+				return props.colors;
+			},
+			get dark() {
+				return props.dark;
+			},
+			onPress: () => props.onSelect(item.id)
+		})), __nsh_hv2);
+		insert(__nsh_hv1, () => props.footerItems.map((item) => component(RailButton, {
+			item,
+			get active() {
+				return props.activeId === item.id;
+			},
+			get colors() {
+				return props.colors;
+			},
+			get dark() {
+				return props.dark;
+			},
+			onPress: () => props.onSelect(item.id)
+		})));
+		return __nsh_hv1;
 	})();
 }
 
@@ -13055,6 +13177,48 @@ effect(() => {
 	return () => clearInterval(timer);
 });
 const route = signal(initial.route);
+const railSection = signal(initial.route);
+const railItems = [
+	{
+		id: "journal",
+		icon: "journal",
+		label: "Дневник"
+	},
+	{
+		id: "notes",
+		icon: "note",
+		label: "Заметки"
+	},
+	{
+		id: "tasks",
+		icon: "check",
+		label: "Задачи"
+	},
+	{
+		id: "trainings",
+		icon: "week",
+		label: "Тренировки"
+	},
+	{
+		id: "games",
+		icon: "gamepad",
+		label: "Игры"
+	}
+];
+const railFooterItems = [{
+	id: "settings",
+	icon: "settings",
+	label: "Настройки"
+}, {
+	id: "developers",
+	icon: "code",
+	label: "Для разработчиков"
+}];
+effect(() => {
+	const r = route();
+	const section = r === "trainings" ? "trainings" : r;
+	if (railSection() !== section) railSection.set(section);
+});
 const offersRoute = (target) => {
 	const page = navigation_default.find((item) => item.id === target);
 	return page !== void 0 && (snapshot().devPages !== false || !page.devOnly);
@@ -13790,6 +13954,17 @@ function App() {
 	const selectSidebarPage = (target) => {
 		changeRoute(target);
 	};
+	const selectRailSection = (id) => {
+		if (id === "trainings") trainingsView.set("list");
+		if (id === "developers" && !offersRoute("developers")) return;
+		if (id === "tasks" && !offersRoute("tasks")) return;
+		if (id === "games" && !offersRoute("games")) return;
+		if (id === "trainings" && !offersRoute("trainings")) return;
+		selectSidebarPage(id);
+	};
+	const selectTrainingsView = (view) => {
+		trainingsView.set(view);
+	};
 	const openRecentEntry = (entry) => {
 		if (entry.kind === "game") {
 			if (!offersRoute("games")) return;
@@ -13865,173 +14040,241 @@ function App() {
 			zIndex: 0,
 			pointerEvents: "box-none"
 		});
-		insert(__nsh_hv11, [() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
-			const __nsh_hv12 = element("view");
-			prop(__nsh_hv12, "class", "absolute top-0 bottom-0 left-0 overflow-hidden");
-			bindProp(__nsh_hv12, "accessibilityElementsHidden", () => !sidebarVisible());
-			bindProp(__nsh_hv12, "style", () => ({
-				width: sidebarRestingWidth(),
-				pointerEvents: sidebarVisible() ? "auto" : "none"
-			}));
-			const __nsh_hv13 = element("view");
-			prop(__nsh_hv13, "class", "relative box-border h-full");
-			prop(__nsh_hv13, "onPressDown", () => askEngine("window.drag"));
-			bindProp(__nsh_hv13, "style", () => ({
-				width: sidebarRestingWidth(),
-				paddingTop: 48 + 8,
-				paddingBottom: 8,
-				paddingLeft: 8,
-				paddingRight: shell ? 0 : 8,
-				backgroundColor: shellFill(snapshot().colors)
-			}));
-			const __nsh_hv14 = element("view");
-			prop(__nsh_hv14, "class", "mt-auto flex-row items-center");
-			prop(__nsh_hv14, "style", {
-				gap: 4,
-				paddingLeft: 10,
-				paddingBottom: 2,
-				pointerEvents: "box-none"
-			});
-			insert(__nsh_hv14, [
-				() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
-					get label() {
-						return item.label;
+		insert(__nsh_hv11, [
+			() => shell && !benchPanel() && (() => {
+				const __nsh_hv12 = element("view");
+				prop(__nsh_hv12, "class", "absolute top-0 bottom-0");
+				prop(__nsh_hv12, "style", {
+					left: 0,
+					width: 52,
+					paddingTop: 48,
+					pointerEvents: "auto"
+				});
+				insert(__nsh_hv12, component(NavigationRail, {
+					get items() {
+						return railItems.filter((item) => offersRoute(item.id));
 					},
-					get icon() {
-						return iconForNavigation(item.id);
+					get footerItems() {
+						return railFooterItems.filter((item) => offersRoute(item.id));
 					},
-					get selected() {
-						return route() === item.id;
-					},
-					get dark() {
-						return dark();
+					get activeId() {
+						return railSection();
 					},
 					get colors() {
 						return snapshot().colors;
 					},
-					onPress: () => selectSidebarPage(item.id)
-				})),
-				component(SidebarFootButton, {
-					label: "Сообщить об ошибке",
-					icon: "bug",
 					get dark() {
 						return dark();
 					},
+					onSelect: selectRailSection
+				}));
+				return __nsh_hv12;
+			})(),
+			() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
+				const __nsh_hv13 = element("view");
+				prop(__nsh_hv13, "class", "absolute top-0 bottom-0 overflow-hidden");
+				bindProp(__nsh_hv13, "accessibilityElementsHidden", () => !sidebarVisible());
+				bindProp(__nsh_hv13, "style", () => ({
+					left: 52,
+					width: sidebarRestingWidth(),
+					pointerEvents: sidebarVisible() ? "auto" : "none"
+				}));
+				const __nsh_hv14 = element("view");
+				prop(__nsh_hv14, "class", "relative box-border h-full");
+				prop(__nsh_hv14, "onPressDown", () => askEngine("window.drag"));
+				bindProp(__nsh_hv14, "style", () => ({
+					width: sidebarRestingWidth(),
+					paddingTop: 48 + 8,
+					paddingBottom: 8,
+					paddingLeft: 8,
+					paddingRight: shell ? 0 : 8,
+					backgroundColor: shellFill(snapshot().colors)
+				}));
+				const __nsh_hv18 = element("view");
+				prop(__nsh_hv18, "class", "mt-auto flex-row items-center");
+				prop(__nsh_hv18, "style", {
+					gap: 4,
+					paddingLeft: 10,
+					paddingBottom: 2,
+					pointerEvents: "box-none"
+				});
+				insert(__nsh_hv18, [
+					() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
+						get label() {
+							return item.label;
+						},
+						get icon() {
+							return iconForNavigation(item.id);
+						},
+						get selected() {
+							return route() === item.id;
+						},
+						get dark() {
+							return dark();
+						},
+						get colors() {
+							return snapshot().colors;
+						},
+						onPress: () => selectSidebarPage(item.id)
+					})),
+					component(SidebarFootButton, {
+						label: "Сообщить об ошибке",
+						icon: "bug",
+						get dark() {
+							return dark();
+						},
+						get colors() {
+							return snapshot().colors;
+						},
+						onPress: openReport
+					}),
+					() => visibleNavigation(true).filter((item) => item.devOnly).map((item) => component(SidebarFootButton, {
+						get label() {
+							return item.label;
+						},
+						get icon() {
+							return iconForNavigation(item.id);
+						},
+						get selected() {
+							return route() === item.id;
+						},
+						get dark() {
+							return dark();
+						},
+						get colors() {
+							return snapshot().colors;
+						},
+						onPress: () => selectSidebarPage(item.id)
+					}))
+				]);
+				append(__nsh_hv14, __nsh_hv18);
+				insert(__nsh_hv14, () => railSection() === "trainings" ? (() => {
+					const __nsh_hv15 = element("view");
+					prop(__nsh_hv15, "style", { gap: 1 });
+					const __nsh_hv16 = element("text");
+					prop(__nsh_hv16, "class", "mb-1 mt-4 text-[13px] font-medium");
+					bindProp(__nsh_hv16, "style", () => ({
+						color: snapshot().colors.muted,
+						paddingLeft: 10
+					}));
+					const __nsh_hv17 = text("Тренировки");
+					append(__nsh_hv16, __nsh_hv17);
+					append(__nsh_hv15, __nsh_hv16);
+					insert(__nsh_hv15, () => TRAININGS_SUBPAGES.map((sub) => component(SidebarRow, {
+						get key() {
+							return "trainings:" + sub.id;
+						},
+						compact: true,
+						get label() {
+							return sub.label;
+						},
+						get icon() {
+							return sub.icon;
+						},
+						get selected() {
+							return trainingsView() === sub.id;
+						},
+						get colors() {
+							return snapshot().colors;
+						},
+						get dark() {
+							return dark();
+						},
+						onPress: () => selectTrainingsView(sub.id)
+					})));
+					return __nsh_hv15;
+				})() : component(SidebarNavigation, {
 					get colors() {
 						return snapshot().colors;
-					},
-					onPress: openReport
-				}),
-				() => visibleNavigation(true).filter((item) => item.devOnly).map((item) => component(SidebarFootButton, {
-					get label() {
-						return item.label;
-					},
-					get icon() {
-						return iconForNavigation(item.id);
-					},
-					get selected() {
-						return route() === item.id;
 					},
 					get dark() {
 						return dark();
 					},
-					get colors() {
-						return snapshot().colors;
+					get pages() {
+						return visibleNavigation(false);
 					},
-					onPress: () => selectSidebarPage(item.id)
-				}))
-			]);
-			append(__nsh_hv13, __nsh_hv14);
-			insert(__nsh_hv13, component(SidebarNavigation, {
+					get route() {
+						return route();
+					},
+					get noteId() {
+						return openNoteId();
+					},
+					get tabs() {
+						return tabViews();
+					},
+					icon: iconForNavigation,
+					onPage: selectSidebarPage,
+					onRecent: openRecentEntry,
+					get todos() {
+						return snapshot().todos;
+					},
+					onComplete: completeTodo,
+					onSelect: activateTab,
+					onClose: closeTab,
+					onMenu: tabMenu
+				}), __nsh_hv18);
+				append(__nsh_hv13, __nsh_hv14);
+				return __nsh_hv13;
+			})(),
+			() => shell && component(TitlebarOverlay, {
 				get colors() {
 					return snapshot().colors;
 				},
 				get dark() {
 					return dark();
 				},
+				get showAddGame() {
+					return route() === "games";
+				},
+				get pageInset() {
+					return pageLeft() > 0 ? pageLeft() : 52 + sidebarInset() + 8;
+				},
 				get pages() {
-					return visibleNavigation(false);
+					return tabsShown() ? stripPages() : [];
+				},
+				get foot() {
+					return tabsShown() ? stripFoot() : [];
 				},
 				get route() {
 					return route();
 				},
-				get noteId() {
-					return openNoteId();
+				icon: stripIcon,
+				onPage: openStripPage,
+				onFoot: openStripFoot,
+				get pageWidth() {
+					return pageWidth();
 				},
 				get tabs() {
-					return tabViews();
+					return tabsShown() ? tabViews() : [];
 				},
-				icon: iconForNavigation,
-				onPage: selectSidebarPage,
-				onRecent: openRecentEntry,
-				get todos() {
-					return snapshot().todos;
+				onSelectTab: activateTab,
+				onCloseTab: closeTab,
+				onTabMenu: tabMenu,
+				get windowMenu() {
+					return windowMenuItems();
 				},
-				onComplete: completeTodo,
-				onSelect: activateTab,
-				onClose: closeTab,
-				onMenu: tabMenu
-			}), __nsh_hv14);
-			append(__nsh_hv12, __nsh_hv13);
-			return __nsh_hv12;
-		})(), () => shell && component(TitlebarOverlay, {
-			get colors() {
-				return snapshot().colors;
-			},
-			get dark() {
-				return dark();
-			},
-			get showAddGame() {
-				return route() === "games";
-			},
-			get pageInset() {
-				return pageLeft() > 0 ? pageLeft() : sidebarInset() + 8;
-			},
-			get pages() {
-				return tabsShown() ? stripPages() : [];
-			},
-			get foot() {
-				return tabsShown() ? stripFoot() : [];
-			},
-			get route() {
-				return route();
-			},
-			icon: stripIcon,
-			onPage: openStripPage,
-			onFoot: openStripFoot,
-			get pageWidth() {
-				return pageWidth();
-			},
-			get tabs() {
-				return tabsShown() ? tabViews() : [];
-			},
-			onSelectTab: activateTab,
-			onCloseTab: closeTab,
-			onTabMenu: tabMenu,
-			get windowMenu() {
-				return windowMenuItems();
-			},
-			onWindowMenuAction: runWindowMenuAction,
-			onToggleSidebar: toggleSidebar,
-			sidebarVisible,
-			onSearch: () => searchOpen.set(true),
-			get onAddGame() {
-				return gameLibrary.openAddDialog;
-			},
-			onChrome: (command) => askEngine(command),
-			get bare() {
-				return benchPanel();
-			}
-		})]);
-		const __nsh_hv15 = element("view");
-		prop(__nsh_hv15, "testID", "page");
-		prop(__nsh_hv15, "class", "relative min-h-0 min-w-0 flex-1");
-		prop(__nsh_hv15, "onLayout", (event) => {
+				onWindowMenuAction: runWindowMenuAction,
+				onToggleSidebar: toggleSidebar,
+				sidebarVisible,
+				onSearch: () => searchOpen.set(true),
+				get onAddGame() {
+					return gameLibrary.openAddDialog;
+				},
+				onChrome: (command) => askEngine(command),
+				get bare() {
+					return benchPanel();
+				}
+			})
+		]);
+		const __nsh_hv19 = element("view");
+		prop(__nsh_hv19, "testID", "page");
+		prop(__nsh_hv19, "class", "relative min-h-0 min-w-0 flex-1");
+		prop(__nsh_hv19, "onLayout", (event) => {
 			pageLeft.set(event.bounds.origin.x);
 			pageWidth.set(event.bounds.size.width);
 		});
-		bindProp(__nsh_hv15, "style", () => ({ ...shell ? {
-			marginLeft: sidebarInset() + 8,
+		bindProp(__nsh_hv19, "style", () => ({ ...shell ? {
+			marginLeft: 52 + sidebarInset() + 8,
 			marginRight: 8,
 			marginTop: pageTopInset(),
 			marginBottom: 8,
@@ -14042,10 +14285,10 @@ function App() {
 			backgroundColor: snapshot().colors.background,
 			overflow: "hidden"
 		} : {} }));
-		const __nsh_hv16 = element("view");
-		prop(__nsh_hv16, "class", "min-h-0 min-w-0 flex-col");
-		prop(__nsh_hv16, "style", { flex: 1 });
-		insert(__nsh_hv16, [
+		const __nsh_hv20 = element("view");
+		prop(__nsh_hv20, "class", "min-h-0 min-w-0 flex-col");
+		prop(__nsh_hv20, "style", { flex: 1 });
+		insert(__nsh_hv20, [
 			() => benchPanel() && component(BenchmarkPanel, {
 				get colors() {
 					return snapshot().colors;
@@ -14091,16 +14334,16 @@ function App() {
 				onRetry: retryEngine
 			}),
 			() => !benchPanel() && route() === "tasks" && (() => {
-				const __nsh_hv17 = element("view");
-				prop(__nsh_hv17, "class", "min-h-0 flex-1");
-				insert(__nsh_hv17, [component(TaskPage, {}), () => shell && (() => {
-					const __nsh_hv18 = element("view");
-					prop(__nsh_hv18, "onPress", openNewTask);
-					prop(__nsh_hv18, "role", "button");
-					prop(__nsh_hv18, "accessibilityLabel", "Новая задача");
-					prop(__nsh_hv18, "class", "absolute items-center justify-center rounded-full");
-					prop(__nsh_hv18, "hoverStyle", { opacity: .85 });
-					bindProp(__nsh_hv18, "style", () => ({
+				const __nsh_hv21 = element("view");
+				prop(__nsh_hv21, "class", "min-h-0 flex-1");
+				insert(__nsh_hv21, [component(TaskPage, {}), () => shell && (() => {
+					const __nsh_hv22 = element("view");
+					prop(__nsh_hv22, "onPress", openNewTask);
+					prop(__nsh_hv22, "role", "button");
+					prop(__nsh_hv22, "accessibilityLabel", "Новая задача");
+					prop(__nsh_hv22, "class", "absolute items-center justify-center rounded-full");
+					prop(__nsh_hv22, "hoverStyle", { opacity: .85 });
+					bindProp(__nsh_hv22, "style", () => ({
 						right: 16,
 						bottom: 16,
 						width: 32,
@@ -14108,21 +14351,21 @@ function App() {
 						backgroundColor: snapshot().colors.foreground,
 						cursor: "pointer"
 					}));
-					insert(__nsh_hv18, component(Glyph, {
+					insert(__nsh_hv22, component(Glyph, {
 						name: "plus",
 						size: 16,
 						get color() {
 							return snapshot().colors.background;
 						}
 					}));
-					return __nsh_hv18;
+					return __nsh_hv22;
 				})()]);
-				return __nsh_hv17;
+				return __nsh_hv21;
 			})(),
 			() => !benchPanel() && route() === "games" && (() => {
-				const __nsh_hv19 = element("view");
-				prop(__nsh_hv19, "class", "min-h-0 flex-1");
-				insert(__nsh_hv19, component(GamesLibrary, {
+				const __nsh_hv23 = element("view");
+				prop(__nsh_hv23, "class", "min-h-0 flex-1");
+				insert(__nsh_hv23, component(GamesLibrary, {
 					get colors() {
 						return snapshot().colors;
 					},
@@ -14147,12 +14390,12 @@ function App() {
 						askEngine("games.clear-pick");
 					}
 				}));
-				return __nsh_hv19;
+				return __nsh_hv23;
 			})(),
 			() => !benchPanel() && route() === "trainings" && (() => {
-				const __nsh_hv20 = element("view");
-				prop(__nsh_hv20, "class", "min-h-0 flex-1");
-				insert(__nsh_hv20, component(TrainingsPage, {
+				const __nsh_hv24 = element("view");
+				prop(__nsh_hv24, "class", "min-h-0 flex-1");
+				insert(__nsh_hv24, component(TrainingsPage, {
 					get colors() {
 						return snapshot().colors;
 					},
@@ -14160,13 +14403,13 @@ function App() {
 					error: trainingsError,
 					onRetry: retryEngine
 				}));
-				return __nsh_hv20;
+				return __nsh_hv24;
 			})(),
 			() => !benchPanel() && route() === "settings" && (() => {
-				const __nsh_hv21 = element("view");
-				prop(__nsh_hv21, "class", "min-h-0 flex-1");
-				insert(__nsh_hv21, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
-				return __nsh_hv21;
+				const __nsh_hv25 = element("view");
+				prop(__nsh_hv25, "class", "min-h-0 flex-1");
+				insert(__nsh_hv25, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
+				return __nsh_hv25;
 			})(),
 			() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
 				get colors() {
@@ -14206,8 +14449,8 @@ function App() {
 				}
 			})
 		]);
-		append(__nsh_hv15, __nsh_hv16);
-		insert(__nsh_hv15, [
+		append(__nsh_hv19, __nsh_hv20);
+		insert(__nsh_hv19, [
 			() => searchOpen() && component(QuickSearch, {
 				get colors() {
 					return snapshot().colors;
@@ -14240,10 +14483,10 @@ function App() {
 				onDismiss: () => addTaskOpen.set(false),
 				get footer() {
 					return (() => {
-						const __nsh_hv22 = element("view");
-						prop(__nsh_hv22, "class", "flex-row items-center justify-end");
-						prop(__nsh_hv22, "style", { gap: 8 });
-						insert(__nsh_hv22, [component(ModalGhost, {
+						const __nsh_hv26 = element("view");
+						prop(__nsh_hv26, "class", "flex-row items-center justify-end");
+						prop(__nsh_hv26, "style", { gap: 8 });
+						insert(__nsh_hv26, [component(ModalGhost, {
 							label: "Отмена",
 							get colors() {
 								return snapshot().colors;
@@ -14270,26 +14513,26 @@ function App() {
 								return snapshot().colors.background;
 							}
 						})]);
-						return __nsh_hv22;
+						return __nsh_hv26;
 					})();
 				},
 				get children() {
 					return (() => {
-						const __nsh_hv23 = element("input");
-						bindProp(__nsh_hv23, "value", () => newTaskTitle());
-						prop(__nsh_hv23, "onChange", (e) => newTaskTitle.set(e.value));
-						prop(__nsh_hv23, "onSubmit", (event) => {
+						const __nsh_hv27 = element("input");
+						bindProp(__nsh_hv27, "value", () => newTaskTitle());
+						prop(__nsh_hv27, "onChange", (e) => newTaskTitle.set(e.value));
+						prop(__nsh_hv27, "onSubmit", (event) => {
 							createTodo(event.text);
 							addTaskOpen.set(false);
 						});
-						prop(__nsh_hv23, "placeholder", "Название задачи");
-						prop(__nsh_hv23, "accessibilityLabel", "Название задачи");
-						prop(__nsh_hv23, "class", "h-10 rounded-lg px-3 text-[15px]");
-						bindProp(__nsh_hv23, "style", () => ({
+						prop(__nsh_hv27, "placeholder", "Название задачи");
+						prop(__nsh_hv27, "accessibilityLabel", "Название задачи");
+						prop(__nsh_hv27, "class", "h-10 rounded-lg px-3 text-[15px]");
+						bindProp(__nsh_hv27, "style", () => ({
 							backgroundColor: snapshot().colors.background,
 							color: snapshot().colors.foreground
 						}));
-						return __nsh_hv23;
+						return __nsh_hv27;
 					})();
 				}
 			}),
@@ -14307,7 +14550,7 @@ function App() {
 			})
 		]);
 		append(__nsh_hv10, __nsh_hv11);
-		append(__nsh_hv10, __nsh_hv15);
+		append(__nsh_hv10, __nsh_hv19);
 		append(__nsh_hv9, __nsh_hv10);
 		insert(__nsh_hv9, component(Bridge, {
 			class: "absolute left-0 top-0 h-px w-px",

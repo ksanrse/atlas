@@ -100,8 +100,11 @@ import {
 import { loadRecent } from "./recent";
 import { voiceFailureLine } from "./journal-model";
 import type { ProgramUsage } from "./games";
-import { TrainingsPage } from "./trainings";
+import { TrainingsPage, trainingsView, TRAININGS_SUBPAGES } from "./trainings";
+import type { TrainingsView } from "./trainings";
 import type { Workout } from "./trainings-model";
+import { NavigationRail, RAIL_WIDTH } from "./navigation-rail";
+import type { RailItem } from "./navigation-rail";
 import {
   CARD_GAP,
   CARD_RADIUS,
@@ -117,6 +120,7 @@ import {
   shellFill,
   SidebarEdge,
   SidebarFootButton,
+  SidebarRow,
 } from "./chrome";
 import type { TabView, WindowMenuItem } from "./chrome";
 import { loadPreview, persistPreview } from "./preview";
@@ -251,6 +255,34 @@ effect(() => {
   return () => clearInterval(timer);
 });
 const route = signal<Route>(initial.route);
+
+/// Which top-level section the navigation rail has active. The rail picks
+/// the type; the sidebar beside it lists the pages within that type.
+/// Derived from the route: navigating anywhere updates the rail to match.
+const railSection = signal<string>(initial.route);
+
+/// Rail items: top-level sections as icons. Footer items sit at the bottom.
+const railItems: RailItem[] = [
+  { id: "journal", icon: "journal", label: "Дневник" },
+  { id: "notes", icon: "note", label: "Заметки" },
+  { id: "tasks", icon: "check", label: "Задачи" },
+  { id: "trainings", icon: "week", label: "Тренировки" },
+  { id: "games", icon: "gamepad", label: "Игры" },
+];
+const railFooterItems: RailItem[] = [
+  { id: "settings", icon: "settings", label: "Настройки" },
+  { id: "developers", icon: "code", label: "Для разработчиков" },
+];
+
+/// Keep the rail in sync with the route: navigating to a page activates
+/// its rail section. Sub-pages within a section (e.g. trainings sub-views)
+/// don't change the rail — only the top-level route does.
+effect(() => {
+  const r = route();
+  const section = r === "trainings" ? "trainings" : r;
+  if (railSection() !== section) railSection.set(section);
+});
+
 /// A page this build does not offer must not stay open either: `ATLAS_ROUTE`
 /// can name a dev screen, and a snapshot that says `devPages: false` hides it
 /// from the sidebar. The journal is what such a build does offer.
@@ -1195,6 +1227,26 @@ function App() {
     // changeRoute puts any open note away and opens no tab for the page.
     changeRoute(target);
   };
+
+  /// Rail selection: switch to a top-level section. For trainings, reset
+  /// to the default sub-page (list). For other sections, navigate to the
+  /// section's route directly.
+  const selectRailSection = (id: string) => {
+    if (id === "trainings") {
+      trainingsView.set("list");
+    }
+    if (id === "developers" && !offersRoute("developers")) return;
+    if (id === "tasks" && !offersRoute("tasks")) return;
+    if (id === "games" && !offersRoute("games")) return;
+    if (id === "trainings" && !offersRoute("trainings")) return;
+    selectSidebarPage(id);
+  };
+
+  /// Sub-page selection within trainings: set the view signal. The route
+  /// stays "trainings"; only the sub-view changes.
+  const selectTrainingsView = (view: TrainingsView) => {
+    trainingsView.set(view);
+  };
   const openRecentEntry = (entry: {
     kind: string;
     id: string;
@@ -1445,15 +1497,39 @@ function App() {
           class="absolute inset-0"
           style={{ zIndex: 0, pointerEvents: "box-none" }}
         >
+          {/* The navigation rail: a narrow icon strip on the far left, always
+              visible. It picks the top-level section; the sidebar beside it
+              lists the pages within that section. */}
+          {shell && !benchPanel() && (
+            <View
+              class="absolute top-0 bottom-0"
+              style={{
+                left: 0,
+                width: RAIL_WIDTH,
+                paddingTop: TITLEBAR_HEIGHT,
+                pointerEvents: "auto",
+              }}
+            >
+              <NavigationRail
+                items={railItems.filter((item) => offersRoute(item.id))}
+                footerItems={railFooterItems.filter((item) => offersRoute(item.id))}
+                activeId={railSection()}
+                colors={snapshot().colors}
+                dark={dark()}
+                onSelect={selectRailSection}
+              />
+            </View>
+          )}
           {shell && !benchPanel() && sidebarInset() > 0 && (
             // The bar holds its width while it hides: the page slides over it, so
             // the rows do not move and nothing is cut off on the way out. It goes
             // when the page has covered it — the last frame of the tween — and
             // until then it is out of the accessibility tree and off the mouse.
             <View
-              class="absolute top-0 bottom-0 left-0 overflow-hidden"
+              class="absolute top-0 bottom-0 overflow-hidden"
               accessibilityElementsHidden={!sidebarVisible()}
               style={{
+                left: RAIL_WIDTH,
                 width: sidebarRestingWidth(),
                 pointerEvents: sidebarVisible() ? "auto" : "none",
               }}
@@ -1482,22 +1558,50 @@ function App() {
                   backgroundColor: shellFill(snapshot().colors),
                 }}
               >
-                <SidebarNavigation
-                  colors={snapshot().colors}
-                  dark={dark()}
-                  pages={visibleNavigation(false)}
-                  route={route()}
-                  noteId={openNoteId()}
-                  tabs={tabViews()}
-                  icon={iconForNavigation}
-                  onPage={selectSidebarPage}
-                  onRecent={openRecentEntry}
-                  todos={snapshot().todos}
-                  onComplete={completeTodo}
-                  onSelect={activateTab}
-                  onClose={closeTab}
-                  onMenu={tabMenu}
-                />
+                {/* Contextual sidebar content: when the rail has trainings
+                    active, show its sub-pages instead of the global nav. */}
+                {railSection() === "trainings" ? (
+                  <View style={{ gap: 1 }}>
+                    <Text
+                      class="mb-1 mt-4 text-[13px] font-medium"
+                      style={{
+                        color: snapshot().colors.muted,
+                        paddingLeft: 10,
+                      }}
+                    >
+                      Тренировки
+                    </Text>
+                    {TRAININGS_SUBPAGES.map((sub) => (
+                      <SidebarRow
+                        key={"trainings:" + sub.id}
+                        compact
+                        label={sub.label}
+                        icon={sub.icon as GlyphName}
+                        selected={trainingsView() === sub.id}
+                        colors={snapshot().colors}
+                        dark={dark()}
+                        onPress={() => selectTrainingsView(sub.id)}
+                      />
+                    ))}
+                  </View>
+                ) : (
+                  <SidebarNavigation
+                    colors={snapshot().colors}
+                    dark={dark()}
+                    pages={visibleNavigation(false)}
+                    route={route()}
+                    noteId={openNoteId()}
+                    tabs={tabViews()}
+                    icon={iconForNavigation}
+                    onPage={selectSidebarPage}
+                    onRecent={openRecentEntry}
+                    todos={snapshot().todos}
+                    onComplete={completeTodo}
+                    onSelect={activateTab}
+                    onClose={closeTab}
+                    onMenu={tabMenu}
+                  />
+                )}
                 {/* The foot of the bar: icons in a row along its bottom edge,
                   held to its left edge, the door to the tracker last. A page
                   only a dev build has follows them, still on the left: it is
@@ -1559,7 +1663,9 @@ function App() {
               dark={dark()}
               showAddGame={route() === "games"}
               pageInset={
-                pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP
+                pageLeft() > 0
+                  ? pageLeft()
+                  : RAIL_WIDTH + sidebarInset() + CARD_GAP
               }
               pages={tabsShown() ? stripPages() : []}
               foot={tabsShown() ? stripFoot() : []}
@@ -1598,7 +1704,7 @@ function App() {
             ...(shell
               ? {
                   // The bar's inset, not its width: the page is what moves.
-                  marginLeft: sidebarInset() + CARD_GAP,
+                  marginLeft: RAIL_WIDTH + sidebarInset() + CARD_GAP,
                   marginRight: CARD_GAP,
                   // MonoCode's rhythm: the bar is 48 with its row of tabs,
                   // and the page starts right under it. Without the row the
