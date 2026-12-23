@@ -1,4 +1,4 @@
-¹	G.bundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
+Öÿ¦bundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
 clonecomponenteachelementinsertlistprop
 setuptemplatetextCanvasClipboardEasingLayoutAnimationPath2DStorage
 batchcolorSchemecreateMotioneffecthostkeymap
@@ -2236,11 +2236,11 @@ N	 &%  +¤() => {
 }C
 êŒ¨ @ ¨ 0ªpì0Ô0¬p®p°p
 ²0´p¶	pÜ
-pªp	¸pºpÀhôÂööÃ¾§¤šê}Ôrú€	òü¶bæ»´#˜”ðàxÞwî²"¬à¸äºâ¹ì¾ž—B
+pªp	¸pºpÀhôÂööÃ¾§¤šê}ú€	òü¶bæ»´#˜”ÔrðàxÞwî²"¬à¸äºâ¹ì¾ž—B
       ] À ¨ ôd  ôðVä@  ðNä@  ïº§ðCåä@  ä@   ä@  ïä@!  ¯ðòï¯ðºä@"  ¯ðòï¯ðº" ((âÁ	 *%* " "%(k2¸() => tabsShown() && props.pages && props.pages.length > 0 ? tabStripRoom(props.pageInset, props.pageWidth, props.pages.length, props.tabs?.length ?? 0, props.foot?.length ?? 0) : nullB
-    ^Æ 0¨ ööº¾¸¤ê´Ôú€	Ü
-ò
-ü¶ªæ¬´®À ˜¶	ªðàÞî°B
+    ^Æ 0¨ ööº¾¸¤ê´ú€Ü
+ò	ü
+¶ªæ¬´®À ˜¶	ÔªðàÞî°B
      ª ¨ ööB       ¨ ã@Þ  (âÉ	.get colors() {
 					return props.colors;
 				}B       ¨ ã@  (âÌ	*get dark() {
@@ -2309,38 +2309,38 @@ S!  ÅS&  ÅS'  ÅS(  ö(âÈ	HC%*/
 					return props.onTabMenu;
 				}
 			})B
-      ¨ º¾¸¤ê´Ô	ú
-€Üòüö¶ªæ¬´®À˜¶ªðB
-    ¯Ô 0Ö0¨ º¾¸¤ê´Ôú€	Ü
-òüö¶ªæ¬´®À˜¶ªðB
+      ¨ º¾¸¤ê´ú	€
+Üòüö¶ªæ¬´®À˜¶ÔªðB
+    ¯Ô 0Ö0¨ º¾¸¤ê´ú€Ü	ò
+üö¶ªæ¬´®À˜¶ÔªðB
     -–  ¨ ãA,  ×¯ðò@-  ¯ð»¼¨ð.  ò/  % âü	%  f6i(event) => props.onChrome((event?.clickCount ?? 1) >= 2 ? "window.titlebar-double-click" : "window.drag")B
       6 º¾¸d  ôðd  ô@0  d œòd Kƒ  d  ôðd  ô@1  òºK¬  (âþ	#- /$ +Q ~() => ({
 					left: stripRoom() ? stripRoom().end + TAB_GAP : dragLeft,
 					right: stripRoom() ? stripRoom().inset : 0
 				})B
-     g ¤ê´Ô¨ ú€	Ü
-òüö¶ªæ¬´B      ¤ ê´Ô¨ú€Üòü	ö
-¶B    ©ä 0¤ ê´Ô¨ú€Üòü	ö
-¶B      6 ¤ ê´Ôãd õKŸ  d Kƒ  d Kg  d Kh  d K­  Å  K†  (â
-'/&0#+++Û() => ({
+     g ¤ê´¨ ú€Ü	ò
+üö¶ªæ¬´B      ¤ ê´¨ú€Üòüö	¶
+B    ©ä 0¤ ê´¨ú€Üòüö	¶
+B      8 ¤ ê´ãd õKŸ  d Kƒ  d Kg  d Kh  d ¼šK­  Å  K†  (â
+'/&0#+++Ü() => ({
 									top: titlebarControlTop(TOGGLE_SIZE),
 									left: sidebarLeft,
 									width: TOGGLE_SIZE,
 									height: TOGGLE_SIZE,
-									borderRadius: CONTROL_RADIUS,
+									borderRadius: TOGGLE_SIZE / 2,
 									cursor: "pointer"
-								})B       ¨ã@Þ  @ê  (â˜
+								})B       ¨ã@Þ  @ê  (â˜
 
 =get color() {
 										return props.colors.muted;
-									}`  d ì  õÏd a  í  î  ÷d a  ï  3  ÷d a     Ì  ÷d a  Í  	KÎ  ÷d a  Ù  d Ká  ÷d a  æ  Å ÷d	 a  d
- ] 4  K:   ÂK2   ÅSë  ööa  (â†
+									}`  d ì  õÏd a  í  î  ÷d a  ï  3  ÷d a     Ì  ÷d a  Í  	KÎ  ÷d a  Ù  d Ká  ÷d a  æ  Å ÷d a  d	 ]
+ 4  K:   ÂK2   ÅSë  ööa  (â†
 *5%
 N	
 N	
 N	
 X	
-/Z5c   +¹() => {
+/Z5c   +º() => {
 								const __nsh_hv21 = element("view");
 								prop(__nsh_hv21, "role", "button");
 								prop(__nsh_hv21, "accessibilityLabel", "ÐœÐµÐ½ÑŽ");
@@ -2352,7 +2352,7 @@ X	
 									left: sidebarLeft,
 									width: TOGGLE_SIZE,
 									height: TOGGLE_SIZE,
-									borderRadius: CONTROL_RADIUS,
+									borderRadius: TOGGLE_SIZE / 2,
 									cursor: "pointer"
 								}));
 								insert(__nsh_hv21, component(Glyph, {
@@ -2364,7 +2364,7 @@ X	
 								}));
 								return __nsh_hv21;
 							}Å #  â…
- 0äget trigger() {
+ 0åget trigger() {
 							return (() => {
 								const __nsh_hv21 = element("view");
 								prop(__nsh_hv21, "role", "button");
@@ -2377,7 +2377,7 @@ X	
 									left: sidebarLeft,
 									width: TOGGLE_SIZE,
 									height: TOGGLE_SIZE,
-									borderRadius: CONTROL_RADIUS,
+									borderRadius: TOGGLE_SIZE / 2,
 									cursor: "pointer"
 								}));
 								insert(__nsh_hv21, component(Glyph, {
@@ -2389,12 +2389,12 @@ X	
 								}));
 								return __nsh_hv21;
 							})();
-						}B       ªd  #  âŸ
+						}B       ªd  #  âŸ
 .get open() {
 							return menuOpen();
 						}@
-      ¸   ª×p@Ü  Ïd  AF   Ë% â¢
-4* ({ open }) => menuOpen.set(open)B      C ¨Ãø Kg  ã@Þ  @ß  Ká  ã@Þ  @ã  Kä  ã@  ð  ò  K	  (â¨
+      ¸   ª×p@Ü  Ïd  AF   Ë% â¢
+4* ({ open }) => menuOpen.set(open)B      C ¨Ãø Kg  ã@Þ  @ß  Ká  ã@Þ  @ã  Kä  ã@  ð  ò  K	  (â¨
 2&SSüget popupStyle() {
 							return {
 								width: 248,
@@ -2402,8 +2402,7 @@ X	
 								borderColor: props.colors.border,
 								boxShadow: props.dark ? "0 5px 14px rgba(0,0,0,0.42)" : "0 5px 14px rgba(0,0,0,0.14)"
 							};
-						}B     8 ¨ªö
-æB       ¨ ã@5  ¯ð&  (â²
+						}B     8 ¨ªö	æB       ¨ ã@5  ¯ð&  (â²
 	?get items() {
 									return props.windowMenu ?? [];
 								}B       ¨ ã@Þ  (âµ
@@ -2435,10 +2434,9 @@ X	
 								},
 								onCloseAll: () => menuOpen.set(false)
 							});
-						}d ðad
- d Å S
+						}d ðad	 d Å S
   ÅSÜ  ÅL  K     K    K  ¾K  ÂK    K  ÅS  ÅSö  ö(â„
-%Æ() => drawsMenu && component(Popover, {
+%Ç() => drawsMenu && component(Popover, {
 						get trigger() {
 							return (() => {
 								const __nsh_hv21 = element("view");
@@ -2452,7 +2450,7 @@ X	
 									left: sidebarLeft,
 									width: TOGGLE_SIZE,
 									height: TOGGLE_SIZE,
-									borderRadius: CONTROL_RADIUS,
+									borderRadius: TOGGLE_SIZE / 2,
 									cursor: "pointer"
 								}));
 								insert(__nsh_hv21, component(Glyph, {
@@ -2501,31 +2499,31 @@ X	
 							});
 						}
 					})B
-      ¨ ¤ê´®Ôúò€	Ü
-üö¶ÀB
-    ¸î 0¨ ¤ê´®Ôúò€Ü	ü
-ö¶B
+      ¨ ¤ê´®úò
+€Ü	üö¶ÀB
+    ¸î 0¨ ¤ê´®úò€Üü	ö
+¶B
        ¨ ã@8  (âÅ
 '() => props.onToggleSidebarB
-      : ¤ê´®Ôãd õKŸ  d d œKƒ  d Kg  d Kh  d K­  Å  K†  (âË
-%/&0#0++Ø() => ({
+      < ¤ê´®ãd õKŸ  d d œKƒ  d Kg  d Kh  d ¼šK­  Å  K†  (âË
+%/&0#0++Ù() => ({
 							top: titlebarControlTop(TOGGLE_SIZE),
 							left: sidebarLeft + menuSlot,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						})B       ¨ ã@Þ  @ê  (âÖ
 9get color() {
 								return props.colors.muted;
-							}`  d ì  õÏd a  Ø  Å ÷d a  í  î  ÷d a  ï  9  ÷d a     Ì  ÷d a  Í  	KÎ  ÷d a  Ù  d	 Ká  ÷d a  æ  Å÷d
- a  d ] ý  K:   ÂK2   ÅSë  ööa  (âÃ
+							}`  d ì  õÏd a  Ø  Å ÷d a  í  î  ÷d a  ï  9  ÷d a     Ì  ÷d a  Í  	KÎ  ÷d a  Ù  d Ká  ÷d a  æ  Å÷d	 a  d
+ ] ý  K:   ÂK2   ÅSë  ööa  (âÃ
 .5%?
 N	
 N	
 N	
 X	
-/Z5c   +ð() => {
+/Z5c   +ñ() => {
 						const __nsh_hv22 = element("view");
 						bindProp(__nsh_hv22, "onPress", () => props.onToggleSidebar);
 						prop(__nsh_hv22, "role", "button");
@@ -2538,19 +2536,19 @@ X	
 							left: sidebarLeft + menuSlot,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv22, component(Glyph, {
 							name: "sidebar",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
 						}));
 						return __nsh_hv22;
-					}d ô•ðÅ ô(âÃ
- 0Š() => !tabsShown() && (() => {
+					}d ô•ðÅ ô(âÃ
+ 0‹() => !tabsShown() && (() => {
 						const __nsh_hv22 = element("view");
 						bindProp(__nsh_hv22, "onPress", () => props.onToggleSidebar);
 						prop(__nsh_hv22, "role", "button");
@@ -2563,43 +2561,43 @@ X	
 							left: sidebarLeft + menuSlot,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv22, component(Glyph, {
 							name: "sidebar",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
 						}));
 						return __nsh_hv22;
 					})()B
-     7 ¨ ¤ê˜Ôúò€	Ü
-üö¶ÀB
-    ¸ô 0¨ ¤ê˜Ôúò€Üü	ö
-¶B
+     7 ¨ ¤ê˜úò
+€Ü	üö¶ÀB
+    ¸ô 0¨ ¤ê˜úò€Üüö	¶
+B
        ¨ ã@;  (âÞ
 '() => props.onSearchB
-      < ¤ê˜Ôãd õKŸ  åôd ÂKƒ  d Kg  d Kh  d K­  Å  K†  (âä
-%/&0#"+;++â() => ({
+      > ¤ê˜ãd õKŸ  åôd ÂKƒ  d Kg  d Kh  d ¼šK­  Å  K†  (âä
+%/&0#"+;++ã() => ({
 							top: titlebarControlTop(TOGGLE_SIZE),
 							left: sidebarInset() - TOGGLE_SIZE - 8,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						})B       ¨ ã@Þ  @ê  (âï
 9get color() {
 								return props.colors.muted;
-							}`  d ì  õÏd a  Ø  Å ÷d a  í  î  ÷d a  ï  <  ÷d a     Ì  ÷d a  Í  	KÎ  ÷d a  Ù  d Ká  ÷d a  æ  Å÷d	 a  d
- ] =  K:   ÂK2   ÅSë  ööa  (âÜ
+							}`  d ì  õÏd a  Ø  Å ÷d a  í  î  ÷d a  ï  <  ÷d a     Ì  ÷d a  Í  	KÎ  ÷d a  Ù  d Ká  ÷d a  æ  Å÷d a  d	 ]
+ =  K:   ÂK2   ÅSë  ööa  (âÜ
 j/Ÿ5%?
 N	
 N	
 N	
 X	
-/Z5c   +á() => {
+/Z5c   +â() => {
 						const __nsh_hv23 = element("view");
 						bindProp(__nsh_hv23, "onPress", () => props.onSearch);
 						prop(__nsh_hv23, "role", "button");
@@ -2612,20 +2610,20 @@ X	
 							left: sidebarInset() - TOGGLE_SIZE - 8,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv23, component(Glyph, {
 							name: "search",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
 						}));
 						return __nsh_hv23;
-					}d ô•ð/æôº§ð'ãA   ¯ðò$  	®ðã@;  ðÅ ô(âÜ
+					}d ô•ð/æôº§ð'ãA   ¯ðò$  	®ðã@;  ðÅ ô(âÜ
 /" 
- >.  0£É() => !tabsShown() && sidebarInset() > 0 && props.sidebarVisible?.() !== false && props.onSearch && (() => {
+ >.  0£Ê() => !tabsShown() && sidebarInset() > 0 && props.sidebarVisible?.() !== false && props.onSearch && (() => {
 						const __nsh_hv23 = element("view");
 						bindProp(__nsh_hv23, "onPress", () => props.onSearch);
 						prop(__nsh_hv23, "role", "button");
@@ -2638,20 +2636,20 @@ X	
 							left: sidebarInset() - TOGGLE_SIZE - 8,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv23, component(Glyph, {
 							name: "search",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
 						}));
 						return __nsh_hv23;
 					})()B
-      ¨ ¤¶Ôú€	Ü
-òüö¶B
+      ¨ ¤¶Ôú€Ü	ò
+üö¶B
     ¸ü 0¨ ¤¶Ôú€Üòüö	¶
 B
        ¨ ãA?  ¯ð($  (â÷
@@ -2723,10 +2721,11 @@ X	
 							}
 						}));
 						return __nsh_hv24;
-					})()` `  d ì  õÏd	 a  æ  C  KD  ÂK„  ºKƒ  ºK¬  ºKŸ  d Kh  E  KŠ  ÷d ì  õÐd	 a F  Å ÷d	 a      ÷d a æ  Å÷d a  a öd a  ÅÅÅÅ& öa  (âð	)!5%
+					})()` `  d ì  õÏd a  æ  C  KD  ÂK„  ºKƒ  ºK¬  ºKŸ  d Kh  E  KŠ  ÷d ì  õÐd a F  Å ÷d a      ÷d
+ a æ  Å÷d a  a öd a  ÅÅÅÅ& öa  (âð	)!5%
  ,i5%
 ?	
-N	 % ˜ ë)() => {
+N	 % ˜ î)() => {
 				const __nsh_hv19 = element("view");
 				prop(__nsh_hv19, "style", {
 					position: "fixed",
@@ -2760,7 +2759,7 @@ N	 % ˜ ë)() => {
 									left: sidebarLeft,
 									width: TOGGLE_SIZE,
 									height: TOGGLE_SIZE,
-									borderRadius: CONTROL_RADIUS,
+									borderRadius: TOGGLE_SIZE / 2,
 									cursor: "pointer"
 								}));
 								insert(__nsh_hv21, component(Glyph, {
@@ -2822,12 +2821,12 @@ N	 % ˜ ë)() => {
 							left: sidebarLeft + menuSlot,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv22, component(Glyph, {
 							name: "sidebar",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
@@ -2847,12 +2846,12 @@ N	 % ˜ ë)() => {
 							left: sidebarInset() - TOGGLE_SIZE - 8,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv23, component(Glyph, {
 							name: "search",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
@@ -2886,7 +2885,7 @@ N	 % ˜ ë)() => {
 					})()
 				]);
 				return __nsh_hv19;
-			}ã@)  •ðÅ ô(âð	 À„*() => !props.bare && (() => {
+			}ã@)  •ðÅ ô(âð	 À‡*() => !props.bare && (() => {
 				const __nsh_hv19 = element("view");
 				prop(__nsh_hv19, "style", {
 					position: "fixed",
@@ -2920,7 +2919,7 @@ N	 % ˜ ë)() => {
 									left: sidebarLeft,
 									width: TOGGLE_SIZE,
 									height: TOGGLE_SIZE,
-									borderRadius: CONTROL_RADIUS,
+									borderRadius: TOGGLE_SIZE / 2,
 									cursor: "pointer"
 								}));
 								insert(__nsh_hv21, component(Glyph, {
@@ -2982,12 +2981,12 @@ N	 % ˜ ë)() => {
 							left: sidebarLeft + menuSlot,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv22, component(Glyph, {
 							name: "sidebar",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
@@ -3007,12 +3006,12 @@ N	 % ˜ ë)() => {
 							left: sidebarInset() - TOGGLE_SIZE - 8,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv23, component(Glyph, {
 							name: "search",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
@@ -3047,8 +3046,8 @@ N	 % ˜ ë)() => {
 				]);
 				return __nsh_hv19;
 			})()B
-      ¤àÞ¨ îú
-€òÜÔ	üö¶ð°B
+      ¤àÞ¨ îú	€
+òÜÔüö¶ð°B
     	†Ž 00’0”0¤ àÞ¨îú€òÜÔ	ü
 ö¶ðB
       - ¤ àÞC  KD  Â(K„  ãd õKŸ  d Kh  d KÃ  (â•#_/&0+¯() => ({
@@ -3251,12 +3250,14 @@ l	
 				append(__nsh_hv25, __nsh_hv27);
 				append(__nsh_hv25, __nsh_hv28);
 				return __nsh_hv25;
-			})()`  d
- ì  õÏd a     W  ÷d a  æ  d Kh  ÷d a  Í  
-KÎ  ÷d a  Å ÅÅ& öa  (âÂ		5%
+			})()`  d	 ì  õÏd
+ a     W  ÷d
+ a  æ  d Kh  ÷d
+ a  Í  
+KÎ  ÷d a  Å ÅÅ& öa  (âÂ		5%
 N	
 />5G
-X	 ² I() => {
+X	 ² I() => {
 		const __nsh_hv18 = element("view");
 		prop(__nsh_hv18, "class", "absolute left-0 right-0 top-0");
 		prop(__nsh_hv18, "style", { height: barHeight });
@@ -3336,7 +3337,7 @@ X	 ² I() => {
 									left: sidebarLeft,
 									width: TOGGLE_SIZE,
 									height: TOGGLE_SIZE,
-									borderRadius: CONTROL_RADIUS,
+									borderRadius: TOGGLE_SIZE / 2,
 									cursor: "pointer"
 								}));
 								insert(__nsh_hv21, component(Glyph, {
@@ -3398,12 +3399,12 @@ X	 ² I() => {
 							left: sidebarLeft + menuSlot,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv22, component(Glyph, {
 							name: "sidebar",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
@@ -3423,12 +3424,12 @@ X	 ² I() => {
 							left: sidebarInset() - TOGGLE_SIZE - 8,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv23, component(Glyph, {
 							name: "search",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
@@ -3546,7 +3547,7 @@ X	 ² I() => {
 	}` ` ` `
  `	 ` ` ` ` ` ` ` ` `  d ôºF¯ðò	AX  $  ¯ðºKh  ºKƒ  ºK¬  Ïd 	õÐ] ôÑa ê  ­Ò] a õÈa ðÂ òºÈ] a a  @¬  öÈa ðÂHò	a  @¬  È] a a  @ƒ  öÈa d œÈ	] ×@  õÈ
 a  @h  ñÂ0Èa ð8¥   Au  a  @ƒ  ÂN$ òºÈÅ L  ÈÅ#  â¯	;Õ$a 
-& !!?(://(5)&:+!-0	S4 ÂCúOfunction TitlebarOverlay(props) {
+& !!?(://(5)&:+!-0	S4 ÂCýOfunction TitlebarOverlay(props) {
 	const controls = windows()[0]?.titleBar() ?? {
 		height: 0,
 		left: 0,
@@ -3645,7 +3646,7 @@ a  @h  ñÂ0Èa ð8¥   Au  a  @ƒ  ÂN$ òºÈÅ L  ÈÅ#  â¯	;Õ$a 
 									left: sidebarLeft,
 									width: TOGGLE_SIZE,
 									height: TOGGLE_SIZE,
-									borderRadius: CONTROL_RADIUS,
+									borderRadius: TOGGLE_SIZE / 2,
 									cursor: "pointer"
 								}));
 								insert(__nsh_hv21, component(Glyph, {
@@ -3707,12 +3708,12 @@ a  @h  ñÂ0Èa ð8¥   Au  a  @ƒ  ÂN$ òºÈÅ L  ÈÅ#  â¯	;Õ$a 
 							left: sidebarLeft + menuSlot,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv22, component(Glyph, {
 							name: "sidebar",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
@@ -3732,12 +3733,12 @@ a  @h  ñÂ0Èa ð8¥   Au  a  @ƒ  ÂN$ òºÈÅ L  ÈÅ#  â¯	;Õ$a 
 							left: sidebarInset() - TOGGLE_SIZE - 8,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv23, component(Glyph, {
 							name: "search",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}

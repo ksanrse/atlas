@@ -1295,7 +1295,7 @@ function TitlebarOverlay(props) {
 									left: sidebarLeft,
 									width: TOGGLE_SIZE,
 									height: TOGGLE_SIZE,
-									borderRadius: CONTROL_RADIUS,
+									borderRadius: TOGGLE_SIZE / 2,
 									cursor: "pointer"
 								}));
 								insert(__nsh_hv21, component(Glyph, {
@@ -1357,12 +1357,12 @@ function TitlebarOverlay(props) {
 							left: sidebarLeft + menuSlot,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv22, component(Glyph, {
 							name: "sidebar",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}
@@ -1382,12 +1382,12 @@ function TitlebarOverlay(props) {
 							left: sidebarInset() - TOGGLE_SIZE - 8,
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
-							borderRadius: CONTROL_RADIUS,
+							borderRadius: TOGGLE_SIZE / 2,
 							cursor: "pointer"
 						}));
 						insert(__nsh_hv23, component(Glyph, {
 							name: "search",
-							size: 18,
+							size: 16,
 							get color() {
 								return props.colors.muted;
 							}

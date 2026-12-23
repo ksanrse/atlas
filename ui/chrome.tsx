@@ -1069,7 +1069,7 @@ export function TitlebarOverlay(props: {
                     left: sidebarLeft,
                     width: TOGGLE_SIZE,
                     height: TOGGLE_SIZE,
-                    borderRadius: CONTROL_RADIUS,
+                    borderRadius: TOGGLE_SIZE / 2,
                     cursor: "pointer",
                   }}
                 >
@@ -1117,11 +1117,11 @@ export function TitlebarOverlay(props: {
                 left: sidebarLeft + menuSlot,
                 width: TOGGLE_SIZE,
                 height: TOGGLE_SIZE,
-                borderRadius: CONTROL_RADIUS,
+                borderRadius: TOGGLE_SIZE / 2,
                 cursor: "pointer",
               }}
             >
-              <Glyph name="sidebar" size={18} color={props.colors.muted} />
+              <Glyph name="sidebar" size={16} color={props.colors.muted} />
             </View>
           )}
           {!tabsShown() &&
@@ -1143,11 +1143,11 @@ export function TitlebarOverlay(props: {
                   left: sidebarInset() - TOGGLE_SIZE - CARD_GAP,
                   width: TOGGLE_SIZE,
                   height: TOGGLE_SIZE,
-                  borderRadius: CONTROL_RADIUS,
+                  borderRadius: TOGGLE_SIZE / 2,
                   cursor: "pointer",
                 }}
               >
-                <Glyph name="search" size={18} color={props.colors.muted} />
+                <Glyph name="search" size={16} color={props.colors.muted} />
               </View>
             )}
           {props.showAddGame && (
