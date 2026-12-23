@@ -6797,7 +6797,7 @@ function stamp(value) {
 
 //#endregion
 //#region layout-picker.tsx
-const choices = [["rail", "Spaces — Rail"], ["spaces", "Spaces — Circles"]];
+const choices = [["rail", "Rail"], ["spaces", "Circles"]];
 const fade = {
 	transitionProperty: "opacity",
 	transitionDuration: "120ms",

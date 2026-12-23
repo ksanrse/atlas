@@ -6,8 +6,8 @@ import { chooseLayout, currentLayout, type Layout } from "./interface-layout";
 import { accentMark, type ThemeColors } from "./themes";
 
 const choices = [
-  ["rail", "Spaces — Rail"],
-  ["spaces", "Spaces — Circles"],
+  ["rail", "Rail"],
+  ["spaces", "Circles"],
 ] as const;
 const fade = {
   transitionProperty: "opacity",
