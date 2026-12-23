@@ -12008,7 +12008,7 @@ function TrainingsPage(props) {
 	const colors = props.colors;
 	const workouts = props.workouts();
 	const hasData = workouts.length > 0;
-	const view = trainingsView();
+	const view = props.view;
 	return (() => {
 		const __nsh_hv31 = element("scroll");
 		prop(__nsh_hv31, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
@@ -13877,7 +13877,10 @@ function App() {
 					},
 					workouts: () => trainingsData(),
 					error: trainingsError,
-					onRetry: retryEngine
+					onRetry: retryEngine,
+					get view() {
+						return trainingsView();
+					}
 				}));
 				return __nsh_hv35;
 			})(),

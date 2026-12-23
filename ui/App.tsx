@@ -1965,6 +1965,7 @@ function App() {
                   workouts={() => trainingsData()}
                   error={trainingsError}
                   onRetry={retryEngine}
+                  view={trainingsView()}
                 />
               </View>
             )}

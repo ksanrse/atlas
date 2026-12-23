@@ -336,11 +336,12 @@ export function TrainingsPage(props: {
   workouts: () => Workout[];
   error: () => string | null;
   onRetry: () => void;
+  view: TrainingsView;
 }) {
   const colors = props.colors;
   const workouts = props.workouts();
   const hasData = workouts.length > 0;
-  const view = trainingsView();
+  const view = props.view;
 
   return (
     <Scroll
