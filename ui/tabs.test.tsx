@@ -241,11 +241,12 @@ test("frames the sheet's corner with one margin", async () => {
   expect(close().y).toEqual(menu().y);
 });
 
-test("stands titlebar controls on one line, a card gap from the top", () => {
-  // The same inset the cluster keeps at the sides: 16 from the window's edge,
-  // 8 from the sheet's corner. A 28-tall control centres on the same line.
-  expect(titlebarControlTop(24)).toEqual(16);
-  expect(titlebarControlTop(28)).toEqual(14);
+test("stands titlebar controls on one line with the traffic lights", () => {
+  // The line sits 25pt from the window's top edge, on the traffic lights'
+  // centre (main.rs puts theirs at 25pt too): a 24-tall control starts at
+  // 13, a 28-tall one at 11, and both centre on 25.
+  expect(titlebarControlTop(24)).toEqual(13);
+  expect(titlebarControlTop(28)).toEqual(11);
 });
 
 // A recent row opens its note in a tab of its own, and that tab is the one

@@ -32,9 +32,12 @@ export const TITLEBAR_HEIGHT = 48;
 /// a gap to the window's edges, a radius of its own, a hairline border.
 export const CARD_GAP = 8;
 export const CARD_RADIUS = 14;
-/// How far the bar's controls sit below its top edge. Zero centres a control
-/// of any height in the bar; a positive pad pushed everything down by half of it.
-export const TITLEBAR_TOP_PAD = 0;
+/// Half the vertical shift of the bar's control line: the pad is added to
+/// every control's top, so -6 raises the line 3pt — from 28pt to 25pt from
+/// the window's top edge. That puts the controls on the traffic lights'
+/// line (main.rs centres the lights at 25pt from the top too), the way the
+/// Rex reference lines lights and toolbar icons up on one line.
+export const TITLEBAR_TOP_PAD = -6;
 /// The bar's width until a person drags its edge: what a window opens with.
 /// The bar keeps its width whether it shows or not — hiding slides the page
 /// over it — so nothing squeezes and the rows stay where the eye left them.

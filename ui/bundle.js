@@ -547,7 +547,7 @@ Storage.getItem(key).then((value) => {
 //#region chrome.tsx
 const TITLEBAR_HEIGHT = 48;
 const CARD_GAP = 8;
-const TITLEBAR_TOP_PAD = 0;
+const TITLEBAR_TOP_PAD = -6;
 const SIDEBAR_WIDTH = 240;
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 420;
@@ -759,7 +759,7 @@ function raisedFill(colors, dark) {
 	return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", .03);
 }
 function titlebarControlTop(size) {
-	return CLUSTER_START + (TOGGLE_SIZE - size) / 2 + 0 / 2;
+	return CLUSTER_START + (TOGGLE_SIZE - size) / 2 + -6 / 2;
 }
 function pageTopInset() {
 	return tabsShown() ? 48 : 8;
