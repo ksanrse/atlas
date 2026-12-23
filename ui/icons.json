@@ -1,34 +1,57 @@
 {
+  "hugeicons-static": {
+    "package": "@hugeicons/static",
+    "version": "0.1.5",
+    "kind": "svg-folder",
+    "url": "https://unpkg.com/@hugeicons/static@0.1.5/icons/",
+    "license": "MIT",
+    "names": {
+      "search": "search-01",
+      "folder": "folder-01",
+      "journal": "calendar-01",
+      "check": "checkmark-circle-02",
+      "file": "file-01",
+      "gamepad": "game-controller-01",
+      "settings": "settings-01",
+      "plus": "add-01",
+      "trash": "delete-02",
+      "sidebar": "sidebar-left",
+      "mic": "mic-01",
+      "copy": "copy-01",
+      "sliders": "sliders-horizontal",
+      "keyboard": "keyboard",
+      "download": "download-01",
+      "bug": "bug-01",
+      "close": "cancel-01",
+      "week": "calendar-02",
+      "dumbbell": "dumbbell-01",
+      "activity": "pulse-02",
+      "clock": "clock-01",
+      "filter": "filter",
+      "sort": "arrow-up-down"
+    }
+  },
+  "hugeicons-core": {
+    "package": "@hugeicons/core-free-icons",
+    "version": "4.5.1",
+    "kind": "esm-module",
+    "url": "https://unpkg.com/@hugeicons/core-free-icons@4.5.1/dist/esm/",
+    "license": "MIT",
+    "names": {
+      "note": "notebook-text",
+      "palette": "palette"
+    }
+  },
   "kubai": {
     "package": "kubai-icons-static",
     "version": "0.23.1",
-    "folder": "svg-line",
+    "kind": "svg-folder",
+    "url": "https://unpkg.com/kubai-icons-static@0.23.1/svg-line/",
+    "license": "ISC",
     "names": {
-      "search": "search",
-      "folder": "folder",
-      "note": "notebook",
-      "journal": "calendar",
-      "check": "check",
-      "file": "file",
-      "gamepad": "gamepad",
-      "settings": "settings",
-      "plus": "plus",
-      "trash": "trash",
-      "sidebar": "sidebar",
       "code": "code",
-      "mic": "mic",
-      "copy": "copy",
       "arrowLeft": "chevron-left",
-      "arrowRight": "chevron-right",
-      "sliders": "sliders",
-      "palette": "palette",
-      "keyboard": "keyboard",
-      "download": "download",
-      "bug": "bug",
-      "close": "x",
-      "week": "calendar-week",
-      "dumbbell": "dumbbell",
-      "activity": "activity"
+      "arrowRight": "chevron-right"
     }
   },
   "local": {
