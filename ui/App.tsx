@@ -1575,11 +1575,9 @@ function App() {
                     of the sidebar. Only in the spaces layout. */}
                 {currentLayout() === "spaces" && (
                   <View
-                    class="flex-row"
+                    class="flex-row flex-wrap"
                     style={{
                       gap: 8,
-                      paddingLeft: 10,
-                      paddingRight: 10,
                       paddingBottom: 12,
                       marginBottom: 4,
                       borderBottomWidth: 1,
@@ -1605,7 +1603,7 @@ function App() {
                               opacity: 0.85,
                             }}
                             style={{
-                              flex: 1,
+                              width: "48%",
                               height: 36,
                               borderRadius: 8,
                               backgroundImage: `linear-gradient(180deg, ${face.top} 0%, ${face.bottom} 100%)`,

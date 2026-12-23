@@ -792,6 +792,14 @@ const TILE_GAMES = {
 	top: "#a02b3c",
 	bottom: "#6b1224"
 };
+const TILE_TASKS = {
+	top: "#2d9e5f",
+	bottom: "#1a6b3d"
+};
+const TILE_TRAININGS = {
+	top: "#7b5cd6",
+	bottom: "#4a2fa8"
+};
 const TILE_NEUTRAL = {
 	top: "#565d69",
 	bottom: "#333944"
@@ -800,6 +808,8 @@ function pageFace(route) {
 	if (route === "journal") return TILE_JOURNAL;
 	if (route === "notes") return TILE_NOTES;
 	if (route === "games") return TILE_GAMES;
+	if (route === "tasks") return TILE_TASKS;
+	if (route === "trainings") return TILE_TRAININGS;
 	return TILE_NEUTRAL;
 }
 function tabTileGradient(route, colors, dark) {
@@ -13445,11 +13455,9 @@ function App() {
 				append(__nsh_hv14, __nsh_hv21);
 				insert(__nsh_hv14, [() => currentLayout() === "spaces" && (() => {
 					const __nsh_hv15 = element("view");
-					prop(__nsh_hv15, "class", "flex-row");
+					prop(__nsh_hv15, "class", "flex-row flex-wrap");
 					bindProp(__nsh_hv15, "style", () => ({
 						gap: 8,
-						paddingLeft: 10,
-						paddingRight: 10,
 						paddingBottom: 12,
 						marginBottom: 4,
 						borderBottomWidth: 1,
@@ -13470,7 +13478,7 @@ function App() {
 							prop(__nsh_hv16, "class", "items-center justify-center");
 							prop(__nsh_hv16, "hoverStyle", { opacity: .85 });
 							bindProp(__nsh_hv16, "style", () => ({
-								flex: 1,
+								width: "48%",
 								height: 36,
 								borderRadius: 8,
 								backgroundImage: `linear-gradient(180deg, ${face.top} 0%, ${face.bottom} 100%)`,
