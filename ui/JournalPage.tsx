@@ -828,6 +828,11 @@ export function JournalPage(props: {
               })
             }
             contentStyle={{ flexGrow: 1 }}
+            // No scroll bar: the journal is read from its own top, and a thumb
+            // over the card's edge is one mark too many (`ui/kit.tsx`
+            // `PageScroll` says the same for the settings pages). The wheel,
+            // the keys and the trackpad still scroll it.
+            scrollbar={false}
             testID="journal-feed"
             class="min-h-0 w-full flex-1"
           >
