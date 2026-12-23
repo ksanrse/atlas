@@ -99,13 +99,6 @@ export function animateTabs() {
   });
 }
 
-export function animatePanes() {
-  LayoutAnimation.configureNext({
-    duration: 200,
-    update: { type: "easeOut", duration: 200 },
-  });
-}
-
 /// The search mini-button leaving as the bar closes: a quick fade so it never
 /// floats over the sliding page or catches a stray click.
 export function animateSearchLeave() {
