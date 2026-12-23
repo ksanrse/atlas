@@ -1,5 +1,6 @@
 import { Scroll, Text, View } from "nsh";
 import { CARD_RADIUS, colorAlpha } from "./chrome";
+import { BodyMap } from "./body-map";
 import { EngineBanner } from "./engine-banner";
 import { SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
@@ -258,7 +259,7 @@ export function TrainingsPage(props: {
 
         {hasData && (
           <>
-            {/* Muscle groups: which body parts are trained most. */}
+            {/* Muscle groups: body map shaded by training volume. */}
             {muscleGroups.length > 0 && (
               <View
                 style={{
@@ -269,17 +270,24 @@ export function TrainingsPage(props: {
               >
                 <SectionTitle colors={colors}>Группы мышц</SectionTitle>
                 <Text class="text-[12px]" style={{ color: colors.muted }}>
-                  Насколько прокачаны части тела: объём по группам мышц, кг.
+                  Насколько прокачаны части тела. Чем темнее область, тем
+                  больше объём.
                 </Text>
-                <View style={{ gap: 2 }}>
-                  {muscleGroups.map((g) => (
-                    <HBarRow
-                      label={g.group}
-                      value={g.volume}
-                      max={maxMuscleVolume}
-                      colors={colors}
-                    />
-                  ))}
+                <View
+                  class="flex-row items-start"
+                  style={{ gap: 24, alignItems: "center" }}
+                >
+                  <BodyMap groups={muscleGroups} colors={colors} width={180} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    {muscleGroups.map((g) => (
+                      <HBarRow
+                        label={g.group}
+                        value={g.volume}
+                        max={maxMuscleVolume}
+                        colors={colors}
+                      />
+                    ))}
+                  </View>
                 </View>
               </View>
             )}

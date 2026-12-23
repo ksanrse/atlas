@@ -1,6 +1,6 @@
 import * as rt from "nsh:rt";
 import { append, bindProp, clone, component, each, element, insert, list, prop, setup, template, text } from "nsh:rt";
-import { Clipboard, Easing, LayoutAnimation, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
+import { Canvas, Clipboard, Easing, LayoutAnimation, Path2D, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, windows } from "nsh/desktop";
 import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
 import { platform } from "os";
@@ -11558,6 +11558,130 @@ function BenchmarkPanel(props) {
 }
 
 //#endregion
+//#region body-map.tsx
+const REGIONS = [
+	{
+		group: "Спина",
+		path: "M75,55 L85,45 L100,42 L115,45 L125,55 L120,75 L100,80 L80,75 Z"
+	},
+	{
+		group: "Спина",
+		path: "M55,80 L75,75 L80,95 L75,130 L55,140 L45,120 Z"
+	},
+	{
+		group: "Спина",
+		path: "M145,80 L125,75 L120,95 L125,130 L145,140 L155,120 Z"
+	},
+	{
+		group: "Спина",
+		path: "M75,135 L100,130 L125,135 L120,165 L100,170 L80,165 Z"
+	},
+	{
+		group: "Плечи",
+		path: "M45,55 L55,45 L65,50 L60,70 L48,72 Z"
+	},
+	{
+		group: "Плечи",
+		path: "M155,55 L145,45 L135,50 L140,70 L152,72 Z"
+	},
+	{
+		group: "Руки",
+		path: "M38,75 L48,72 L45,110 L35,115 Z"
+	},
+	{
+		group: "Руки",
+		path: "M162,75 L152,72 L155,110 L165,115 Z"
+	},
+	{
+		group: "Руки",
+		path: "M35,118 L45,113 L42,155 L32,160 Z"
+	},
+	{
+		group: "Руки",
+		path: "M165,118 L155,113 L158,155 L168,160 Z"
+	},
+	{
+		group: "Ноги",
+		path: "M70,175 L100,170 L100,200 L75,205 L65,195 Z"
+	},
+	{
+		group: "Ноги",
+		path: "M130,175 L100,170 L100,200 L125,205 L135,195 Z"
+	},
+	{
+		group: "Ноги",
+		path: "M68,210 L95,205 L92,280 L65,285 Z"
+	},
+	{
+		group: "Ноги",
+		path: "M132,210 L105,205 L108,280 L135,285 Z"
+	},
+	{
+		group: "Ноги",
+		path: "M65,290 L92,285 L88,350 L62,355 Z"
+	},
+	{
+		group: "Ноги",
+		path: "M135,290 L108,285 L112,350 L138,355 Z"
+	}
+];
+const BODY_OUTLINE = "M100,30 C85,30 78,38 75,50 L65,48 C55,48 48,55 45,65 L38,75 L32,118 L35,160 L42,158 L45,115 L48,72 L55,80 L55,140 L65,195 L65,285 L62,355 L75,395 L95,395 L92,355 L95,285 L100,205 L105,285 L108,355 L105,395 L125,395 L138,355 L135,285 L135,195 L145,140 L145,80 L152,72 L155,115 L158,158 L165,160 L168,118 L162,75 L155,65 C152,55 145,48 135,48 L125,50 C122,38 115,30 100,30 Z";
+function BodyMap(props) {
+	const width = props.width ?? 200;
+	const height = width * 2;
+	const maxVolume = props.groups.reduce((m, g) => Math.max(m, g.volume), 0);
+	const volumeByGroup = new Map(props.groups.map((g) => [g.group, g.volume]));
+	const fillFor = (group) => {
+		const volume = volumeByGroup.get(group) ?? 0;
+		if (maxVolume <= 0 || volume <= 0) return colorAlpha(props.colors.muted, .12);
+		const alpha = .25 + volume / maxVolume * .65;
+		return colorAlpha(props.colors.accent, alpha);
+	};
+	const outlineFill = colorAlpha(props.colors.muted, .08);
+	const outlineStroke = colorAlpha(props.colors.muted, .3);
+	const regionStroke = colorAlpha(props.colors.background, .5);
+	const outlinePath = new Path2D(BODY_OUTLINE);
+	const regionPaths = REGIONS.map((r) => ({
+		group: r.group,
+		path: new Path2D(r.path)
+	}));
+	const draw = (cx, size) => {
+		const scale = size.width / 200;
+		cx.save();
+		cx.scale(scale, scale);
+		cx.fillStyle = outlineFill;
+		cx.fill(outlinePath);
+		cx.strokeStyle = outlineStroke;
+		cx.lineWidth = 1;
+		cx.stroke(outlinePath);
+		cx.lineWidth = .5;
+		cx.strokeStyle = regionStroke;
+		for (const region of regionPaths) {
+			cx.fillStyle = fillFor(region.group);
+			cx.fill(region.path);
+			cx.stroke(region.path);
+		}
+		cx.restore();
+	};
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "style", {
+			width,
+			height,
+			alignItems: "center"
+		});
+		insert(__nsh_hv0, component(Canvas, {
+			draw,
+			style: {
+				width,
+				height
+			}
+		}));
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region trainings-model.ts
 function workoutVolume(workout) {
 	let total = 0;
@@ -11878,11 +12002,20 @@ function TrainingsPage(props) {
 				const __nsh_hv24 = element("text");
 				prop(__nsh_hv24, "class", "text-[12px]");
 				bindProp(__nsh_hv24, "style", () => ({ color: colors.muted }));
-				const __nsh_hv25 = text("Насколько прокачаны части тела: объём по группам мышц, кг.");
+				const __nsh_hv25 = text("Насколько прокачаны части тела. Чем темнее область, тем больше объём.");
 				append(__nsh_hv24, __nsh_hv25);
 				const __nsh_hv26 = element("view");
-				prop(__nsh_hv26, "style", { gap: 2 });
-				insert(__nsh_hv26, () => muscleGroups.map((g) => component(HBarRow, {
+				prop(__nsh_hv26, "class", "flex-row items-start");
+				prop(__nsh_hv26, "style", {
+					gap: 24,
+					alignItems: "center"
+				});
+				const __nsh_hv27 = element("view");
+				prop(__nsh_hv27, "style", {
+					flex: 1,
+					gap: 2
+				});
+				insert(__nsh_hv27, () => muscleGroups.map((g) => component(HBarRow, {
 					get label() {
 						return g.group;
 					},
@@ -11892,6 +12025,12 @@ function TrainingsPage(props) {
 					max: maxMuscleVolume,
 					colors
 				})));
+				append(__nsh_hv26, __nsh_hv27);
+				insert(__nsh_hv26, component(BodyMap, {
+					groups: muscleGroups,
+					colors,
+					width: 180
+				}), __nsh_hv27);
 				append(__nsh_hv23, __nsh_hv24);
 				append(__nsh_hv23, __nsh_hv26);
 				insert(__nsh_hv23, component(SectionTitle, {
@@ -11903,72 +12042,72 @@ function TrainingsPage(props) {
 				return __nsh_hv23;
 			})(),
 			(() => {
-				const __nsh_hv27 = element("view");
-				bindProp(__nsh_hv27, "style", () => ({
+				const __nsh_hv28 = element("view");
+				bindProp(__nsh_hv28, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card
 				}));
-				const __nsh_hv28 = element("text");
-				prop(__nsh_hv28, "class", "text-[12px]");
-				bindProp(__nsh_hv28, "style", () => ({ color: colors.muted }));
-				const __nsh_hv29 = text("Суммарный вес × повторения за каждую тренировку, кг.");
+				const __nsh_hv29 = element("text");
+				prop(__nsh_hv29, "class", "text-[12px]");
+				bindProp(__nsh_hv29, "style", () => ({ color: colors.muted }));
+				const __nsh_hv30 = text("Суммарный вес × повторения за каждую тренировку, кг.");
+				append(__nsh_hv29, __nsh_hv30);
 				append(__nsh_hv28, __nsh_hv29);
-				append(__nsh_hv27, __nsh_hv28);
-				insert(__nsh_hv27, component(SectionTitle, {
+				insert(__nsh_hv28, component(SectionTitle, {
 					colors,
 					get children() {
 						return "Объём тренировок";
 					}
-				}), __nsh_hv28);
-				insert(__nsh_hv27, component(BarChart, {
+				}), __nsh_hv29);
+				insert(__nsh_hv28, component(BarChart, {
 					data: volumeBars,
 					colors,
 					height: CHART_HEIGHT
 				}));
-				return __nsh_hv27;
+				return __nsh_hv28;
 			})(),
 			(() => {
-				const __nsh_hv30 = element("view");
-				bindProp(__nsh_hv30, "style", () => ({
+				const __nsh_hv31 = element("view");
+				bindProp(__nsh_hv31, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card
 				}));
-				const __nsh_hv31 = element("text");
-				prop(__nsh_hv31, "class", "text-[12px]");
-				bindProp(__nsh_hv31, "style", () => ({ color: colors.muted }));
-				const __nsh_hv32 = text("Минуты за каждую тренировку.");
+				const __nsh_hv32 = element("text");
+				prop(__nsh_hv32, "class", "text-[12px]");
+				bindProp(__nsh_hv32, "style", () => ({ color: colors.muted }));
+				const __nsh_hv33 = text("Минуты за каждую тренировку.");
+				append(__nsh_hv32, __nsh_hv33);
 				append(__nsh_hv31, __nsh_hv32);
-				append(__nsh_hv30, __nsh_hv31);
-				insert(__nsh_hv30, component(SectionTitle, {
+				insert(__nsh_hv31, component(SectionTitle, {
 					colors,
 					get children() {
 						return "Длительность";
 					}
-				}), __nsh_hv31);
-				insert(__nsh_hv30, component(BarChart, {
+				}), __nsh_hv32);
+				insert(__nsh_hv31, component(BarChart, {
 					data: durationBars,
 					colors,
 					height: CHART_HEIGHT
 				}));
-				return __nsh_hv30;
+				return __nsh_hv31;
 			})(),
 			() => exercises.length > 0 && (() => {
-				const __nsh_hv33 = element("view");
-				bindProp(__nsh_hv33, "style", () => ({
+				const __nsh_hv34 = element("view");
+				bindProp(__nsh_hv34, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card
 				}));
-				const __nsh_hv34 = element("text");
-				prop(__nsh_hv34, "class", "text-[12px]");
-				bindProp(__nsh_hv34, "style", () => ({ color: colors.muted }));
-				const __nsh_hv35 = text("Топ-10 упражнений по суммарному весу × повторения, кг.");
-				append(__nsh_hv34, __nsh_hv35);
-				const __nsh_hv36 = element("view");
-				prop(__nsh_hv36, "style", { gap: 2 });
-				insert(__nsh_hv36, () => exercises.map((e) => component(HBarRow, {
+				const __nsh_hv35 = element("text");
+				prop(__nsh_hv35, "class", "text-[12px]");
+				bindProp(__nsh_hv35, "style", () => ({ color: colors.muted }));
+				const __nsh_hv36 = text("Топ-10 упражнений по суммарному весу × повторения, кг.");
+				append(__nsh_hv35, __nsh_hv36);
+				const __nsh_hv37 = element("view");
+				prop(__nsh_hv37, "style", { gap: 2 });
+				insert(__nsh_hv37, () => exercises.map((e) => component(HBarRow, {
 					get label() {
 						return e.name;
 					},
@@ -11978,42 +12117,42 @@ function TrainingsPage(props) {
 					max: maxExerciseVolume,
 					colors
 				})));
-				append(__nsh_hv33, __nsh_hv34);
-				append(__nsh_hv33, __nsh_hv36);
-				insert(__nsh_hv33, component(SectionTitle, {
+				append(__nsh_hv34, __nsh_hv35);
+				append(__nsh_hv34, __nsh_hv37);
+				insert(__nsh_hv34, component(SectionTitle, {
 					colors,
 					get children() {
 						return "Упражнения по объёму";
 					}
-				}), __nsh_hv34);
-				return __nsh_hv33;
+				}), __nsh_hv35);
+				return __nsh_hv34;
 			})(),
 			(() => {
-				const __nsh_hv37 = element("view");
-				bindProp(__nsh_hv37, "style", () => ({
+				const __nsh_hv38 = element("view");
+				bindProp(__nsh_hv38, "style", () => ({
 					...CARD,
 					borderColor: colors.border,
 					backgroundColor: colors.card,
 					padding: 0,
 					gap: 0
 				}));
-				const __nsh_hv38 = element("view");
-				prop(__nsh_hv38, "style", {
+				const __nsh_hv39 = element("view");
+				prop(__nsh_hv39, "style", {
 					padding: 16,
 					paddingBottom: 8
 				});
-				insert(__nsh_hv38, component(SectionTitle, {
+				insert(__nsh_hv39, component(SectionTitle, {
 					colors,
 					get children() {
 						return "История тренировок";
 					}
 				}));
-				append(__nsh_hv37, __nsh_hv38);
-				insert(__nsh_hv37, () => history.map((w) => component(HistoryRow, {
+				append(__nsh_hv38, __nsh_hv39);
+				insert(__nsh_hv38, () => history.map((w) => component(HistoryRow, {
 					workout: w,
 					colors
 				})));
-				return __nsh_hv37;
+				return __nsh_hv38;
 			})()
 		]]);
 		append(__nsh_hv14, __nsh_hv15);
