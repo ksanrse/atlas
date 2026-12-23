@@ -138,7 +138,6 @@ import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
 import { QuickSearch } from "./quick-search";
 import { interfaceSize } from "./reading-size";
-import { SidebarNavigation } from "./sidebar-navigation";
 import { tabsShown, currentLayout } from "./interface-layout";
 
 /// Horizontal offset the rail adds to the sidebar and page. Zero when the
@@ -269,10 +268,22 @@ effect(() => {
 });
 const route = signal<Route>(initial.route);
 
+/// The space a route belongs to, or null for utility pages that are not
+/// spaces of their own (settings, developers). The journal lives inside
+/// the Notes space.
+function spaceForRoute(r: string): string | null {
+  const section = r === "journal" ? "notes" : r;
+  return section === "notes" || section === "tasks" || section === "trainings" || section === "games"
+    ? section
+    : null;
+}
+
 /// Which top-level section the navigation rail has active. The rail picks
 /// the type; the sidebar beside it lists the pages within that type.
-/// Derived from the route: navigating anywhere updates the rail to match.
-const railSection = signal<string>(initial.route);
+/// Only the four spaces drive it: utility pages (settings, developers)
+/// leave the current space untouched, so opening them does not reshuffle
+/// the sidebar into the full page list.
+const railSection = signal<string>(spaceForRoute(initial.route) ?? "notes");
 
 /// Rail items: top-level sections as icons. Footer items sit at the bottom.
 const railItems: RailItem[] = [
@@ -286,14 +297,11 @@ const railFooterItems: RailItem[] = [
   { id: "developers", icon: "code", label: "Для разработчиков" },
 ];
 
-/// Keep the rail in sync with the route: navigating to a page activates
-/// its rail section. Sub-pages within a section (e.g. trainings sub-views)
-/// don't change the rail — only the top-level route does.
+/// Keep the rail in sync with the route: navigating to a space activates
+/// it. Utility pages don't change the rail — only the top-level route does.
 effect(() => {
-  const r = route();
-  // Journal lives inside the Notes space; trainings has its own sub-pages.
-  const section = r === "journal" ? "notes" : r === "trainings" ? "trainings" : r;
-  if (railSection() !== section) railSection.set(section);
+  const section = spaceForRoute(route());
+  if (section !== null && railSection() !== section) railSection.set(section);
 });
 
 /// A page this build does not offer must not stay open either: `ATLAS_ROUTE`
@@ -1526,7 +1534,7 @@ function App() {
               <NavigationRail
                 items={railItems.filter((item) => offersRoute(item.id))}
                 footerItems={railFooterItems.filter((item) => offersRoute(item.id))}
-                activeId={railSection()}
+                activeId={spaceForRoute(route()) ?? route()}
                 colors={snapshot().colors}
                 dark={dark()}
                 onSelect={selectRailSection}
@@ -1676,7 +1684,9 @@ function App() {
                       onPress={() => selectSidebarPage("tasks")}
                     />
                   </View>
-                ) : railSection() === "games" ? (
+                ) : (
+                  // The final else: railSection is provably one of the four
+                  // spaces (see spaceForRoute), so this is the games context.
                   <View style={{ gap: 1 }}>
                     <SidebarRow
                       compact
@@ -1688,23 +1698,6 @@ function App() {
                       onPress={() => selectSidebarPage("games")}
                     />
                   </View>
-                ) : (
-                  <SidebarNavigation
-                    colors={snapshot().colors}
-                    dark={dark()}
-                    pages={visibleNavigation(false)}
-                    route={route()}
-                    noteId={openNoteId()}
-                    tabs={tabViews()}
-                    icon={iconForNavigation}
-                    onPage={selectSidebarPage}
-                    onRecent={openRecentEntry}
-                    todos={snapshot().todos}
-                    onComplete={completeTodo}
-                    onSelect={activateTab}
-                    onClose={closeTab}
-                    onMenu={tabMenu}
-                  />
                 )}
                 {/* The foot of the bar: icons in a row along its bottom edge,
                   held to its left edge, the door to the tracker last. A page

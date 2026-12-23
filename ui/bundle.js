@@ -12331,53 +12331,6 @@ function QuickSearch(props) {
 }
 
 //#endregion
-//#region sidebar-navigation.tsx
-function SidebarNavigation(props) {
-	const page = (item) => component(SidebarRow, {
-		get key() {
-			return "page:" + item.id;
-		},
-		get sharedKey() {
-			return "page:" + item.id;
-		},
-		compact: true,
-		get label() {
-			return item.label;
-		},
-		get icon() {
-			return props.icon(item.id);
-		},
-		get tileRoute() {
-			return item.id;
-		},
-		get selected() {
-			return props.route === item.id && !(item.id === "notes" && props.noteId);
-		},
-		get colors() {
-			return props.colors;
-		},
-		get dark() {
-			return props.dark;
-		},
-		onPress: () => props.onPage(item.id)
-	});
-	return (() => {
-		const __nsh_hv0 = element("scroll");
-		prop(__nsh_hv0, "class", "min-h-0 flex-1");
-		const __nsh_hv1 = element("view");
-		prop(__nsh_hv1, "style", { gap: 1 });
-		insert(__nsh_hv1, [
-			() => props.pages.filter((item) => item.id === "journal").map(page),
-			() => props.pages.filter((item) => item.id === "notes").map(page),
-			() => props.pages.filter((item) => item.id === "tasks").map(page),
-			() => props.pages.filter((item) => item.id === "games").map(page)
-		]);
-		append(__nsh_hv0, __nsh_hv1);
-		return __nsh_hv0;
-	})();
-}
-
-//#endregion
 //#region App.tsx
 const railOffset = () => currentLayout() === "rail" ? 52 : 0;
 const initialValue = Reflect.get(globalThis, "__MUNDUS_ATLAS_INITIAL__") ?? host.params.atlas;
@@ -12487,7 +12440,11 @@ effect(() => {
 	return () => clearInterval(timer);
 });
 const route = signal(initial.route);
-const railSection = signal(initial.route);
+function spaceForRoute(r) {
+	const section = r === "journal" ? "notes" : r;
+	return section === "notes" || section === "tasks" || section === "trainings" || section === "games" ? section : null;
+}
+const railSection = signal(spaceForRoute(initial.route) ?? "notes");
 const railItems = [
 	{
 		id: "notes",
@@ -12520,9 +12477,8 @@ const railFooterItems = [{
 	label: "Для разработчиков"
 }];
 effect(() => {
-	const r = route();
-	const section = r === "journal" ? "notes" : r === "trainings" ? "trainings" : r;
-	if (railSection() !== section) railSection.set(section);
+	const section = spaceForRoute(route());
+	if (section !== null && railSection() !== section) railSection.set(section);
 });
 const offersRoute = (target) => {
 	const page = navigation_default.find((item) => item.id === target);
@@ -13363,7 +13319,7 @@ function App() {
 						return railFooterItems.filter((item) => offersRoute(item.id));
 					},
 					get activeId() {
-						return railSection();
+						return spaceForRoute(route()) ?? route();
 					},
 					get colors() {
 						return snapshot().colors;
@@ -13576,7 +13532,7 @@ function App() {
 						onPress: () => selectSidebarPage("tasks")
 					}));
 					return __nsh_hv19;
-				})() : railSection() === "games" ? (() => {
+				})() : (() => {
 					const __nsh_hv20 = element("view");
 					prop(__nsh_hv20, "style", { gap: 1 });
 					insert(__nsh_hv20, component(SidebarRow, {
@@ -13595,36 +13551,7 @@ function App() {
 						onPress: () => selectSidebarPage("games")
 					}));
 					return __nsh_hv20;
-				})() : component(SidebarNavigation, {
-					get colors() {
-						return snapshot().colors;
-					},
-					get dark() {
-						return dark();
-					},
-					get pages() {
-						return visibleNavigation(false);
-					},
-					get route() {
-						return route();
-					},
-					get noteId() {
-						return openNoteId();
-					},
-					get tabs() {
-						return tabViews();
-					},
-					icon: iconForNavigation,
-					onPage: selectSidebarPage,
-					onRecent: openRecentEntry,
-					get todos() {
-						return snapshot().todos;
-					},
-					onComplete: completeTodo,
-					onSelect: activateTab,
-					onClose: closeTab,
-					onMenu: tabMenu
-				})], __nsh_hv21);
+				})()], __nsh_hv21);
 				append(__nsh_hv13, __nsh_hv14);
 				return __nsh_hv13;
 			})(),
