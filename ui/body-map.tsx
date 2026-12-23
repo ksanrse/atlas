@@ -3,15 +3,14 @@ import type { CanvasRenderingContext2D, CanvasSize } from "nsh";
 import type { ThemeColors } from "./themes";
 import { colorAlpha } from "./chrome";
 import {
-  BODY_SILHOUETTE,
+  BODY_SILHOUETTES,
   MUSCLE_REGIONS,
 } from "./body-map-data";
 
-/// The rear viewBox from the source data: "627 0 627 1254".
-/// The rear body occupies x from 627 to 1254 in the full 1254-wide canvas.
-const VIEWBOX_X = 627;
-const VIEWBOX_Y = 0;
-const VIEWBOX_W = 627;
+/// The full source canvas: front view occupies x 0-627, rear x 627-1254.
+/// Each shape keeps its source transform, which places it in its own half,
+/// so both views render in one pass with no manual offsetting.
+const VIEWBOX_W = 1254;
 const VIEWBOX_H = 1254;
 
 /// Parse an SVG transform string like "translate(649 43) scale(0.333)"
@@ -46,9 +45,11 @@ function applyTransform(cx: CanvasRenderingContext2D, transform: string) {
   }
 }
 
-/// A body map: a canvas-drawn human back from the Open-Muscle-Map project
-/// (MIT licensed), with muscle groups shaded by training volume. The more
-/// volume a group has, the more saturated its regions.
+/// A body map: canvas-drawn human body, front and rear views side by side,
+/// from the Open-Muscle-Map project (MIT licensed), with muscle groups
+/// shaded by training volume. The more volume a group has, the more
+/// saturated its regions. Groups visible in only one view (Грудь has no
+/// rear shapes) simply light up on the side that shows them.
 export function BodyMap(props: {
   /// Volume per muscle group, from `muscleGroupVolumes`.
   groups: { group: string; volume: number }[];
@@ -56,7 +57,7 @@ export function BodyMap(props: {
   width?: number;
 }) {
   const width = props.width ?? 200;
-  // Aspect ratio from the viewBox: 627:1254 = 1:2
+  // Aspect ratio from the viewBox: 1254:1254 = 1:1 (two bodies side by side)
   const height = (width * VIEWBOX_H) / VIEWBOX_W;
   const maxVolume = props.groups.reduce((m, g) => Math.max(m, g.volume), 0);
 
@@ -76,11 +77,14 @@ export function BodyMap(props: {
   const silhouetteStroke = colorAlpha(props.colors.muted, 0.25);
   const regionStroke = colorAlpha(props.colors.background, 0.4);
 
-  // Pre-parse all path data once.
-  const silhouettePaths = BODY_SILHOUETTE.paths.map((p) => ({
-    d: p.d,
-    transform: p.transform,
-    path: new Path2D(p.d),
+  // Pre-parse all path data once. Each silhouette keeps its own transform.
+  const silhouetteShapes = BODY_SILHOUETTES.map((s) => ({
+    transform: s.transform,
+    paths: s.paths.map((p) => ({
+      d: p.d,
+      transform: p.transform,
+      path: new Path2D(p.d),
+    })),
   }));
   const regionPaths = Object.entries(MUSCLE_REGIONS).map(([group, shapes]) => ({
     group,
@@ -95,27 +99,27 @@ export function BodyMap(props: {
   }));
 
   const draw = (cx: CanvasRenderingContext2D, size: CanvasSize) => {
-    // Scale the viewBox (627×1254) to the canvas size, shifting the rear
-    // view (which starts at x=627) into view.
+    // Scale the full 1254-wide canvas (both views) to the canvas size.
     const scale = size.width / VIEWBOX_W;
     cx.save();
     cx.scale(scale, scale);
-    cx.translate(-VIEWBOX_X, -VIEWBOX_Y);
 
-    // Body silhouette.
-    cx.save();
-    applyTransform(cx, BODY_SILHOUETTE.transform);
-    cx.fillStyle = silhouetteFill;
-    cx.strokeStyle = silhouetteStroke;
-    cx.lineWidth = 2;
-    for (const p of silhouettePaths) {
+    // Body silhouettes, front and rear.
+    for (const shape of silhouetteShapes) {
       cx.save();
-      applyTransform(cx, p.transform);
-      cx.fill(p.path);
-      cx.stroke(p.path);
+      applyTransform(cx, shape.transform);
+      cx.fillStyle = silhouetteFill;
+      cx.strokeStyle = silhouetteStroke;
+      cx.lineWidth = 2;
+      for (const p of shape.paths) {
+        cx.save();
+        applyTransform(cx, p.transform);
+        cx.fill(p.path);
+        cx.stroke(p.path);
+        cx.restore();
+      }
       cx.restore();
     }
-    cx.restore();
 
     // Muscle regions, shaded by volume.
     for (const region of regionPaths) {

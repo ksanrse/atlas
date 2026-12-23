@@ -353,13 +353,13 @@ function TrainingsMusclesCard(props: {
     >
       <SectionTitle colors={colors}>Группы мышц</SectionTitle>
       <Text class="text-[12px]" style={{ color: colors.muted }}>
-        Насколько прокачаны части тела. Чем темнее область, тем больше объём.
+        Спереди и сзади. Чем темнее область, тем больше объём.
       </Text>
       <View
         class="flex-row items-start"
         style={{ gap: 24, alignItems: "center" }}
       >
-        <BodyMap groups={muscleGroups} colors={colors} width={180} />
+        <BodyMap groups={muscleGroups} colors={colors} width={320} />
         <View style={{ flex: 1, gap: 2 }}>
           {muscleGroups.map((g) => (
             <HBarRow
