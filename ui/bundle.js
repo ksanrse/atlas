@@ -14276,7 +14276,11 @@ function App() {
 				},
 				titleBar: {
 					style: "hidden",
-					height: 48
+					height: 48,
+					controlsOffset: {
+						x: 18,
+						y: 18
+					}
 				},
 				closeOnEscape: true,
 				restoreBounds: true

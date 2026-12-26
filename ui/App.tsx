@@ -1238,7 +1238,11 @@ function App() {
           title: "Настройки",
           defaultSize: { width: 880, height: 640 },
           minSize: { width: 640, height: 480 },
-          titleBar: { style: "hidden", height: TITLEBAR_HEIGHT },
+          titleBar: {
+            style: "hidden",
+            height: TITLEBAR_HEIGHT,
+            controlsOffset: { x: 18, y: 18 },
+          },
           closeOnEscape: true,
           restoreBounds: true,
         },

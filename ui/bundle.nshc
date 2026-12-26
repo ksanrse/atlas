@@ -1,4 +1,4 @@
-‡FÕbundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
+Øu£„bundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
 clonecomponenteachelementinsertlistprop
 setuptemplatetextCanvasClipboardEasingLayoutAnimationPath2DStorage
 batchcolorSchemecreateMotioneffecthostkeymap
@@ -180,7 +180,7 @@ extradevPagesdevOnlyoverFocusedtrainings.loaddevdumbbelltodoFflex
 shellpageLabelactiveTabKeydestinationsameDestinationhistoryTargetwalkHistorynoteTabLabeltabViewsactivateTabcloseTabwindowMenuItems&runWindowMenuActiontabMenucloseOtherTabscycleTab$openSettingsWindowchangeRoutestripPagesstripIconopenStripPagestripFootopenStripFoot"selectSidebarPage"selectRailSection&selectTrainingsViewopenRecentEntry"runLocalBenchmarkdismissBenchnshThemenoteIdkept
 Atlasnew-notebackA l t + !?5@Q4forwardA l t + ’!@02:0B<5=8BLrole:undoCtrl+Zrole:redoCtrl+YK@570BLrole:cutCtrl+Xrole:copyCtrl+CAB028BLrole:pasteCtrl+VK1@0BL  2AQrole:selectAllCtrl+A1=>28BLCtrl+R>  25AL  M:@0=*role:toggleFullScreenF11!25@=CBL 0725@=CBL025@H8BL  A t l a s 
 role:perform#0:@KBL  >AB0;L=K5#40;8BL  70<5B:Ckeep
-cycle0AB@>9:8defaultSizeminSizecloseOnEscaperestoreBoundsactivity benchmark.framesbenchmark.begin benchmark.samplebenchmark:#"5AB>20O  70<5B:0  E170F  4;O  ?@>25@:8  A?8A:0  70<5B>:. $benchmark.progress benchmark.cancel"borderBottomColorsubtrainings:8mb-1 text-[12px] font-medium5402=85A5  7040G8A5  83@KNabsolute top-0 bottom-0 overflow-hidden4relative box-border h-full:mt-auto flex-row items-center>20O  7040G0babsolute items-center justify-center rounded-fullgames.pickgames.browse&games.browse-foldergames.launch games.clear-pickcharts;>2B>@8BL  703@C7:C  B@5=8@>2>:benchmark.docknotes.stressnotes.resetBflex-row items-center justify-end0720=85  7040G8@h-10 rounded-lg px-3 text-[15px]notes.createnotes.savenotes.deletenotes.reload
+cycle0AB@>9:8defaultSizeminSizecontrolsOffsetcloseOnEscaperestoreBoundsactivity benchmark.framesbenchmark.begin benchmark.samplebenchmark:#"5AB>20O  70<5B:0  E170F  4;O  ?@>25@:8  A?8A:0  70<5B>:. $benchmark.progress benchmark.cancel"borderBottomColorsubtrainings:8mb-1 text-[12px] font-medium5402=85A5  7040G8A5  83@KNabsolute top-0 bottom-0 overflow-hidden4relative box-border h-full:mt-auto flex-row items-center>20O  7040G0babsolute items-center justify-center rounded-fullgames.pickgames.browse&games.browse-foldergames.launch games.clear-pickcharts;>2B>@8BL  703@C7:C  B@5=8@>2>:benchmark.docknotes.stressnotes.resetBflex-row items-center justify-end0720=85  7040G8@h-10 rounded-lg px-3 text-[15px]notes.createnotes.savenotes.deletenotes.reload
 scopeopenNote,relative h-full w-fullonMouseUp>relative h-full w-full flex-row>relative min-h-0 min-w-0 flex-10min-h-0 min-w-0 flex-col>absolute left-0 top-0 h-px w-pxonState onJournalCreatedonStorageonNoteSavedonNotesonNotesCreatedonGamesonDiscoveredonImportedonLaunchedonMetadataonPickedonUsageonVoiceLevelonVoiceRecordedonVoicePlayedonVoiceFailedonNavigateonBenchmark"onBenchmarkFrames onBenchmarkReadyonBenchmarkDock"onBenchmarkStatus(onAppearanceImportedonReportonTrainings0.11.0Œ{
   "cssVars": {
     "theme": {
@@ -33489,7 +33489,7 @@ S*
 			activeTabKey.set(key);
 		});
 	}B
-     „ ú€òü ö!˜"²#B
+     ˜ ú€òü ö!˜"²#B
        ú€òüö˜B
     B” 0 ú€òüö˜B
         d  ô@á  @ã  Kä  (â·o"49() => ({ backgroundColor: snapshot().colors.background })`  d ï  õÏd a     “  ÷d a  é  Å ÷d a  d ] ööa  (â´o5#
@@ -33505,10 +33505,10 @@ N	?&)Š() => {
 				bindProp(__nsh_hv9, "style", () => ({ backgroundColor: snapshot().colors.background }));
 				insert(__nsh_hv9, component(SettingsPage, {}));
 				return __nsh_hv9;
-			})()ky   d Aß  Å   K%  y  K	  ÃpKj  Ã€Kk  Kz  Ã€Kj  ÃàKk  K{  Ù  Ké  Â0Kk  K[  
-K|  
-K}  $ 
-n(k   	n(0â²o1*ˆ() => {
+			})()k   d Aß  Å   K%  y  K	  ÃpKj  Ã€Kk  Kz  Ã€Kj  ÃàKk  K{  Ù  Ké  Â0Kk  ÂK}  ÂK¿  K|  K[  
+K}  
+K~  $ 
+n(k   	n(0â²o1*À() => {
 		try {
 			Window.open(() => (() => {
 				const __nsh_hv9 = element("view");
@@ -33529,7 +33529,11 @@ n(k   	n(0â²o1*ˆ() => {
 				},
 				titleBar: {
 					style: "hidden",
-					height: 48
+					height: 48,
+					controlsOffset: {
+						x: 18,
+						y: 18
+					}
 				},
 				closeOnEscape: true,
 				restoreBounds: true
@@ -33540,12 +33544,12 @@ n(k   	n(0â²o1*ˆ() => {
 		}
 	}B
   ¼ @ œ$¬ê0%†1”B
-      , œ ¬¼ ê0d  ôğd ôd AF   æ$ d AF   g  æqœ$ )âÔo
+      , œ ¬¼ ê0d  ôğd ôd AF   æ$ d AF   g  æqœ$ )âØo
  %**o() => {
 			if (hasOpenNote()) closeOpenNote();
 			route.set(target);
 			activeTabKey.set(`page:${target}`);
-		}] ×õñ)×  ­ğd ôğ)d Å õ)âÑo*&9ç(target) => {
+		}] ×õñ)×  ­ğd ôğ)d Å õ)âÕo*&9ç(target) => {
 		if (!isRoute(target)) return;
 		if (target === "settings" && openSettingsWindow()) return;
 		batch(() => {
@@ -33555,11 +33559,11 @@ n(k   	n(0â²o1*ˆ() => {
 		});
 	}B
      g ä&B
-     ¢  ×@%     ­(âŞo" (item) => item.id === "journal"B
-     ¢  ×@%  !  ­(âßo" (item) => item.id === "tasks"B
-     ¢  ×@%  „  ­(âào" (item) => item.id === "notes"B
-     ¢  ×@%  "  ­(âáo" (item) => item.id === "games"B
-     ¢  ×@%  #  ­(ââo" !(item) => item.id === "trainings"@  K%  ?  KŞ  & »&  ºã	õA9  Å $ Qã	õA9  Å$ Qã	õA9  Å$ Qã	õA9  Å$ Qã	õA9  Å$ QQ(âÚo  $%!1$%!1$%!1$%!1$%™() => [{
+     ¢  ×@%     ­(ââo" (item) => item.id === "journal"B
+     ¢  ×@%  !  ­(âão" (item) => item.id === "tasks"B
+     ¢  ×@%  „  ­(âäo" (item) => item.id === "notes"B
+     ¢  ×@%  "  ­(âåo" (item) => item.id === "games"B
+     ¢  ×@%  #  ­(âæo" !(item) => item.id === "trainings"@  K%  ?  KŞ  & »&  ºã	õA9  Å $ Qã	õA9  Å$ Qã	õA9  Å$ Qã	õA9  Å$ Qã	õA9  Å$ QQ(âŞo  $%!1$%!1$%!1$%!1$%™() => [{
 		id: "search",
 		label: "ĞŸĞ¾Ğ¸ÑĞº"
 	}, ...[
@@ -33569,29 +33573,29 @@ n(k   	n(0â²o1*ˆ() => {
 		...visibleNavigation(false).filter((item) => item.id === "games"),
 		...visibleNavigation(false).filter((item) => item.id === "trainings")
 	]]B
-    Ê  ê'×@  ­ğ@  (ã×õ(âäoH,$:(id) => id === "search" ? "search" : iconForNavigation(id)B
+    Ê  ê'×@  ­ğ@  (ã×õ(âèoH,$:(id) => id === "search" ? "search" : iconForNavigation(id)B
     Ê  Â(”1×@  ­ğd  AF   
-$ )d ×õ)âåo!**!=$W(id) => {
+$ )d ×õ)âéo!**!=$W(id) => {
 		if (id === "search") searchOpen.set(true);
 		else selectSidebarPage(id);
 	}B
      ] ê'¬ä&B
-     ¢  ×@  •(âêo$(item) => !item.devOnlyB
-    5¢  ê ¬×@%  K%  ×@Ş  KŞ  ã×@%  õK¶  d ô×@%  ­K  (âêo>k::$?}(item) => ({
+     ¢  ×@  •(âîo$(item) => !item.devOnlyB
+    5¢  ê ¬×@%  K%  ×@Ş  KŞ  ã×@%  õK¶  d ô×@%  ­K  (âîo>k::$?}(item) => ({
 			id: item.id,
 			label: item.label,
 			icon: iconForNavigation(item.id),
 			selected: route() === item.id
 		})B
-     ¢  ×@  (âöo"(item) => item.devOnlyB
-    5¢  ê ¬×@%  K%  ×@Ş  KŞ  ã×@%  õK¶  d ô×@%  ­K  (âöo=i::$?}(item) => ({
+     ¢  ×@  (âúo"(item) => item.devOnlyB
+    5¢  ê ¬×@%  K%  ×@Ş  KŞ  ã×@%  õK¶  d ô×@%  ­K  (âúo=i::$?}(item) => ({
 			id: item.id,
 			label: item.label,
 			icon: iconForNavigation(item.id),
 			selected: route() === item.id
 		})&  ºå
 õA9  Å $ AN  Å$ Q/  K%  e  KŞ  l  K¶  	K  På
-õA9  Å$ AN  Å$ Q(âéo$%4@ -o$%4>÷() => [
+õA9  Å$ AN  Å$ Q(âío$%4@ -o$%4>÷() => [
 		...visibleNavigation(true).filter((item) => !item.devOnly).map((item) => ({
 			id: item.id,
 			label: item.label,
@@ -33611,15 +33615,15 @@ $ )d ×õ)âåo!**!=$W(id) => {
 			selected: route() === item.id
 		}))
 	]B
-    Ê  Š)”1×/  ­ğãô)d ×õ)âıo
+    Ê  Š)”1×/  ­ğãô)d ×õ)âp
 !*$O(id) => {
 		if (id === "report") openReport();
 		else selectSidebarPage(id);
 	}B
-    ¼  ˆ1d  ×õ)âp1'(target) => {
+    ¼  ˆ1d  ×õ)â…p1'(target) => {
 		changeRoute(target);
 	}B
-    xÊ  Ö*º+”1×#  ­ğd  AF   ~  $ ×$  ­ğd $  õ•ğ)×!  ­ğd !  õ•ğ)×"  ­ğd "  õ•ğ)×#  ­ğd #  õ•ğ)d ×õ)â„p$)**0C*"D/*D%*D%* D5$Ì(id) => {
+    xÊ  Ö*º+”1×#  ­ğd  AF     $ ×$  ­ğd $  õ•ğ)×!  ­ğd !  õ•ğ)×"  ­ğd "  õ•ğ)×#  ­ğd #  õ•ğ)d ×õ)âˆp$)**0C*"D/*D%*D%* D5$Ì(id) => {
 		if (id === "trainings") trainingsView.set("activity");
 		if (id === "developers" && !offersRoute("developers")) return;
 		if (id === "tasks" && !offersRoute("tasks")) return;
@@ -33627,15 +33631,15 @@ $ )d ×õ)âåo!**!=$W(id) => {
 		if (id === "trainings" && !offersRoute("trainings")) return;
 		selectSidebarPage(id);
 	}B
-    Ş  Ö*d  AF   ×$ )âŒp5*$)(view) => {
+    Ş  Ö*d  AF   ×$ )âp5*$)(view) => {
 		trainingsView.set(view);
 	}B
  a¼ @ ¨ 0ªš	¬º+ê,ˆ1ª-”B
-    ¢  ¼ ×@Ù  •ğ×@%  ã@%  ­(â’p% 9 .(item) => !item.hidden && item.id === entry.idB
-      ( ª ¼ š¬ãä@%  õd ôä@%  ­ğd AF   „  $ )âšp+"/*\() => {
+    ¢  ¼ ×@Ù  •ğ×@%  ã@%  ­(â–p% 9 .(item) => !item.hidden && item.id === entry.idB
+      ( ª ¼ š¬ãä@%  õd ôä@%  ­ğd AF   „  $ )âp+"/*\() => {
 			openNoteById(entry.id);
 			if (openNoteId() === entry.id) route.set("notes");
-		}×@Ó  ”  ­ğ>`  d "  õñ)d AÉ  $  A  Å $ Ïa  ğd "  õ] a  õ)×@Ó  ¨  ®ğ)d Åõ)âp% :?**!95    0%’(entry) => {
+		}×@Ó  ”  ­ğ>`  d "  õñ)d AÉ  $  A  Å $ Ïa  ğd "  õ] a  õ)×@Ó  ¨  ®ğ)d Åõ)â“p% :?**!95    0%’(entry) => {
 		if (entry.kind === "game") {
 			if (!offersRoute("games")) return;
 			const game = gameLibrary.cards().find((item) => !item.hidden && item.id === entry.id);
@@ -33652,20 +33656,20 @@ $ )d ×õ)âåo!**!=$W(id) => {
 		});
 	}B
    WŞ&  ¬üŒ.î/¦0ö1B
-    ¼  ¬ d  AF   ×$ )â p
+    ¼  ¬ d  AF   ×$ )â¤p
 *'(target) => {
 			route.set(target);
 		}B
-    À,  üã  ×K   # â£p3(runId) => askEngine("benchmark.frames", { runId })B
-      	 üã€  # â¤p"() => askEngine("benchmark.begin")B
-    !À,  Œîüd  •ñd •ğ	(å  ×K   ö
-(â¦p*+z(runId) => {
+    À,  üã€  ×K   # â§p3(runId) => askEngine("benchmark.frames", { runId })B
+      	 üã  # â¨p"() => askEngine("benchmark.begin")B
+    !À,  Œîüd  •ñd •ğ	(å‚  ×K   ö
+(âªp*+z(runId) => {
 			if (!hosted || !commandRef) return false;
 			askEngine("benchmark.sample", { runId });
 			return true;
 		}B
  ƒd  † p Ìp°p¦B
-    >¬  ¾  † Ì°‚  ØqœK%  ƒ  Ø»œqœK	  d  K  d Kæ  d K'  d Kò  (â¸p;
+    >¬  ¾  † Ì°ƒ  ØqœK%  „  Ø»œqœK	  d  K  d Kæ  d K'  d Kò  (â¼p;
 !ID2‚M+ «(_, index) => ({
 				id: `benchmark:${index}`,
 				title: `Ğ¢ĞµÑÑ‚Ğ¾Ğ²Ğ°Ñ Ğ·Ğ°Ğ¼ĞµÑ‚ĞºĞ° ${index + 1}`,
@@ -33673,7 +33677,7 @@ $ )d ×õ)âåo!**!=$W(id) => {
 				doc,
 				createdAt: date,
 				updatedAt: date
-			})` ` `  „  Ïæ  Kq    Kq    Kq  a  K  & KÈ  & KÈ  Ğ8§   !  A&  $  Ñd  AF   ×ğ8   A‚   ×K3   Å $ ò$ )â«p I4HS*&4(size) => {
+			})` ` `  …  Ïæ  Kq    Kq    Kq  a  K  & KÈ  & KÈ  Ğ8§   !  A&  $  Ñd  AF   ×ğ8   A‚   ×K3   Å $ ò$ )â¯p I4HS*&4(size) => {
 			const text = "ĞĞ±Ğ·Ğ°Ñ† Ğ´Ğ»Ñ Ğ¿Ñ€Ğ¾Ğ²ĞµÑ€ĞºĞ¸ ÑĞ¿Ğ¸ÑĞºĞ° Ğ·Ğ°Ğ¼ĞµÑ‚Ğ¾Ğº.";
 			const doc = {
 				type: "doc",
@@ -33696,7 +33700,7 @@ $ )d ×õ)âåo!**!=$W(id) => {
 			})) : null);
 		}] Å L4  K4  ÅLR  KR  ÅL2  K2  d ô@  K  ÅLè
   Kè
-  ÅL5  K5  ×K¯	  # âŸp  (?¢(onProgress) => runBenchmark({
+  ÅL5  K5  ×K¯	  # â£p  (?¢(onProgress) => runBenchmark({
 		visit: (target) => {
 			route.set(target);
 		},
@@ -33734,10 +33738,10 @@ $ )d ×õ)âåo!**!=$W(id) => {
 	})B
       üœ1"B
     
-Š  ü ã…  ×# âÃpK@ @7(progress) => askEngine("benchmark.progress", progress)d Å õ)âÃp@U() => void runLocalBenchmark((progress) => askEngine("benchmark.progress", progress))B
-       üª2Æ˜3ã†  õäôd AF   
+Š  ü ã†  ×# âÇpK@ @7(progress) => askEngine("benchmark.progress", progress)d Å õ)âÇp@U() => void runLocalBenchmark((progress) => askEngine("benchmark.progress", progress))B
+       üª2Æ˜3ã‡  õäôd AF   
 $ æ
-õ)âÄp'+  *&%t() => {
+õ)âÈp'+  *&%t() => {
 		askEngine("benchmark.cancel");
 		closeBenchPanel();
 		sidebarVisible.set(true);
@@ -33748,27 +33752,27 @@ $ æ
 Œ.ghœ1"şi¸-üj†kÀ”lÄîmônìoˆpq‚rÖsøtî/¢u˜”vìwü
 x²/ì0	¾y”€z¤{´|Î}¶~¾¼€ª€¼‚ş
 ƒ¢„Š…††Ì‡¦ˆô‰˜3 Šà‹œŒúøèìğ‘î’¨“B
-    )œ  ò0 ×@ñ  U  ­ğd  ¹õ×@ñ  X  ­ğd  »õ)âÍp!1 "*!1 "*t(event) => {
+    )œ  ò0 ×@ñ  U  ­ğd  ¹õ×@ñ  X  ­ğd  »õ)âÑp!1 "*!1 "*t(event) => {
 			if (event.button === "back") walkHistory(-1);
 			if (event.button === "forward") walkHistory(1);
 		}B
-      ' æ0¢d  ğäd ô@á  õòd ô@á  @ã  Kä  (âÑp!4>*`() => ({ backgroundColor: shell ? shellFill(snapshot().colors) : snapshot().colors.background })B
+      ' æ0¢d  ğäd ô@á  õòd ô@á  @ã  Kä  (âÕp!4>*`() => ({ backgroundColor: shell ? shellFill(snapshot().colors) : snapshot().colors.background })B
      " º²´®¬ 	ú
 €üöô–1æ0˜ÀB
     ò 0º ²´®¬ ú€ü	ö
-ô–1B      º ²B    ¢  º d  ×@%  # âæp"(item) => offersRoute(item.id)d A9  Å % âåp*Sget items() {
+ô–1B      º ²B    ¢  º d  ×@%  # âêp"(item) => offersRoute(item.id)d A9  Å % âép*Sget items() {
 						return railItems.filter((item) => offersRoute(item.id));
-					}B      º ´B    ¢  º d  ×@%  # âép"(item) => offersRoute(item.id)d A9  Å % âèp* _get footerItems() {
+					}B      º ´B    ¢  º d  ×@%  # âíp"(item) => offersRoute(item.id)d A9  Å % âìp* _get footerItems() {
 						return railFooterItems.filter((item) => offersRoute(item.id));
-					}B       ®¬ãd ôõ¯ğd ô(âëp4Gget activeId() {
+					}B       ®¬ãd ôõ¯ğd ô(âïp4Gget activeId() {
 						return spaceForRoute(route()) ?? route();
 					}B      
- d  ô@á  (âîp5get colors() {
+ d  ô@á  (âòp5get colors() {
 						return snapshot().colors;
-					}B        d  #  âñp(get dark() {
+					}B        d  #  âõp(get dark() {
 						return dark();
 					}`  d ï  õÏd a     “  ÷d a  é  ºK†  Â4Kj  Â0K   ‹  K  ÷d	 a  d
- ] Å ST  ÅSô  ÅSó  ÅSá  ÅS  d K¿  ööa  (âÛpBS5%
+ ] Å ST  ÅSô  ÅSó  ÅSá  ÅS  d K¿  ööa  (âßpBS5%
 N	
  )	 , #;Ñ() => {
 				const __nsh_hv13 = element("view");
@@ -33798,7 +33802,7 @@ N	
 					onSelect: selectRailSection
 				}));
 				return __nsh_hv13;
-			}d ğd ô•ğd ôt  ­ğÅ ô(âÛp%/ ( 8g“() => shell && !benchPanel() && currentLayout() === "rail" && (() => {
+			}d ğd ô•ğd ôt  ­ğÅ ô(âßp%/ ( 8g“() => shell && !benchPanel() && currentLayout() === "rail" && (() => {
 				const __nsh_hv13 = element("view");
 				prop(__nsh_hv13, "class", "absolute top-0 bottom-0");
 				prop(__nsh_hv13, "style", {
@@ -33832,14 +33836,14 @@ N	
     %
 ³ô 0ú0–0Æ ˆŠü¢ê¬ ”1	ö
 şäŞº–1úò€ü¸°Ğ¶²ÀÖ˜1üØš†š1 ¸!†"ğ#Š$B
-       Æ d  ô•(âûp9() => !sidebarVisible()B
-      ) ˆŠÆ d  ôK†  äôKj  d ôğ‹  òŒ  K  (âüp#-0&‚() => ({
+       Æ d  ô•(âÿp9() => !sidebarVisible()B
+      ) ˆŠÆ d  ôK†  äôKj  d ôğ‹  òŒ  K  (â€q#-0&‚() => ({
 					left: railOffset(),
 					width: sidebarRestingWidth(),
 					pointerEvents: sidebarVisible() ? "auto" : "none"
 				})B
-      	 üã2  # âƒq%() => askEngine("window.drag")B
-      8 Š¢ãôKj  Â0ÂœK   ÂK!  ÂKÅ  ÂKÆ  äd ô@á  õKä  (â„q#
+      	 üã2  # â‡q%() => askEngine("window.drag")B
+      8 Š¢ãôKj  Â0ÂœK   ÂK!  ÂKÅ  ÂKÆ  äd ô@á  õKä  (âˆq#
 +0  À() => ({
 					width: sidebarRestingWidth(),
 					paddingTop: 48 + 8,
@@ -33850,21 +33854,21 @@ N	
 				})B
       ê¬ ”1	ö
 şäB
-     ¢  ×@  •(â•q$$(item) => !item.devOnlyB
-  >¢ @ ê ¬ ”1öşB       ¢ ã@Ş  (â–q/get label() {
+     ¢  ×@  •(â™q$$(item) => !item.devOnlyB
+  >¢ @ ê ¬ ”1öşB       ¢ ã@Ş  (âšq/get label() {
 							return item.label;
 						}B      
- ê ¢ ãä@%  # â™q$>get icon() {
+ ê ¢ ãä@%  # âq$>get icon() {
 							return iconForNavigation(item.id);
-						}B       ¬¢ d  ôä@%  ­(âœq;get selected() {
+						}B       ¬¢ d  ôä@%  ­(â q;get selected() {
 							return route() === item.id;
-						}B        d  #  âŸq*get dark() {
+						}B        d  #  â£q*get dark() {
 							return dark();
 						}B      
- d  ô@á  (â¢q7get colors() {
+ d  ô@á  (â¦q7get colors() {
 							return snapshot().colors;
 						}B
-       ”1¢ d  ä@%  # â¥q$ () => selectSidebarPage(item.id)d ] Å SŞ  ÅS¶  ÅS  ÅS  ÅSá  ÅLÛ  KÛ  # â•qD‘(item) => component(SidebarFootButton, {
+       ”1¢ d  ä@%  # â©q$ () => selectSidebarPage(item.id)d ] Å SŞ  ÅS¶  ÅS  ÅS  ÅSá  ÅLÛ  KÛ  # â™qD‘(item) => component(SidebarFootButton, {
 						get label() {
 							return item.label;
 						},
@@ -33882,7 +33886,7 @@ N	
 						},
 						onPress: () => selectSidebarPage(item.id)
 					})] 
-õA9  Å $ AN  Å% â•q$%4@Ô() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
+õA9  Å $ AN  Å% â™q$%4@Ô() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
 						get label() {
 							return item.label;
 						},
@@ -33899,29 +33903,29 @@ N	
 							return snapshot().colors;
 						},
 						onPress: () => selectSidebarPage(item.id)
-					}))B        d  #  âªq*get dark() {
+					}))B        d  #  â®q*get dark() {
 							return dark();
 						}B      
- d  ô@á  (â­q7get colors() {
+ d  ô@á  (â±q7get colors() {
 							return snapshot().colors;
 						}B
       ê¬ ”1	ö
 şäB
-     ¢  ×@  (â²q$"(item) => item.devOnlyB
-  >¢ @ ê ¬ ”1öşB       ¢ ã@Ş  (â³q/get label() {
+     ¢  ×@  (â¶q$"(item) => item.devOnlyB
+  >¢ @ ê ¬ ”1öşB       ¢ ã@Ş  (â·q/get label() {
 							return item.label;
 						}B      
- ê ¢ ãä@%  # â¶q$>get icon() {
+ ê ¢ ãä@%  # âºq$>get icon() {
 							return iconForNavigation(item.id);
-						}B       ¬¢ d  ôä@%  ­(â¹q;get selected() {
+						}B       ¬¢ d  ôä@%  ­(â½q;get selected() {
 							return route() === item.id;
-						}B        d  #  â¼q*get dark() {
+						}B        d  #  âÀq*get dark() {
 							return dark();
 						}B      
- d  ô@á  (â¿q7get colors() {
+ d  ô@á  (âÃq7get colors() {
 							return snapshot().colors;
 						}B
-       ”1¢ d  ä@%  # âÂq$ () => selectSidebarPage(item.id)d ] Å SŞ  ÅS¶  ÅS  ÅS  ÅSá  ÅLÛ  KÛ  # â²qC‘(item) => component(SidebarFootButton, {
+       ”1¢ d  ä@%  # âÆq$ () => selectSidebarPage(item.id)d ] Å SŞ  ÅS¶  ÅS  ÅS  ÅSá  ÅLÛ  KÛ  # â¶qC‘(item) => component(SidebarFootButton, {
 						get label() {
 							return item.label;
 						},
@@ -33939,7 +33943,7 @@ N	
 						},
 						onPress: () => selectSidebarPage(item.id)
 					})] 
-õA9  Å $ AN  Å% â²q$%4>Ó() => visibleNavigation(true).filter((item) => item.devOnly).map((item) => component(SidebarFootButton, {
+õA9  Å $ AN  Å% â¶q$%4>Ó() => visibleNavigation(true).filter((item) => item.devOnly).map((item) => component(SidebarFootButton, {
 						get label() {
 							return item.label;
 						},
@@ -33961,7 +33965,7 @@ N	
 ¸°Ğ ¶²ÀB
     < 0Ş º–1úò€üö¸	°
 Ğ ¶²B
-     3 Ş š™™™™™Ù?ÂKÇ  ÂK!  ¾Kö  »K  ãd ô@á  @æ  Ä öK‡  (âÉq$ 
+     3 Ş š™™™™™Ù?ÂKÇ  ÂK!  ¾Kö  »K  ãd ô@á  @æ  Ä öKˆ  (âÍq$ 
 ¬() => ({
 						gap: 8,
 						paddingBottom: 12,
@@ -33971,21 +33975,21 @@ N	
 					})B
       º–1úò€üö¸	°
 Ğ Ş ¶²B
-    ¢  º d  ×@%  # âĞq8"(item) => offersRoute(item.id)B
+    ¢  º d  ×@%  # âÔq8"(item) => offersRoute(item.id)B
   Î! @ –1úò€üö¸°	Ğ
  ŞB
     Q 0Î! –1 úò€üö¸°Ğ	 
 ŞB
-      	 Î! ãºF@%  (âÒq#() => row[0].idB
+      	 Î! ãºF@%  (âÖq#() => row[0].idB
       –1úò€üö¸°	Ğ
  ŞÎ! B
  K¢ @ â pÂpÒp–1 úò€üö¸°Ğ	 
 Şffffffî?B
     ×Ì 0¢ –1 Ââ úò€üö¸ÒB
-       ¢ ã@%  (âÛq%() => item.idB
-       –1¢ d  ä@%  # âÜq%$ () => selectRailSection(item.id)B
-       ¢ ã@Ş  (âŞq4() => item.label333333ë?B
-     ~ Ââš™™™™™á?»K‰  Â$Kk  ÂK°  ±  d  @¢  qœ²  œd  @£  qœ³  œK´  ¼Kµ  d ğd ô@á  @å  òi  Kç  È  K‰  d ğ»òÄ Kè  (âãq' R ‹]¸Ï() => ({
+       ¢ ã@%  (âßq%() => item.idB
+       –1¢ d  ä@%  # âàq%$ () => selectRailSection(item.id)B
+       ¢ ã@Ş  (ââq4() => item.label333333ë?B
+     ~ Ââš™™™™™á?»K‰  Â$Kk  ÂK°  ±  d  @¢  qœ²  œd  @£  qœ³  œK´  ¼Kµ  d ğd ô@á  @å  òi  Kç  È  K‰  d ğ»òÄ Kè  (âçq' R ‹]¸Ï() => ({
 									flex: 1,
 									height: 36,
 									borderRadius: 8,
@@ -33994,11 +33998,11 @@ N	
 									borderColor: active ? snapshot().colors.accent : "transparent",
 									cursor: "pointer",
 									opacity: active ? 1 : .55
-								})B       ¢ ã@¶  (âîq
+								})B       ¢ ã@¶  (âòq
 3get name() {
 										return item.icon;
 									}`  d ï  õÏd a  -  Å ÷d a  Û  Å÷d a  ğ  ñ  ÷d a  ò  Å÷d a  ó  d K  ÷d a  Ğ  	KÑ  ÷d a     S  ÷d a  Ü  ÄKè  ÷d a  é  Å÷d a  d	 ]
- ÅS:   ÂK2   d Kî  ööa  (âÙq85%?
+ ÅS:   ÂK2   d Kî  ööa  (âİq85%?
 ?	
 N	?
 /\5e
@@ -34035,7 +34039,7 @@ N	
 								return __nsh_hv18;
 							}` ` `  d ô×@%  ­Ï]	 ×@%  d ô@á  d
  ô÷Ğd
- ôğ  ò]   Ä öÑÅ#  âÕq$0$+'  /&!YC* :A¿
+ ôğ  ò]   Ä öÑÅ#  âÙq$0$+'  /&!YC* :A¿
 (item) => {
 							const active = railSection() === item.id;
 							const face = tabTileGradient(item.id, snapshot().colors, dark());
@@ -34069,7 +34073,7 @@ N	
 								}));
 								return __nsh_hv18;
 							})();
-						}] AN  Å % âÕq*Î
+						}] AN  Å % âÙq*Î
 () => row.map((item) => {
 							const active = railSection() === item.id;
 							const face = tabTileGradient(item.id, snapshot().colors, dark());
@@ -34104,7 +34108,7 @@ N	
 								return __nsh_hv18;
 							})();
 						})`  d ï  õÏd a  -  Å ÷d a     à
-  ÷d a  é  ÂKÇ  ÷d a  Åöa  (âĞqm¥5%?
+  ÷d a  é  ÂKÇ  ÷d a  Åöa  (âÔqm¥5%?
 N	
 ]	 D É() => {
 						const __nsh_hv17 = element("view");
@@ -34146,7 +34150,7 @@ N	
 							})();
 						}));
 						return __nsh_hv17;
-					}Å #  âĞq` P³Ö(row) => (() => {
+					}Å #  âÔq` P³Ö(row) => (() => {
 						const __nsh_hv17 = element("view");
 						bindProp(__nsh_hv17, "key", () => row[0].id);
 						prop(__nsh_hv17, "class", "flex-row");
@@ -34186,7 +34190,7 @@ N	
 							})();
 						}));
 						return __nsh_hv17;
-					})()] d A9  Å $ õAN  Å% âĞq*9P¢() => chunkSpaceRows(railItems.filter((item) => offersRoute(item.id))).map((row) => (() => {
+					})()] d A9  Å $ õAN  Å% âÔq*9P¢() => chunkSpaceRows(railItems.filter((item) => offersRoute(item.id))).map((row) => (() => {
 						const __nsh_hv17 = element("view");
 						bindProp(__nsh_hv17, "key", () => row[0].id);
 						prop(__nsh_hv17, "class", "flex-row");
@@ -34226,7 +34230,7 @@ N	
 							})();
 						}));
 						return __nsh_hv17;
-					})())`  d ï  õÏd a       ÷d a  é  Å ÷d a  Åöa  (âÆq?K5%
+					})())`  d ï  õÏd a       ÷d a  é  Å ÷d a  Åöa  (âÊq?K5%
 N	  R ‰() => {
 					const __nsh_hv16 = element("view");
 					prop(__nsh_hv16, "class", "flex-col");
@@ -34279,7 +34283,7 @@ N	  R ‰() => {
 						return __nsh_hv17;
 					})()));
 					return __nsh_hv16;
-				}d ôu  ­ğÅ ô(âÆq( h[³() => currentLayout() === "spaces" && (() => {
+				}d ôu  ­ğÅ ô(âÊq( h[³() => currentLayout() === "spaces" && (() => {
 					const __nsh_hv16 = element("view");
 					prop(__nsh_hv16, "class", "flex-col");
 					bindProp(__nsh_hv16, "style", () => ({
@@ -34337,22 +34341,22 @@ N	  R ‰() => {
     
 /Ú 0Ö  ˜1öüØú€ü	B
       Ö  ˜1öüØB
-  L2 @ Ö  ˜1öüB       2 ‰  ã@%  œ(âşq.8get key() {
+  L’2 @ Ö  ˜1öüB       ’2 Š  ã@%  œ(â‚r.8get key() {
 							return "trainings:" + sub.id;
-						}B       2 ã@Ş  (â‚r.get label() {
+						}B       ’2 ã@Ş  (â†r.get label() {
 							return sub.label;
-						}B       2 ã@¶  (â…r,get icon() {
+						}B       ’2 ã@¶  (â‰r,get icon() {
 							return sub.icon;
-						}B       Ö 2 d  ôä@%  ­(âˆr(Bget selected() {
+						}B       Ö ’2 d  ôä@%  ­(âŒr(Bget selected() {
 							return trainingsView() === sub.id;
 						}B      
- d  ô@á  (â‹r7get colors() {
+ d  ô@á  (âr7get colors() {
 							return snapshot().colors;
-						}B        d  #  âr*get dark() {
+						}B        d  #  â’r*get dark() {
 							return dark();
 						}B
-       ˜12 d  ä@%  # â‘r(!() => selectTrainingsView(sub.id)d ] Å S-  
-K£  ÅSŞ  ÅS¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  # âıq2Ó(sub) => component(SidebarRow, {
+       ˜1’2 d  ä@%  # â•r(!() => selectTrainingsView(sub.id)d ] Å S-  
+K£  ÅSŞ  ÅS¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  # âr2Ó(sub) => component(SidebarRow, {
 						get key() {
 							return "trainings:" + sub.id;
 						},
@@ -34373,7 +34377,7 @@ K£  ÅSŞ  ÅS¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  # âıq2Ó(sub) =>
 							return dark();
 						},
 						onPress: () => selectTrainingsView(sub.id)
-					})d AN  Å % âıq*&ñ() => TRAININGS_SUBPAGES.map((sub) => component(SidebarRow, {
+					})d AN  Å % âr*&ñ() => TRAININGS_SUBPAGES.map((sub) => component(SidebarRow, {
 						get key() {
 							return "trainings:" + sub.id;
 						},
@@ -34394,7 +34398,7 @@ K£  ÅSŞ  ÅS¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  # âıq2Ó(sub) =>
 							return dark();
 						},
 						onPress: () => selectTrainingsView(sub.id)
-					}))`  d ï  õÏd a  é  »KÇ  ÷d	 a  Å öa  (âúq1/5%
+					}))`  d ï  õÏd a  é  »KÇ  ÷d	 a  Å öa  (âşq1/5%
 X	 , †() => {
 					const __nsh_hv19 = element("view");
 					prop(__nsh_hv19, "style", { gap: 1 });
@@ -34423,55 +34427,55 @@ X	 , †() => {
 					return __nsh_hv19;
 				}B
     	¾Ü 0¬
- ”1š†š1öü¸ú€ò†ğü	B       ¬ d  ô   ­(âœr?get selected() {
+ ”1š†š1öü¸ú€ò†ğü	B       ¬ d  ô   ­(â r?get selected() {
 								return route() === "journal";
 							}B      
- d  ô@á  (âŸr9get colors() {
+ d  ô@á  (â£r9get colors() {
 								return snapshot().colors;
-							}B        d  #  â¢r,get dark() {
+							}B        d  #  â¦r,get dark() {
 								return dark();
 							}B
-       ”1d     # â¥r"() => selectSidebarPage("journal")B       ¬ šd  ô„  ­ğd ô•(â«r4Nget selected() {
+       ”1d     # â©r"() => selectSidebarPage("journal")B       ¬ šd  ô„  ­ğd ô•(â¯r4Nget selected() {
 								return route() === "notes" && !openNoteId();
 							}B      
- d  ô@á  (â®r9get colors() {
+ d  ô@á  (â²r9get colors() {
 								return snapshot().colors;
-							}B        d  #  â±r,get dark() {
+							}B        d  #  âµr,get dark() {
 								return dark();
 							}B
-       ”1d  „  # â´r () => selectSidebarPage("notes")B
+       ”1d  „  # â¸r () => selectSidebarPage("notes")B
       †¬ š š1öü¸	ú
 €ò†ğüB
     ‡ê 0ô0ú0 †¬š š1öü¸ú	€
 ò†ğüB
         d  ô@á  @í  Kî  Â
-KÅ  (â¾r&+R() => ({
+KÅ  (âÂr&+R() => ({
 								color: snapshot().colors.muted,
 								paddingLeft: 10
 							})B
      	 †¬š  š1öü¸B
  ^Ğ @ Ê p† ¬š š1öüB      
- † Ğ ãä@	  # âÊr
+ † Ğ ãä@	  # âÎr
 @get label() {
 										return noteLabel(note.title);
 									}B       ¬šÊ d  ô„  ­ğ
-d ôd ­(âÎr
+d ôd ­(âÒr
 4"Xget selected() {
 										return route() === "notes" && openNoteId() === id;
 									}B      
- d  ô@á  (âÑr
+ d  ô@á  (âÕr
 =get colors() {
 										return snapshot().colors;
-									}B        d  #  âÔr
+									}B        d  #  âØr
 0get dark() {
 										return dark();
 									}B
-      $ š1Ê Ğ d  ¨  KÓ  d K%  å@	  K	  # â×rse() => openRecentEntry({
+      $ š1Ê Ğ d  ¨  KÓ  d K%  å@	  K	  # âÛrse() => openRecentEntry({
 										kind: "note",
 										id,
 										title: note.title
 									})`  8¡   ×@%  õÏd ] a  K-  
-K£  Å SŞ  ¨  K¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  # âÅr/
+K£  Å SŞ  ¨  K¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  # âÉr/
 5+Õ(note) => {
 								const id = String(note.id);
 								return component(SidebarRow, {
@@ -34496,7 +34500,7 @@ K£  Å SŞ  ¨  K¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  # âÅr/
 										title: note.title
 									})
 								});
-							}d ôAN  Å % âÅr/î() => recentNotes().map((note) => {
+							}d ôAN  Å % âÉr/î() => recentNotes().map((note) => {
 								const id = String(note.id);
 								return component(SidebarRow, {
 									key: id,
@@ -34523,7 +34527,7 @@ K£  Å SŞ  ¨  K¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  # âÅr/
 							})` ` `  d	 ï  õÏd
  a  é  »KÇ  Â
 K«  ÷d	   õĞd
- a    Š  ÷d a é  Å ÷d ‹  õÑd a a öd a  a öd a  Åöa  (â¶r)*05%
+ a    ‹  ÷d a é  Å ÷d Œ  õÑd a a öd a  a öd a  Åöa  (âºr)*05%
  5%
 N	 5%%% 2 œ	() => {
 							const __nsh_hv21 = element("view");
@@ -34566,7 +34570,7 @@ N	 5%%% 2 œ	() => {
 								});
 							}));
 							return __nsh_hv21;
-						}d ôïº§ğÅ ô(â¶r. R9Â	() => recentNotes().length > 0 && (() => {
+						}d ôïº§ğÅ ô(âºr. R9Â	() => recentNotes().length > 0 && (() => {
 							const __nsh_hv21 = element("view");
 							prop(__nsh_hv21, "style", {
 								gap: 1,
@@ -34610,7 +34614,7 @@ N	 5%%% 2 œ	() => {
 						})()`  d
  ï  õÏd a  é  »KÇ  ÷d a  d ] 
 K£  û  KŞ     K¶  Å S  ÅSá  ÅS  ÅLÛ  KÛ  öd ] 
-K£  x  KŞ  ¨  K¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  öÅ& öa  (â”r(5%
+K£  x  KŞ  ¨  K¶  ÅS  ÅSá  ÅS  ÅLÛ  KÛ  öÅ& öa  (â˜r(5%
 X	 C JtÇ() => {
 					const __nsh_hv20 = element("view");
 					prop(__nsh_hv20, "style", { gap: 1 });
@@ -34691,16 +34695,16 @@ X	 C JtÇ() => {
 					return __nsh_hv20;
 				}B
     	s‚ 0¬
- ”1ú€ü	öüB       ¬ d  ô!  ­(âér;get selected() {
+ ”1ú€ü	öüB       ¬ d  ô!  ­(âír;get selected() {
 							return route() === "tasks";
 						}B      
- d  ô@á  (âìr7get colors() {
+ d  ô@á  (âğr7get colors() {
 							return snapshot().colors;
-						}B        d  #  âïr*get dark() {
+						}B        d  #  âór*get dark() {
 							return dark();
 						}B
-       ”1d  !  # âòr () => selectSidebarPage("tasks")`  d ï  õÏd a  é  »KÇ  ÷d a  d ] 
-K£  Œ  KŞ  §  K¶  Å S  ÅSá  ÅS  ÅLÛ  KÛ  ööa  (ââr(5%
+       ”1d  !  # âör () => selectSidebarPage("tasks")`  d ï  õÏd a  é  »KÇ  ÷d a  d ] 
+K£    KŞ  §  K¶  Å S  ÅSá  ÅS  ÅLÛ  KÛ  ööa  (âær(5%
 X	 E+æ() => {
 					const __nsh_hv24 = element("view");
 					prop(__nsh_hv24, "style", { gap: 1 });
@@ -34722,16 +34726,16 @@ X	 E+æ() => {
 					return __nsh_hv24;
 				}B
     	s” 0¬
- ”1ú€ü	öüB       ¬ d  ô"  ­(âür;get selected() {
+ ”1ú€ü	öüB       ¬ d  ô"  ­(â€s;get selected() {
 							return route() === "games";
 						}B      
- d  ô@á  (âÿr7get colors() {
+ d  ô@á  (âƒs7get colors() {
 							return snapshot().colors;
-						}B        d  #  â‚s*get dark() {
+						}B        d  #  â†s*get dark() {
 							return dark();
 						}B
-       ”1d  "  # â…s () => selectSidebarPage("games")`  d ï  õÏd a  é  »KÇ  ÷d a  d ] 
-K£    KŞ  ¦  K¶  Å S  ÅSá  ÅS  ÅLÛ  KÛ  ööa  (âõr5%
+       ”1d  "  # â‰s () => selectSidebarPage("games")`  d ï  õÏd a  é  »KÇ  ÷d a  d ] 
+K£    KŞ  ¦  K¶  Å S  ÅSá  ÅS  ÅLÛ  KÛ  ööa  (âùr5%
 X	 E+ä() => {
 					const __nsh_hv25 = element("view");
 					prop(__nsh_hv25, "style", { gap: 1 });
@@ -34751,7 +34755,7 @@ X	 E+ä() => {
 						onPress: () => selectSidebarPage("games")
 					}));
 					return __nsh_hv25;
-				}d ô#  ­ğÅ ô(d ô„  ­ğÅô(d ô!  ­ğÅô(Åô(âúq$ 
+				}d ô#  ­ğÅ ô(d ô„  ­ğÅô(d ô!  ­ğÅô(Åô(âşq$ 
 4;$ 
 œ1$ 
 &1 & () => railSection() === "trainings" ? (() => {
@@ -34896,9 +34900,9 @@ X	 E+ä() => {
 						onPress: () => selectSidebarPage("games")
 					}));
 					return __nsh_hv25;
-				})()` ` `  d ï  õÏd a       ÷d a  	  Å ÷d a  é  Å÷d ï  õĞd a      ÷d a I  Å÷d a é  Å÷d ï  õÑd a      ÷d a é  ¾KÇ  Â
+				})()` ` `  d ï  õÏd a       ÷d a  	  Å ÷d a  é  Å÷d ï  õĞd a      ÷d a I  Å÷d a é  Å÷d ï  õÑd a    ‘  ÷d a é  ¾KÇ  Â
 KÅ  ¼K!  H  K  ÷d a Åd
- ] e  KŞ  l  K¶  ÅS  ÅSá  ]$ KÛ  öÅ& öd# a a öd a ÅÅ	& a ÷d# a  a öa  (âøp:S0C5%
+ ] e  KŞ  l  K¶  ÅS  ÅSá  ]$ KÛ  öÅ& öd# a a öd a ÅÅ	& a ÷d# a  a öa  (âüp:S0C5%
 N	? 
 5%
 N	
@@ -35180,7 +35184,7 @@ N	
 				})()], __nsh_hv26);
 				append(__nsh_hv14, __nsh_hv15);
 				return __nsh_hv14;
-			}d% ğd& ô•ğ]' ôº§ğÅ ô(âøp%/ " ¦aÆA() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
+			}d% ğd& ô•ğ]' ôº§ğÅ ô(âüp%/ " ¦aÆA() => shell && !benchPanel() && sidebarInset() > 0 && (() => {
 				const __nsh_hv14 = element("view");
 				prop(__nsh_hv14, "class", "absolute top-0 bottom-0 overflow-hidden");
 				bindProp(__nsh_hv14, "accessibilityElementsHidden", () => !sidebarVisible());
@@ -35457,36 +35461,36 @@ N	
 				return __nsh_hv14;
 			})()B
      Ó  	¬ä0,ˆš+Â-Š1.1/Æ0ö01ü02Â3ê4ü˜æ0öì5Œ1617’18ø09ú0:€1;ş0<ö=ÆB      
-  d  ô@á  (âs3get colors() {
+  d  ô@á  (â‘s3get colors() {
 					return snapshot().colors;
-				}B        d  #  âs&get dark() {
+				}B        d  #  â”s&get dark() {
 					return dark();
-				}B       ¬d  ô"  ­(â“s:get showAddGame() {
+				}B       ¬d  ô"  ­(â—s:get showAddGame() {
 					return route() === "games";
-				}B       ä0ˆšd  ôº§ğd  ô(d ôåôœÂœ(â–s"dget pageInset() {
+				}B       ä0ˆšd  ôº§ğd  ô(d ôåôœÂœ(âšs"dget pageInset() {
 					return pageLeft() > 0 ? pageLeft() : railOffset() + sidebarInset() + 8;
-				}B       ÂŠ1d  ôğd ô(&  (â™s @get pages() {
+				}B       ÂŠ1d  ôğd ô(&  (âs @get pages() {
 					return tabsShown() ? stripPages() : [];
-				}B       Â1d  ôğd ô(&  (âœs >get foot() {
+				}B       Â1d  ôğd ô(&  (â s >get foot() {
 					return tabsShown() ? stripFoot() : [];
-				}B       ¬d  #  âŸs(get route() {
+				}B       ¬d  #  â£s(get route() {
 					return route();
-				}B       Æ	d  #  â¥s0get pageWidth() {
+				}B       Æ	d  #  â©s0get pageWidth() {
 					return pageWidth();
 				}B       Âö0
-d  ôğd ô(&  (â¨s =get tabs() {
+d  ôğd ô(&  (â¬s =get tabs() {
 					return tabsShown() ? tabViews() : [];
-				}B       ü0d  #  â®s7get windowMenu() {
+				}B       ü0d  #  â²s7get windowMenu() {
 					return windowMenuItems();
 				}B
        Âd  AF   
-% â´s*() => searchOpen.set(true)B      	 êd  @ã  (âµs>get onAddGame() {
+% â¸s*() => searchOpen.set(true)B      	 êd  @ã  (â¹s>get onAddGame() {
 					return gameLibrary.openAddDialog;
 				}B
-    Â  üã×# â¸s(command) => askEngine(command)B       ˜d  #  â¹s,get bare() {
+    Â  üã×# â¼s(command) => askEngine(command)B       ˜d  #  â½s,get bare() {
 					return benchPanel();
 				}d hÍ   d ] Å Sá  ÅS  ÅSE  ÅS"  ÅS!  ÅS%  ÅS–  d K¶  d K'  d K(  ÅS#  ÅS$  d K)  d K*  d K+  Å	S8  d K9  ] K;  d K£  Å
-L>  K>  ÅSB  ÅL/  K/  ÅS,  ö(âŒs4 <,#++  
+L>  K>  ÅSB  ÅL/  K/  ÅS,  ö(âs4 <,#++  
 ++ +ü() => shell && component(TitlebarOverlay, {
 				get colors() {
 					return snapshot().colors;
@@ -35536,12 +35540,12 @@ L>  K>  ÅSB  ÅL/  K/  ÅS,  ö(âŒs4 <,#++  
 					return benchPanel();
 				}
 			})B
-    8œ  ä0,Æ0d  AF   ×@b  @¾  @}  $ d AF   ×@b  @2   @j  $ )âÁs 7*g*c(event) => {
+    8œ  ä0,Æ0d  AF   ×@b  @¾  @}  $ d AF   ×@b  @2   @j  $ )âÅs 7*g*c(event) => {
 			pageLeft.set(event.bounds.origin.x);
 			pageWidth.set(event.bounds.size.width);
 		}B
       x æ0ˆš+¨>d  ğld ôåôœÂœK„  ÂK9  æôK«  ÂKö  Â
-K‡  ÂK°  »Kµ  d ô@á  @æ  Kç  d ô@á  @ã  Kä  Ù  KÚ  òR(âÅs!!9"OA "
+K‡  ÂK°  »Kµ  d ô@á  @æ  Kç  d ô@á  @ã  Kä  Ù  KÚ  òR(âÉs!!9"OA "
 bÁ() => ({ ...shell ? {
 			marginLeft: railOffset() + sidebarInset() + 8,
 			marginRight: 8,
@@ -35555,12 +35559,12 @@ K‡  ÂK°  »Kµ  d ô@á  @æ  Kç  d ô@á  @ã  Kä  Ù  KÚ  òR(âÅs!
 			overflow: "hidden"
 		} : {} })B
      - ü˜ö®?1@B      
-  d  ô@á  (âÖs3get colors() {
+  d  ô@á  (âÚs3get colors() {
 					return snapshot().colors;
 				}B
-    t  üã×# âÙs
+    t  üã×# âİs
 (name) => askEngine(name)d ôğ&d ] Å Sá  ÅL’  K’  d K%
-  ö(âÕs
+  ö(âÙs
 *  
 '°() => benchPanel() && component(BenchmarkPanel, {
 				get colors() {
@@ -35571,13 +35575,13 @@ K‡  ÂK°  »Kµ  d ô@á  @æ  Kç  d ô@á  @ã  Kä  Ù  KÚ  òR(âÅs!
 			})B
      °  	˜¬öŒ	AØBâC„DE’FÈGÊHÌIÎJĞKˆLŒMNB
       
-  d  ô@  (âİs() => snapshot().journalEntriesB      
-  d  ô@á  (âŞs3get colors() {
+  d  ô@  (âás() => snapshot().journalEntriesB      
+  d  ô@á  (ââs3get colors() {
 					return snapshot().colors;
-				}B        d  #  âïs&get dark() {
+				}B        d  #  âós&get dark() {
 					return dark();
 				}d ô•h¨   d ô   ­h—   d ] Å L  K  ÅSá  d K7   ] K„  ] K  ]	 Kò  ]
- Kè  d KP  d KÎ  d K€  d KÚ  d K¨  ] KD  ] K@  ] K"  ºK  ÅS  ö(âÜs$> C 
+ Kè  d KP  d KÎ  d K€  d KÚ  d K¨  ] KD  ] K@  ] K"  ºK  ÅS  ö(âàs$> C 
 c+++ + ++++ T++â() => !benchPanel() && route() === "journal" && component(JournalPage, {
 				entries: () => snapshot().journalEntries,
 				get colors() {
@@ -35602,13 +35606,13 @@ c+++ + ++++ T++â() => !benchPanel() && route() === "journal" && compone
 				}
 			})B
      	N  	¦O˜¬öÎPÚQâCB      
-  d  ô@á  (âôs3get colors() {
+  d  ô@á  (âøs3get colors() {
 					return snapshot().colors;
-				}B        d  #  â÷s&get dark() {
+				}B        d  #  âûs&get dark() {
 					return dark();
-				}B       ¦d  #  âûs:get benchmarkNotes() {
+				}B       ¦d  #  âÿs:get benchmarkNotes() {
 					return benchmarkNotes();
-				}d ô•ğFd ô„  ­ğ8d ] Å Sá  ÅS  ºK  ÅS“  d K7   ] K„  ö(âós/ 4 "_+µ() => !benchPanel() && route() === "notes" && component(NotesPage, {
+				}d ô•ğFd ô„  ­ğ8d ] Å Sá  ÅS  ºK  ÅS“  d K7   ] K„  ö(â÷s/ 4 "_+µ() => !benchPanel() && route() === "notes" && component(NotesPage, {
 				get colors() {
 					return snapshot().colors;
 				},
@@ -35628,7 +35632,7 @@ c+++ + ++++ T++â() => !benchPanel() && route() === "journal" && compone
 8È 0 ú€â0òüö¸æ0ô	B
      	  ú€â0òüö¸æ0B
     ¤Ê 0 ú€â0òüö¸333333ë?B
-      ;  ÂK¯  ÂK£  Â Kj  Â Kk  d  ô@á  @ì  Kä  È  K‰  (â‹t$ 
+      ;  ÂK¯  ÂK£  Â Kj  Â Kk  d  ô@á  @ì  Kä  È  K‰  (ât$ 
 £() => ({
 						right: 16,
 						bottom: 16,
@@ -35636,9 +35640,9 @@ c+++ + ++++ T++â() => !benchPanel() && route() === "journal" && compone
 						height: 32,
 						backgroundColor: snapshot().colors.foreground,
 						cursor: "pointer"
-					})B        d  ô@á  @ã  (â–tAget color() {
+					})B        d  ô@á  @ã  (âštAget color() {
 							return snapshot().colors.background;
-						}`  d ï  õÏd a  Û  d ÷d a  ğ  ñ  ÷d a  ò  ‘  ÷d a     ’  ÷d a  Ü  Ä Kè  ÷d a  é  Å÷d a  d ] D  K:   ÂK2   ÅSî  ööa  (â„tA*O5%
+						}`  d ï  õÏd a  Û  d ÷d a  ğ  ñ  ÷d a  ò  ’  ÷d a     “  ÷d a  Ü  Ä Kè  ÷d a  é  Å÷d a  d ] D  K:   ÂK2   ÅSî  ööa  (âˆtA*O5%
 *.7
 N	
 N	
@@ -35666,7 +35670,7 @@ N	
 						}
 					}));
 					return __nsh_hv30;
-				}d ğÅ ô(â„t2 	.e÷() => shell && (() => {
+				}d ğÅ ô(âˆt2 	.e÷() => shell && (() => {
 					const __nsh_hv30 = element("view");
 					prop(__nsh_hv30, "onPress", openNewTask);
 					prop(__nsh_hv30, "role", "button");
@@ -35689,7 +35693,7 @@ N	
 						}
 					}));
 					return __nsh_hv30;
-				})()`  d ï  õÏd a     “  ÷d a  d ]	 öÅ & öa  (ât235%
+				})()`  d ï  õÏd a     “  ÷d a  d ]	 öÅ & öa  (â…t235%
 N	 0-¨() => {
 				const __nsh_hv29 = element("view");
 				prop(__nsh_hv29, "class", "min-h-0 flex-1");
@@ -35719,7 +35723,7 @@ N	 0-¨() => {
 				})()]);
 				return __nsh_hv29;
 			}d
- ô•ğd ô!  ­ğÅ ô(ât
+ ô•ğd ô!  ­ğÅ ô(â…t
 /  8EÚ() => !benchPanel() && route() === "tasks" && (() => {
 				const __nsh_hv29 = element("view");
 				prop(__nsh_hv29, "class", "min-h-0 flex-1");
@@ -35752,26 +35756,26 @@ N	 0-¨() => {
       ÔTÖUüú
 €üöºV˜¬B
     	‡Ì 0 ÔÖüú€üöºB      
-  d  ô@á  (â¢t5get colors() {
+  d  ô@á  (â¦t5get colors() {
 						return snapshot().colors;
-					}B       Ôd  #  â¥t4get pickedExes() {
+					}B       Ôd  #  â©t4get pickedExes() {
 						return pickedExes();
-					}B       Öd  #  â¨t4get pickSource() {
+					}B       Öd  #  â¬t4get pickSource() {
 						return pickSource();
 					}B
-    ì'  üã“  ×Kö	  # â«t+(path) => askEngine("games.pick", { path })B
+    ì'  üã”  ×Kö	  # â¯t+(path) => askEngine("games.pick", { path })B
        Öüd  AF   
-  $ ä”  õ)â¬t*0O() => {
+  $ ä•  õ)â°t*0O() => {
 						pickSource.set("manual");
 						askEngine("games.browse");
 					}B
        Öüd  AF   u
-  $ ä•  õ)â°t*0V() => {
+  $ ä–  õ)â´t*0V() => {
 						pickSource.set("folder");
 						askEngine("games.browse-folder");
 					}B
-    ì'  üã–  ×Kö	  # â´t-(path) => askEngine("games.launch", { path })B
-       Ôüd  AF   &  $ ä—  õ)âµt*&M() => {
+    ì'  üã—  ×Kö	  # â¸t-(path) => askEngine("games.launch", { path })B
+       Ôüd  AF   &  $ ä˜  õ)â¹t*&M() => {
 						pickedExes.set([]);
 						askEngine("games.clear-pick");
 					}`  d ï  õÏd a     “  ÷d a  d ] Å Sá  ÅSª  ÅS«  ÅLÅ
@@ -35784,7 +35788,7 @@ N	 0-¨() => {
   KÕ
   ÅLÄ
   KÄ
-  ööa  (ât235%
+  ööa  (â¢t235%
 N	 [2+() => {
 				const __nsh_hv31 = element("view");
 				prop(__nsh_hv31, "class", "min-h-0 flex-1");
@@ -35815,7 +35819,7 @@ N	 [2+() => {
 				}));
 				return __nsh_hv31;
 			}d	 ô•ğd
- ô"  ­ğÅ ô(ât
+ ô"  ­ğÅ ô(â¢t
 /  :E¿() => !benchPanel() && route() === "games" && (() => {
 				const __nsh_hv31 = element("view");
 				prop(__nsh_hv31, "class", "min-h-0 flex-1");
@@ -35850,18 +35854,18 @@ N	 [2+() => {
 €òüìZŞ[ğ)„\âC˜¬B
     İÔ 0Ö0 ÜÖöæèú€òü	ì
 Şğ„âB
-        d  ô@á  @ã  Kä  (â¿t#49() => ({ backgroundColor: snapshot().colors.background })B      
-  d  ô@á  (âÈt7get colors() {
+        d  ô@á  @ã  Kä  (âÃt#49() => ({ backgroundColor: snapshot().colors.background })B      
+  d  ô@á  (âÌt7get colors() {
 							return snapshot().colors;
-						}B       Üd  #  âËt7get workouts() {
+						}B       Üd  #  âÏt7get workouts() {
 							return trainingsData();
 						}B
      2  ÜÖöæB      
-  d  ô@á  (âÑt7get colors() {
+  d  ô@á  (âÕt7get colors() {
 							return snapshot().colors;
-						}B       Üd  #  âÔt7get workouts() {
+						}B       Üd  #  âØt7get workouts() {
 							return trainingsData();
-						}d ôïº§ğ(d ô~  ­ğd ] Å Sá  ÅSÂ  ö(âĞt2 
+						}d ôïº§ğ(d ô  ­ğd ] Å Sá  ÅSÂ  ö(âÔt2 
 (4í() => trainingsData().length > 0 && trainingsView() === "activity" && component(TrainingsActivityView, {
 						get colors() {
 							return snapshot().colors;
@@ -35871,11 +35875,11 @@ N	 [2+() => {
 						}
 					})B
      2  ÜÖöèB      
-  d  ô@á  (âÙt7get colors() {
+  d  ô@á  (âİt7get colors() {
 							return snapshot().colors;
-						}B       Üd  #  âÜt7get workouts() {
+						}B       Üd  #  âàt7get workouts() {
 							return trainingsData();
-						}d ôïº§ğ(d ô˜  ­ğd ] Å Sá  ÅSÂ  ö(âØt2 
+						}d ôïº§ğ(d ô™  ­ğd ] Å Sá  ÅSÂ  ö(âÜt2 
 (4é() => trainingsData().length > 0 && trainingsView() === "charts" && component(TrainingsChartsView, {
 						get colors() {
 							return snapshot().colors;
@@ -35884,10 +35888,10 @@ N	 [2+() => {
 							return trainingsData();
 						}
 					})B      
-  d  ô@á  (âåt5get colors() {
+  d  ô@á  (âét5get colors() {
 						return snapshot().colors;
 					}` `  d û  õÏd a     ı  ÷d a  é  Å ÷d ï  õĞd a    Q  ÷d a é  Ã\KR  ÂKÇ  ÷d	 a d ]
- ÅSá  ÅSÂ  d K7   öÅÅ& öd a  a öd	 a  d ] d K4   ] K„  ÅSá  ™  K…  öa ÷a  (â¼t6<!;5%
+ ÅSá  ÅSÂ  d K7   öÅÅ& öd a  a öd	 a  d ] d K4   ] K„  ÅSá  š  K…  öa ÷a  (âÀt6<!;5%
 N	?5%
 N	
  	  &%%+  
@@ -35938,7 +35942,7 @@ N	
 					retryLabel: "ĞŸĞ¾Ğ²Ñ‚Ğ¾Ñ€Ğ¸Ñ‚ÑŒ Ğ·Ğ°Ğ³Ñ€ÑƒĞ·ĞºÑƒ Ñ‚Ñ€ĞµĞ½Ğ¸Ñ€Ğ¾Ğ²Ğ¾Ğº"
 				}), __nsh_hv33);
 				return __nsh_hv32;
-			}d ô•ğd ô#  ­ğÅ ô(â¼t
+			}d ô•ğd ô#  ­ğÅ ô(âÀt
 /  ^E»() => !benchPanel() && route() === "trainings" && (() => {
 				const __nsh_hv32 = element("scroll");
 				prop(__nsh_hv32, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
@@ -35991,13 +35995,13 @@ N	
  ğ0]ò0 ˆ1^ú
 €üö˜_˜¬B
     ?Ü 0ğ0 ò0ˆ1ú€üö˜B
-       ğ0 ò0ˆ1d  ¹õº¨ğd ¹õ(d    õ(âït:* $G() => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal")`  d ï  õÏd a     “  ÷d a  d ] Å Lh  Kh  ööa  (âìt595%
+       ğ0 ò0ˆ1d  ¹õº¨ğd ¹õ(d    õ(âót:* $G() => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal")`  d ï  õÏd a     “  ÷d a  d ] Å Lh  Kh  ööa  (âğt595%
 N	b+‚() => {
 				const __nsh_hv34 = element("view");
 				prop(__nsh_hv34, "class", "min-h-0 flex-1");
 				insert(__nsh_hv34, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
 				return __nsh_hv34;
-			}d ô•ğd	 ô  ­ğÅ ô(âìt
+			}d ô•ğd	 ô  ­ğÅ ô(âğt
 /  
 E·() => !benchPanel() && route() === "settings" && (() => {
 				const __nsh_hv34 = element("view");
@@ -36007,33 +36011,33 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 			})()B
      0  	ˆ
 `Œabcüœ1döşe¸-f˜¬ügB      
-  d  ô@á  (âót3get colors() {
+  d  ô@á  (â÷t3get colors() {
 					return snapshot().colors;
 				}B     	f   ˆ
 Œüœ1öş	¸-
 B      
-  d  ô@á  (âøt7get colors() {
+  d  ô@á  (âüt7get colors() {
 							return snapshot().colors;
-						}B        d  #  âût*get dark() {
+						}B        d  #  âÿt*get dark() {
 							return dark();
-						}B        8¢   d  ô@X  # âşt<get demo() {
+						}B        8¢   d  ô@X  # â‚u<get demo() {
 							return Boolean(snapshot().demo);
 						}B       ˆ
-d  ôï(âu2get size() {
+d  ôï(â…u2get size() {
 							return notes().length;
-						}B       Œd  ğd @    ®(â„u%*,Uget separateWindow() {
+						}B       Œd  ğd @    ®(âˆu%*,Uget separateWindow() {
 							return hosted && initial.benchRole !== "guest";
-						}B       d  #  â‡u2get notice() {
+						}B       d  #  â‹u2get notice() {
 							return benchError();
-						}B      " Œüœ1d  ğd @    ®ğ	åš  õ)d ô)âŠu
+						}B      " Œüœ1d  ğd @    ®ğ	å›  õ)d ô)âu
  *,+E-Ÿ() => {
 							if (hosted && initial.benchRole !== "guest") {
 								askEngine("benchmark.dock");
 								return;
 							}
 							runLocalBenchmark();
-						}B    ¼  üã›  ×K  # â‘u/(count) => askEngine("notes.stress", { count })B      	 üãœ  # â’u() => askEngine("notes.reset")d ]	 Å Sá  ÅS  ÅSX  ÅS2   ÅSS  ÅSR  ÅLŞ  KŞ  ÅLW  KW  ÅL½  K½  d
- K\  # âöt÷get children() {
+						}B    ¼  üãœ  ×K  # â•u/(count) => askEngine("notes.stress", { count })B      	 üã  # â–u() => askEngine("notes.reset")d ]	 Å Sá  ÅS  ÅSX  ÅS2   ÅSS  ÅSR  ÅLŞ  KŞ  ÅLW  KW  ÅL½  K½  d
+ K\  # âút÷get children() {
 					return component(DevelopersPage, {
 						get colors() {
 							return snapshot().colors;
@@ -36064,7 +36068,7 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 						reset: () => askEngine("notes.reset"),
 						updatePorts
 					});
-				}d ô•ğ(d ô$  ­ğd ] Å Sá  ÅSù  ö(âòt
+				}d ô•ğ(d ô$  ­ğd ] Å Sá  ÅSù  ö(âöt
 / 4 ‰() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
 				get colors() {
 					return snapshot().colors;
@@ -36104,17 +36108,17 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 			})B
      M ˆ
 `Â3š1&ˆ1^ö†hB      
-  d  ô@á  (â›u3get colors() {
+  d  ô@á  (âŸu3get colors() {
 					return snapshot().colors;
 				}B       ˆ
-d  #  âu(get notes() {
+d  #  â¢u(get notes() {
 					return notes();
 				}B      
-  d  ô@  (â¡u<get journal() {
+  d  ô@  (â¥u<get journal() {
 					return snapshot().journalEntries;
 				}B
-       Âd  AF   	% â¤u*() => searchOpen.set(false)B
-    )Ê  Âš1d  AF   	$ d ¨  KÓ  ×K%  ÆK	  õ)â¥u*y(id) => {
+       Âd  AF   	% â¨u*() => searchOpen.set(false)B
+    )Ê  Âš1d  AF   	$ d ¨  KÓ  ×K%  ÆK	  õ)â©u*y(id) => {
 					searchOpen.set(false);
 					openRecentEntry({
 						kind: "note",
@@ -36122,12 +36126,12 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 						title: ""
 					});
 				}B
-       Âˆ1d  AF   	$ d    õ)â­u*F() => {
+       Âˆ1d  AF   	$ d    õ)â±u*F() => {
 					searchOpen.set(false);
 					changeRoute("journal");
 				}d ôğFd ] Å Sá  ÅS„  ÅS   ÅL%
   K%
-  ÅLù  Kù  ÅLü  Kü  ö(âšu* æ() => searchOpen() && component(QuickSearch, {
+  ÅLù  Kù  ÅLü  Kü  ö(âu* æ() => searchOpen() && component(QuickSearch, {
 				get colors() {
 					return snapshot().colors;
 				},
@@ -36153,31 +36157,31 @@ E·() => !benchPanel() && route() === "settings" && (() => {
 			})B
      ? Ài”jÄkú
 €üöîlômòìnB      
-  d  ô@á  (â´u3get colors() {
+  d  ô@á  (â¸u3get colors() {
 					return snapshot().colors;
 				}B
-       Àd  AF   	% â·u* () => addTaskOpen.set(false)B     
+       Àd  AF   	% â»u* () => addTaskOpen.set(false)B     
   À”Äú€üöîô	B    
 ¯à 0 À”Äú€üöîô	B      
-  d  ô@á  (â¿u9get colors() {
+  d  ô@á  (âÃu9get colors() {
 								return snapshot().colors;
-							}B       Àd  AF   	% âÂu* () => addTaskOpen.set(false)B      
-  d  ô@á  (âÅu9get colors() {
+							}B       Àd  AF   	% âÆu* () => addTaskOpen.set(false)B      
+  d  ô@á  (âÉu9get colors() {
 								return snapshot().colors;
-							}B       ”ÄÀãd ôõd AF   	$ )âÈu!* T() => {
+							}B       ”ÄÀãd ôõd AF   	$ )âÌu!* T() => {
 								createTodo(newTaskTitle());
 								addTaskOpen.set(false);
-							}B        d  ô@á  @å  Kä  i  Kç  (âÎu	&Šget style() {
+							}B        d  ô@á  @å  Kä  i  Kç  (âÒu	&Šget style() {
 								return {
 									backgroundColor: snapshot().colors.accent,
 									borderColor: "transparent"
 								};
-							}B        d  ô@á  @ã  (âÔuGget textColor() {
+							}B        d  ô@á  @ã  (âØuGget textColor() {
 								return snapshot().colors.background;
-							}`  d ï  õÏd a       ÷d a  é  ÂKÇ  ÷d a  d ]   KŞ  Å Sá  ÅLÛ  KÛ  öd ]	 S
+							}`  d ï  õÏd a       ÷d a  é  ÂKÇ  ÷d a  d ]   KŞ  Å Sá  ÅLÛ  KÛ  öd ]	 S
   KŞ  ÅSá  ÅLÛ  KÛ  
 K  ~
-  Kà  ÅSé  ÅSë  ö& öa  (â¹u5%
+  Kà  ÅSé  ÅSë  ö& öa  (â½u5%
 N	
 ]	 #3 H*¯() => {
 						const __nsh_hv35 = element("view");
@@ -36211,7 +36215,7 @@ N	
 							}
 						})]);
 						return __nsh_hv35;
-					}Å #  â¸u BÕget footer() {
+					}Å #  â¼u BÕget footer() {
 					return (() => {
 						const __nsh_hv35 = element("view");
 						prop(__nsh_hv35, "class", "flex-row items-center justify-end");
@@ -36246,13 +36250,13 @@ N	
 						return __nsh_hv35;
 					})();
 				}B      Ä”À úò
-€B    ƒâ 0Ä ”Àúò€B       Ä d  #  âŞu%() => newTaskTitle()B    à  Ä d  AF   ×@D   % âßu$*" (e) => newTaskTitle.set(e.value)B    œ  ”Àã×@  õd AF   	$ )âàu$7+* R(event) => {
+€B    ƒâ 0Ä ”Àúò€B       Ä d  #  ââu%() => newTaskTitle()B    à  Ä d  AF   ×@D   % âãu$*" (e) => newTaskTitle.set(e.value)B    œ  ”Àã×@  õd AF   	$ )âäu$7+* R(event) => {
 							createTodo(event.text);
 							addTaskOpen.set(false);
-						}B      ( d  ô@á  @ã  Kä  d  ô@á  @ì  Kî  (âçu%br() => ({
+						}B      ( d  ô@á  @ã  Kä  d  ô@á  @ì  Kî  (âëu%br() => ({
 							backgroundColor: snapshot().colors.background,
 							color: snapshot().colors.foreground
-						})`  d `   õÏd a  D   Å ÷d a  ö  Å÷d a  2  Å÷d a      ÷d a  ò    ÷d a     Ÿ  ÷d a  é  Å÷a  (âÜu$5%?
+						})`  d `   õÏd a  D   Å ÷d a  ö  Å÷d a  2  Å÷d a    Ÿ  ÷d a  ò  Ÿ  ÷d a        ÷d a  é  Å÷a  (âàu$5%?
 ?	
  	
 N	
@@ -36273,7 +36277,7 @@ N	 À() => {
 							color: snapshot().colors.foreground
 						}));
 						return __nsh_hv36;
-					}Å #  âÛu "èget children() {
+					}Å #  âßu "èget children() {
 					return (() => {
 						const __nsh_hv36 = element("input");
 						bindProp(__nsh_hv36, "value", () => newTaskTitle());
@@ -36291,10 +36295,10 @@ N	 À() => {
 						}));
 						return __nsh_hv36;
 					})();
-				}d ôğ8d ] ‘  K	  Å Sá  ÅL%
+				}d ôğ8d ] ’  K	  Å Sá  ÅL%
   K%
   ÅS.
-  ÅSù  ö(â²u*"ƒ() => addTaskOpen() && component(Modal, {
+  ÅSù  ö(â¶u*"ƒ() => addTaskOpen() && component(Modal, {
 				title: "ĞĞ¾Ğ²Ğ°Ñ Ğ·Ğ°Ğ´Ğ°Ñ‡Ğ°",
 				get colors() {
 					return snapshot().colors;
@@ -36356,9 +36360,9 @@ N	 À() => {
 				}
 			})B
       ˆoöp‚qB      
-  d  ô@á  (âğu3get colors() {
+  d  ô@á  (âôu3get colors() {
 					return snapshot().colors;
-				}äôğd æÅ Sá  d K´	  ö(âïu
+				}äôğd æÅ Sá  d K´	  ö(âóu
  * 
 9Š() => reportComposing() && component(ReportDialog, {
 				get colors() {
@@ -36367,9 +36371,9 @@ N	 À() => {
 				ports: reportPorts
 			})B
       Öröøs¸-fB      
-  d  ô@á  (âöu3get colors() {
+  d  ô@á  (âúu3get colors() {
 					return snapshot().colors;
-				}äôğd æÅ Sá  d K´	  ö(âõu
+				}äôğd æÅ Sá  d K´	  ö(âùu
  2 
 A() => updateNoticeVisible() && component(UpdateNotice, {
 				get colors() {
@@ -36379,23 +36383,23 @@ N	 À() => {
 			})B
   	zŞ @ ît¢uü˜v”wìx¸-fê4ü
 yB
-    t  Æ.  Ş ãA!  ×Ø% â‚v  ((name, args) => node.command(name, args)B
-    t  Æ.  Ş ãA!  ×Ø% â‡v8 ((name, args) => node.command(name, args)B
-    ’  Ì  Ş ãA!     ×K	  ØKæ  % âŠv  
+    t  Æ.  Ş ãA!  ×Ø% â†v  ((name, args) => node.command(name, args)B
+    t  Æ.  Ş ãA!  ×Ø% â‹v8 ((name, args) => node.command(name, args)B
+    ’  Ì  Ş ãA!  ¡  ×K	  ØKæ  % âv  
 M(title, doc) => node.command("notes.create", {
 						title,
 						doc
 					})B
-    !Ê  ’  Ì  Ş ãA!  ¡  ×K%  ØK	  ÙKæ  % âv( 
+    !Ê  ’  Ì  Ş ãA!  ¢  ×K%  ØK	  ÙKæ  % â’v( 
 Y(id, title, doc) => node.command("notes.save", {
 						id,
 						title,
 						doc
 					})B
-    Ê  Ş ãA!  ¢  ×K%  % â“v 
+    Ê  Ş ãA!  £  ×K%  % â—v 
 ,(id) => node.command("notes.delete", { id })B
-       Ş ãA!  £  % â”v 
-"() => node.command("notes.reload")Å L·  e  äôå  d ô@  ö] åõ] d õd Aà  Å$ å  õ] ÅLr  Kr  ÅL`  K`  ÅLc  Kc  ÅLï  Kï  õ)âv	?   8:7 $#*!+ Ÿ(node) => {
+       Ş ãA!  ¤  % â˜v 
+"() => node.command("notes.reload")Å L·  e  äôå  d ô@  ö] åõ] d õd Aà  Å$ å  õ] ÅLr  Kr  ÅL`  K`  ÅLc  Kc  ÅLï  Kï  õ)â…v	?   8:7 $#*!+ Ÿ(node) => {
 				commandRef = (name, args) => node.command(name, args);
 				requestAppearanceImport();
 				askEngine("appearance.set", localAppearance().settings);
@@ -36416,12 +36420,12 @@ Y(id, title, doc) => node.command("notes.save", {
 					remove: (id) => node.command("notes.delete", { id }),
 					reload: () => node.command("notes.reload")
 				});
-			}B       ¬d  #  â—v&get route() {
+			}B       ¬d  #  â›v&get route() {
 				return route();
 			}B
  
 fâ @ ˜ 0¬²/zì0{¾|”}˜v€~Æ¤B
-      1 ¬ â ²/ì0d  AF   ä@–  $ d AF   d ô& K  ºK_   $ )âv
+      1 ¬ â ²/ì0d  AF   ä@–  $ d AF   d ô& K  ºK_   $ )â¡v
 *5*z() => {
 						route.set(next.route);
 						history.set({
@@ -36430,7 +36434,7 @@ Y(id, title, doc) => node.command("notes.save", {
 						});
 					}`  d ñ
 e d Å õd ôÏd AF   ×Ra  K  
-K  d K  d ô@  K  d ôK£  ]	 a  õKá  $ )âšv!  $%*	i
+K  d K  d ô@  K  d ôK£  ]	 a  õKá  $ )âv!  $%*	i
 +I 0è(next) => {
 				if (!routeReady) {
 					routeReady = true;
@@ -36453,12 +36457,12 @@ K  d K  d ô@  K  d ôK£  ]	 a  õKá  $ )âšv!  $%*	i
 					colors: localColors(appearance)
 				});
 			}B
-    º  d  AF   d  ôR×K  % â°v*90P(entries) => snapshot.set({
+    º  d  AF   d  ôR×K  % â´v*90P(entries) => snapshot.set({
 				...snapshot(),
 				journalEntries: entries
 			})B
  eœ @ º 0´€ÎB
-    ¼  œ ×@%  ã@  @%  ®(â·v/$ &(entry) => entry.id !== event.entry.id`  ã×@Á  ×@  @%  öä×@  @%  õd ô@  A9  Å $ Ïd AF   d ôR&  ºa  Q×@  PK  $ )â´v!* "DK(DH4!S*	D"±(event) => {
+    ¼  œ ×@%  ã@  @%  ®(â»v/$ &(entry) => entry.id !== event.entry.id`  ã×@Á  ×@  @%  öä×@  @%  õd ô@  A9  Å $ Ïd AF   d ôR&  ºa  Q×@  PK  $ )â¸v!* "DK(DH4!S*	D"±(event) => {
 				confirmJournalCreate(event.requestId, event.entry.id);
 				markJournalArriving(event.entry.id);
 				const entries = snapshot().journalEntries.filter((entry) => entry.id !== event.entry.id);
@@ -36467,7 +36471,7 @@ K  d K  d ô@  K  d ôK£  ]	 a  õKá  $ )âšv!  $%*	i
 					journalEntries: [...entries, event.entry]
 				});
 			}B
-    zœ  ØB¶‚ÚQ¾ƒŞ[×@¤     ­ğd  AF   ×@4   $ ×@4   ğRäô)×@¤  „  ­ğ d AF   ×@4   $ ×@4   ğ&æõ)×@¤  #  ­ğd AF   ×@4   $ )â½v"  +%*"5*  +3*5*+  **&Ò(event) => {
+    zœ  ØB¶‚ÚQ¾ƒŞ[×@¥     ­ğd  AF   ×@4   $ ×@4   ğRäô)×@¥  „  ­ğ d AF   ×@4   $ ×@4   ğ&æõ)×@¥  #  ­ğd AF   ×@4   $ )âÁv"  +%*"5*  +3*5*+  **&Ò(event) => {
 				if (event.scope === "journal") {
 					journalError.set(event.message);
 					if (event.message) failJournalCreate();
@@ -36477,17 +36481,17 @@ K  d K  d ô@  K  d ôK£  ]	 a  õKá  $ )âšv!  $%*	i
 				} else if (event.scope === "trainings") trainingsError.set(event.message);
 			}B
     
-œ  ¼„ã×@%  # âÆv $(event) => confirmNoteSave(event.id)B
+œ  ¼„ã×@%  # âÊv $(event) => confirmNoteSave(event.id)B
  *â  Ê$ p ª…²/zì0{€†¼‡”}B
-      % ª Ê$ ²/ì0ãd õd AF   d ô& K  ºK_   $ )âÌv
+      % ª Ê$ ²/ì0ãd õd AF   d ô& K  ºK_   $ )âĞv
 *x() => {
 						openNoteById(first);
 						history.set({
 							entries: [destination()],
 							index: 0
 						});
-					}`  æ×õd ô@¥  Ïa  ğd •ğ
-e d Å õ)âÇv
+					}`  æ×õd ô@¦  Ïa  ğd •ğ
+e d Å õ)âËv
 5!! ™(next) => {
 				setNotes(next);
 				const first = snapshot().openNote;
@@ -36503,16 +36507,16 @@ K  d K  d ô@  K  d ôK£  ]	 a  õKá  $ )âšv!  $%*	i
 				}
 			}B
     Ğ  ş
-ˆã×# âÕv(note) => addNote(note)B
-    ˆ  ê4d  Aò  ×% âÖv*6,(value) => gameLibrary.receiveLibrary(value)B
-    ˆ  ê4d  Aó  ×% â×v*:.(value) => gameLibrary.receiveDiscovery(value)B
-    ˆ  ê4d  Aô  ×% âØv*4+(value) => gameLibrary.receiveImport(value)B
-    ˆ  ê4d  Ağ  ×% âÙv*4+(value) => gameLibrary.receiveLaunch(value)B
-    ˆ  ê4d  AÅ  ×% âÚv*8-(value) => gameLibrary.receiveMetadata(value)B
-    æ.  ÔTd  AF   ×% âÛv* (paths) => pickedExes.set(paths)B
-    ê*  ¢‰d  AF   ×% âÜv*"((programs) => livePrograms.set(programs)B
-    œ  ÊHd  AF   ×@Î  % âİv*&(event) => voiceLevel.set(event.level)B
-    YĞ  ÈGŠŠ†‹d  AF   	$ d ¯ğòôe å×@)  K)  ×@+  K+  ×@*  K*  Õ  8§   A  $  qœö)âŞv*&%D ! :	:S
+ˆã×# âÙv(note) => addNote(note)B
+    ˆ  ê4d  Aò  ×% âÚv*6,(value) => gameLibrary.receiveLibrary(value)B
+    ˆ  ê4d  Aó  ×% âÛv*:.(value) => gameLibrary.receiveDiscovery(value)B
+    ˆ  ê4d  Aô  ×% âÜv*4+(value) => gameLibrary.receiveImport(value)B
+    ˆ  ê4d  Ağ  ×% âİv*4+(value) => gameLibrary.receiveLaunch(value)B
+    ˆ  ê4d  AÅ  ×% âŞv*8-(value) => gameLibrary.receiveMetadata(value)B
+    æ.  ÔTd  AF   ×% âßv* (paths) => pickedExes.set(paths)B
+    ê*  ¢‰d  AF   ×% âàv*"((programs) => livePrograms.set(programs)B
+    œ  ÊHd  AF   ×@Î  % âáv*&(event) => voiceLevel.set(event.level)B
+    YĞ  ÈGŠŠ†‹d  AF   	$ d ¯ğòôe å×@)  K)  ×@+  K+  ×@*  K*  Õ  8§   A  $  qœö)ââv*&%D ! :	:S
 4
 ï(voice) => {
 				voiceRecording.set(false);
@@ -36524,16 +36528,16 @@ K  d K  d ô@  K  d ôK£  ]	 a  õKá  $ )âšv!  $%*	i
 					data: voice.data
 				}, `local-${Date.now()}`);
 			}B
-       ÎJd  AF   % âèv*"() => voicePlaying.set(null)B
-    Aœ  ÈGÎJĞKÌŒŠŠd  AF   	$ d AF   $ d AF   æ×@“   õ$ d ¯ğòôe )âév*&%*"!*":?D µ(event) => {
+       ÎJd  AF   % âìv*"() => voicePlaying.set(null)B
+    Aœ  ÈGÎJĞKÌŒŠŠd  AF   	$ d AF   $ d AF   æ×@“   õ$ d ¯ğòôe )âív*&%*"!*":?D µ(event) => {
 				voiceRecording.set(false);
 				voicePlaying.set(null);
 				voiceError.set(voiceFailureLine(event.reason));
 				stopVoiceTicker?.();
 				stopVoiceTicker = null;
 			}B
-    œ  ˆ1^d  ×@–  # âğv#(event) => changeRoute(event.route)B
-    !œ  ¦ôÆ˜ã×õ×@˜   ğäôd AF   	$ æ	õ)âôv+ *&%˜(event) => {
+    œ  ˆ1^d  ×@–  # âôv#(event) => changeRoute(event.route)B
+    !œ  ¦ôÆ˜ã×õ×@˜   ğäôd AF   	$ æ	õ)âøv+ *&%˜(event) => {
 				applyDock(event);
 				if (event.ok) {
 					animateSearchLeave();
@@ -36541,21 +36545,21 @@ K  d K  d ô@  K  d ôK£  ]	 a  õKá  $ )âšv!  $%*	i
 					animateSidebar(false);
 				}
 			}B
-    ˜   ã×¯ğ# âıv .<(appearance) => finishAppearanceImport(appearance ?? void 0)B
-    ˆ  à‘d  AF   ×% âşv*""(value) => reportResult.set(value)B
-    ş  ÜWd  AF   ×% âÿv*$!(list) => trainingsData.set(list)B
-       æ0öœ’ú“ø”d  ğd åæKŠ  ] K  ö(âw
+    ˜   ã×¯ğ# âw .<(appearance) => finishAppearanceImport(appearance ?? void 0)B
+    ˆ  à‘d  AF   ×% â‚w*""(value) => reportResult.set(value)B
+    ş  ÜWd  AF   ×% âƒw*$!(list) => trainingsData.set(list)B
+       æ0öœ’ú“ø”d  ğd åæKŠ  ] K  ö(â…w
 %E!b() => shell && component(SidebarEdge, {
 			dimmed: dialogOpen,
 			onCollapse: collapseSidebar
 		})` ` ` ` `  d
- ï  õÏd a     ¦  ÷d a  §  Å ÷d a  é  Å÷d
- ï  õĞd a    ¨  ÷d
+ ï  õÏd a     §  ÷d a  ¨  Å ÷d a  é  Å÷d
+ ï  õĞd a    ©  ÷d
  ï  õÑd a    2
   ÷d a é  ºK‡  H  K  ÷d a ÅÅÅ& öd
- ï  õÒd a ®  J  ÷d a    ©  ÷d a K  Å÷d a é  Å÷d
- ï  õÈd a    ª  ÷d a é  »K‰  ÷d a ÅÅÅ	Å
-ÅÅÅÅ& öd) a a öd a ÅÅÅÅ& öd) a a öd) a a öd) a  a öd a  d d• «  K   ÅLô  Kô  ÅS–  ÅL¬  K¬  ÅLü  Kü  ÅL­  K­  ÅL®  K®  ÅL¯  K¯  ÅL°  K°  ÅL±  K±  ÅL²  K²  ÅL³  K³  ÅL´  K´  ÅLµ  Kµ  Å L¶  K¶  Å!L·  K·  Å"L¸  K¸  Å#L¹  K¹  Å$Lº  Kº  Å%L»  K»  Å&L¼  K¼  Å'L½  K½  ]– K¾  ]— K¿  ]˜ KÀ  Å(LÁ  KÁ  ]™ KÂ  Å)LÃ  KÃ  Å*LÄ  KÄ  Å+LÅ  KÅ  öa ÷d a  Å,öa  (âÊp	‘N5%
+ ï  õÒd a ®  J  ÷d a    ª  ÷d a K  Å÷d a é  Å÷d
+ ï  õÈd a    «  ÷d a é  »K‰  ÷d a ÅÅÅ	Å
+ÅÅÅÅ& öd) a a öd a ÅÅÅÅ& öd) a a öd) a a öd) a  a öd a  d d• ¬  K   ÅLô  Kô  ÅS–  ÅL­  K­  ÅLü  Kü  ÅL®  K®  ÅL¯  K¯  ÅL°  K°  ÅL±  K±  ÅL²  K²  ÅL³  K³  ÅL´  K´  ÅLµ  Kµ  ÅL¶  K¶  Å L·  K·  Å!L¸  K¸  Å"L¹  K¹  Å#Lº  Kº  Å$L»  K»  Å%L¼  K¼  Å&L½  K½  Å'L¾  K¾  ]– K¿  ]— KÀ  ]˜ KÁ  Å(LÂ  KÂ  ]™ KÃ  Å)LÄ  KÄ  Å*LÅ  KÅ  Å+LÆ  KÆ  öa ÷d a  Å,öa  (âÎp	‘N5%
 N	
  	?5%
 N5%
@@ -37396,8 +37400,8 @@ X	 ˆ% Æ%%% †ä++  -  ³¿() =>
 	}`# `" `! `  ` ` ` ` ` ` ` ` ` ` ` ` ` ` ` ` ` ` ` ` ` `
  `	 ` ` ` ` ` ` ` ` `  d” Å õd” ÅõÅL1  Ïd• ºõĞd• ºõÑd ô@    ­Ò]– ] õÈÅL  ÈÅL4  Èd• &  õÈd• g  d ôqœõÈÅL6  È	ÅL7  È
 d• a	 ô& K  ºK_   õÈd” ÅõÅL8  ÈÅ	L9  ÈÅ
-L:  ÈÅL;  ÈÅL<  ÈÅL=  ÈÅL>  ÈÅL?  ÈÅL@  ÈÅLA  ÈÅLB  Èd” Åõd” ÅõÅLC  ÈÅLD  ÈÅLE  ÈÅLF  ÈÅLG  ÈÅLH  ÈÅLI  ÈÅLJ  ÈÅLK  ÈÅLL  È ÅLM  È!Å LN  È"d— •ğdg @    ­ğÅ!L”  e˜ Å"LO  È#Å##  â€m; l&  "!!/,&}+0* '	n jÌ  (  sÜ
- *,* †cËfunction App() {
+L:  ÈÅL;  ÈÅL<  ÈÅL=  ÈÅL>  ÈÅL?  ÈÅL@  ÈÅLA  ÈÅLB  Èd” Åõd” ÅõÅLC  ÈÅLD  ÈÅLE  ÈÅLF  ÈÅLG  ÈÅLH  ÈÅLI  ÈÅLJ  ÈÅLK  ÈÅLL  È ÅLM  È!Å LN  È"d— •ğdg @    ­ğÅ!L”  e˜ Å"LO  È#Å##  â€m; l&  "!!/,&}+0* '	n jÌ  (  sä
+ *,* †cƒŸfunction App() {
 	effect(() => applyShellTheme(snapshot().nshTheme));
 	effect(() => windows()[0]?.set({ titleBar: {
 		style: "hidden",
@@ -37724,7 +37728,11 @@ L:  ÈÅL;  ÈÅL<  ÈÅL=  ÈÅL>  ÈÅL?  ÈÅL@  ÈÅLA  ÈÅLB  Èd
 				},
 				titleBar: {
 					style: "hidden",
-					height: 48
+					height: 48,
+					controlsOffset: {
+						x: 18,
+						y: 18
+					}
 				},
 				closeOnEscape: true,
 				restoreBounds: true
@@ -38686,65 +38694,65 @@ L:  ÈÅL;  ÈÅL<  ÈÅL=  ÈÅL>  ÈÅL?  ÈÅL@  ÈÅLA  ÈÅLB  Èd
 	})();
 }h  Å^= Å^> Å^? Å^@ Å^A Å	^B Å
 ^E Å^G Å^I Å^K Å^L Å^M Å^N Å^O Å^P Å^Q Å^Y Å^[ Å^\ Å^] Å^^ Å^_ Å^a Å^c Å ^j Å"^ Å#^‚ Å$^† Å%^Œ Å&^ Å'^ Å(^ Å*^ Å+^‘ Å,^’ Å-^“ Å.^” Å/^• Å0^– Å1^— Å2^˜ Å3^™ Å4^š Å5^› Å6^œ Å7^¦ Å8^¯ Å9^° Å:^± Å;^² Å<^³ Å=^´ Å>^µ Å?^¶ Å@^· ÅA^¸ ÅB^¹ ÅC^º ÅD^» ÅE^¼ ÅF^½ ÅG^¾ ÅH^¿ ÅI^À ÅJ^Á ÅK^Â ÅL^Ã ÅM^Ä ÅN^Å ÅO^Æ ÅP^Ç ÅQ^È ÅR^É ÅS^Ê ÅW^Û ÅX^Ü ÅY^İ ÅZ^Ş Å[^ß Å\^à Å]^á Å^^â Å_^ã Å`^ä Åa^å Åb^è Åc^é Åd^ê Åe^ë Åf^ì Åg^í Åh^î Åo^Åp^Åq^År^Ås^Åt^Åu^Åv^"Åw^#Åy^*Åz^+Å{^,Å|^-Å}^/Å~^4Å^5Å€^6Å^7Å‚^8Åƒ^9Å„^:Å…^;Å†^<Å‡^=Åˆ^>Å‰^?ÅŠ^@Å‹^AÅŒ^BÅ^CÅ^DÅ^EÅ^FÅ‘^GÅ’^HÅ“^KÅ”^LÅ•^MÅ–^NÅ—^RÅ˜^TÅ^YÅ^ZÅŸ^`Å ^aÅ¡^bÅ¢^cÅ£^dÅ¤^eÅ¥^fÅ¦^oÅ§^pÅ¨^qÅ©^rÅª^sÅ«^tÅ»^Å¼^Å½^’ÅÀ^•ÅÁ^—ÅÂ^˜ÅÃ^™ÅÄ^œÅÅ^¡ÅÆ^¬ÅÇ^ÈÅÈ^ÉÅÉ^ÊÅÊ^ËÅË^ÌÅÌ^ÍÅÍ^ÎÅÎ^ĞÅÏ^ÑÅĞ^ÒÅÑ^ÓÅÒ^ÔÅÓ^ÕÅÔ^ÖÅÕ^×ÅÖ^ØÅ×^ÙÅØ^ÚÅÙ^ÛÅÚ^ÜÅÛ^İÅÜ^ŞÅß^àÅà^áÅá^âÅâ^ãÅã^äÅä^åÅå^æÅæ^çÅç^èÅè^éÅé^êÅê^ìÅë^íÅì^îÅí^ïÅî^ğÅï^ñÅğ^òÅñ^ôÅò^õÅó^öÅô^÷Åõ^øÅö^ûÅ÷^üÅø^ıÅù^şÅú^ÿÅû^ Åü^Åı^Åş^Åÿ^   ^  ^  ^	  ^
-  ^  ^  ^  ^  ^  ^  ^  ^  ^  ^  ^  ^   ^!   ^"!  ^'"  ^(#  ^)$  ^*%  ^+&  ^,'  ^-(  ^.)  ^/*  ^0+  ^1,  ^7-  ^8.  ^9/  ^:0  ^;1  ^<2  ^A3  ^C4  ^D5  ^E6  ^F7  ^G8  ^H9  ^I:  ^J;  ^K<  ^L=  ^N>  ^O?  ^P@  ^QA  ^RB  ^SC  ^VD  ^WE  ^XF  ^YG  ^ZH  ^[I  ^\J  ^]K  ^^L  ^_M  ^`N  ^bO  ^cP  ^dQ  ^fR  ^gT  ^nU  ^oV  ^pX  ^uY  ^vZ  ^x[  ^y\  ^z]  ^{^  ^|a  ^€b  ^ƒc  ^„d  ^‡e  ^ˆf  ^‰g  ^Šh  ^‹i  ^Œj  ^k  ^l  ^’m  ^”n  ^•o  ^–p  ^™q  ^šr  ^›s  ^œt  ^u  ^v  ^Ÿw  ^ x  ^¡y  ^¢z  ^£{  ^¤}  ^©  ^­€  ^®  ^¯‚  ^°„  ^³…  ^´†  ^µ‡  ^¶ˆ  ^·‰  ^¹Š  ^º‹  ^»Œ  ^¼  ^½  ^À  ^Á  ^Â‘  ^Ã’  ^Ä“  ^Å”  ^Æ•  ^Ç–  ^È—  ^É˜  ^Ê™  ^Ëš  ^Ì›  ^Íœ  ^Ï  ^Ğ  ^ÑŸ  ^ç   ^è¡  ^é¢  ^ê£  ^ë¤  ^ì¥  ^í¦  ^î§  ^ï¨  ^ğ©  ^ñª  ^ò«  ^ó¬  ^÷­  ^ø®  ^ù¯  ^ú°  ^û±  ^ü²  ^ı³  ^ş´  ^ÿ¹  ^º  ^»  ^¼  ^½  ^¾  ^¿  ^À  ^	Á  ^Â  ^Ã  ^Ä  ^Å  ^Æ  ^Ç  ^È  ^É  ^Ê  ^Ë  ^Ì  ^Í  ^Î  ^Ï  ^Ğ  ^Ñ  ^ Ò  ^!Ó  ^"Ô  ^#Õ  ^$Ö  ^%×  ^&Ø  ^'Ù  ^(Ú  ^)Û  ^*Ü  ^+İ  ^,Ş  ^-ß  ^.â  ^1ã  ^2ä  ^3å  ^4æ  ^7ç  ^8è  ^Aé  ^Bê  ^Cë  ^Dì  ^Eí  ^Fî  ^Hï  ^Iğ  ^Jñ  ^Lò  ^Oó  ^Pô  ^Qõ  ^Rö  ^S÷  ^Tø  ^Uù  ^Vú  ^^û  ^_ü  ^`ı  ^aş  ^bÿ  ^g   ^h  ^i  ^j  ^k  ^l  ^m  ^n  ^o  ^p  ^r  ^s  ^x  ^y  ^z  ^|  ^}  ^~  ^   ^€!  ^"  ^„#  ^…$  ^‡%  ^ˆ&  ^‰'  ^Š(  ^‹)  ^*  ^,  ^›-  ^œ/  ^3  ^¢4  ^¦9  ^¼:  ^½<  ^¾=  ^À>  ^Á@  ^ÃA  ^ÄB  ^ÅC  ^ÆD  ^ÇE  ^ÈF  ^ÉG  ^ËI  ^ÍJ  ^ÎK  ^ÏL  ^ÑM  ^ÒN  ^ÓO  ^ÔP  ^ÕQ  ^ÖS  ^×T  ^Ø)d  @^   ¯ğòÆ  õd
- Ç  È  " d Âõ^6 d Âõ^7 d Âõ^8 Å L3  ^9 ÅL4  ^: d: ^; ÅL6  ^< ` `    d6 & [  d7 & & g ~ò5~ Ï Ğƒ` Ö  a  qœÑd A  a $ Aˆ   Å$ g  ğÉƒg    K%  û  KŞ  É  K¶  	K.
-  „  K%    KŞ  Ê  K¶  	K.
-  !  K%  Ë  KŞ  Ì  K¶  	K.
+  ^  ^  ^  ^  ^  ^  ^  ^  ^  ^  ^  ^   ^!   ^"!  ^'"  ^(#  ^)$  ^*%  ^+&  ^,'  ^-(  ^.)  ^/*  ^0+  ^1,  ^7-  ^8.  ^9/  ^:0  ^;1  ^<2  ^A3  ^C4  ^D5  ^E6  ^F7  ^G8  ^H9  ^I:  ^J;  ^K<  ^L=  ^N>  ^O?  ^P@  ^QA  ^RB  ^SC  ^VD  ^WE  ^XF  ^YG  ^ZH  ^[I  ^\J  ^]K  ^^L  ^_M  ^`N  ^bO  ^cP  ^dQ  ^fR  ^gT  ^nU  ^oV  ^pX  ^uY  ^vZ  ^x[  ^y\  ^z]  ^{^  ^|a  ^€b  ^ƒc  ^„d  ^‡e  ^ˆf  ^‰g  ^Šh  ^‹i  ^Œj  ^k  ^l  ^’m  ^”n  ^•o  ^–p  ^™q  ^šr  ^›s  ^œt  ^u  ^v  ^Ÿw  ^ x  ^¡y  ^¢z  ^£{  ^¤}  ^©  ^­€  ^®  ^¯‚  ^°„  ^³…  ^´†  ^µ‡  ^¶ˆ  ^·‰  ^¹Š  ^º‹  ^»Œ  ^¼  ^½  ^À  ^Á  ^Â‘  ^Ã’  ^Ä“  ^Å”  ^Æ•  ^Ç–  ^È—  ^É˜  ^Ê™  ^Ëš  ^Ì›  ^Íœ  ^Ï  ^Ğ  ^ÑŸ  ^ç   ^è¡  ^é¢  ^ê£  ^ë¤  ^ì¥  ^í¦  ^î§  ^ï¨  ^ğ©  ^ñª  ^ò«  ^ó¬  ^÷­  ^ø®  ^ù¯  ^ú°  ^û±  ^ü²  ^ı³  ^ş´  ^ÿ¹  ^º  ^»  ^¼  ^½  ^¾  ^¿  ^À  ^	Á  ^Â  ^Ã  ^Ä  ^Å  ^Æ  ^Ç  ^È  ^É  ^Ê  ^Ë  ^Ì  ^Í  ^Î  ^Ï  ^Ğ  ^Ñ  ^ Ò  ^!Ó  ^"Ô  ^#Õ  ^$Ö  ^%×  ^&Ø  ^'Ù  ^(Ú  ^)Û  ^*Ü  ^+İ  ^,Ş  ^-ß  ^.â  ^1ã  ^2ä  ^3å  ^4æ  ^7ç  ^8è  ^Aé  ^Bê  ^Cë  ^Dì  ^Eí  ^Fî  ^Hï  ^Iğ  ^Jñ  ^Lò  ^Oó  ^Pô  ^Qõ  ^Rö  ^S÷  ^Tø  ^Uù  ^Vú  ^^û  ^_ü  ^`ı  ^aş  ^bÿ  ^g   ^h  ^i  ^j  ^k  ^l  ^m  ^n  ^o  ^p  ^r  ^s  ^x  ^y  ^z  ^|  ^}  ^~  ^   ^€!  ^"  ^„#  ^…$  ^‡%  ^ˆ&  ^‰'  ^Š(  ^‹)  ^*  ^,  ^›-  ^œ/  ^3  ^¢4  ^¦9  ^¼:  ^½<  ^¾=  ^À>  ^Á@  ^ÃA  ^ÄB  ^ÅC  ^ÆD  ^ÇE  ^ÈF  ^ÉG  ^ËI  ^ÍJ  ^ÎK  ^ÏL  ^ÑM  ^ÒN  ^ÓO  ^ÔP  ^ÕQ  ^ÖS  ^×T  ^Ø)d  @^   ¯ğòÇ  õd
+ È  É  " d Âõ^6 d Âõ^7 d Âõ^8 Å L3  ^9 ÅL4  ^: d: ^; ÅL6  ^< ` `    d6 & [  d7 & & g ~ò5~ Ï Ğƒ` Ö  a  qœÑd A  a $ Aˆ   Å$ g  ğÉƒg    K%  û  KŞ  Ê  K¶  	K.
+  „  K%    KŞ  Ë  K¶  	K.
+  !  K%  Ì  KŞ  Í  K¶  	K.
   
-K  "  K%  Í  KŞ  u
+K  "  K%  Î  KŞ  u
   K¶  	K.
   
-K  #  K%  ï  KŞ  Î  K¶  	K.
+K  #  K%  ï  KŞ  Ï  K¶  	K.
   
 K  $  K%  å
-  KŞ  Ï  K¶  
+  KŞ  Ğ  K¶  
 K.
   
-K    K%  y  KŞ  Ï  K¶  
+K    K%  y  KŞ  Ğ  K¶  
 K.
-  & ^C Ğ  KÑ  N  KÒ  Ó  KÔ  Õ  KÖ  KW	  ×  Kã  Ø  Kì    Kâ  Ø  KÙ    KÚ  Ø  KÛ  Ü  Kİ    Kİ  Ş  Kß  Ø  Kà  Ş  Kí  á  Kÿ  â  Kå  Ø  Kã  ä  Kå  æ  Kæ  æ  K`   Ü  KÎ  ç  Kµ  è  K   Ø  Ké  æ  Kê  K  ë  Kã    Kì  ì  Kâ    KÙ  í  KÚ    KÛ  î  Kİ  ï  Kİ  ğ  Kß    Kà  ğ  Kí  ñ  Kÿ  ò  Kå    Kã  ó  Kå  ô  Kæ  ô  K`   î  KÎ  õ  Kµ  ö  K     Ké  ÷  Kê  K  ^D X	  K-  ø  K:   ]E ]D @  õK  ]E ]D @  õK  ù  K-  ú  K:   û  Kã  ü  Kì  ı  Kí  ş  Kæ  ÿ  Kå     Kâ    K   K    Kã    Kì    Kí    Kæ    Kå    Kâ    K   K  & ^F   ^H    K–  û  K	  &  K  &  K  ÆK  
-K    K  X	  K  X	  K  W	  K     K	  ÂK]	  Ğ  K
-  K  	KP	  KO	         & K  	K  K  K  	K  dF K  dF ºF@  Ká  
-K£    K  ^J   K   ‘  Kr    K@  ”  K¨    Kq     Kæ    KÒ    Kï  ^R 8   A1   dR $ ^S   K     Kr  ,  K@    K¨    Kq     Kæ    KÒ    Kï  ^T   ^U d dT õ^V d õ^W ÅLQ  ^X +
-  K†    K¯  =  KY    KZ     K[  !  K\  "  K  ^Z 	^` d A  dU $ Aˆ   Å$ #  K@  $  Ku
-  %  K   &  K§  '  KÑ  (  K¦  )  K  *  KD  +  K,  -  K   .  KF  /  K¿  0  K1  2  K‚	  3  K²	  4  Kl  5  KÒ  6  K7  8  K  9  K~  :  KÍ  ;  K9  <  KO  =  K¨  >  Kô  ?  K[  @  K?	  A  K	  B  K7  C  KD  E  KT  F  KV  G  KY  ^b ˆ  Kq  Ã@Kp  ^d H  ^e d t  õ^f 	^g ÅL`  ^h ÅLa  ^i d A  de $ Aˆ   Å!$ Â0^k Â^l Âú^m Ãğ ^n ÃÈ ^o Ã¤^p Â ^q Â(^r À^s Â^t Â
-^u ÂX^v Â^w Â^x Â^y Ã– ^z ¼^{ Â(^| Â^} Â^~ ¾^ d 	õ^€ Ã– ^ƒ Âd^„ Ã– ^… d Ãğ õ^‡ d Ãğ õ^ˆ I  ^‰ ^Š 	^‹ d A  d‰ $ Aˆ   Å)$ Â ^ Â^ Â^Ÿ Â^  Â^¡ Ã,^¢ ¿^£ Â&^¤ Â`^¥ Â^§ ¼^¨ J  K¢  K  K£  ^© L  K¢  M  K£  ^ª N  K¢  O  K£  ^« P  K¢  Q  K£  ^¬ R  K¢  S  K£  ^­ T  K¢  U  K£  ^® Ân^Ë ¼^Ì ¼^Í ¾^Î Â3^Ï ¾^Ğ ÄT^Ñ Â^Ò Âd^Ó Ãğ ^Ô d ºõ^Õ 8   dÔ ! AŒ  dÑ $ ^Ö ¹^× ÅULĞ  ^Ø ÅVLÑ  ^Ù 	^Ú V  W  X  Y  Z  [  \  ]  ^  _  `  a  & ^æ b  c  d  e  f  g  h  & ^ç d ï  i  K   ÂKj  ÂKk  A  Kä  Ké  & õ^ï d ï  Â
+  & ^C Ñ  KÒ  N  KÓ  Ô  KÕ  Ö  K×  KW	  Ø  Kã  Ù  Kì    Kâ  Ù  KÚ    KÛ  Ù  KÜ  İ  Kİ    KŞ  ß  Kà  Ù  Ká  ß  Kí  â  Kÿ  ã  Kå  Ù  Kä  å  Kæ  ç  Kæ  ç  K`   İ  KÎ  è  Kµ  é  K   Ù  Kê  ç  Kë  K  ì  Kã    Kì  í  Kâ    KÚ  î  KÛ    KÜ  ï  Kİ  ğ  KŞ  ñ  Kà    Ká  ñ  Kí  ò  Kÿ  ó  Kå    Kä  ô  Kæ  õ  Kæ  õ  K`   ï  KÎ  ö  Kµ  ÷  K     Kê  ø  Kë  K  ^D X	  K-  ù  K:   ]E ]D @  õK  ]E ]D @  õK  ú  K-  û  K:   ü  Kã  ı  Kì  ş  Kí  ÿ  Kæ     Kå    Kâ    K   K    Kã    Kì    Kí    Kæ    Kå    Kâ  	  K   K  & ^F   ^H    K–  û  K	  &  K  &  K  ÆK  
+K    K  X	  K  X	  K  W	  K     K
+  ÂK]	  Ñ  K  K  	KP	  KO	         & K  	K  K  K  	K  dF K  dF ºF@  Ká  
+K£    K  ^J   K   ’  Kr    K@  ”  K¨    Kq     Kæ    KÒ    Kï  ^R 8   A1   dR $ ^S   K     Kr  ,  K@    K¨    Kq     Kæ    KÒ    Kï  ^T   ^U d dT õ^V d õ^W ÅLQ  ^X +
+  K†    K¯  =  KY     KZ  !  K[  "  K\  #  K  ^Z 	^` d A  dU $ Aˆ   Å$ $  K@  %  Ku
+  &  K   '  K§  (  KÑ  )  K¦  *  K  +  KD  ,  K-  .  K   /  KF  0  K¿  1  K2  3  K‚	  4  K²	  5  Kl  6  KÒ  7  K8  9  K  :  K  ;  KÍ  <  K9  =  KO  >  K¨  ?  Kô  @  K[  A  K?	  B  K	  C  K7  D  KE  F  KT  G  KV  H  KY  ^b ˆ  Kq  Ã@Kp  ^d I  ^e d t  õ^f 	^g ÅL`  ^h ÅLa  ^i d A  de $ Aˆ   Å!$ Â0^k Â^l Âú^m Ãğ ^n ÃÈ ^o Ã¤^p Â ^q Â(^r À^s Â^t Â
+^u ÂX^v Â^w Â^x Â^y Ã– ^z ¼^{ Â(^| Â^} Â^~ ¾^ d 	õ^€ Ã– ^ƒ Âd^„ Ã– ^… d Ãğ õ^‡ d Ãğ õ^ˆ J  ^‰ ^Š 	^‹ d A  d‰ $ Aˆ   Å)$ Â ^ Â^ Â^Ÿ Â^  Â^¡ Ã,^¢ ¿^£ Â&^¤ Â`^¥ Â^§ ¼^¨ K  K¢  L  K£  ^© M  K¢  N  K£  ^ª O  K¢  P  K£  ^« Q  K¢  R  K£  ^¬ S  K¢  T  K£  ^­ U  K¢  V  K£  ^® Ân^Ë ¼^Ì ¼^Í ¾^Î Â3^Ï ¾^Ğ ÄT^Ñ Â^Ò Âd^Ó Ãğ ^Ô d ºõ^Õ 8   dÔ ! AŒ  dÑ $ ^Ö ¹^× ÅULĞ  ^Ø ÅVLÑ  ^Ù 	^Ú W  X  Y  Z  [  \  ]  ^  _  `  a  b  & ^æ c  d  e  f  g  h  i  & ^ç d ï  j  K   ÂKj  ÂKk  A  Kä  Ké  & õ^ï d ï  Â
 Kj  Â
 Kk  ¼K°    Kä  Ké  & õ^ğ Â^ñ Â^ò Â1^ó Â@^ô Â^õ Â^ö Â^÷ ÅiLğ  ^ø ÅjLñ  ^ù Â^ú Â^û Äk^ü Ã¨ ^ı Äl^ş ÅmL÷  ^ÿ Ã^ Â^Â^Â^Â^Än^Â^Â^ÃŠ^ÃĞ^	d ºKj  ºKk  õ^
-d õ^d õ^	^^d Æõ^d dù ôõ^]dú K}  dû K¿  dù ôKk  õ^]ÂK}  ¾K¿  dù ôKk  õ^d ºõ^d õ^d Æõ^d õ^d õ^d õ^º^ º^!d 	õ^$d ºõ^%Ã@^&Äx^'	^(^)Ã^.^0º^1^2^3½^IÂ^JN  ^Oj  Kk  l  Km  n  Ko  p  Kq  r  Ks  t  Ku  v  Kw  x  K|  y  KY  ÆKX  ÆK%  ^P^Qk  Kz  o  Ko  o  K{  o  K|  o  K}  m  K  m  K~  q  K  q  K€  w  K  w  K3  w  K‚  w  KÓ  s  Kƒ  u  K„  u  K…  u  K†  u  K‡  Z  Kˆ  Z  KZ  %  K‰  %  K%  ÆK  ÆKÌ  X  KŠ  X  K  X  K
-  Y  K‹  Y  KŒ  ^S  & Kk    & Km    & Ko    & Ks    & Kq    & Kw    & Ku    & KZ  &  KY  &  KX  &  K%  &  K|  ^Un    & Kk  n    {  & Km  n    {  & Ko  n    & Kq  n    {  & Ks    & Ku  n    & Kw  n  & K|  n    & KZ  n    & KY  n    & KX  n    & K%  ^VÄ™Äš4^WÄ›Äœ4^XÂ
-^[  ^\d &  õ^]^^º^_Â2^gÂ^hÂÂÂÂÂÂ
-& ^iÂ^jÀ^kÂ^lÂ$^mÃŒ ^nd ï  	  K   & õ^uÅ¬Sr  Å­S`  Å®Sc  Å¯Sï  ^v^w^xd &  õ^yd ºõ^z^{^|^}^~º^Â0^€^º^‚^ƒÃ¼^„Ã0^…Âh^†Â^‡ÃĞ^ˆÂ(^‰Â^ŠÃ@^‹  K%  ‘  KŞ  ’  KÖ  “  K1   Å°L  K  ”  K%  •  KŞ  –  KÖ  —  K1   Å±L  K  ˜  K%  ™  KŞ  š  KÖ  ›  K1   Å²L  K  œ  K%    KŞ    KÖ  Ÿ  K1   Å³L  K     K%  ¡  KŞ  ¢  KÖ  £  K1   Å´L  K  ¤  K%  ¥  KŞ  ¦  KÖ  §  K1   ÅµL  K  ¨  K%  ©  KŞ  ª  KÖ  «  K1   Å¶L  K  ©  K%  ¬  KŞ  ­  KÖ  ®  K1   Å·L  K  [  K%  Ã  KŞ  ¯  KÖ  [  K1   Å¸L  K  ê  K%  °  KŞ  ±  KÖ  ê  K1   Å¹L  K  	  K%  ²  KŞ  ³  KÖ  ´  K1   ÅºL  K  & ^Œd &  õ^d ºõ^k  µ  & m  ¶  & o  ·  & q  ¸  & |  ¦   & w  ¹  & u  º  & s  »  & X  ¼  & Y  ½  & %  ¾  & ÆĞ  & & ^‘  @ ^“Ä¾Ä¿4^”Ã^–d õ^š^›d& ”  ! ^d& ¿  ! ^Â^Ÿ8À   !  ^ 
+d õ^d õ^	^^d Æõ^d dù ôõ^]dú K}  dû K¿  dù ôKk  õ^]ÂK}  ¾K¿  dù ôKk  õ^d ºõ^d õ^d Æõ^d õ^d õ^d õ^º^ º^!d 	õ^$d ºõ^%Ã@^&Äx^'	^(^)Ã^.^0º^1^2^3½^IÂ^JN  ^Ok  Kl  m  Kn  o  Kp  q  Kr  s  Kt  u  Kv  w  Kx  y  K|  z  KY  ÆKX  ÆK%  ^P^Ql  K{  p  Kp  p  K|  p  K}  p  K~  n  K  n  K  r  K€  r  K  x  K‚  x  K3  x  Kƒ  x  KÓ  t  K„  v  K…  v  K†  v  K‡  v  Kˆ  Z  K‰  Z  KZ  %  KŠ  %  K%  ÆK  ÆKÌ  X  K‹  X  K  X  K
+  Y  KŒ  Y  K  ^S  & Kl    & Kn    & Kp    & Kt    & Kr    & Kx    & Kv    & KZ  &  KY  &  KX  &  K%  &  K|  ^Un    & Kl  n    {  & Kn  n    {  & Kp  n    & Kr  n    {  & Kt    & Kv  n    & Kx  n  & K|  n    & KZ  n    & KY  n    & KX  n    & K%  ^VÄ™Äš4^WÄ›Äœ4^XÂ
+^[‘  ^\d &  õ^]^^º^_Â2^gÂ^hÂÂÂÂÂÂ
+& ^iÂ^jÀ^kÂ^lÂ$^mÃŒ ^nd ï  	  K   & õ^uÅ¬Sr  Å­S`  Å®Sc  Å¯Sï  ^v^w^xd &  õ^yd ºõ^z^{^|^}^~º^Â0^€^º^‚^ƒÃ¼^„Ã0^…Âh^†Â^‡ÃĞ^ˆÂ(^‰Â^ŠÃ@^‹  K%  ’  KŞ  “  KÖ  ”  K1   Å°L  K  •  K%  –  KŞ  —  KÖ  ˜  K1   Å±L  K  ™  K%  š  KŞ  ›  KÖ  œ  K1   Å²L  K    K%    KŞ  Ÿ  KÖ     K1   Å³L  K  ¡  K%  ¢  KŞ  £  KÖ  ¤  K1   Å´L  K  ¥  K%  ¦  KŞ  §  KÖ  ¨  K1   ÅµL  K  ©  K%  ª  KŞ  «  KÖ  ¬  K1   Å¶L  K  ©  K%  ­  KŞ  ®  KÖ  ¯  K1   Å·L  K  [  K%  Ã  KŞ  °  KÖ  [  K1   Å¸L  K  ê  K%  ±  KŞ  ²  KÖ  ê  K1   Å¹L  K  	  K%  ³  KŞ  ´  KÖ  µ  K1   ÅºL  K  & ^Œd &  õ^d ºõ^l  ¶  & n  ·  & p  ¸  & r  ¹  & |  ¦   & x  º  & v  »  & t  ¼  & X  ½  & Y  ¾  & %  ¿  & ÆĞ  & & ^‘  @ ^“Ä¾Ä¿4^”Ã^–d õ^š^›d& ”  ! ^d& À  ! ^Â^Ÿ8À   !  ^ 
 ^¢d õ^£d Æõ^¤d 	õ^¥d 	õ^¦d Æõ^§d ºõ^¨d ºõ^©d ºõ^ªd ºõ^«d 
 õ^­d ºõ^®d ºõ^¯	^°^±^²	^³&  ^´º^µÆ^¶8¿   !  ^·º^¸	^¹d 	õ^ºd &  õ^»d ºõ^¼d 
-õ^½8¾   !  ^¾8¾   !  ^¿8¾   !  ^Àd ºõ^Á^Â^Ã	^Ä^Å^Æº^Ç^ÏÄİÄŞ4^ßÀ  Kí  ^ë8¾   !  ^ó^ù^úÁ  KÂ  Ã  KÃ  ğ  KÄ  æ  KÅ  Ï  K=	  ¿  KÆ  {  KÇ  |  KÈ  É  KÊ  Í	  KË  Ì  KÍ  €  KÎ  ã  KÏ  ±  KĞ  ²  KÑ  Ò  KÓ  ç  KÔ  Û  KÕ  h  KÖ  2  K×  ¦	  KØ  Ù  KÚ    KÛ  Ü  Kİ  }  KŞ  	  Kß  ß  Kà  ä  Ká    Kâ  K  Kã  é  Kä  y  Kå  {  K<	  ^^ã  ä  	  ²  ğ  Ò  ç  Û  |  h  2  ¦	  K    É  Í	  Á  æ  ±  Ï  {  ß  Ã  }  ¿  Ü        	  
+õ^½8¾   !  ^¾8¾   !  ^¿8¾   !  ^Àd ºõ^Á^Â^Ã	^Ä^Å^Æº^Ç^ÏÄİÄŞ4^ßÁ  Kí  ^ë8¾   !  ^ó^ù^úÂ  KÃ  Ã  KÄ  ğ  KÅ  æ  KÆ  Ï  K=	  ¿  KÇ  {  KÈ  |  KÉ  Ê  KË  Í	  KÌ  Í  KÎ  €  KÏ  ã  KĞ  ±  KÑ  ²  KÒ  Ó  KÔ  ç  KÕ  Û  KÖ  h  K×  2  KØ  ¦	  KÙ  Ú  KÛ    KÜ  İ  KŞ  }  Kß  	  Kà  ß  Ká  ä  Kâ    Kã  K  Kä  é  Kå  y  Kæ  {  K<	  ^^ã  ä  	  ²  ğ  Ó  ç  Û  |  h  2  ¦	  K    Ê  Í	  Â  æ  ±  Ï  {  ß  Ã  }  ¿  İ        	  
     &    K   €  K!  €  K"  €  K#  €X  K$  €^^^^	^  L  ^  L  ^  L  ^  L  ^  L  ^^#Æ^$Æ^%^&d Æõ^2d 	õ^3d p  õ^4d O  õ^5 „$^6Âv^=Â(^>Â
-^?Â^@^B8¿       ö  ¶  ·  ¸  ø  ê  æ  ÷  ø  & ! ^MÂ^TÂ^U^a^eÂ^h¾^iÂ(^jÂP^kd ÂPõ^lS  ^mW  Lg  ^qdqç  õ^rdq  õ^s^t^w_  Ls  ^}`  Lt  ^~è  é  ê  ë  Z  ì  í  î  ï  ğ  ñ  ò  & ^t  ó  & u  ô  & & ^è  K°  õ  Kö  ÷  K²  ^‚d õ^…d ø  ü  Ú  Ş  å  ì  *	  & K×  ù  & K5  ö^†C	  K%  ú  KŞ  1  K¶  û  KÖ  ü  K:	    K%  ı  KŞ  ô  K¶  ş  KÖ  ÿ  K:	  O  K%     KŞ  ‚	  K¶    KÖ    K:	  E	  K%  a  KŞ  ²	  K¶    KÖ    K:	  F	  K%    KŞ  l  K¶    KÖ    K:	  & ^  KD     KŞ    KD   	  KŞ    KD   
-  KŞ  & ^ÂÂÂÂÂÂ& ^‘d   &  K×  0  m	  & K5  ö^“  ^—  ^˜d ±	  KÓ  õ^¥d 	õ^¦  ^§d õ^¨d A  d§$ Aˆ   |  $   ^ªd 	õ^«d A  dª$ Aˆ   ~  $   K    K„    KÏ	  
-Kº	  ^¬  ^±d 
-õ^²d A  d±$ Aˆ   ƒ  $ 	^¸ ºÛ ^¾	^¿d õ^Î  ^Òd &  õ^Ód &  õ^Ôd ¤  õ^Õd ±	  õ^Öd õ^×d Æõ^Ød Æõ^Ùd Æõ^Úd Æõ^Ûd 	õ^Üd &  õ^İd ºõ^Şd ºõ^ßd ºõ^àd 	õ^á^â	^ã	^äÃ@^å^æd õ^ôd Æõ^õ	^ödÓKÉ  dÔKÊ  dÕKË  dÖKÌ  d×KÍ  dØKÎ  dÙKÏ  dÚKĞ  dÛK7   dÜKÑ  dÎKÄ  µ  LÅ  KÅ  ¶  LÆ  KÆ  ·  LÇ  KÇ  dİKÒ  dŞKÓ  dßKÔ  dàKÕ  dáKÖ  ]ëKà  ]îKã  ]íK`
+^?Â^@^B8¿       ö  ¶  ·  ¸  ø  ê  ç  ÷  ø  & ! ^MÂ^TÂ^U^a^eÂ^h¾^iÂ(^jÂP^kd ÂPõ^lS  ^mW  Lg  ^qdqè  õ^rdq  õ^s^t^w_  Ls  ^}`  Lt  ^~é  ê  ë  ì  [  í  î  ï  ğ  ñ  ò  ó  & ^t  ô  & u  õ  & & ^è  K°  ö  K÷  ø  K²  ^‚d õ^…d ù  ü  Ú  Ş  å  ì  *	  & K×  ú  & K5  ö^†C	  K%  û  KŞ  2  K¶  ü  KÖ  ı  K:	    K%  ş  KŞ  ô  K¶  ÿ  KÖ     K:	  O  K%    KŞ  ‚	  K¶    KÖ    K:	  E	  K%  a  KŞ  ²	  K¶    KÖ    K:	  F	  K%    KŞ  l  K¶    KÖ    K:	  & ^  KD   	  KŞ    KD   
+  KŞ    KD     KŞ  & ^ÂÂÂÂÂÂ& ^‘d   &  K×  0  m	  & K5  ö^“  ^—  ^˜d ±	  KÓ  õ^¥d 	õ^¦  ^§d õ^¨d A  d§$ Aˆ   |  $   ^ªd 	õ^«d A  dª$ Aˆ   ~  $   K    K„    KÏ	  
+Kº	  ^¬  ^±d 
+õ^²d A  d±$ Aˆ   ƒ  $ 	^¸ ºÛ ^¾	^¿d õ^Î  ^Òd &  õ^Ód &  õ^Ôd ¤  õ^Õd ±	  õ^Öd õ^×d Æõ^Ød Æõ^Ùd Æõ^Úd Æõ^Ûd 	õ^Üd &  õ^İd ºõ^Şd ºõ^ßd ºõ^àd 	õ^á^â	^ã	^äÃ@^å^æd õ^ôd Æõ^õ	^ödÓKÉ  dÔKÊ  dÕKË  dÖKÌ  d×KÍ  dØKÎ  dÙKÏ  dÚKĞ  dÛK7   dÜKÑ  dÎKÄ  µ  LÅ  KÅ  ¶  LÆ  KÆ  ·  LÇ  KÇ  dİKÒ  dŞKÓ  dßKÔ  dàKÕ  dáKÖ  ]ëKà  ]îKã  ]íK`
   ]ñKæ  ¸  L_
   K_
   ]ğKå  ]òKç  ]ûKğ  dôKé  dõKê  ]÷Kì  ]øKí  ]ùKî  ]úKï  ]ıKò  ]ìKá  ]şKó  ]ÿKô  ^ ÃÌ^	^
-d Æõ^d &  õ^d Æõ^d 	õ^d õ^à  L$  ^/á  L%  ^0û  K     K„  Ë  K!  Í  K"  ï  K#  y  K  å
+d Æõ^d &  õ^d Æõ^d 	õ^d õ^à  L$  ^/á  L%  ^0û  K     K„  Ì  K!  Î  K"  ï  K#  y  K  å
   K$  ^5   „  !  "    & ^6d 	õ^9d Æõ^:d Æõ^;^<^=^>º^?K¹	  K!  KR  ^@û  K	     K¶  h
-  K’     KH    K  KI  K  K%    K    K	  & KK    K	  ¨  K¶  h
-  K’     KH    K  KI  K  K%    K  ú  K	  & KK  Ë  K	  §  K¶  h
-  K’     KH    K  KI  K  K%    K    K	  & KK    K	  u
+  K’     KH    K  KI  K  K%    K    K	  & KK    K	  ¨  K¶  h
+  K’     KH    K  KI  K  K%    K  ú  K	  & KK  Ì  K	  §  K¶  h
+  K’     KH    K  KI  K  K%    K    K	  & KK    K	  u
   K¶  h
-  K’     KH    K  KI  K  K%    K    K	  & KK  & ^G  KD     KŞ    KD      KŞ  !  KD   "  KŞ  & ^Kd 	õ^Mº^Nd 	õ^Wd õ^Xd Æõ^Yd Æõ^Zd ºõ^[d Æõ^\#  $  %  &  & ^]'  K2	  (  K²  )  K2	  & K³  *  K2	  +  K²  ,  K2	  & K³  & ^c-  K2	  .  K²  /  K2	  & K³  0  K2	  1  K²  2  K2	  & K³  3  K2	  4  K²  5  K2	  & K³  6  K2	  7  K²  8  K2	  & K³  9  K2	  :  K²  ;  K2	  & K³  <  K2	  =  K²  >  K2	  & K³  ?  K2	  @  K²  A  K2	  & K³  B  K2	  C  K²  D  K2	  & K³  E  K2	  F  K²  G  K2	  & K³  H  K2	  I  K²  J  K2	  & K³  K  K2	  L  K²  M  K2	  & K³  N  K2	  O  K²  P  K2	  & K³  Q  K2	  R  K²  S  K2	  & K³  T  K2	  U  K²  V  K2	  & K³  W  K2	  X  K²  Y  K2	  & K³  Z  K2	  [  K²  \  K2	  & K³  ]  K2	  ^  K²  _  K2	  & K³  `  K2	  a  K²  ;  K2	  & K³  b  K2	  c  K²  d  K2	  & K³  e  K2	  f  K²  g  K2	  & K³  h  K2	  i  K²  j  K2	  & K³  k  K2	  l  K²  m  K2	  & K³  n  K2	  o  K²  p  K2	  & K³  q  K2	  r  K²  s  K2	  & K³  t  K2	  u  K²  v  K2	  & K³  w  K2	  x  K²  y  K2	  & K³  z  K2	  {  K²  |  K2	  & K³  }  K2	  ~  K²    K2	  & K³  €  K2	    K²  ‚  K2	  & K³  ƒ  K2	  „  K²  …  K2	  & K³  †  K2	  ‡  K²  ˆ  K2	  & K³  ‰  K2	  Š  K²  ‹  K2	  & K³  &  Œ  K2	    K²    K2	  & K³  K   €  K2	    K²  ‘  K2	  & K³  K!  €’  K2	  “  K²  ”  K2	  & K³  K"  €•  K2	  –  K²  —  K2	  & K³  K#  €˜  K2	  ™  K²  š  K2	  & K³  K$  €›  K2	  œ  K²    K2	  & K³  K%  €  K2	  Ÿ  K²     K2	  & K³  K&  €¡  K2	  ¢  K²  £  K2	  & K³  K'  €¤  K2	  ¥  K²  ¦  K2	  & K³  K(  €§  K2	  ¨  K²  ©  K2	  & K³  K)  €ª  K2	  «  K²  ¬  K2	  & K³  K*  €­  K2	  ®  K²  ¯  K2	  & K³  K+  €°  K2	  ±  K²  ²  K2	  & K³  K,  €³  K2	  ´  K²  ;  K2	  & K³  K-  €µ  K2	  ¶  K²  ·  K2	  & K³  K.  €µ  K2	  ¸  K²  ·  K2	  & K³  K/  €¹  K2	  º  K²  »  K2	  & K³  K0  €¹  K2	  ¼  K²  »  K2	  & K³  K1  €K½  ¾  K2	  ¿  K²  À  K2	  & K³  Á  K2	  Â  K²  Ã  K2	  & K³  Ä  K2	  Å  K²  Æ  K2	  & K³  Ç  K2	  È  K²  É  K2	  & K³  Ê  K2	  Ë  K²  Æ  K2	  & K³  Ì  K2	  Í  K²  Î  K2	  & K³  Ï  K2	  Ğ  K²  Ñ  K2	  & K³  Ò  K2	  Ó  K²  Ô  K2	  & K³  Õ  K2	  Ö  K²  ×  K2	  & K³  Ø  K2	  Ù  K²  Ú  K2	  & K³  &
- KÛ  Ü  K2	  İ  K²  Ş  K2	  & K³  ß  K2	  à  K²  á  K2	  & K³  â  K2	  ã  K²  ä  K2	  & K³  å  K2	  æ  K²  ç  K2	  & K³  è  K2	  é  K²  ê  K2	  & K³  ë  K2	  ì  K²  Æ  K2	  & K³  í  K2	  î  K²  ê  K2	  & K³  ï  K2	  ğ  K²  Æ  K2	  & K³  ñ  K2	  ò  K²  ó  K2	  & K³  ô  K2	  õ  K²  ö  K2	  & K³  ÷  K2	  ø  K²  ;  K2	  & K³  ù  K2	  ú  K²  û  K2	  & K³  ü  K2	  ı  K²  ş  K2	  & K³  ÿ  K2	     K²    K2	  & K³    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³    K2	  	  K²  
-  K2	  & K³    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³  & K    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³    K2	    K²     K2	  & K³  !  K2	  "  K²  #  K2	  & K³  $  K2	  %  K²  &  K2	  & K³  '  K2	  (  K²  )  K2	  & K³  *  K2	  +  K²  ,  K2	  & K³  -  K2	  .  K²  /  K2	  & K³  0  K2	  1  K²  ê  K2	  & K³  2  K2	  3  K²  4  K2	  & K³  5  K2	  6  K²  7  K2	  & K³  8  K2	  9  K²  :  K2	  & K³  ;  K2	  <  K²  =  K2	  & K³  & K>  ?  K2	  @  K²  ;  K2	  & K³  A  K2	  B  K²  C  K2	  & K³  D  K2	  E  K²  F  K2	  & K³  G  K2	  H  K²  I  K2	  & K³  J  K2	  K  K²  L  K2	  & K³  M  K2	  N  K²  O  K2	  & K³  P  K2	  Q  K²  R  K2	  & K³  S  K2	  T  K²  U  K2	  & K³  V  K2	  W  K²  ê  K2	  & K³  X  K2	  Y  K²  Z  K2	  & K³  [  K2	  \  K²  ]  K2	  & K³  ^  K2	  _  K²  `  K2	  & K³  & Ka  b  K2	  c  K²  d  K2	  & K³  e  K2	  f  K²  g  K2	  & K³  & Kh  ^dÃæ^eÃæ^f	  
-  4h  &     4a  &     4½  &     4Û  &     4>  &     4  &     4i  & & ^qÃ´ ^t»Kµ  ÂK°  ÂK·  Â
-KÇ  ^ud ~  õ^v~  K%  j  KŞ  Í  K¶  ˜  K%  k  KŞ  7  K¶  & ^wè  é  ê  ë  Z  ì  í  î  ï  ğ  ñ  ò  & ^{d ï    K   & õ^‚Â4^ƒl  ^†Æ^Œ+  L„  ^8m  AE   8”   n  $ ¯ğd @I  @o  ^]L dõ^‘d‘ğdòdJ ^’d d’õ^“p  ^”dJ @  ^•d’@  ¯ğò@  ¯ğ
+  K’     KH    K  KI  K  K%    K    K	  & KK  & ^G  KD     KŞ     KD   !  KŞ  "  KD   #  KŞ  & ^Kd 	õ^Mº^Nd 	õ^Wd õ^Xd Æõ^Yd Æõ^Zd ºõ^[d Æõ^\$  %  &  '  & ^](  K2	  )  K²  *  K2	  & K³  +  K2	  ,  K²  -  K2	  & K³  & ^c.  K2	  /  K²  0  K2	  & K³  1  K2	  2  K²  3  K2	  & K³  4  K2	  5  K²  6  K2	  & K³  7  K2	  8  K²  9  K2	  & K³  :  K2	  ;  K²  <  K2	  & K³  =  K2	  >  K²  ?  K2	  & K³  @  K2	  A  K²  B  K2	  & K³  C  K2	  D  K²  E  K2	  & K³  F  K2	  G  K²  H  K2	  & K³  I  K2	  J  K²  K  K2	  & K³  L  K2	  M  K²  N  K2	  & K³  O  K2	  P  K²  Q  K2	  & K³  R  K2	  S  K²  T  K2	  & K³  U  K2	  V  K²  W  K2	  & K³  X  K2	  Y  K²  Z  K2	  & K³  [  K2	  \  K²  ]  K2	  & K³  ^  K2	  _  K²  `  K2	  & K³  a  K2	  b  K²  <  K2	  & K³  c  K2	  d  K²  e  K2	  & K³  f  K2	  g  K²  h  K2	  & K³  i  K2	  j  K²  k  K2	  & K³  l  K2	  m  K²  n  K2	  & K³  o  K2	  p  K²  q  K2	  & K³  r  K2	  s  K²  t  K2	  & K³  u  K2	  v  K²  w  K2	  & K³  x  K2	  y  K²  z  K2	  & K³  {  K2	  |  K²  }  K2	  & K³  ~  K2	    K²  €  K2	  & K³    K2	  ‚  K²  ƒ  K2	  & K³  „  K2	  …  K²  †  K2	  & K³  ‡  K2	  ˆ  K²  ‰  K2	  & K³  Š  K2	  ‹  K²  Œ  K2	  & K³  &    K2	    K²    K2	  & K³  K   €  K2	  ‘  K²  ’  K2	  & K³  K!  €“  K2	  ”  K²  •  K2	  & K³  K"  €–  K2	  —  K²  ˜  K2	  & K³  K#  €™  K2	  š  K²  ›  K2	  & K³  K$  €œ  K2	    K²    K2	  & K³  K%  €Ÿ  K2	     K²  ¡  K2	  & K³  K&  €¢  K2	  £  K²  ¤  K2	  & K³  K'  €¥  K2	  ¦  K²  §  K2	  & K³  K(  €¨  K2	  ©  K²  ª  K2	  & K³  K)  €«  K2	  ¬  K²  ­  K2	  & K³  K*  €®  K2	  ¯  K²  °  K2	  & K³  K+  €±  K2	  ²  K²  ³  K2	  & K³  K,  €´  K2	  µ  K²  <  K2	  & K³  K-  €¶  K2	  ·  K²  ¸  K2	  & K³  K.  €¶  K2	  ¹  K²  ¸  K2	  & K³  K/  €º  K2	  »  K²  ¼  K2	  & K³  K0  €º  K2	  ½  K²  ¼  K2	  & K³  K1  €K¾  ¿  K2	  À  K²  Á  K2	  & K³  Â  K2	  Ã  K²  Ä  K2	  & K³  Å  K2	  Æ  K²  Ç  K2	  & K³  È  K2	  É  K²  Ê  K2	  & K³  Ë  K2	  Ì  K²  Ç  K2	  & K³  Í  K2	  Î  K²  Ï  K2	  & K³  Ğ  K2	  Ñ  K²  Ò  K2	  & K³  Ó  K2	  Ô  K²  Õ  K2	  & K³  Ö  K2	  ×  K²  Ø  K2	  & K³  Ù  K2	  Ú  K²  Û  K2	  & K³  &
+ KÜ  İ  K2	  Ş  K²  ß  K2	  & K³  à  K2	  á  K²  â  K2	  & K³  ã  K2	  ä  K²  å  K2	  & K³  æ  K2	  ç  K²  è  K2	  & K³  é  K2	  ê  K²  ë  K2	  & K³  ì  K2	  í  K²  Ç  K2	  & K³  î  K2	  ï  K²  ë  K2	  & K³  ğ  K2	  ñ  K²  Ç  K2	  & K³  ò  K2	  ó  K²  ô  K2	  & K³  õ  K2	  ö  K²  ÷  K2	  & K³  ø  K2	  ù  K²  <  K2	  & K³  ú  K2	  û  K²  ü  K2	  & K³  ı  K2	  ş  K²  ÿ  K2	  & K³     K2	    K²    K2	  & K³    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³  	  K2	  
+  K²    K2	  & K³    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³  & K    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³    K2	    K²    K2	  & K³    K2	     K²  !  K2	  & K³  "  K2	  #  K²  $  K2	  & K³  %  K2	  &  K²  '  K2	  & K³  (  K2	  )  K²  *  K2	  & K³  +  K2	  ,  K²  -  K2	  & K³  .  K2	  /  K²  0  K2	  & K³  1  K2	  2  K²  ë  K2	  & K³  3  K2	  4  K²  5  K2	  & K³  6  K2	  7  K²  8  K2	  & K³  9  K2	  :  K²  ;  K2	  & K³  <  K2	  =  K²  >  K2	  & K³  & K?  @  K2	  A  K²  <  K2	  & K³  B  K2	  C  K²  D  K2	  & K³  E  K2	  F  K²  G  K2	  & K³  H  K2	  I  K²  J  K2	  & K³  K  K2	  L  K²  M  K2	  & K³  N  K2	  O  K²  P  K2	  & K³  Q  K2	  R  K²  S  K2	  & K³  T  K2	  U  K²  V  K2	  & K³  W  K2	  X  K²  ë  K2	  & K³  Y  K2	  Z  K²  [  K2	  & K³  \  K2	  ]  K²  ^  K2	  & K³  _  K2	  `  K²  a  K2	  & K³  & Kb  c  K2	  d  K²  e  K2	  & K³  f  K2	  g  K²  h  K2	  & K³  & Ki  ^dÃæ^eÃæ^f	  
+  4i  &     4b  &     4¾  &     4Ü  &     4?  &     4  &     4j  & & ^qÃ´ ^t»Kµ  ÂK°  ÂK·  Â
+KÇ  ^ud   õ^v  K%  k  KŞ  Í  K¶  ™  K%  l  KŞ  8  K¶  & ^wé  ê  ë  ì  [  í  î  ï  ğ  ñ  ò  ó  & ^{d ï    K   & õ^‚Â4^ƒm  ^†Æ^Œ+  L„  ^8n  AE   8”   o  $ ¯ğd @I  @p  ^]L dõ^‘d‘ğdòdJ ^’d d’õ^“q  ^”dJ @  ^•d’@  ¯ğò@  ¯ğ
 d•@  ^–d d•Rd•@  Rd–@  K  d–@  	  ­ğ	  òW	  K  d–@
   K
-  d–@]	  K]	  K  õ^—	^˜	^™^šd A  d”$ Aˆ   .  $ d 0  õd 1  õd õ^^Ÿ	^ d 2  õd d’@–  õ^¡d ]¢d’@–  õ¯ğ„  õ^£„  K%  ¨  K¶    KŞ  !  K%  §  K¶  Ë  KŞ  #  K%    K¶  ï  KŞ  "  K%  ¦  K¶  Í  KŞ  & ^¤  K%    K¶  y  KŞ  $  K%  [  K¶  å
+  d–@]	  K]	  K  õ^—	^˜	^™^šd A  d”$ Aˆ   .  $ d 0  õd 1  õd õ^^Ÿ	^ d 2  õd d’@–  õ^¡d ]¢d’@–  õ¯ğ„  õ^£„  K%  ¨  K¶    KŞ  !  K%  §  K¶  Ì  KŞ  #  K%    K¶  ï  KŞ  "  K%  ¦  K¶  Î  KŞ  & ^¤  K%    K¶  y  KŞ  $  K%  [  K¶  å
   KŞ  & ^¥5  Lœ  ^§d 6  õ7  L  ^¨d¨d¡ôõñd¡AF      $ 	^©	^ªd 	õ^«d 	õ^¬d 8  õd Æõ^­d 
 õ^®d 	õ^¯d ºõ^°d ºõ^±d õ^²d õ^³º^´d &  õ^µd 
-  õ^¶d õ^·d õ^¸d &  õ^¹d õ^ºd õ^»]`ôd‘ñ]ˆôAˆ   ;  $ d q  –  & K×  ¤  r     s  „  t  u    ¥  v  w  x  Î
+  õ^¶d õ^·d õ^¸d &  õ^¹d õ^ºd õ^»]`ôd‘ñ]ˆôAˆ   ;  $ d r  –  & K×  ¤  s     t  „  u  v    ¥  w  x  y  Î
   Ã
-  "  y  z  {  |  ™  8  7  }  ~    /  #  & K5  ö^¿^Âd ?  õd õ^Ê]T]Éd»]ËH  " ^Ì^Ğd R  õd ]Øõ/âà  *N 0 0
+  "  z  {  |  }  ™  8  7  ~    €  /  #  & K5  ö^¿^Âd ?  õd õ^Ê]T]Éd»]ËH  " ^Ì^Ğd R  õd ]Øõ/âà  *N 0 0
 – ,(9(zY0<!O* 9 9 °†I şˆ+  vX
 4 e& ]¤1* 9 ò– $(* 9
  p8  D5 *'* 9& û˜), 9 ’ 8 ÄF 	 Ø++%#+ +
@@ -38765,4 +38773,4 @@ $ kÌ' 
 %*Z37*+++ 15 ?5 7
 / 	 ­¢ 
 * " ì{ 
-ö  
+ş  
