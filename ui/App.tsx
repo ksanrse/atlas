@@ -273,7 +273,10 @@ const route = signal<Route>(initial.route);
 /// the Notes space.
 function spaceForRoute(r: string): string | null {
   const section = r === "journal" ? "notes" : r;
-  return section === "notes" || section === "tasks" || section === "trainings" || section === "games"
+  return section === "notes" ||
+    section === "tasks" ||
+    section === "trainings" ||
+    section === "games"
     ? section
     : null;
 }
@@ -829,7 +832,7 @@ effect(() => {
   return () => unbind.forEach((remove) => remove());
 });
 
-function SettingsPage(props: { onBack: () => void }) {
+function SettingsPage(props: { onBack?: () => void }) {
   return (
     <SettingsHub
       colors={() => snapshot().colors}
@@ -1227,13 +1230,16 @@ function App() {
             class="min-h-0 flex-1"
             style={{ backgroundColor: snapshot().colors.background }}
           >
-            <SettingsPage onBack={() => Window.get("settings")?.close()} />
+            <SettingsPage />
           </View>
         ),
         {
           id: "settings",
           title: "Настройки",
-          defaultSize: { width: 720, height: 560 },
+          defaultSize: { width: 880, height: 640 },
+          minSize: { width: 640, height: 480 },
+          titleBar: { style: "hidden", height: TITLEBAR_HEIGHT },
+          closeOnEscape: true,
           restoreBounds: true,
         },
       );
@@ -1597,7 +1603,9 @@ function App() {
             >
               <NavigationRail
                 items={railItems.filter((item) => offersRoute(item.id))}
-                footerItems={railFooterItems.filter((item) => offersRoute(item.id))}
+                footerItems={railFooterItems.filter((item) =>
+                  offersRoute(item.id),
+                )}
                 activeId={spaceForRoute(route()) ?? route()}
                 colors={snapshot().colors}
                 dark={dark()}
@@ -1653,15 +1661,26 @@ function App() {
                       paddingBottom: 12,
                       marginBottom: 4,
                       borderBottomWidth: 1,
-                      borderBottomColor: colorAlpha(snapshot().colors.border, 0.4),
+                      borderBottomColor: colorAlpha(
+                        snapshot().colors.border,
+                        0.4,
+                      ),
                     }}
                   >
-                    {chunkSpaceRows(railItems.filter((item) => offersRoute(item.id))).map((row) => (
+                    {chunkSpaceRows(
+                      railItems.filter((item) => offersRoute(item.id)),
+                    ).map((row) => (
                       <View key={row[0].id} class="flex-row" style={{ gap: 8 }}>
                         {row.map((item) => {
                           const active = railSection() === item.id;
-                          const face = tabTileGradient(item.id, snapshot().colors, dark());
-                          const ink = dark() ? "#ffffff" : colorAlpha("#ffffff", 0.95);
+                          const face = tabTileGradient(
+                            item.id,
+                            snapshot().colors,
+                            dark(),
+                          );
+                          const ink = dark()
+                            ? "#ffffff"
+                            : colorAlpha("#ffffff", 0.95);
                           return (
                             <View
                               key={item.id}
@@ -1687,11 +1706,7 @@ function App() {
                                 opacity: active ? 1 : 0.55,
                               }}
                             >
-                              <Glyph
-                                name={item.icon}
-                                size={18}
-                                color={ink}
-                              />
+                              <Glyph name={item.icon} size={18} color={ink} />
                             </View>
                           );
                         })}
@@ -1756,7 +1771,9 @@ function App() {
                               compact
                               label={noteLabel(note.title)}
                               icon="note"
-                              selected={route() === "notes" && openNoteId() === id}
+                              selected={
+                                route() === "notes" && openNoteId() === id
+                              }
                               colors={snapshot().colors}
                               dark={dark()}
                               onPress={() =>
@@ -2033,18 +2050,20 @@ function App() {
                     workouts={trainingsData()}
                     error={trainingsError}
                   />
-                  {trainingsData().length > 0 && trainingsView() === "activity" && (
-                    <TrainingsActivityView
-                      colors={snapshot().colors}
-                      workouts={trainingsData()}
-                    />
-                  )}
-                  {trainingsData().length > 0 && trainingsView() === "charts" && (
-                    <TrainingsChartsView
-                      colors={snapshot().colors}
-                      workouts={trainingsData()}
-                    />
-                  )}
+                  {trainingsData().length > 0 &&
+                    trainingsView() === "activity" && (
+                      <TrainingsActivityView
+                        colors={snapshot().colors}
+                        workouts={trainingsData()}
+                      />
+                    )}
+                  {trainingsData().length > 0 &&
+                    trainingsView() === "charts" && (
+                      <TrainingsChartsView
+                        colors={snapshot().colors}
+                        workouts={trainingsData()}
+                      />
+                    )}
                 </View>
               </Scroll>
             )}

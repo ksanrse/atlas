@@ -7489,6 +7489,7 @@ function SettingsHub(props) {
 	const width = signal(960);
 	const rail = () => width() < 505;
 	const compact = () => width() < 800;
+	const standalone = !props.onBack;
 	const colors = props.colors;
 	const ink = (amount) => mixHex(colors().background, colors().foreground, amount);
 	const matches = () => rail() ? sections : sections.filter((item) => [
@@ -7505,181 +7506,248 @@ function SettingsHub(props) {
 		query.set("");
 	};
 	const size = () => compact() ? 13 : interfaceSize();
-	return (() => {
-		const __nsh_hv0 = element("view");
-		prop(__nsh_hv0, "class", "min-h-0 flex-1 items-center");
-		prop(__nsh_hv0, "onLayout", (e) => width.set(e.bounds.size.width));
-		const __nsh_hv1 = element("view");
-		prop(__nsh_hv1, "class", "min-h-0 w-full flex-1 flex-row");
-		bindProp(__nsh_hv1, "style", () => ({
-			maxWidth: 1040,
-			paddingHorizontal: rail() ? 6 : compact() ? 12 : 26,
-			paddingTop: compact() ? 22 : 44,
-			gap: rail() ? 6 : compact() ? 14 : 36
-		}));
-		const __nsh_hv2 = element("scroll");
-		prop(__nsh_hv2, "scrollbar", false);
-		bindProp(__nsh_hv2, "style", () => ({
-			width: rail() ? 34 : compact() ? 158 : width() < 960 ? 192 : 230,
-			flexShrink: 0
-		}));
-		const __nsh_hv3 = element("view");
-		prop(__nsh_hv3, "role", "button");
-		prop(__nsh_hv3, "accessibilityLabel", "Назад в приложение");
-		bindProp(__nsh_hv3, "onPress", () => props.onBack);
-		prop(__nsh_hv3, "class", "flex-row items-center rounded-md");
-		bindProp(__nsh_hv3, "hoverStyle", () => ({ backgroundColor: ink(.06) }));
-		prop(__nsh_hv3, "style", {
-			height: 32,
-			paddingHorizontal: 8,
-			gap: 7,
-			cursor: "pointer"
-		});
-		insert(__nsh_hv3, [component(Glyph, {
-			name: "arrowLeft",
-			size: 14,
-			get color() {
-				return colors().muted;
-			}
-		}), () => !rail() && (() => {
-			const __nsh_hv4 = element("text");
-			prop(__nsh_hv4, "class", "flex-1");
-			bindProp(__nsh_hv4, "style", () => ({
-				fontSize: size(),
-				color: colors().muted
-			}));
-			insert(__nsh_hv4, () => compact() ? "Назад" : "Назад в приложение");
-			return __nsh_hv4;
-		})()]);
-		const __nsh_hv7 = element("view");
-		prop(__nsh_hv7, "style", { gap: 3 });
-		insert(__nsh_hv7, [() => matches().map((item) => (() => {
-			const __nsh_hv8 = element("view");
-			prop(__nsh_hv8, "role", "button");
-			bindProp(__nsh_hv8, "accessibilityLabel", () => item.label);
-			bindProp(__nsh_hv8, "accessibilityState", () => ({ selected: selected().id === item.id }));
-			prop(__nsh_hv8, "onPress", () => select(item));
-			prop(__nsh_hv8, "class", "flex-row items-center rounded-md");
-			bindProp(__nsh_hv8, "hoverStyle", () => ({ backgroundColor: ink(.08) }));
-			bindProp(__nsh_hv8, "style", () => ({
+	const sidebarItems = () => [
+		() => props.onBack && (() => {
+			const __nsh_hv0 = element("view");
+			prop(__nsh_hv0, "role", "button");
+			prop(__nsh_hv0, "accessibilityLabel", "Назад в приложение");
+			bindProp(__nsh_hv0, "onPress", () => props.onBack);
+			prop(__nsh_hv0, "class", "flex-row items-center rounded-md");
+			bindProp(__nsh_hv0, "hoverStyle", () => ({ backgroundColor: ink(.06) }));
+			prop(__nsh_hv0, "style", {
+				height: 32,
 				paddingHorizontal: 8,
-				paddingVertical: 7,
 				gap: 7,
-				cursor: "pointer",
-				backgroundColor: selected().id === item.id ? ink(.13) : "transparent"
-			}));
-			insert(__nsh_hv8, [component(Glyph, {
-				get name() {
-					return item.icon;
-				},
-				size: 15,
+				cursor: "pointer"
+			});
+			insert(__nsh_hv0, [component(Glyph, {
+				name: "arrowLeft",
+				size: 14,
 				get color() {
-					return selected().id === item.id ? colors().foreground : colors().muted;
+					return colors().muted;
 				}
 			}), () => !rail() && (() => {
-				const __nsh_hv9 = element("text");
-				prop(__nsh_hv9, "class", "min-w-0 flex-1");
-				bindProp(__nsh_hv9, "style", () => ({
+				const __nsh_hv1 = element("text");
+				prop(__nsh_hv1, "class", "flex-1");
+				bindProp(__nsh_hv1, "style", () => ({
 					fontSize: size(),
-					fontWeight: 500,
-					color: selected().id === item.id ? colors().foreground : colors().muted
+					color: colors().muted
 				}));
-				insert(__nsh_hv9, () => item.label);
-				return __nsh_hv9;
+				insert(__nsh_hv1, () => compact() ? "Назад" : "Назад в приложение");
+				return __nsh_hv1;
 			})()]);
-			return __nsh_hv8;
-		})()), () => matches().length === 0 && (() => {
-			const __nsh_hv10 = element("text");
-			bindProp(__nsh_hv10, "style", () => ({
-				fontSize: size(),
-				color: colors().muted
-			}));
-			const __nsh_hv11 = text("Ничего не найдено");
-			append(__nsh_hv10, __nsh_hv11);
-			return __nsh_hv10;
-		})()]);
-		append(__nsh_hv2, __nsh_hv3);
-		append(__nsh_hv2, __nsh_hv7);
-		insert(__nsh_hv2, () => !rail() && (() => {
-			const __nsh_hv5 = element("view");
-			prop(__nsh_hv5, "class", "flex-row items-center");
-			prop(__nsh_hv5, "style", {
+			return __nsh_hv0;
+		})(),
+		() => !rail() && (() => {
+			const __nsh_hv2 = element("view");
+			prop(__nsh_hv2, "class", "flex-row items-center");
+			bindProp(__nsh_hv2, "style", () => standalone ? {
+				marginBottom: 12,
+				gap: 7,
+				paddingHorizontal: 10,
+				height: 32,
+				borderRadius: 8,
+				backgroundColor: ink(.05)
+			} : {
 				marginTop: 30,
 				marginBottom: 12,
 				gap: 7,
 				paddingHorizontal: 8
 			});
-			const __nsh_hv6 = element("input");
-			prop(__nsh_hv6, "class", "min-w-0 flex-1 h-8");
-			bindProp(__nsh_hv6, "style", () => ({
+			const __nsh_hv3 = element("input");
+			prop(__nsh_hv3, "class", "min-w-0 flex-1 h-8");
+			bindProp(__nsh_hv3, "style", () => ({
 				fontSize: size(),
 				color: colors().foreground,
 				placeholderColor: colors().muted
 			}));
-			prop(__nsh_hv6, "accessibilityLabel", "Поиск по настройкам");
-			prop(__nsh_hv6, "placeholder", "Поиск");
-			bindProp(__nsh_hv6, "value", () => query());
-			prop(__nsh_hv6, "onChange", (event) => query.set(event.value));
-			prop(__nsh_hv6, "onSubmit", () => {
+			prop(__nsh_hv3, "accessibilityLabel", "Поиск по настройкам");
+			prop(__nsh_hv3, "placeholder", "Поиск");
+			bindProp(__nsh_hv3, "value", () => query());
+			prop(__nsh_hv3, "onChange", (event) => query.set(event.value));
+			prop(__nsh_hv3, "onSubmit", () => {
 				const first = matches()[0];
 				if (first) select(first);
 			});
-			append(__nsh_hv5, __nsh_hv6);
-			insert(__nsh_hv5, component(Glyph, {
+			append(__nsh_hv2, __nsh_hv3);
+			insert(__nsh_hv2, component(Glyph, {
 				name: "search",
 				size: 15,
 				get color() {
 					return colors().muted;
 				}
-			}), __nsh_hv6);
-			return __nsh_hv5;
-		})(), __nsh_hv7);
-		const __nsh_hv12 = element("scroll");
-		prop(__nsh_hv12, "ref", (node) => {
+			}), __nsh_hv3);
+			return __nsh_hv2;
+		})(),
+		(() => {
+			const __nsh_hv4 = element("view");
+			prop(__nsh_hv4, "style", { gap: 3 });
+			insert(__nsh_hv4, [() => matches().map((item) => (() => {
+				const __nsh_hv5 = element("view");
+				prop(__nsh_hv5, "role", "button");
+				bindProp(__nsh_hv5, "accessibilityLabel", () => item.label);
+				bindProp(__nsh_hv5, "accessibilityState", () => ({ selected: selected().id === item.id }));
+				prop(__nsh_hv5, "onPress", () => select(item));
+				prop(__nsh_hv5, "class", "flex-row items-center rounded-md");
+				bindProp(__nsh_hv5, "hoverStyle", () => ({ backgroundColor: ink(.08) }));
+				bindProp(__nsh_hv5, "style", () => ({
+					paddingHorizontal: 8,
+					paddingVertical: 7,
+					gap: 7,
+					cursor: "pointer",
+					backgroundColor: selected().id === item.id ? ink(.13) : "transparent"
+				}));
+				insert(__nsh_hv5, [component(Glyph, {
+					get name() {
+						return item.icon;
+					},
+					size: 15,
+					get color() {
+						return selected().id === item.id ? colors().foreground : colors().muted;
+					}
+				}), () => !rail() && (() => {
+					const __nsh_hv6 = element("text");
+					prop(__nsh_hv6, "class", "min-w-0 flex-1");
+					bindProp(__nsh_hv6, "style", () => ({
+						fontSize: size(),
+						fontWeight: 500,
+						color: selected().id === item.id ? colors().foreground : colors().muted
+					}));
+					insert(__nsh_hv6, () => item.label);
+					return __nsh_hv6;
+				})()]);
+				return __nsh_hv5;
+			})()), () => matches().length === 0 && (() => {
+				const __nsh_hv7 = element("text");
+				bindProp(__nsh_hv7, "style", () => ({
+					fontSize: size(),
+					color: colors().muted
+				}));
+				const __nsh_hv8 = text("Ничего не найдено");
+				append(__nsh_hv7, __nsh_hv8);
+				return __nsh_hv7;
+			})()]);
+			return __nsh_hv4;
+		})()
+	];
+	const sectionContent = () => [
+		(() => {
+			const __nsh_hv9 = element("text");
+			bindProp(__nsh_hv9, "style", () => ({
+				color: colors().foreground,
+				fontWeight: 600,
+				fontSize: interfaceSize() + 3,
+				lineHeight: 26
+			}));
+			insert(__nsh_hv9, () => selected().label);
+			return __nsh_hv9;
+		})(),
+		(() => {
+			const __nsh_hv10 = element("text");
+			bindProp(__nsh_hv10, "style", () => ({
+				color: colors().muted,
+				fontSize: interfaceSize() - 1,
+				lineHeight: 21,
+				marginTop: 6,
+				marginBottom: 30
+			}));
+			insert(__nsh_hv10, () => selected().hint);
+			return __nsh_hv10;
+		})(),
+		() => selected().id === "preferences" && component(SettingsSection, {
+			get colors() {
+				return colors();
+			},
+			title: "Основные",
+			get children() {
+				return component(LayoutPicker, { get colors() {
+					return colors();
+				} });
+			}
+		}),
+		() => selected().id === "appearance" && props.appearance(),
+		() => selected().id === "shortcuts" && props.shortcuts(),
+		() => selected().id === "updates" && props.updates(),
+		() => selected().id === "feedback" && props.feedback()
+	];
+	if (standalone) return (() => {
+		const __nsh_hv11 = element("view");
+		prop(__nsh_hv11, "class", "min-h-0 flex-1 flex-row");
+		prop(__nsh_hv11, "onLayout", (e) => width.set(e.bounds.size.width));
+		const __nsh_hv12 = element("view");
+		prop(__nsh_hv12, "desktop", { windowDrag: true });
+		prop(__nsh_hv12, "style", {
+			position: "absolute",
+			top: 0,
+			left: 0,
+			right: 0,
+			height: 48,
+			zIndex: 20
+		});
+		const __nsh_hv13 = element("scroll");
+		prop(__nsh_hv13, "scrollbar", false);
+		bindProp(__nsh_hv13, "style", () => ({
+			width: rail() ? 54 : compact() ? 196 : 236,
+			flexShrink: 0,
+			backgroundColor: ink(.03),
+			borderRightWidth: 1,
+			borderColor: colors().border,
+			paddingTop: 48 + 8,
+			paddingHorizontal: rail() ? 10 : 14,
+			paddingBottom: 20
+		}));
+		insert(__nsh_hv13, () => sidebarItems());
+		const __nsh_hv14 = element("scroll");
+		prop(__nsh_hv14, "ref", (node) => {
 			content = node;
 		});
-		prop(__nsh_hv12, "class", "min-w-0 flex-1 pb-8");
-		prop(__nsh_hv12, "scrollbar", false);
-		const __nsh_hv13 = element("text");
-		bindProp(__nsh_hv13, "style", () => ({
-			color: colors().foreground,
-			fontWeight: 600,
-			fontSize: interfaceSize() + 3,
-			lineHeight: 26
-		}));
-		insert(__nsh_hv13, () => selected().label);
-		const __nsh_hv14 = element("text");
+		prop(__nsh_hv14, "class", "min-w-0 flex-1");
+		prop(__nsh_hv14, "scrollbar", false);
 		bindProp(__nsh_hv14, "style", () => ({
-			color: colors().muted,
-			fontSize: interfaceSize() - 1,
-			lineHeight: 21,
-			marginTop: 6,
-			marginBottom: 30
+			paddingTop: 48 + 6,
+			paddingHorizontal: compact() ? 24 : 38,
+			paddingBottom: 36
 		}));
-		insert(__nsh_hv14, () => selected().hint);
-		append(__nsh_hv12, __nsh_hv13);
-		append(__nsh_hv12, __nsh_hv14);
-		insert(__nsh_hv12, [
-			() => selected().id === "preferences" && component(SettingsSection, {
-				get colors() {
-					return colors();
-				},
-				title: "Основные",
-				get children() {
-					return component(LayoutPicker, { get colors() {
-						return colors();
-					} });
-				}
-			}),
-			() => selected().id === "appearance" && props.appearance(),
-			() => selected().id === "shortcuts" && props.shortcuts(),
-			() => selected().id === "updates" && props.updates(),
-			() => selected().id === "feedback" && props.feedback()
-		]);
-		append(__nsh_hv1, __nsh_hv2);
-		append(__nsh_hv1, __nsh_hv12);
-		append(__nsh_hv0, __nsh_hv1);
-		return __nsh_hv0;
+		const __nsh_hv15 = element("view");
+		prop(__nsh_hv15, "class", "mx-auto w-full");
+		prop(__nsh_hv15, "style", { maxWidth: 660 });
+		insert(__nsh_hv15, () => sectionContent());
+		append(__nsh_hv14, __nsh_hv15);
+		append(__nsh_hv11, __nsh_hv12);
+		append(__nsh_hv11, __nsh_hv13);
+		append(__nsh_hv11, __nsh_hv14);
+		return __nsh_hv11;
+	})();
+	return (() => {
+		const __nsh_hv16 = element("view");
+		prop(__nsh_hv16, "class", "min-h-0 flex-1 items-center");
+		prop(__nsh_hv16, "onLayout", (e) => width.set(e.bounds.size.width));
+		const __nsh_hv17 = element("view");
+		prop(__nsh_hv17, "class", "min-h-0 w-full flex-1 flex-row");
+		bindProp(__nsh_hv17, "style", () => ({
+			maxWidth: 1040,
+			paddingHorizontal: rail() ? 6 : compact() ? 12 : 26,
+			paddingTop: compact() ? 22 : 44,
+			gap: rail() ? 6 : compact() ? 14 : 36
+		}));
+		const __nsh_hv18 = element("scroll");
+		prop(__nsh_hv18, "scrollbar", false);
+		bindProp(__nsh_hv18, "style", () => ({
+			width: rail() ? 34 : compact() ? 158 : width() < 960 ? 192 : 230,
+			flexShrink: 0
+		}));
+		insert(__nsh_hv18, () => sidebarItems());
+		const __nsh_hv19 = element("scroll");
+		prop(__nsh_hv19, "ref", (node) => {
+			content = node;
+		});
+		prop(__nsh_hv19, "class", "min-w-0 flex-1 pb-8");
+		prop(__nsh_hv19, "scrollbar", false);
+		insert(__nsh_hv19, () => sectionContent());
+		append(__nsh_hv17, __nsh_hv18);
+		append(__nsh_hv17, __nsh_hv19);
+		append(__nsh_hv16, __nsh_hv17);
+		return __nsh_hv16;
 	})();
 }
 
@@ -14193,15 +14261,24 @@ function App() {
 				const __nsh_hv9 = element("view");
 				prop(__nsh_hv9, "class", "min-h-0 flex-1");
 				bindProp(__nsh_hv9, "style", () => ({ backgroundColor: snapshot().colors.background }));
-				insert(__nsh_hv9, component(SettingsPage, { onBack: () => Window.get("settings")?.close() }));
+				insert(__nsh_hv9, component(SettingsPage, {}));
 				return __nsh_hv9;
 			})(), {
 				id: "settings",
 				title: "Настройки",
 				defaultSize: {
-					width: 720,
-					height: 560
+					width: 880,
+					height: 640
 				},
+				minSize: {
+					width: 640,
+					height: 480
+				},
+				titleBar: {
+					style: "hidden",
+					height: 48
+				},
+				closeOnEscape: true,
 				restoreBounds: true
 			});
 			return true;
