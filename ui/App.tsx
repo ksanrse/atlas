@@ -68,7 +68,11 @@ import { ShortcutSettings } from "./shortcut-settings";
 import { UpdatesSection } from "./update-settings";
 import { nshUpdatePorts } from "./update-nsh";
 import { UpdateNotice } from "./update-notice";
-import { startUpdateChecks, updateNoticeVisible } from "./update-state";
+import {
+  startUpdateChecks,
+  updateNoticeVisible,
+  updatePhase,
+} from "./update-state";
 import { GamesLibrary, livePrograms, openGameDetails } from "./games";
 import { SettingsPage as SettingsPageScroll } from "./settings";
 import { DevelopersPage } from "./developer-page";
@@ -837,6 +841,15 @@ function SettingsPage(props: { onBack?: () => void }) {
     <SettingsHub
       colors={() => snapshot().colors}
       onBack={props.onBack}
+      atlasStatus={() => {
+        const phase = updatePhase();
+        if (phase.kind === "available" || phase.kind === "ready") {
+          return `Доступна ${phase.update.version}`;
+        }
+        return snapshot().version
+          ? `v${snapshot().version}`
+          : "Версия и обновления";
+      }}
       appearance={() => (
         <AtlasAppearanceSettings
           appearance={() => snapshot().appearance}
