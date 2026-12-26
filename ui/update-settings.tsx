@@ -105,11 +105,7 @@ export function UpdatesSection(props: {
   });
 
   return (
-    <SettingsSection
-      colors={colors()}
-      title="Версия и канал"
-      note="Atlas ставит новую версию сам: скачивает, проверяет подпись и заменяет приложение при выходе."
-    >
+    <SettingsSection colors={colors()} title="Версия и канал">
       {/* The update card: the app's own icon, the status of the shared phase,
           the release's first line and the one action that fits it. */}
       <View
@@ -187,11 +183,7 @@ export function UpdatesSection(props: {
           )}
         </Text>
       </SettingsRow>
-      <SettingsRow
-        colors={colors()}
-        title="Пробные версии"
-        description="Ночные сборки: новые возможности раньше, но ошибки возможны."
-      >
+      <SettingsRow colors={colors()} title="Пробные версии">
         <Toggle
           colors={colors()}
           label="Пробные версии"

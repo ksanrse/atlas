@@ -112,7 +112,7 @@ export function ReportIssueSection(props: {
       <SettingsRow
         colors={colors}
         title="Автоматически отправлять отчёты о сбоях"
-        description="Если Atlas закрылся с ошибкой при запуске: заголовок сбоя и журнал за последний час уходят сами. Пути и адреса вырезаны, как и в ручном отчёте."
+        description="Заголовок сбоя и журнал без путей и адресов"
       >
         <Toggle
           colors={colors}

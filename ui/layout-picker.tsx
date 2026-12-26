@@ -256,7 +256,7 @@ export function LayoutPicker(props: { colors: ThemeColors }) {
     >
       <View
         class="min-w-0"
-        style={{ flexGrow: 1, flexBasis: narrow() ? "auto" : 0, gap: 4 }}
+        style={{ flexGrow: 1, flexBasis: narrow() ? "auto" : 0 }}
       >
         <Text
           style={{
@@ -266,15 +266,6 @@ export function LayoutPicker(props: { colors: ThemeColors }) {
           }}
         >
           Макет интерфейса
-        </Text>
-        <Text
-          style={{
-            color: props.colors.muted,
-            fontSize: interfaceSize() - 1,
-            lineHeight: interfaceSize() + 5,
-          }}
-        >
-          Выберите стиль пространств — наборов кнопок в сайдбаре для каждого раздела.
         </Text>
       </View>
       <View

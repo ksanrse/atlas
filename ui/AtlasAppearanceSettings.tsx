@@ -94,7 +94,6 @@ export function AtlasAppearanceSettings(props: {
           id: "font-size",
           colors: colors(),
           title: "Интерфейс",
-          description: "Размер подписей, кнопок и боковой панели",
           first: true,
           label: "Выбрать размер текста",
           disabled: !canEdit(),
@@ -106,20 +105,14 @@ export function AtlasAppearanceSettings(props: {
         })}
         {(
           [
-            [
-              "text",
-              "Текст заметок и дневника",
-              "Размер того, что вы читаете и пишете",
-              textSize,
-            ],
-            ["code", "Код в заметках", "Размер текста в блоках кода", codeSize],
+            ["text", "Текст заметок и дневника", textSize],
+            ["code", "Код в заметках", codeSize],
           ] as const
-        ).map(([kind, label, description, size]) =>
+        ).map(([kind, label, size]) =>
           SelectRow({
             id: `reading-${kind}`,
             colors: colors(),
             title: label,
-            description,
             label,
             value: String(size()),
             options: [12, 14, 16, 18, 20, 22, 24].map((px) => ({

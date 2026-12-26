@@ -7069,8 +7069,7 @@ function LayoutPicker(props) {
 		prop(__nsh_hv22, "class", "min-w-0");
 		bindProp(__nsh_hv22, "style", () => ({
 			flexGrow: 1,
-			flexBasis: narrow() ? "auto" : 0,
-			gap: 4
+			flexBasis: narrow() ? "auto" : 0
 		}));
 		const __nsh_hv23 = element("text");
 		bindProp(__nsh_hv23, "style", () => ({
@@ -7080,23 +7079,14 @@ function LayoutPicker(props) {
 		}));
 		const __nsh_hv24 = text("Макет интерфейса");
 		append(__nsh_hv23, __nsh_hv24);
-		const __nsh_hv25 = element("text");
-		bindProp(__nsh_hv25, "style", () => ({
-			color: props.colors.muted,
-			fontSize: interfaceSize() - 1,
-			lineHeight: interfaceSize() + 5
-		}));
-		const __nsh_hv26 = text("Выберите стиль пространств — наборов кнопок в сайдбаре для каждого раздела.");
-		append(__nsh_hv25, __nsh_hv26);
 		append(__nsh_hv22, __nsh_hv23);
-		append(__nsh_hv22, __nsh_hv25);
-		const __nsh_hv27 = element("view");
-		prop(__nsh_hv27, "class", "flex-row flex-wrap");
-		bindProp(__nsh_hv27, "style", () => ({
+		const __nsh_hv25 = element("view");
+		prop(__nsh_hv25, "class", "flex-row flex-wrap");
+		bindProp(__nsh_hv25, "style", () => ({
 			gap: 10,
 			width: narrow() ? "100%" : 280
 		}));
-		insert(__nsh_hv27, () => choices.map(([mode, label]) => component(LayoutCard, {
+		insert(__nsh_hv25, () => choices.map(([mode, label]) => component(LayoutCard, {
 			mode,
 			label,
 			get colors() {
@@ -7104,7 +7094,7 @@ function LayoutPicker(props) {
 			}
 		})));
 		append(__nsh_hv21, __nsh_hv22);
-		append(__nsh_hv21, __nsh_hv27);
+		append(__nsh_hv21, __nsh_hv25);
 		return __nsh_hv21;
 	})();
 }
@@ -7960,7 +7950,6 @@ function AtlasAppearanceSettings(props) {
 					id: "font-size",
 					colors: colors(),
 					title: "Интерфейс",
-					description: "Размер подписей, кнопок и боковой панели",
 					first: true,
 					label: "Выбрать размер текста",
 					disabled: !canEdit(),
@@ -7973,18 +7962,15 @@ function AtlasAppearanceSettings(props) {
 				}), () => [[
 					"text",
 					"Текст заметок и дневника",
-					"Размер того, что вы читаете и пишете",
 					textSize
 				], [
 					"code",
 					"Код в заметках",
-					"Размер текста в блоках кода",
 					codeSize
-				]].map(([kind, label, description, size]) => SelectRow({
+				]].map(([kind, label, size]) => SelectRow({
 					id: `reading-${kind}`,
 					colors: colors(),
 					title: label,
-					description,
 					label,
 					value: String(size()),
 					options: [
@@ -8819,7 +8805,6 @@ function UpdatesSection(props) {
 			return colors();
 		},
 		title: "Версия и канал",
-		note: "Atlas ставит новую версию сам: скачивает, проверяет подпись и заменяет приложение при выходе.",
 		get children() {
 			return [
 				(() => {
@@ -8920,7 +8905,6 @@ function UpdatesSection(props) {
 						return colors();
 					},
 					title: "Пробные версии",
-					description: "Ночные сборки: новые возможности раньше, но ошибки возможны.",
 					get children() {
 						return component(Toggle, {
 							get colors() {
@@ -11366,7 +11350,7 @@ function ReportIssueSection(props) {
 			}), component(SettingsRow, {
 				colors,
 				title: "Автоматически отправлять отчёты о сбоях",
-				description: "Если Atlas закрылся с ошибкой при запуске: заголовок сбоя и журнал за последний час уходят сами. Пути и адреса вырезаны, как и в ручном отчёте.",
+				description: "Заголовок сбоя и журнал без путей и адресов",
 				get children() {
 					return component(Toggle, {
 						colors,
