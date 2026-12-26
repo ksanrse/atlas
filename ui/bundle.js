@@ -14257,7 +14257,7 @@ function App() {
 	});
 	const openSettingsWindow = () => {
 		try {
-			Window.open(() => (() => {
+			const win = Window.open(() => (() => {
 				const __nsh_hv9 = element("view");
 				prop(__nsh_hv9, "class", "min-h-0 flex-1");
 				bindProp(__nsh_hv9, "style", () => ({ backgroundColor: snapshot().colors.background }));
@@ -14276,15 +14276,21 @@ function App() {
 				},
 				titleBar: {
 					style: "hidden",
+					height: 48
+				},
+				closeOnEscape: true,
+				restoreBounds: true
+			});
+			setTimeout(() => {
+				win.set({ titleBar: {
+					style: "hidden",
 					height: 48,
 					controlsOffset: {
 						x: 18,
 						y: 18
 					}
-				},
-				closeOnEscape: true,
-				restoreBounds: true
-			});
+				} });
+			}, 50);
 			return true;
 		} catch {
 			return false;
