@@ -7485,6 +7485,8 @@ const sections = [
 function SettingsHub(props) {
 	let content;
 	const selected = signal(sections[0]);
+	const history = signal([sections[0]]);
+	const historyIndex = signal(0);
 	const query = signal("");
 	const width = signal(960);
 	const rail = () => width() < 505;
@@ -7502,8 +7504,25 @@ function SettingsHub(props) {
 			y: 0,
 			animated: false
 		});
+		if (selected().id !== item.id) {
+			const next = [...history().slice(0, historyIndex() + 1), item];
+			history.set(next);
+			historyIndex.set(next.length - 1);
+		}
 		selected.set(item);
 		query.set("");
+	};
+	const canBack = () => historyIndex() > 0;
+	const canForward = () => historyIndex() < history().length - 1;
+	const stepHistory = (delta) => {
+		const next = historyIndex() + delta;
+		if (next < 0 || next >= history().length) return;
+		historyIndex.set(next);
+		content?.scrollTo({
+			y: 0,
+			animated: false
+		});
+		selected.set(history()[next]);
 	};
 	const size = () => compact() ? 13 : interfaceSize();
 	const sidebarItems = () => [
@@ -7542,12 +7561,12 @@ function SettingsHub(props) {
 			const __nsh_hv2 = element("view");
 			prop(__nsh_hv2, "class", "flex-row items-center");
 			bindProp(__nsh_hv2, "style", () => standalone ? {
-				marginBottom: 12,
+				marginBottom: 14,
 				gap: 7,
-				paddingHorizontal: 10,
+				paddingHorizontal: 12,
 				height: 32,
-				borderRadius: 8,
-				backgroundColor: ink(.05)
+				borderRadius: 999,
+				backgroundColor: ink(.06)
 			} : {
 				marginTop: 30,
 				marginBottom: 12,
@@ -7630,6 +7649,23 @@ function SettingsHub(props) {
 			return __nsh_hv4;
 		})()
 	];
+	const sectionBody = () => [
+		() => selected().id === "preferences" && component(SettingsSection, {
+			get colors() {
+				return colors();
+			},
+			title: "Основные",
+			get children() {
+				return component(LayoutPicker, { get colors() {
+					return colors();
+				} });
+			}
+		}),
+		() => selected().id === "appearance" && props.appearance(),
+		() => selected().id === "shortcuts" && props.shortcuts(),
+		() => selected().id === "updates" && props.updates(),
+		() => selected().id === "feedback" && props.feedback()
+	];
 	const sectionContent = () => [
 		(() => {
 			const __nsh_hv9 = element("text");
@@ -7654,100 +7690,169 @@ function SettingsHub(props) {
 			insert(__nsh_hv10, () => selected().hint);
 			return __nsh_hv10;
 		})(),
-		() => selected().id === "preferences" && component(SettingsSection, {
-			get colors() {
-				return colors();
-			},
-			title: "Основные",
-			get children() {
-				return component(LayoutPicker, { get colors() {
-					return colors();
-				} });
-			}
-		}),
-		() => selected().id === "appearance" && props.appearance(),
-		() => selected().id === "shortcuts" && props.shortcuts(),
-		() => selected().id === "updates" && props.updates(),
-		() => selected().id === "feedback" && props.feedback()
+		() => sectionBody()
 	];
 	if (standalone) return (() => {
 		const __nsh_hv11 = element("view");
 		prop(__nsh_hv11, "class", "min-h-0 flex-1 flex-row");
 		prop(__nsh_hv11, "onLayout", (e) => width.set(e.bounds.size.width));
-		const __nsh_hv12 = element("view");
-		prop(__nsh_hv12, "desktop", { windowDrag: true });
-		prop(__nsh_hv12, "style", {
-			position: "absolute",
-			top: 0,
-			left: 0,
-			right: 0,
-			height: 48,
-			zIndex: 20
-		});
-		const __nsh_hv13 = element("scroll");
-		prop(__nsh_hv13, "scrollbar", false);
-		bindProp(__nsh_hv13, "style", () => ({
+		const __nsh_hv12 = element("scroll");
+		prop(__nsh_hv12, "scrollbar", false);
+		bindProp(__nsh_hv12, "style", () => ({
 			width: rail() ? 54 : compact() ? 196 : 236,
 			flexShrink: 0,
 			backgroundColor: ink(.03),
 			borderRightWidth: 1,
 			borderColor: colors().border,
-			paddingTop: 48 + 8,
+			paddingTop: 48 + 6,
 			paddingHorizontal: rail() ? 10 : 14,
 			paddingBottom: 20
 		}));
-		insert(__nsh_hv13, () => sidebarItems());
-		const __nsh_hv14 = element("scroll");
-		prop(__nsh_hv14, "ref", (node) => {
+		const __nsh_hv13 = element("view");
+		prop(__nsh_hv13, "desktop", { windowDrag: true });
+		prop(__nsh_hv13, "style", {
+			position: "absolute",
+			top: 0,
+			left: 0,
+			right: 0,
+			height: 48
+		});
+		append(__nsh_hv12, __nsh_hv13);
+		insert(__nsh_hv12, () => sidebarItems());
+		const __nsh_hv14 = element("view");
+		prop(__nsh_hv14, "class", "min-w-0 min-h-0 flex-1");
+		const __nsh_hv15 = element("view");
+		prop(__nsh_hv15, "desktop", { windowDrag: true });
+		prop(__nsh_hv15, "class", "flex-row items-center");
+		bindProp(__nsh_hv15, "style", () => ({
+			height: 48,
+			flexShrink: 0,
+			paddingHorizontal: compact() ? 24 : 36,
+			gap: 12
+		}));
+		const __nsh_hv16 = element("view");
+		prop(__nsh_hv16, "desktop", { windowDrag: false });
+		prop(__nsh_hv16, "class", "flex-row items-center");
+		bindProp(__nsh_hv16, "style", () => ({
+			height: 28,
+			borderRadius: 999,
+			backgroundColor: ink(.06),
+			borderWidth: 1,
+			borderColor: colors().border,
+			paddingHorizontal: 2
+		}));
+		const __nsh_hv17 = element("view");
+		prop(__nsh_hv17, "role", "button");
+		prop(__nsh_hv17, "accessibilityLabel", "Назад");
+		bindProp(__nsh_hv17, "accessibilityState", () => ({ disabled: !canBack() }));
+		prop(__nsh_hv17, "onPress", () => stepHistory(-1));
+		prop(__nsh_hv17, "class", "items-center justify-center");
+		bindProp(__nsh_hv17, "hoverStyle", () => canBack() ? { backgroundColor: ink(.08) } : {});
+		bindProp(__nsh_hv17, "style", () => ({
+			width: 26,
+			height: 24,
+			borderRadius: 999,
+			cursor: canBack() ? "pointer" : "default",
+			opacity: canBack() ? 1 : .35
+		}));
+		insert(__nsh_hv17, component(Glyph, {
+			name: "arrowLeft",
+			size: 13,
+			get color() {
+				return colors().foreground;
+			}
+		}));
+		const __nsh_hv18 = element("view");
+		bindProp(__nsh_hv18, "style", () => ({
+			width: 1,
+			height: 14,
+			backgroundColor: colors().border
+		}));
+		const __nsh_hv19 = element("view");
+		prop(__nsh_hv19, "role", "button");
+		prop(__nsh_hv19, "accessibilityLabel", "Вперёд");
+		bindProp(__nsh_hv19, "accessibilityState", () => ({ disabled: !canForward() }));
+		prop(__nsh_hv19, "onPress", () => stepHistory(1));
+		prop(__nsh_hv19, "class", "items-center justify-center");
+		bindProp(__nsh_hv19, "hoverStyle", () => canForward() ? { backgroundColor: ink(.08) } : {});
+		bindProp(__nsh_hv19, "style", () => ({
+			width: 26,
+			height: 24,
+			borderRadius: 999,
+			cursor: canForward() ? "pointer" : "default",
+			opacity: canForward() ? 1 : .35
+		}));
+		insert(__nsh_hv19, component(Glyph, {
+			name: "arrowRight",
+			size: 13,
+			get color() {
+				return colors().foreground;
+			}
+		}));
+		append(__nsh_hv16, __nsh_hv17);
+		append(__nsh_hv16, __nsh_hv18);
+		append(__nsh_hv16, __nsh_hv19);
+		const __nsh_hv20 = element("text");
+		bindProp(__nsh_hv20, "style", () => ({
+			color: colors().foreground,
+			fontWeight: 600,
+			fontSize: interfaceSize() + 1
+		}));
+		insert(__nsh_hv20, () => selected().label);
+		append(__nsh_hv15, __nsh_hv16);
+		append(__nsh_hv15, __nsh_hv20);
+		const __nsh_hv21 = element("scroll");
+		prop(__nsh_hv21, "ref", (node) => {
 			content = node;
 		});
-		prop(__nsh_hv14, "class", "min-w-0 flex-1");
-		prop(__nsh_hv14, "scrollbar", false);
-		bindProp(__nsh_hv14, "style", () => ({
-			paddingTop: 48 + 6,
-			paddingHorizontal: compact() ? 24 : 38,
+		prop(__nsh_hv21, "class", "min-w-0 min-h-0 flex-1");
+		prop(__nsh_hv21, "scrollbar", false);
+		bindProp(__nsh_hv21, "style", () => ({
+			paddingTop: 10,
+			paddingHorizontal: compact() ? 24 : 36,
 			paddingBottom: 36
 		}));
-		const __nsh_hv15 = element("view");
-		prop(__nsh_hv15, "class", "mx-auto w-full");
-		prop(__nsh_hv15, "style", { maxWidth: 660 });
-		insert(__nsh_hv15, () => sectionContent());
+		const __nsh_hv22 = element("view");
+		prop(__nsh_hv22, "class", "mx-auto w-full");
+		prop(__nsh_hv22, "style", { maxWidth: 660 });
+		insert(__nsh_hv22, () => sectionBody());
+		append(__nsh_hv21, __nsh_hv22);
 		append(__nsh_hv14, __nsh_hv15);
+		append(__nsh_hv14, __nsh_hv21);
 		append(__nsh_hv11, __nsh_hv12);
-		append(__nsh_hv11, __nsh_hv13);
 		append(__nsh_hv11, __nsh_hv14);
 		return __nsh_hv11;
 	})();
 	return (() => {
-		const __nsh_hv16 = element("view");
-		prop(__nsh_hv16, "class", "min-h-0 flex-1 items-center");
-		prop(__nsh_hv16, "onLayout", (e) => width.set(e.bounds.size.width));
-		const __nsh_hv17 = element("view");
-		prop(__nsh_hv17, "class", "min-h-0 w-full flex-1 flex-row");
-		bindProp(__nsh_hv17, "style", () => ({
+		const __nsh_hv23 = element("view");
+		prop(__nsh_hv23, "class", "min-h-0 flex-1 items-center");
+		prop(__nsh_hv23, "onLayout", (e) => width.set(e.bounds.size.width));
+		const __nsh_hv24 = element("view");
+		prop(__nsh_hv24, "class", "min-h-0 w-full flex-1 flex-row");
+		bindProp(__nsh_hv24, "style", () => ({
 			maxWidth: 1040,
 			paddingHorizontal: rail() ? 6 : compact() ? 12 : 26,
 			paddingTop: compact() ? 22 : 44,
 			gap: rail() ? 6 : compact() ? 14 : 36
 		}));
-		const __nsh_hv18 = element("scroll");
-		prop(__nsh_hv18, "scrollbar", false);
-		bindProp(__nsh_hv18, "style", () => ({
+		const __nsh_hv25 = element("scroll");
+		prop(__nsh_hv25, "scrollbar", false);
+		bindProp(__nsh_hv25, "style", () => ({
 			width: rail() ? 34 : compact() ? 158 : width() < 960 ? 192 : 230,
 			flexShrink: 0
 		}));
-		insert(__nsh_hv18, () => sidebarItems());
-		const __nsh_hv19 = element("scroll");
-		prop(__nsh_hv19, "ref", (node) => {
+		insert(__nsh_hv25, () => sidebarItems());
+		const __nsh_hv26 = element("scroll");
+		prop(__nsh_hv26, "ref", (node) => {
 			content = node;
 		});
-		prop(__nsh_hv19, "class", "min-w-0 flex-1 pb-8");
-		prop(__nsh_hv19, "scrollbar", false);
-		insert(__nsh_hv19, () => sectionContent());
-		append(__nsh_hv17, __nsh_hv18);
-		append(__nsh_hv17, __nsh_hv19);
-		append(__nsh_hv16, __nsh_hv17);
-		return __nsh_hv16;
+		prop(__nsh_hv26, "class", "min-w-0 flex-1 pb-8");
+		prop(__nsh_hv26, "scrollbar", false);
+		insert(__nsh_hv26, () => sectionContent());
+		append(__nsh_hv24, __nsh_hv25);
+		append(__nsh_hv24, __nsh_hv26);
+		append(__nsh_hv23, __nsh_hv24);
+		return __nsh_hv23;
 	})();
 }
 

@@ -59,6 +59,8 @@ export function SettingsHub(props: {
     | { scrollTo: (options: { y: number; animated: boolean }) => void }
     | undefined;
   const selected = signal<Section>(sections[0]);
+  const history = signal<Section[]>([sections[0]]);
+  const historyIndex = signal(0);
   const query = signal("");
   const width = signal(960);
   const rail = () => width() < 505;
@@ -79,8 +81,22 @@ export function SettingsHub(props: {
         );
   const select = (item: Section) => {
     content?.scrollTo({ y: 0, animated: false });
+    if (selected().id !== item.id) {
+      const next = [...history().slice(0, historyIndex() + 1), item];
+      history.set(next);
+      historyIndex.set(next.length - 1);
+    }
     selected.set(item);
     query.set("");
+  };
+  const canBack = () => historyIndex() > 0;
+  const canForward = () => historyIndex() < history().length - 1;
+  const stepHistory = (delta: -1 | 1) => {
+    const next = historyIndex() + delta;
+    if (next < 0 || next >= history().length) return;
+    historyIndex.set(next);
+    content?.scrollTo({ y: 0, animated: false });
+    selected.set(history()[next]);
   };
   const size = () => (compact() ? 13 : interfaceSize());
 
@@ -117,12 +133,12 @@ export function SettingsHub(props: {
           style={
             standalone
               ? {
-                  marginBottom: 12,
+                  marginBottom: 14,
                   gap: 7,
-                  paddingHorizontal: 10,
+                  paddingHorizontal: 12,
                   height: 32,
-                  borderRadius: 8,
-                  backgroundColor: ink(0.05),
+                  borderRadius: 999,
+                  backgroundColor: ink(0.06),
                 }
               : {
                   marginTop: 30,
@@ -202,6 +218,20 @@ export function SettingsHub(props: {
     </>
   );
 
+  const sectionBody = () => (
+    <>
+      {selected().id === "preferences" && (
+        <SettingsSection colors={colors()} title="Основные">
+          <LayoutPicker colors={colors()} />
+        </SettingsSection>
+      )}
+      {selected().id === "appearance" && props.appearance()}
+      {selected().id === "shortcuts" && props.shortcuts()}
+      {selected().id === "updates" && props.updates()}
+      {selected().id === "feedback" && props.feedback()}
+    </>
+  );
+
   const sectionContent = () => (
     <>
       <Text
@@ -225,15 +255,7 @@ export function SettingsHub(props: {
       >
         {selected().hint}
       </Text>
-      {selected().id === "preferences" && (
-        <SettingsSection colors={colors()} title="Основные">
-          <LayoutPicker colors={colors()} />
-        </SettingsSection>
-      )}
-      {selected().id === "appearance" && props.appearance()}
-      {selected().id === "shortcuts" && props.shortcuts()}
-      {selected().id === "updates" && props.updates()}
-      {selected().id === "feedback" && props.feedback()}
+      {sectionBody()}
     </>
   );
 
@@ -243,17 +265,6 @@ export function SettingsHub(props: {
         class="min-h-0 flex-1 flex-row"
         onLayout={(e) => width.set(e.bounds.size.width)}
       >
-        <View
-          desktop={{ windowDrag: true }}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: TITLEBAR_HEIGHT,
-            zIndex: 20,
-          }}
-        />
         <Scroll
           scrollbar={false}
           style={{
@@ -262,29 +273,119 @@ export function SettingsHub(props: {
             backgroundColor: ink(0.03),
             borderRightWidth: 1,
             borderColor: colors().border,
-            paddingTop: TITLEBAR_HEIGHT + 8,
+            paddingTop: TITLEBAR_HEIGHT + 6,
             paddingHorizontal: rail() ? 10 : 14,
             paddingBottom: 20,
           }}
         >
+          <View
+            desktop={{ windowDrag: true }}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              height: TITLEBAR_HEIGHT,
+            }}
+          />
           {sidebarItems()}
         </Scroll>
-        <Scroll
-          ref={(node) => {
-            content = node;
-          }}
-          class="min-w-0 flex-1"
-          scrollbar={false}
-          style={{
-            paddingTop: TITLEBAR_HEIGHT + 6,
-            paddingHorizontal: compact() ? 24 : 38,
-            paddingBottom: 36,
-          }}
-        >
-          <View class="mx-auto w-full" style={{ maxWidth: 660 }}>
-            {sectionContent()}
+        <View class="min-w-0 min-h-0 flex-1">
+          <View
+            desktop={{ windowDrag: true }}
+            class="flex-row items-center"
+            style={{
+              height: TITLEBAR_HEIGHT,
+              flexShrink: 0,
+              paddingHorizontal: compact() ? 24 : 36,
+              gap: 12,
+            }}
+          >
+            <View
+              desktop={{ windowDrag: false }}
+              class="flex-row items-center"
+              style={{
+                height: 28,
+                borderRadius: 999,
+                backgroundColor: ink(0.06),
+                borderWidth: 1,
+                borderColor: colors().border,
+                paddingHorizontal: 2,
+              }}
+            >
+              <View
+                role="button"
+                accessibilityLabel="Назад"
+                accessibilityState={{ disabled: !canBack() }}
+                onPress={() => stepHistory(-1)}
+                class="items-center justify-center"
+                hoverStyle={canBack() ? { backgroundColor: ink(0.08) } : {}}
+                style={{
+                  width: 26,
+                  height: 24,
+                  borderRadius: 999,
+                  cursor: canBack() ? "pointer" : "default",
+                  opacity: canBack() ? 1 : 0.35,
+                }}
+              >
+                <Glyph name="arrowLeft" size={13} color={colors().foreground} />
+              </View>
+              <View
+                style={{
+                  width: 1,
+                  height: 14,
+                  backgroundColor: colors().border,
+                }}
+              />
+              <View
+                role="button"
+                accessibilityLabel="Вперёд"
+                accessibilityState={{ disabled: !canForward() }}
+                onPress={() => stepHistory(1)}
+                class="items-center justify-center"
+                hoverStyle={canForward() ? { backgroundColor: ink(0.08) } : {}}
+                style={{
+                  width: 26,
+                  height: 24,
+                  borderRadius: 999,
+                  cursor: canForward() ? "pointer" : "default",
+                  opacity: canForward() ? 1 : 0.35,
+                }}
+              >
+                <Glyph
+                  name="arrowRight"
+                  size={13}
+                  color={colors().foreground}
+                />
+              </View>
+            </View>
+            <Text
+              style={{
+                color: colors().foreground,
+                fontWeight: 600,
+                fontSize: interfaceSize() + 1,
+              }}
+            >
+              {selected().label}
+            </Text>
           </View>
-        </Scroll>
+          <Scroll
+            ref={(node) => {
+              content = node;
+            }}
+            class="min-w-0 min-h-0 flex-1"
+            scrollbar={false}
+            style={{
+              paddingTop: 10,
+              paddingHorizontal: compact() ? 24 : 36,
+              paddingBottom: 36,
+            }}
+          >
+            <View class="mx-auto w-full" style={{ maxWidth: 660 }}>
+              {sectionBody()}
+            </View>
+          </Scroll>
+        </View>
       </View>
     );
   }
