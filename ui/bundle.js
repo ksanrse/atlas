@@ -2645,13 +2645,15 @@ function JournalBubble(props) {
 		prop(__nsh_hv7, "onMouseEnter", () => showJournalDate(props.entry.id));
 		prop(__nsh_hv7, "onMouseLeave", () => hideJournalDate(props.entry.id));
 		prop(__nsh_hv7, "class", "mb-1 w-full flex-row items-center justify-end");
+		bindProp(__nsh_hv7, "style", () => ({
+			backgroundColor: props.highlighted ? colorAlpha(props.colors.accent, props.dark ? .18 : .14) : "transparent",
+			borderRadius: 12
+		}));
 		const __nsh_hv9 = element("view");
 		prop(__nsh_hv9, "onContextMenu", openEntryMenu);
 		prop(__nsh_hv9, "class", "max-w-[75%] px-3 py-2");
 		bindProp(__nsh_hv9, "style", () => ({
-			backgroundColor: editingJournalId() === props.entry.id ? props.colors.card : props.highlighted ? mixHex(bubbleBg(), props.colors.accent, .22) : bubbleBg(),
-			borderWidth: props.highlighted ? 2 : 0,
-			borderColor: props.highlighted ? props.colors.accent : "transparent",
+			backgroundColor: editingJournalId() === props.entry.id ? props.colors.card : bubbleBg(),
 			borderRadius: BUBBLE_RADIUS,
 			transformOrigin: "bottom right",
 			...sendMotion?.style ?? {}

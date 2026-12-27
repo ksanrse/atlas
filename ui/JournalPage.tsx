@@ -15,7 +15,7 @@ import {
 import { Input } from "nsh/base";
 import { Menu, windows } from "nsh/desktop";
 import type { ThemeColors } from "./themes";
-import { GhostButton, SolidButton, colorAlpha, mixHex } from "./chrome";
+import { GhostButton, SolidButton, colorAlpha } from "./chrome";
 import { EngineBanner } from "./engine-banner";
 import { Glyph } from "./glyph";
 import { VoiceLine } from "./voice-line";
@@ -601,6 +601,12 @@ function JournalBubble(props: {
       onMouseEnter={() => showJournalDate(props.entry.id)}
       onMouseLeave={() => hideJournalDate(props.entry.id)}
       class="mb-1 w-full flex-row items-center justify-end"
+      style={{
+        backgroundColor: props.highlighted
+          ? colorAlpha(props.colors.accent, props.dark ? 0.18 : 0.14)
+          : "transparent",
+        borderRadius: 12,
+      }}
     >
       {journalDateShown() === props.entry.id && (
         <Text
@@ -617,11 +623,7 @@ function JournalBubble(props: {
           backgroundColor:
             editingJournalId() === props.entry.id
               ? props.colors.card
-              : props.highlighted
-                ? mixHex(bubbleBg(), props.colors.accent, 0.22)
-                : bubbleBg(),
-          borderWidth: props.highlighted ? 2 : 0,
-          borderColor: props.highlighted ? props.colors.accent : "transparent",
+              : bubbleBg(),
           borderRadius: BUBBLE_RADIUS,
           transformOrigin: "bottom right",
           ...(sendMotion?.style ?? {}),
