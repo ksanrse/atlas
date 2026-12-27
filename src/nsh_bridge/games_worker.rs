@@ -38,7 +38,7 @@ pub(in crate::nsh_bridge) fn start_worker(
                 Request::Load => {
                     let events = events.clone();
                     if demo_mode() {
-                        send_event(&events, "games", json!(super::store::demo_cards()));
+                        send_event(&events, "games", json!(super::demo::demo_cards()));
                         continue;
                     }
                     emit_library(&engine, &|event, value| send_event(&events, event, value));
@@ -189,12 +189,12 @@ mod tests {
 
     use super::selected_manual_exes;
 
-    /// The demo library is what the games page draws without an Engine: three
+    /// The demo library is what the games page draws without an Engine: twelve
     /// cards, each with what the grid and the details dialog read.
     #[test]
-    fn the_demo_library_has_three_complete_cards() {
-        let cards = super::super::store::demo_cards();
-        assert_eq!(cards.len(), 3);
+    fn the_demo_library_has_complete_cards() {
+        let cards = super::super::demo::demo_cards();
+        assert_eq!(cards.len(), 12);
         for card in &cards {
             assert!(card["id"]
                 .as_str()

@@ -5,61 +5,6 @@ use serde_json::{json, Value};
 use super::ImportCandidate;
 use crate::store::Engine;
 
-/// The demo library: three cards that show the grid, the covers and the
-/// details dialog. Their files do not exist, so a launch does nothing.
-pub(super) fn demo_cards() -> Vec<Value> {
-    vec![
-        json!({
-            "id": "demo:game-1",
-            "title": "Полночный порт",
-            "exePath": "/Демо/Полночный порт.exe",
-            "hidden": false,
-            "rating": 4.5,
-            "note": "Тихая игра про ночной город и письма.",
-            "description": "Проводите письма по ночному порту: короткие главы, спокойная музыка.",
-            "genres": ["Приключение", "Инди"],
-            "released": "2024-03-14",
-            "developers": ["Тихая студия"],
-            "publishers": ["Тихая студия"],
-            "releaseDateText": "14 марта 2024",
-            "headerImagePath": null,
-            "metadataStatus": "ready"
-        }),
-        json!({
-            "id": "demo:game-2",
-            "title": "Северный сад",
-            "exePath": "/Демо/Северный сад.exe",
-            "hidden": false,
-            "rating": 4.0,
-            "note": "Строю сад третий вечер подряд.",
-            "description": "Сад на скалах: растите, собирайте, слушайте ветер.",
-            "genres": ["Симулятор", "Спокойная"],
-            "released": "2023-09-01",
-            "developers": ["Сад на скалах"],
-            "publishers": ["Сад на скалах"],
-            "releaseDateText": "1 сентября 2023",
-            "headerImagePath": null,
-            "metadataStatus": "ready"
-        }),
-        json!({
-            "id": "demo:game-3",
-            "title": "Счётчик шагов",
-            "exePath": "/Демо/Счётчик шагов.exe",
-            "hidden": false,
-            "rating": null,
-            "note": "",
-            "description": "Головоломка про комнаты, которые двигаются, пока вы идёте.",
-            "genres": ["Головоломка"],
-            "released": "2025-01-20",
-            "developers": ["Мастерская шагов"],
-            "publishers": [],
-            "releaseDateText": "20 января 2025",
-            "headerImagePath": null,
-            "metadataStatus": "pending"
-        }),
-    ]
-}
-
 pub(super) fn emit_library(engine: &Engine, emit: &impl Fn(&str, Value)) {
     match load_cards(engine) {
         Ok(cards) => emit("games", json!(cards)),

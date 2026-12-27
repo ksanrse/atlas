@@ -1,10 +1,11 @@
 mod benchmark;
 mod benchmark_session;
+mod demo_notes;
 mod games;
 mod report;
-mod trainings;
 pub(crate) mod toggle;
 mod toggle_widget;
+mod trainings;
 
 #[cfg(test)]
 mod storage_tests;
@@ -1004,6 +1005,7 @@ fn demo_notes() -> Vec<Note> {
             "2026-10-30T12:00:00.000Z",
         ),
     ];
+    notes.extend(demo_notes::extra_demo_notes());
     notes.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
     notes
 }
@@ -1291,9 +1293,7 @@ impl NativeComponent for AtlasBridge {
                 self.agenda.update(cx, |agenda, _| agenda.toggle_sidebar());
             }
             // The trainings screen's read: its own thread, like the games bridge.
-            "trainings.load" => {
-                trainings::load(self.context.clone(), self.agenda.read(cx).demo)
-            }
+            "trainings.load" => trainings::load(self.context.clone(), self.agenda.read(cx).demo),
             "games.pick"
             | "games.browse"
             | "games.browse-folder"
@@ -1490,7 +1490,7 @@ mod demo_tests {
     #[test]
     fn demo_notes_cover_every_screen() {
         let notes = demo_notes();
-        assert_eq!(notes.len(), 13);
+        assert_eq!(notes.len(), 25);
         assert!(notes.iter().any(|note| !note.title.is_empty()));
         let long = notes
             .iter()
@@ -1556,9 +1556,9 @@ mod demo_tests {
     }
 
     #[test]
-    fn the_demo_journal_has_six_entries() {
+    fn the_demo_journal_is_ordered_and_populated() {
         let entries = crate::model::seed_journal();
-        assert_eq!(entries.len(), 6);
+        assert_eq!(entries.len(), 23);
         assert!(entries
             .windows(2)
             .all(|pair| pair[0].created_at < pair[1].created_at));

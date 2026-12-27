@@ -11,7 +11,7 @@ use crate::store::workouts::{Workout, WorkoutExercise, WorkoutSet};
 use crate::store::Engine;
 
 /// Answers `trainings.load` on the `trainings` event. A demo run shows the
-/// seed below: a few weeks of strength training and one run, the shape the
+/// seed below: eight weeks of strength and cardio training, the shape the
 /// Hevy connector writes into a real Engine.
 pub(super) fn load(context: ComponentContext, demo: bool) {
     thread::spawn(move || {
@@ -34,7 +34,6 @@ pub(super) fn load(context: ComponentContext, demo: bool) {
     });
 }
 
-/// One set of an exercise in the demo data.
 fn set(weight_kg: f64, reps: u32) -> WorkoutSet {
     WorkoutSet {
         weight_kg: Some(weight_kg),
@@ -42,7 +41,6 @@ fn set(weight_kg: f64, reps: u32) -> WorkoutSet {
     }
 }
 
-/// One exercise with its sets.
 fn exercise(name: &str, sets: Vec<WorkoutSet>) -> WorkoutExercise {
     WorkoutExercise {
         name: name.to_owned(),
@@ -50,10 +48,8 @@ fn exercise(name: &str, sets: Vec<WorkoutSet>) -> WorkoutExercise {
     }
 }
 
-/// A demo workout. `days_ago` places it in the past so the charts have a
-/// timeline; `start_hour` and `start_min` set the time of day.
 fn workout(
-    id: &str,
+    id: String,
     title: &str,
     days_ago: i64,
     start_hour: u32,
@@ -69,8 +65,9 @@ fn workout(
         .and_local_timezone(chrono::Local)
         .unwrap()
         .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let source_id = format!("hevy:demo-{id}");
     Workout {
-        id: id.to_owned(),
+        id,
         title: title.to_owned(),
         activity: "strength".to_owned(),
         started_at: started.clone(),
@@ -80,15 +77,25 @@ fn workout(
         calories: None,
         exercises,
         source: Some("hevy".to_owned()),
-        source_id: Some(format!("hevy:demo-{id}")),
+        source_id: Some(source_id),
         created_at: started.clone(),
         updated_at: started,
     }
 }
 
-/// A demo run: distance instead of weights.
-fn run_workout(id: &str, title: &str, days_ago: i64, distance_m: f64, duration_sec: u64) -> Workout {
-    let date = chrono::Local::now() - chrono::Duration::days(days_ago);
+struct CardioSpec<'a> {
+    id: String,
+    title: &'a str,
+    exercise_name: &'a str,
+    days_ago: i64,
+    distance_m: f64,
+    duration_sec: u64,
+    avg_hr: u32,
+    calories: u32,
+}
+
+fn cardio_workout(spec: CardioSpec<'_>) -> Workout {
+    let date = chrono::Local::now() - chrono::Duration::days(spec.days_ago);
     let started = date
         .date_naive()
         .and_hms_opt(7, 30, 0)
@@ -96,214 +103,206 @@ fn run_workout(id: &str, title: &str, days_ago: i64, distance_m: f64, duration_s
         .and_local_timezone(chrono::Local)
         .unwrap()
         .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let source_id = format!("hevy:demo-{}", spec.id);
     Workout {
-        id: id.to_owned(),
-        title: title.to_owned(),
+        id: spec.id,
+        title: spec.title.to_owned(),
         activity: "cardio".to_owned(),
         started_at: started.clone(),
-        duration_sec,
-        distance_m: Some(distance_m),
-        avg_heart_rate: Some(145),
-        calories: Some(320),
+        duration_sec: spec.duration_sec,
+        distance_m: Some(spec.distance_m),
+        avg_heart_rate: Some(spec.avg_hr),
+        calories: Some(spec.calories),
         exercises: vec![exercise(
-            "Treadmill",
+            spec.exercise_name,
             vec![WorkoutSet {
                 weight_kg: None,
                 reps: None,
             }],
         )],
         source: Some("hevy".to_owned()),
-        source_id: Some(format!("hevy:demo-{id}")),
+        source_id: Some(source_id),
         created_at: started.clone(),
         updated_at: started,
     }
 }
 
-/// Three weeks of training: push/pull/legs rotation plus a Sunday run. The
-/// weights progress week over week so the volume chart trends upward.
+/// Eight weeks of training (32 workouts): Push, Pull, Legs and a weekend cardio
+/// session each week. Weights progress week over week and exercises cover all
+/// seven tracked muscle groups (chest, back, legs, shoulders, arms, core, cardio).
 fn demo_workouts() -> Vec<Workout> {
-    vec![
-        // Week 3 (this week)
-        workout(
-            "demo:w3-push",
+    let mut list = Vec::with_capacity(32);
+    for week in (1..=8).rev() {
+        let weeks_ago = (8 - week) as i64;
+        let base_day = weeks_ago * 7;
+        let step = (week - 1) as f64;
+        let bench = 72.5 + step * 2.5;
+        let ohp = 35.0 + step * 1.25;
+        let deadlift = 115.0 + step * 5.0;
+        let row = 55.0 + step * 2.5;
+        let squat = 77.5 + step * 2.5;
+        let rdl = 60.0 + step * 2.5;
+
+        list.push(workout(
+            format!("demo:w{week}-push"),
             "Push",
-            1,
+            base_day + 1,
             18,
             30,
-            52 * 60,
+            (46 + week as u64) * 60,
             vec![
                 exercise(
                     "Bench Press",
-                    vec![set(60.0, 10), set(80.0, 8), set(85.0, 6), set(85.0, 5)],
+                    vec![
+                        set(bench - 20.0, 10),
+                        set(bench - 5.0, 8),
+                        set(bench, 6),
+                        set(bench, 5),
+                    ],
+                ),
+                exercise(
+                    "Incline Bench Press",
+                    vec![
+                        set(bench - 15.0, 10),
+                        set(bench - 10.0, 8),
+                        set(bench - 10.0, 8),
+                    ],
                 ),
                 exercise(
                     "Overhead Press",
-                    vec![set(40.0, 10), set(45.0, 8), set(45.0, 8)],
+                    vec![set(ohp - 5.0, 10), set(ohp, 8), set(ohp, 8)],
+                ),
+                exercise(
+                    "Lateral Raise",
+                    vec![set(10.0, 15), set(12.5, 12), set(12.5, 12)],
                 ),
                 exercise(
                     "Tricep Pushdown",
-                    vec![set(25.0, 12), set(30.0, 10), set(30.0, 10)],
+                    vec![
+                        set(22.5 + step * 1.25, 12),
+                        set(25.0 + step * 1.25, 10),
+                        set(25.0 + step * 1.25, 10),
+                    ],
                 ),
             ],
-        ),
-        workout(
-            "demo:w3-pull",
+        ));
+
+        list.push(workout(
+            format!("demo:w{week}-pull"),
             "Pull",
-            2,
+            base_day + 3,
             18,
             0,
-            48 * 60,
+            (45 + week as u64) * 60,
             vec![
                 exercise(
                     "Deadlift",
-                    vec![set(100.0, 5), set(120.0, 5), set(140.0, 3)],
+                    vec![
+                        set(deadlift - 30.0, 5),
+                        set(deadlift - 15.0, 5),
+                        set(deadlift, 3),
+                    ],
                 ),
                 exercise(
                     "Barbell Row",
-                    vec![set(60.0, 10), set(70.0, 8), set(70.0, 8)],
+                    vec![set(row - 7.5, 10), set(row, 8), set(row, 8)],
+                ),
+                exercise(
+                    "Lat Pulldown",
+                    vec![
+                        set(50.0 + step * 2.5, 12),
+                        set(55.0 + step * 2.5, 10),
+                        set(55.0 + step * 2.5, 10),
+                    ],
                 ),
                 exercise(
                     "Bicep Curl",
-                    vec![set(15.0, 12), set(17.5, 10), set(17.5, 10)],
+                    vec![
+                        set(15.0, 12),
+                        set(15.0 + (step / 2.0).floor() * 2.5, 10),
+                        set(15.0, 10),
+                    ],
+                ),
+                exercise(
+                    "Cable Crunch",
+                    vec![
+                        set(35.0 + step * 2.5, 15),
+                        set(40.0 + step * 2.5, 12),
+                        set(40.0 + step * 2.5, 12),
+                    ],
                 ),
             ],
-        ),
-        run_workout("demo:w3-run", "Morning Run", 3, 5200.0, 28 * 60),
-        // Week 2
-        workout(
-            "demo:w2-push",
-            "Push",
-            8,
-            18,
-            30,
-            50 * 60,
-            vec![
-                exercise(
-                    "Bench Press",
-                    vec![set(60.0, 10), set(77.5, 8), set(82.5, 6), set(82.5, 5)],
-                ),
-                exercise(
-                    "Overhead Press",
-                    vec![set(40.0, 10), set(42.5, 8), set(42.5, 8)],
-                ),
-                exercise(
-                    "Tricep Pushdown",
-                    vec![set(25.0, 12), set(27.5, 10), set(27.5, 10)],
-                ),
-            ],
-        ),
-        workout(
-            "demo:w2-pull",
-            "Pull",
-            9,
-            18,
-            0,
-            47 * 60,
-            vec![
-                exercise(
-                    "Deadlift",
-                    vec![set(100.0, 5), set(117.5, 5), set(135.0, 3)],
-                ),
-                exercise(
-                    "Barbell Row",
-                    vec![set(57.5, 10), set(65.0, 8), set(65.0, 8)],
-                ),
-                exercise(
-                    "Bicep Curl",
-                    vec![set(15.0, 12), set(15.0, 10), set(15.0, 10)],
-                ),
-            ],
-        ),
-        workout(
-            "demo:w2-legs",
+        ));
+
+        list.push(workout(
+            format!("demo:w{week}-legs"),
             "Legs",
-            10,
+            base_day + 5,
             17,
             30,
-            55 * 60,
+            (52 + week as u64) * 60,
             vec![
                 exercise(
                     "Squat",
-                    vec![set(60.0, 10), set(80.0, 8), set(90.0, 6), set(90.0, 5)],
+                    vec![
+                        set(squat - 25.0, 10),
+                        set(squat - 10.0, 8),
+                        set(squat, 6),
+                        set(squat, 5),
+                    ],
                 ),
                 exercise(
                     "Romanian Deadlift",
-                    vec![set(60.0, 10), set(70.0, 8), set(70.0, 8)],
+                    vec![set(rdl - 10.0, 10), set(rdl, 8), set(rdl, 8)],
                 ),
                 exercise(
                     "Leg Press",
-                    vec![set(120.0, 12), set(140.0, 10), set(140.0, 10)],
+                    vec![
+                        set(110.0 + step * 5.0, 12),
+                        set(130.0 + step * 5.0, 10),
+                        set(130.0 + step * 5.0, 10),
+                    ],
+                ),
+                exercise(
+                    "Calf Raise",
+                    vec![
+                        set(50.0 + step * 2.5, 15),
+                        set(55.0 + step * 2.5, 15),
+                        set(55.0 + step * 2.5, 12),
+                    ],
                 ),
             ],
-        ),
-        run_workout("demo:w2-run", "Morning Run", 11, 5000.0, 27 * 60),
-        // Week 1
-        workout(
-            "demo:w1-push",
-            "Push",
-            15,
-            18,
-            30,
-            48 * 60,
-            vec![
-                exercise(
-                    "Bench Press",
-                    vec![set(55.0, 10), set(75.0, 8), set(80.0, 6), set(80.0, 5)],
-                ),
-                exercise(
-                    "Overhead Press",
-                    vec![set(35.0, 10), set(40.0, 8), set(40.0, 8)],
-                ),
-                exercise(
-                    "Tricep Pushdown",
-                    vec![set(20.0, 12), set(25.0, 10), set(25.0, 10)],
-                ),
-            ],
-        ),
-        workout(
-            "demo:w1-pull",
-            "Pull",
-            16,
-            18,
-            0,
-            45 * 60,
-            vec![
-                exercise(
-                    "Deadlift",
-                    vec![set(90.0, 5), set(110.0, 5), set(130.0, 3)],
-                ),
-                exercise(
-                    "Barbell Row",
-                    vec![set(55.0, 10), set(60.0, 8), set(60.0, 8)],
-                ),
-                exercise(
-                    "Bicep Curl",
-                    vec![set(12.5, 12), set(15.0, 10), set(15.0, 10)],
-                ),
-            ],
-        ),
-        workout(
-            "demo:w1-legs",
-            "Legs",
-            17,
-            17,
-            30,
-            52 * 60,
-            vec![
-                exercise(
-                    "Squat",
-                    vec![set(50.0, 10), set(75.0, 8), set(85.0, 6), set(85.0, 5)],
-                ),
-                exercise(
-                    "Romanian Deadlift",
-                    vec![set(55.0, 10), set(65.0, 8), set(65.0, 8)],
-                ),
-                exercise(
-                    "Leg Press",
-                    vec![set(100.0, 12), set(120.0, 10), set(120.0, 10)],
-                ),
-            ],
-        ),
-        run_workout("demo:w1-run", "Morning Run", 18, 4800.0, 26 * 60),
-    ]
+        ));
+
+        let (title, ex_name, dist, dur, hr, kcal) = if week % 2 == 0 {
+            (
+                "Morning Run",
+                "Treadmill",
+                4600.0 + step * 250.0,
+                (25 + week as u64) * 60,
+                144 + week as u32,
+                310 + week as u32 * 15,
+            )
+        } else {
+            (
+                "Easy Cycling",
+                "Cycling",
+                12000.0 + step * 600.0,
+                (32 + week as u64) * 60,
+                136 + week as u32,
+                340 + week as u32 * 12,
+            )
+        };
+        list.push(cardio_workout(CardioSpec {
+            id: format!("demo:w{week}-cardio"),
+            title,
+            exercise_name: ex_name,
+            days_ago: base_day + 6,
+            distance_m: dist,
+            duration_sec: dur,
+            avg_hr: hr,
+            calories: kcal,
+        }));
+    }
+    list
 }
