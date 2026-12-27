@@ -8797,15 +8797,20 @@ function UpdatesSection(props) {
 	Storage.getItem(UPDATE_CHANNEL_KEY).then((value) => {
 		beta.set(channelFromStored(value) === "beta");
 	});
+	const headline = () => {
+		if (updatePhase().kind === "idle") return ports.version() ? versionLine(ports.version(), ports.build(), ports.commit?.(), ports.commitTime?.()) : "Atlas";
+		return statusText();
+	};
+	const subtitle = () => notesHeadline(foundUpdate()?.notes) || lastCheckedLabel(lastCheckedAt());
 	return component(SettingsSection, {
 		get colors() {
 			return colors();
 		},
-		title: "Версия и канал",
 		get children() {
 			return [
 				(() => {
 					const __nsh_hv0 = element("view");
+					prop(__nsh_hv0, "class", "flex-row items-center");
 					bindProp(__nsh_hv0, "style", () => ({
 						paddingLeft: 14,
 						paddingRight: 14,
@@ -8813,41 +8818,36 @@ function UpdatesSection(props) {
 						paddingBottom: 12,
 						borderBottomWidth: 1,
 						borderColor: colors().border,
-						gap: 8
+						gap: 12
 					}));
-					const __nsh_hv1 = element("view");
-					prop(__nsh_hv1, "class", "flex-row items-center");
-					prop(__nsh_hv1, "style", { gap: 12 });
-					const __nsh_hv2 = element("image");
-					prop(__nsh_hv2, "src", appIcon);
-					prop(__nsh_hv2, "style", {
+					const __nsh_hv1 = element("image");
+					prop(__nsh_hv1, "src", appIcon);
+					prop(__nsh_hv1, "style", {
 						width: 40,
 						height: 40,
 						borderRadius: 10
 					});
-					const __nsh_hv3 = element("view");
-					prop(__nsh_hv3, "class", "flex-1");
-					prop(__nsh_hv3, "style", { gap: 2 });
-					const __nsh_hv4 = element("text");
-					bindProp(__nsh_hv4, "style", () => ({
+					const __nsh_hv2 = element("view");
+					prop(__nsh_hv2, "class", "min-w-0 flex-1");
+					prop(__nsh_hv2, "style", { gap: 2 });
+					const __nsh_hv3 = element("text");
+					bindProp(__nsh_hv3, "style", () => ({
 						color: colors().foreground,
 						fontSize: interfaceSize(),
 						fontWeight: 600
 					}));
-					insert(__nsh_hv4, () => statusText());
-					append(__nsh_hv3, __nsh_hv4);
-					insert(__nsh_hv3, () => notesHeadline(foundUpdate()?.notes) ? (() => {
-						const __nsh_hv5 = element("text");
-						bindProp(__nsh_hv5, "style", () => ({
-							color: colors().muted,
-							fontSize: interfaceSize() - 1
-						}));
-						insert(__nsh_hv5, () => notesHeadline(foundUpdate()?.notes));
-						return __nsh_hv5;
-					})() : null);
-					append(__nsh_hv1, __nsh_hv2);
-					append(__nsh_hv1, __nsh_hv3);
-					insert(__nsh_hv1, component(Button, {
+					insert(__nsh_hv3, () => headline());
+					const __nsh_hv4 = element("text");
+					bindProp(__nsh_hv4, "style", () => ({
+						color: colors().muted,
+						fontSize: interfaceSize() - 1
+					}));
+					insert(__nsh_hv4, () => subtitle());
+					append(__nsh_hv2, __nsh_hv3);
+					append(__nsh_hv2, __nsh_hv4);
+					append(__nsh_hv0, __nsh_hv1);
+					append(__nsh_hv0, __nsh_hv2);
+					insert(__nsh_hv0, component(Button, {
 						get colors() {
 							return colors();
 						},
@@ -8866,42 +8866,14 @@ function UpdatesSection(props) {
 							else if (kind !== "checking" && kind !== "downloading") checkForUpdates(ports);
 						}
 					}));
-					const __nsh_hv6 = element("text");
-					bindProp(__nsh_hv6, "style", () => ({
-						color: colors().muted,
-						fontSize: interfaceSize() - 2
-					}));
-					insert(__nsh_hv6, () => lastCheckedLabel(lastCheckedAt()));
-					append(__nsh_hv0, __nsh_hv1);
-					append(__nsh_hv0, __nsh_hv6);
 					return __nsh_hv0;
 				})(),
-				component(SettingsRow, {
-					get colors() {
-						return colors();
-					},
-					title: "Установленная версия",
-					get description() {
-						return ports.version() ? void 0 : "Демо или сборка без пакета";
-					},
-					first: true,
-					get children() {
-						return (() => {
-							const __nsh_hv7 = element("text");
-							bindProp(__nsh_hv7, "style", () => ({
-								color: colors().muted,
-								fontSize: interfaceSize() - 1
-							}));
-							insert(__nsh_hv7, () => versionLine(ports.version(), ports.build(), ports.commit?.(), ports.commitTime?.()));
-							return __nsh_hv7;
-						})();
-					}
-				}),
 				() => SelectRow({
 					id: "update-channel",
 					colors: colors(),
 					title: "Канал обновлений",
 					label: "Выбрать канал обновлений",
+					first: true,
 					value: beta() ? "beta" : "stable",
 					options: [{
 						value: "stable",
@@ -8917,8 +8889,8 @@ function UpdatesSection(props) {
 					}
 				}),
 				() => foundUpdate() ? (() => {
-					const __nsh_hv8 = element("view");
-					bindProp(__nsh_hv8, "style", () => ({
+					const __nsh_hv5 = element("view");
+					bindProp(__nsh_hv5, "style", () => ({
 						paddingLeft: 14,
 						paddingRight: 14,
 						paddingTop: 11,
@@ -8926,26 +8898,26 @@ function UpdatesSection(props) {
 						borderTopWidth: 1,
 						borderColor: colors().border
 					}));
-					const __nsh_hv9 = element("text");
-					bindProp(__nsh_hv9, "style", () => ({
+					const __nsh_hv6 = element("text");
+					bindProp(__nsh_hv6, "style", () => ({
 						marginBottom: 4,
 						color: colors().foreground,
 						fontSize: interfaceSize() - 1,
 						fontWeight: 600
 					}));
-					const __nsh_hv10 = text("Что нового в версии ");
-					append(__nsh_hv9, __nsh_hv10);
-					insert(__nsh_hv9, () => foundUpdate()?.version);
-					const __nsh_hv11 = element("text");
-					bindProp(__nsh_hv11, "style", () => ({
+					const __nsh_hv7 = text("Что нового в версии ");
+					append(__nsh_hv6, __nsh_hv7);
+					insert(__nsh_hv6, () => foundUpdate()?.version);
+					const __nsh_hv8 = element("text");
+					bindProp(__nsh_hv8, "style", () => ({
 						color: colors().muted,
 						fontSize: interfaceSize() - 1,
 						lineHeight: interfaceSize() + 4
 					}));
-					insert(__nsh_hv11, () => notesText(foundUpdate()?.notes));
-					append(__nsh_hv8, __nsh_hv9);
-					append(__nsh_hv8, __nsh_hv11);
-					return __nsh_hv8;
+					insert(__nsh_hv8, () => notesText(foundUpdate()?.notes));
+					append(__nsh_hv5, __nsh_hv6);
+					append(__nsh_hv5, __nsh_hv8);
+					return __nsh_hv5;
 				})() : null
 			];
 		}

@@ -50,6 +50,6 @@ test("the settings page offers the update card", async () => {
   await app.press("label:Общие");
   const shown = app.texts().join("\n");
   expect(shown).toContain("Общие");
-  expect(shown).toContain("Версия и канал");
+  expect(shown).toContain("Канал обновлений");
   expect(shown).toContain("Проверка ещё не выполнялась.");
 });

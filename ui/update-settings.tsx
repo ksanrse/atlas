@@ -2,7 +2,7 @@ import { Image, Text, View, signal, Storage } from "nsh";
 import { appIcon } from "./app-icon";
 import { Button } from "./kit";
 import { interfaceSize } from "./reading-size";
-import { SelectRow, SettingsRow, SettingsSection } from "./settings";
+import { SelectRow, SettingsSection } from "./settings";
 import type { ThemeColors } from "./themes";
 import {
   UPDATE_CHANNEL_KEY,
@@ -103,11 +103,29 @@ export function UpdatesSection(props: {
     beta.set(channelFromStored(value) === "beta");
   });
 
+  const headline = () => {
+    const kind = updatePhase().kind;
+    if (kind === "idle") {
+      return ports.version()
+        ? versionLine(
+            ports.version(),
+            ports.build(),
+            ports.commit?.(),
+            ports.commitTime?.(),
+          )
+        : "Atlas";
+    }
+    return statusText();
+  };
+  const subtitle = () =>
+    notesHeadline(foundUpdate()?.notes) || lastCheckedLabel(lastCheckedAt());
+
   return (
-    <SettingsSection colors={colors()} title="Версия и канал">
-      {/* The update card: the app's own icon, the status of the shared phase,
-          the release's first line and the one action that fits it. */}
+    <SettingsSection colors={colors()}>
+      {/* The update card: the app's own icon, the running version (or active
+          update phase), the last-check or release note line, and the action. */}
       <View
+        class="flex-row items-center"
         style={{
           paddingLeft: 14,
           paddingRight: 14,
@@ -115,78 +133,52 @@ export function UpdatesSection(props: {
           paddingBottom: 12,
           borderBottomWidth: 1,
           borderColor: colors().border,
-          gap: 8,
+          gap: 12,
         }}
       >
-        <View class="flex-row items-center" style={{ gap: 12 }}>
-          <Image
-            src={appIcon}
-            style={{ width: 40, height: 40, borderRadius: 10 }}
-          />
-          <View class="flex-1" style={{ gap: 2 }}>
-            <Text
-              style={{
-                color: colors().foreground,
-                fontSize: interfaceSize(),
-                fontWeight: 600,
-              }}
-            >
-              {statusText()}
-            </Text>
-            {notesHeadline(foundUpdate()?.notes) ? (
-              <Text
-                style={{
-                  color: colors().muted,
-                  fontSize: interfaceSize() - 1,
-                }}
-              >
-                {notesHeadline(foundUpdate()?.notes)}
-              </Text>
-            ) : null}
-          </View>
-          <Button
-            colors={colors()}
-            label={action().label}
-            disabled={action().disabled}
-            selected={action().selected}
-            onPress={() => {
-              const kind = updatePhase().kind;
-              if (kind === "available" || kind === "ready")
-                void runUpdateAction(ports);
-              else if (kind !== "checking" && kind !== "downloading")
-                void checkForUpdates(ports);
+        <Image
+          src={appIcon}
+          style={{ width: 40, height: 40, borderRadius: 10 }}
+        />
+        <View class="min-w-0 flex-1" style={{ gap: 2 }}>
+          <Text
+            style={{
+              color: colors().foreground,
+              fontSize: interfaceSize(),
+              fontWeight: 600,
             }}
-          />
+          >
+            {headline()}
+          </Text>
+          <Text
+            style={{
+              color: colors().muted,
+              fontSize: interfaceSize() - 1,
+            }}
+          >
+            {subtitle()}
+          </Text>
         </View>
-        <Text
-          style={{
-            color: colors().muted,
-            fontSize: interfaceSize() - 2,
+        <Button
+          colors={colors()}
+          label={action().label}
+          disabled={action().disabled}
+          selected={action().selected}
+          onPress={() => {
+            const kind = updatePhase().kind;
+            if (kind === "available" || kind === "ready")
+              void runUpdateAction(ports);
+            else if (kind !== "checking" && kind !== "downloading")
+              void checkForUpdates(ports);
           }}
-        >
-          {lastCheckedLabel(lastCheckedAt())}
-        </Text>
+        />
       </View>
-      <SettingsRow
-        colors={colors()}
-        title="Установленная версия"
-        description={ports.version() ? undefined : "Демо или сборка без пакета"}
-        first
-      >
-        <Text style={{ color: colors().muted, fontSize: interfaceSize() - 1 }}>
-          {versionLine(
-            ports.version(),
-            ports.build(),
-            ports.commit?.(),
-            ports.commitTime?.(),
-          )}
-        </Text>
-      </SettingsRow>
       {SelectRow({
         id: "update-channel",
         colors: colors(),
         title: "Канал обновлений",
         label: "Выбрать канал обновлений",
+        first: true,
         value: beta() ? "beta" : "stable",
         options: [
           { value: "stable", label: "Stable" },
