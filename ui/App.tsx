@@ -2117,27 +2117,20 @@ function App() {
               journal={snapshot().journalEntries}
               spaces={railItems
                 .filter((item) => offersRoute(item.id))
-                .map((item) => {
-                  const face = tabTileGradient(
-                    item.id,
-                    snapshot().colors,
-                    dark(),
-                  );
-                  return {
-                    id: item.id,
-                    label: item.label,
-                    active: railSection() === item.id,
-                    top: face.top,
-                    bottom: face.bottom,
-                    select: () => {
-                      searchOpen.set(false);
-                      selectRailSection(item.id);
-                    },
-                  };
-                })}
+                .map((item) => ({
+                  id: item.id,
+                  label: item.label,
+                  icon: item.icon,
+                  select: () => {
+                    searchOpen.set(false);
+                    selectRailSection(item.id);
+                  },
+                }))}
               commands={[
                 {
                   label: "Новая заметка",
+                  icon: "note",
+                  shortcut: shortcuts().note,
                   select: () => {
                     searchOpen.set(false);
                     route.set("notes");
@@ -2146,6 +2139,8 @@ function App() {
                 },
                 {
                   label: "Новая задача",
+                  icon: "check",
+                  shortcut: shortcuts().create,
                   select: () => {
                     searchOpen.set(false);
                     openNewTask();
@@ -2153,6 +2148,7 @@ function App() {
                 },
                 {
                   label: "Настройки",
+                  icon: "settings",
                   select: () => {
                     searchOpen.set(false);
                     changeRoute("settings");

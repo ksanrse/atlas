@@ -1,22 +1,40 @@
-import { Scroll, Text, View, signal } from "nsh";
+import { Scroll, Text, View, effect, keymap, signal } from "nsh";
 import { Input } from "nsh/base";
 import { Glyph } from "./glyph";
+import type { GlyphName } from "./icons";
 import type { ThemeColors } from "./themes";
 import { Modal, ModalGhost } from "./modal";
 import { noteLabel, type Note, type JournalEntry } from "./state";
+import { apple, keyLabel } from "./app-shortcuts";
 
 export interface PaletteSpace {
   id: string;
   label: string;
-  active: boolean;
-  top: string;
-  bottom: string;
+  icon?: GlyphName;
+  shortcut?: string;
   select: () => void;
 }
 
 export interface PaletteCommand {
   label: string;
+  icon?: GlyphName;
+  shortcut?: string;
   select: () => void;
+}
+
+type PaletteItem = {
+  label: string;
+  icon?: GlyphName;
+  shortcut?: string;
+  kind?: string;
+  select: () => void;
+};
+
+function formatShortcut(combo: string): string {
+  return combo
+    .split("+")
+    .map(keyLabel)
+    .join(apple() ? "" : "+");
 }
 
 export function QuickSearch(props: {
@@ -31,14 +49,33 @@ export function QuickSearch(props: {
 }) {
   const query = signal("");
   const preview = signal<JournalEntry | null>(null);
-  const results = () => {
+  const selectedIndex = signal(0);
+
+  const items = (): PaletteItem[] => {
     const needle = query().trim().toLocaleLowerCase();
-    if (!needle) return [];
-    const found: { label: string; kind: string; select: () => void }[] = [];
+    if (!needle) {
+      return [
+        ...(props.spaces ?? []).map((space) => ({
+          label: space.label,
+          icon: space.icon,
+          shortcut: space.shortcut,
+          select: space.select,
+        })),
+        ...(props.commands ?? []).map((cmd) => ({
+          label: cmd.label,
+          icon: cmd.icon,
+          shortcut: cmd.shortcut,
+          select: cmd.select,
+        })),
+      ];
+    }
+    const found: PaletteItem[] = [];
     for (const space of props.spaces ?? []) {
       if (space.label.toLocaleLowerCase().includes(needle)) {
         found.push({
           label: space.label,
+          icon: space.icon,
+          shortcut: space.shortcut,
           kind: "Раздел",
           select: space.select,
         });
@@ -48,6 +85,8 @@ export function QuickSearch(props: {
       if (cmd.label.toLocaleLowerCase().includes(needle)) {
         found.push({
           label: cmd.label,
+          icon: cmd.icon,
+          shortcut: cmd.shortcut,
           kind: "Команда",
           select: cmd.select,
         });
@@ -58,6 +97,7 @@ export function QuickSearch(props: {
       if (`${label} ${note.text}`.toLocaleLowerCase().includes(needle))
         found.push({
           label,
+          icon: "note",
           kind: "Заметка",
           select: () => props.onNote(String(note.id)),
         });
@@ -68,6 +108,7 @@ export function QuickSearch(props: {
       if (!entry.text.toLocaleLowerCase().includes(needle)) continue;
       found.push({
         label: entry.text.slice(0, 100),
+        icon: "journal",
         kind: "Дневник",
         select: () => preview.set(entry),
       });
@@ -75,12 +116,34 @@ export function QuickSearch(props: {
     }
     return found;
   };
+
+  effect(() => {
+    if (preview()) return;
+    const move = (delta: -1 | 1) => {
+      const list = items();
+      if (list.length === 0) return;
+      selectedIndex.set((selectedIndex() + delta + list.length) % list.length);
+    };
+    const unbindUp = keymap.bind("up", () => move(-1), {
+      overFocused: true,
+      repeat: true,
+    });
+    const unbindDown = keymap.bind("down", () => move(1), {
+      overFocused: true,
+      repeat: true,
+    });
+    return () => {
+      unbindUp();
+      unbindDown();
+    };
+  });
+
   return (
     <Modal
       colors={props.colors}
       onDismiss={props.onDismiss}
       onBack={preview() ? () => preview.set(null) : undefined}
-      width={560}
+      width={520}
     >
       {preview() ? (
         <View class="gap-3 px-5 pb-5">
@@ -99,23 +162,32 @@ export function QuickSearch(props: {
           />
         </View>
       ) : (
-        <View class="pt-3 pb-2">
+        <View>
           <View
-            class="flex-row items-center rounded-md px-3"
+            class="flex-row items-center"
             style={{
-              height: 36,
+              height: 40,
               gap: 8,
-              backgroundColor: props.colors.background,
+              paddingHorizontal: 12,
+              borderBottomWidth: 1,
+              borderColor: props.colors.border,
             }}
           >
-            <Glyph name="search" size={16} color={props.colors.muted} />
+            <Glyph name="search" size={15} color={props.colors.muted} />
             <Input
               autoFocus
               value={query()}
               accessibilityLabel="Поисковый запрос"
-              placeholder="Разделы, команды, заметки и дневник"
-              onChange={(event) => query.set(event.value)}
-              onSubmit={() => results()[0]?.select()}
+              placeholder="Разделы, команды, заметки и дневник..."
+              onChange={(event) => {
+                query.set(event.value);
+                selectedIndex.set(0);
+              }}
+              onSubmit={() => {
+                const list = items();
+                const current = list[selectedIndex()] ?? list[0];
+                current?.select();
+              }}
               style={{
                 flex: 1,
                 height: 24,
@@ -130,110 +202,97 @@ export function QuickSearch(props: {
                 role="button"
                 accessibilityLabel="Очистить запрос"
                 class="h-6 w-6 items-center justify-center rounded-md"
-                hoverStyle={{ backgroundColor: props.colors.card }}
-                onPress={() => query.set("")}
+                hoverStyle={{ backgroundColor: props.colors.background }}
+                onPress={() => {
+                  query.set("");
+                  selectedIndex.set(0);
+                }}
               >
                 <Glyph name="close" size={14} color={props.colors.muted} />
               </View>
             )}
           </View>
-          {!query().trim() &&
-          (props.spaces?.length || props.commands?.length) ? (
-            <View class="mt-2 px-1" style={{ gap: 8 }}>
-              {!!props.spaces?.length && (
-                <View class="flex-row" style={{ gap: 8 }}>
-                  {props.spaces.map((space) => (
-                    <View
-                      key={space.id}
-                      role="button"
-                      accessibilityLabel={space.label}
-                      accessibilityState={{ selected: space.active }}
-                      onPress={space.select}
-                      class="flex-1 items-center justify-center"
-                      hoverStyle={{ opacity: 0.88 }}
-                      style={{
-                        height: 40,
-                        borderRadius: 9,
-                        backgroundImage: `linear-gradient(180deg, ${space.top} 0%, ${space.bottom} 100%)`,
-                        borderWidth: 2,
-                        borderColor: space.active
-                          ? "#ffffff"
-                          : "rgba(255,255,255,0.12)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: "#ffffff",
-                          fontSize: 13,
-                          fontWeight: 600,
-                        }}
-                      >
-                        {space.label}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-              {!!props.commands?.length && (
-                <View style={{ gap: 2 }}>
-                  {props.commands.map((cmd) => (
-                    <View
-                      class="flex-row items-center rounded-md px-3 py-2"
-                      role="button"
-                      onPress={cmd.select}
-                      hoverStyle={{ backgroundColor: props.colors.background }}
-                      style={{ cursor: "pointer" }}
-                    >
-                      <Text
-                        class="flex-1"
-                        style={{ color: props.colors.foreground }}
-                      >
-                        {cmd.label}
-                      </Text>
-                      <Text style={{ color: props.colors.muted }}>Команда</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          ) : null}
-          {!!query().trim() && (
-            <Scroll style={{ maxHeight: 320 }} class="mt-1">
-              {results().length === 0 && (
-                <Text class="px-3 py-2" style={{ color: props.colors.muted }}>
-                  Ничего не найдено
-                </Text>
-              )}
-              {results().map((result) => (
+          <Scroll style={{ maxHeight: 340 }} scrollbar={false}>
+            {items().length === 0 && (
+              <Text
+                style={{
+                  color: props.colors.muted,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                }}
+              >
+                Ничего не найдено
+              </Text>
+            )}
+            {items().map((item, index) => {
+              const active = () => index === selectedIndex();
+              const fg = () => (active() ? "#ffffff" : props.colors.foreground);
+              const muted = () =>
+                active() ? "rgba(255,255,255,0.8)" : props.colors.muted;
+              return (
                 <View
-                  class="flex-row items-center rounded-md px-3 py-2"
-                  style={{ gap: 8 }}
+                  class="flex-row items-center"
                   role="button"
-                  onPress={result.select}
-                  hoverStyle={{ backgroundColor: props.colors.background }}
+                  accessibilityState={{ selected: active() }}
+                  onPress={item.select}
+                  hoverStyle={
+                    active()
+                      ? undefined
+                      : { backgroundColor: props.colors.background }
+                  }
+                  style={{
+                    height: 34,
+                    paddingHorizontal: 12,
+                    gap: 8,
+                    cursor: "pointer",
+                    backgroundColor: active()
+                      ? props.colors.accent
+                      : "transparent",
+                  }}
                 >
-                  <Glyph
-                    name={result.kind === "Заметка" ? "note" : "journal"}
-                    size={14}
-                    color={props.colors.muted}
-                  />
+                  {item.icon ? (
+                    <Glyph name={item.icon} size={15} color={muted()} />
+                  ) : null}
                   <Text
-                    class="flex-1"
-                    style={{ color: props.colors.foreground }}
+                    class="min-w-0 flex-1"
+                    numberOfLines={1}
+                    style={{ color: fg(), fontSize: 13 }}
                   >
-                    {result.label}
+                    {item.label}
                   </Text>
-                  <Text
-                    class="text-[13px]"
-                    style={{ color: props.colors.muted }}
-                  >
-                    {result.kind}
-                  </Text>
+                  {item.shortcut ? (
+                    <Text style={{ color: muted(), fontSize: 12 }}>
+                      {formatShortcut(item.shortcut)}
+                    </Text>
+                  ) : item.kind ? (
+                    <Text style={{ color: muted(), fontSize: 12 }}>
+                      {item.kind}
+                    </Text>
+                  ) : null}
                 </View>
-              ))}
-            </Scroll>
-          )}
+              );
+            })}
+          </Scroll>
+          <View
+            class="flex-row items-center justify-end"
+            style={{
+              height: 28,
+              paddingHorizontal: 12,
+              gap: 12,
+              borderTopWidth: 1,
+              borderColor: props.colors.border,
+            }}
+          >
+            <Text style={{ color: props.colors.muted, fontSize: 11 }}>
+              ↑↓ Навигация
+            </Text>
+            <Text style={{ color: props.colors.muted, fontSize: 11 }}>
+              ↵ Открыть
+            </Text>
+            <Text style={{ color: props.colors.muted, fontSize: 11 }}>
+              Esc Закрыть
+            </Text>
+          </View>
         </View>
       )}
     </Modal>
