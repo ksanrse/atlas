@@ -5,6 +5,7 @@ import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
 import { platform } from "os";
 import { accentMark, type ThemeColors } from "./themes";
+import { currentLayout } from "./interface-layout";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import { interfaceSize, navLine, navSize } from "./reading-size";
@@ -408,7 +409,7 @@ const TILE_NOTES = { top: "#3f7fd6", bottom: "#1f4fa8" };
 /// Wine, not a signal red: the tile's bottom is a deep burgundy.
 const TILE_GAMES = { top: "#a02b3c", bottom: "#6b1224" };
 /// Green for tasks: the check marks off, the colour reads as «done».
-const TILE_TASKS = { top: "#2d9e5f", bottom: "#1a6b3d"};
+const TILE_TASKS = { top: "#2d9e5f", bottom: "#1a6b3d" };
 /// Violet for trainings: energy and effort, distinct from the journal's orange.
 const TILE_TRAININGS = { top: "#7b5cd6", bottom: "#4a2fa8" };
 /// Settings and the developer page have no page colour of their own. The tile
@@ -1124,7 +1125,9 @@ export function TitlebarOverlay(props: {
               <View
                 onPress={props.onSearch}
                 role="button"
-                accessibilityLabel="Поиск"
+                accessibilityLabel={
+                  currentLayout() === "palette" ? "Командная палитра" : "Поиск"
+                }
                 class="absolute items-center justify-center"
                 desktop={{ windowDrag: false }}
                 hoverStyle={{ backgroundColor: wash }}
@@ -1140,7 +1143,11 @@ export function TitlebarOverlay(props: {
                   cursor: "pointer",
                 }}
               >
-                <Glyph name="search" size={16} color={props.colors.muted} />
+                <Glyph
+                  name={currentLayout() === "palette" ? "command" : "search"}
+                  size={16}
+                  color={props.colors.muted}
+                />
               </View>
             )}
           {props.showAddGame && (

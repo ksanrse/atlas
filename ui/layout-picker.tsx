@@ -8,6 +8,7 @@ import { accentMark, type ThemeColors } from "./themes";
 const choices = [
   ["rail", "Rail"],
   ["spaces", "Circles"],
+  ["palette", "Palette"],
 ] as const;
 const fade = {
   transitionProperty: "opacity",
@@ -121,7 +122,7 @@ function LayoutCard(props: {
                 ))}
               </View>
             </View>
-          ) : (
+          ) : props.mode === "spaces" ? (
             /* spaces: Arc-style */
             <View class="h-full">
               {/* Spaces row at top */}
@@ -183,6 +184,81 @@ function LayoutCard(props: {
                     />
                   </View>
                 ))}
+              </View>
+            </View>
+          ) : (
+            /* palette: clean sidebar + command palette overlay */
+            <View class="h-full flex-row">
+              <View
+                class="h-full border-r"
+                style={{
+                  width: "40%",
+                  padding: 4,
+                  gap: 3,
+                  borderColor: ink(0.1),
+                }}
+              >
+                <View class="flex-row items-center justify-between">
+                  <View
+                    style={{
+                      width: 10,
+                      height: 4,
+                      borderRadius: 2,
+                      backgroundColor: ink(0.18),
+                    }}
+                  />
+                  <View
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: 2.5,
+                      backgroundColor: marker(),
+                    }}
+                  />
+                </View>
+                {[1, 2, 3].map((i) => (
+                  <View
+                    style={{
+                      width: i % 2 ? "65%" : "80%",
+                      height: 3,
+                      borderRadius: 1.5,
+                      backgroundColor: ink(0.16),
+                    }}
+                  />
+                ))}
+              </View>
+              <View class="flex-1 items-center justify-center p-2">
+                <View
+                  class="w-full rounded border"
+                  style={{
+                    height: 24,
+                    padding: 3,
+                    gap: 3,
+                    backgroundColor: c.card,
+                    borderColor: marker(),
+                  }}
+                >
+                  <View
+                    style={{
+                      width: "60%",
+                      height: 3,
+                      borderRadius: 1.5,
+                      backgroundColor: marker(),
+                    }}
+                  />
+                  <View class="flex-row" style={{ gap: 2 }}>
+                    {[0, 1, 2, 3].map((i) => (
+                      <View
+                        style={{
+                          flex: 1,
+                          height: 6,
+                          borderRadius: 2,
+                          backgroundColor: i === 0 ? marker() : ink(0.16),
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
               </View>
             </View>
           )}
@@ -270,7 +346,7 @@ export function LayoutPicker(props: { colors: ThemeColors }) {
       </View>
       <View
         class="flex-row flex-wrap"
-        style={{ gap: 10, width: narrow() ? "100%" : 280 }}
+        style={{ gap: 10, width: narrow() ? "100%" : 406 }}
       >
         {choices.map(([mode, label]) => (
           <LayoutCard mode={mode} label={label} colors={props.colors} />

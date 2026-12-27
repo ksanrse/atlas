@@ -2115,6 +2115,50 @@ function App() {
               colors={snapshot().colors}
               notes={notes()}
               journal={snapshot().journalEntries}
+              spaces={railItems
+                .filter((item) => offersRoute(item.id))
+                .map((item) => {
+                  const face = tabTileGradient(
+                    item.id,
+                    snapshot().colors,
+                    dark(),
+                  );
+                  return {
+                    id: item.id,
+                    label: item.label,
+                    active: railSection() === item.id,
+                    top: face.top,
+                    bottom: face.bottom,
+                    select: () => {
+                      searchOpen.set(false);
+                      selectRailSection(item.id);
+                    },
+                  };
+                })}
+              commands={[
+                {
+                  label: "Новая заметка",
+                  select: () => {
+                    searchOpen.set(false);
+                    route.set("notes");
+                    createOpenNote();
+                  },
+                },
+                {
+                  label: "Новая задача",
+                  select: () => {
+                    searchOpen.set(false);
+                    openNewTask();
+                  },
+                },
+                {
+                  label: "Настройки",
+                  select: () => {
+                    searchOpen.set(false);
+                    changeRoute("settings");
+                  },
+                },
+              ]}
               onDismiss={() => searchOpen.set(false)}
               onNote={(id) => {
                 searchOpen.set(false);

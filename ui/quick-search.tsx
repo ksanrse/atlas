@@ -5,10 +5,26 @@ import type { ThemeColors } from "./themes";
 import { Modal, ModalGhost } from "./modal";
 import { noteLabel, type Note, type JournalEntry } from "./state";
 
+export interface PaletteSpace {
+  id: string;
+  label: string;
+  active: boolean;
+  top: string;
+  bottom: string;
+  select: () => void;
+}
+
+export interface PaletteCommand {
+  label: string;
+  select: () => void;
+}
+
 export function QuickSearch(props: {
   notes: Note[];
   journal: JournalEntry[];
   colors: ThemeColors;
+  spaces?: PaletteSpace[];
+  commands?: PaletteCommand[];
   onNote: (id: string) => void;
   onJournal: () => void;
   onDismiss: () => void;
@@ -19,6 +35,24 @@ export function QuickSearch(props: {
     const needle = query().trim().toLocaleLowerCase();
     if (!needle) return [];
     const found: { label: string; kind: string; select: () => void }[] = [];
+    for (const space of props.spaces ?? []) {
+      if (space.label.toLocaleLowerCase().includes(needle)) {
+        found.push({
+          label: space.label,
+          kind: "Раздел",
+          select: space.select,
+        });
+      }
+    }
+    for (const cmd of props.commands ?? []) {
+      if (cmd.label.toLocaleLowerCase().includes(needle)) {
+        found.push({
+          label: cmd.label,
+          kind: "Команда",
+          select: cmd.select,
+        });
+      }
+    }
     for (const note of props.notes) {
       const label = noteLabel(note.title);
       if (`${label} ${note.text}`.toLocaleLowerCase().includes(needle))
@@ -65,7 +99,7 @@ export function QuickSearch(props: {
           />
         </View>
       ) : (
-        <View class="pt-3">
+        <View class="pt-3 pb-2">
           <View
             class="flex-row items-center rounded-md px-3"
             style={{
@@ -79,7 +113,7 @@ export function QuickSearch(props: {
               autoFocus
               value={query()}
               accessibilityLabel="Поисковый запрос"
-              placeholder="Заметки и дневник"
+              placeholder="Разделы, команды, заметки и дневник"
               onChange={(event) => query.set(event.value)}
               onSubmit={() => results()[0]?.select()}
               style={{
@@ -103,6 +137,67 @@ export function QuickSearch(props: {
               </View>
             )}
           </View>
+          {!query().trim() &&
+          (props.spaces?.length || props.commands?.length) ? (
+            <View class="mt-2 px-1" style={{ gap: 8 }}>
+              {!!props.spaces?.length && (
+                <View class="flex-row" style={{ gap: 8 }}>
+                  {props.spaces.map((space) => (
+                    <View
+                      key={space.id}
+                      role="button"
+                      accessibilityLabel={space.label}
+                      accessibilityState={{ selected: space.active }}
+                      onPress={space.select}
+                      class="flex-1 items-center justify-center"
+                      hoverStyle={{ opacity: 0.88 }}
+                      style={{
+                        height: 40,
+                        borderRadius: 9,
+                        backgroundImage: `linear-gradient(180deg, ${space.top} 0%, ${space.bottom} 100%)`,
+                        borderWidth: 2,
+                        borderColor: space.active
+                          ? "#ffffff"
+                          : "rgba(255,255,255,0.12)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: "#ffffff",
+                          fontSize: 13,
+                          fontWeight: 600,
+                        }}
+                      >
+                        {space.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+              {!!props.commands?.length && (
+                <View style={{ gap: 2 }}>
+                  {props.commands.map((cmd) => (
+                    <View
+                      class="flex-row items-center rounded-md px-3 py-2"
+                      role="button"
+                      onPress={cmd.select}
+                      hoverStyle={{ backgroundColor: props.colors.background }}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <Text
+                        class="flex-1"
+                        style={{ color: props.colors.foreground }}
+                      >
+                        {cmd.label}
+                      </Text>
+                      <Text style={{ color: props.colors.muted }}>Команда</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+          ) : null}
           {!!query().trim() && (
             <Scroll style={{ maxHeight: 320 }} class="mt-1">
               {results().length === 0 && (

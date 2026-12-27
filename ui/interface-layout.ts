@@ -1,6 +1,6 @@
 import { LayoutAnimation, signal, Storage } from "nsh";
 
-export type Layout = "rail" | "spaces";
+export type Layout = "rail" | "spaces" | "palette";
 export const layoutGlide = { type: "easeOut", duration: 320 } as const;
 const key = "mundus.atlas.layout.v1";
 const layout = signal<Layout>("rail");
@@ -25,6 +25,9 @@ export function chooseLayout(next: Layout) {
 }
 
 void Storage.getItem(key).then((value) => {
-  const saved = value === "rail" || value === "spaces" ? value : "rail";
+  const saved =
+    value === "rail" || value === "spaces" || value === "palette"
+      ? value
+      : "rail";
   if (!chosen) layout.set(saved);
 });
