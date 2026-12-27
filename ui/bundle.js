@@ -13638,7 +13638,9 @@ function QuickSearch(props) {
 							bindProp(__nsh_hv12, "hoverStyle", () => active() ? void 0 : { backgroundColor: ink(.05) });
 							bindProp(__nsh_hv12, "style", () => ({
 								height: 36,
-								paddingHorizontal: 18,
+								marginHorizontal: 8,
+								paddingHorizontal: 10,
+								borderRadius: 8,
 								gap: 10,
 								cursor: "pointer",
 								backgroundColor: active() ? ink(.09) : "transparent"

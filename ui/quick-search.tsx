@@ -272,7 +272,9 @@ export function QuickSearch(props: {
                       }
                       style={{
                         height: 36,
-                        paddingHorizontal: 18,
+                        marginHorizontal: 8,
+                        paddingHorizontal: 10,
+                        borderRadius: 8,
                         gap: 10,
                         cursor: "pointer",
                         backgroundColor: active() ? ink(0.09) : "transparent",
