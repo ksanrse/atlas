@@ -105,23 +105,24 @@ export function UpdatesSection(props: {
 
   const headline = () => {
     const kind = updatePhase().kind;
-    if (kind === "idle") {
-      return ports.version()
-        ? versionLine(
-            ports.version(),
-            ports.build(),
-            ports.commit?.(),
-            ports.commitTime?.(),
-          )
-        : "Atlas";
-    }
-    return statusText();
+    if (kind !== "idle") return statusText();
+    if (!ports.version()) return "Демо-сборка Atlas";
+    if (lastCheckedAt() !== null) return "У вас актуальная версия Atlas";
+    return versionLine(
+      ports.version(),
+      ports.build(),
+      ports.commit?.(),
+      ports.commitTime?.(),
+    );
   };
   const subtitle = () => {
     const notes = notesHeadline(foundUpdate()?.notes);
     if (notes) return notes;
     const checked = lastCheckedAt();
-    return checked === null ? null : lastCheckedLabel(checked);
+    if (checked !== null) return lastCheckedLabel(checked);
+    return canCheckUpdates(ports)
+      ? null
+      : "Обновления работают только в установленном приложении";
   };
 
   return (

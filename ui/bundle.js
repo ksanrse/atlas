@@ -8807,14 +8807,17 @@ function UpdatesSection(props) {
 		beta.set(channelFromStored(value) === "beta");
 	});
 	const headline = () => {
-		if (updatePhase().kind === "idle") return ports.version() ? versionLine(ports.version(), ports.build(), ports.commit?.(), ports.commitTime?.()) : "Atlas";
-		return statusText();
+		if (updatePhase().kind !== "idle") return statusText();
+		if (!ports.version()) return "Демо-сборка Atlas";
+		if (lastCheckedAt() !== null) return "У вас актуальная версия Atlas";
+		return versionLine(ports.version(), ports.build(), ports.commit?.(), ports.commitTime?.());
 	};
 	const subtitle = () => {
 		const notes = notesHeadline(foundUpdate()?.notes);
 		if (notes) return notes;
 		const checked = lastCheckedAt();
-		return checked === null ? null : lastCheckedLabel(checked);
+		if (checked !== null) return lastCheckedLabel(checked);
+		return canCheckUpdates(ports) ? null : "Обновления работают только в установленном приложении";
 	};
 	return component(SettingsSection, {
 		get colors() {
