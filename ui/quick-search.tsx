@@ -186,8 +186,6 @@ export function QuickSearch(props: {
               height: 48,
               gap: 10,
               paddingHorizontal: 18,
-              borderBottomWidth: 1,
-              borderColor: props.colors.border,
             }}
           >
             <Input
@@ -272,8 +270,7 @@ export function QuickSearch(props: {
                       }
                       style={{
                         height: 36,
-                        marginHorizontal: 8,
-                        paddingHorizontal: 10,
+                        paddingHorizontal: 18,
                         borderRadius: 8,
                         gap: 10,
                         cursor: "pointer",

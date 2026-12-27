@@ -13548,13 +13548,11 @@ function QuickSearch(props) {
 				const __nsh_hv3 = element("view");
 				const __nsh_hv4 = element("view");
 				prop(__nsh_hv4, "class", "flex-row items-center");
-				bindProp(__nsh_hv4, "style", () => ({
+				prop(__nsh_hv4, "style", {
 					height: 48,
 					gap: 10,
-					paddingHorizontal: 18,
-					borderBottomWidth: 1,
-					borderColor: props.colors.border
-				}));
+					paddingHorizontal: 18
+				});
 				const __nsh_hv5 = element("input");
 				prop(__nsh_hv5, "autoFocus", true);
 				bindProp(__nsh_hv5, "value", () => query());
@@ -13638,8 +13636,7 @@ function QuickSearch(props) {
 							bindProp(__nsh_hv12, "hoverStyle", () => active() ? void 0 : { backgroundColor: ink(.05) });
 							bindProp(__nsh_hv12, "style", () => ({
 								height: 36,
-								marginHorizontal: 8,
-								paddingHorizontal: 10,
+								paddingHorizontal: 18,
 								borderRadius: 8,
 								gap: 10,
 								cursor: "pointer",
