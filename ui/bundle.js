@@ -456,7 +456,7 @@ function shellFill(colors) {
 * row reads as a shade of the sidebar and not as a card lying on it.
 */
 function raisedFill(colors, dark) {
-	return mixHex$1(colors.sidebar, dark ? "#ffffff" : "#000000", .03);
+	return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", .03);
 }
 function titlebarControlTop(size) {
 	return CLUSTER_START + (TOGGLE_SIZE - size) / 2 + -6 / 2;
@@ -516,12 +516,12 @@ function tabTileGradient(route, colors, dark) {
 	const face = pageFace(route);
 	if (dark) return face;
 	return {
-		top: mixHex$1(face.top, colors.card, .62),
-		bottom: mixHex$1(face.bottom, colors.card, .5)
+		top: mixHex(face.top, colors.card, .62),
+		bottom: mixHex(face.bottom, colors.card, .5)
 	};
 }
 function tabChipPlate(colors, state) {
-	return mixHex$1(shellFill(colors), colors.foreground, state.active ? .1 : state.over ? .07 : .04);
+	return mixHex(shellFill(colors), colors.foreground, state.active ? .1 : state.over ? .07 : .04);
 }
 function tabGlyph(route) {
 	if (route === "journal") return "journal";
@@ -597,7 +597,7 @@ function TabChip(props) {
 		active: props.tab.active,
 		over: over()
 	});
-	const ink = (t) => mixHex$1(shellFill(props.colors), props.colors.foreground, t);
+	const ink = (t) => mixHex(shellFill(props.colors), props.colors.foreground, t);
 	return (() => {
 		const __nsh_hv5 = element("view");
 		bindProp(__nsh_hv5, "onPress", () => props.onSelect);
@@ -704,7 +704,7 @@ function channel(hex, shift) {
 	if (Number.isNaN(n)) return null;
 	return n >> shift & 255;
 }
-function mixHex$1(from, to, t) {
+function mixHex(from, to, t) {
 	const fr = channel(from, 16);
 	const fg = channel(from, 8);
 	const fb = channel(from, 0);
@@ -723,7 +723,7 @@ function colorAlpha(hex, alpha) {
 	return `rgba(${r},${g},${b},${alpha})`;
 }
 function navInk(_selected, _hot, colors) {
-	return mixHex$1(colors.muted, colors.foreground, .4);
+	return mixHex(colors.muted, colors.foreground, .4);
 }
 function hostOs() {
 	const name = platform();
@@ -1539,8 +1539,8 @@ function SolidButton(props) {
 //#endregion
 //#region kit.tsx
 function Button(props) {
-	const pillFill = () => props.selected ? props.colors.accent : mixHex$1(props.colors.card, props.colors.foreground, .08);
-	const pillHover = () => props.selected ? { opacity: .9 } : { backgroundColor: mixHex$1(props.colors.card, props.colors.foreground, .14) };
+	const pillFill = () => props.selected ? props.colors.accent : mixHex(props.colors.card, props.colors.foreground, .08);
+	const pillHover = () => props.selected ? { opacity: .9 } : { backgroundColor: mixHex(props.colors.card, props.colors.foreground, .14) };
 	return (() => {
 		const __nsh_hv0 = element("view");
 		bindProp(__nsh_hv0, "onPress", () => props.disabled ? void 0 : props.onPress);
@@ -6854,8 +6854,8 @@ function inlineText(node) {
 function cardShadow(dark) {
 	return dark ? "0 1px 2px rgba(0,0,0,0.45), 0 8px 24px rgba(0,0,0,0.35)" : "0 1px 2px rgba(15,23,42,0.06), 0 10px 26px rgba(15,23,42,0.09)";
 }
-const filledHover = (accent) => mixHex$1(accent, accentMark(accent), .12);
-const filledPressed = (accent) => mixHex$1(accent, accentMark(accent), .22);
+const filledHover = (accent) => mixHex(accent, accentMark(accent), .12);
+const filledPressed = (accent) => mixHex(accent, accentMark(accent), .22);
 const MONTHS_SHORT$1 = [
 	"янв",
 	"фев",
@@ -6892,7 +6892,7 @@ const fade = {
 function LayoutCard(props) {
 	const c = props.colors;
 	const active = () => currentLayout() === props.mode;
-	const ink = (amount) => mixHex$1(c.background, c.foreground, amount);
+	const ink = (amount) => mixHex(c.background, c.foreground, amount);
 	const marker = () => active() ? colorAlpha(c.accent, .44) : ink(.16);
 	return (() => {
 		const __nsh_hv0 = element("view");
@@ -7640,7 +7640,7 @@ function SettingsHub(props) {
 	const compact = () => width() < 800;
 	const standalone = !props.onBack;
 	const colors = props.colors;
-	const ink = (amount) => mixHex$1(colors().background, colors().foreground, amount);
+	const ink = (amount) => mixHex(colors().background, colors().foreground, amount);
 	const matches = () => rail() ? sections : sections.filter((item) => [
 		item.label,
 		item.hint,
@@ -8165,7 +8165,7 @@ function Keycaps(props) {
 			const __nsh_hv1 = element("view");
 			prop(__nsh_hv1, "class", "items-center justify-center");
 			bindProp(__nsh_hv1, "style", () => ({
-				backgroundColor: mixHex$1(c.card, props.lit ? c.accent : c.foreground, props.lit ? .16 : .09),
+				backgroundColor: mixHex(c.card, props.lit ? c.accent : c.foreground, props.lit ? .16 : .09),
 				borderRadius: props.large ? 7 : 4,
 				height: props.large ? 32 : 19,
 				minWidth: props.large ? 32 : 18,
@@ -8262,7 +8262,7 @@ function ShortcutRow(props) {
 			if (id === generation) pending.set(false);
 		}
 	}
-	const wash = mixHex$1(c.card, c.foreground, .055);
+	const wash = mixHex(c.card, c.foreground, .055);
 	return (() => {
 		const __nsh_hv3 = element("view");
 		prop(__nsh_hv3, "class", "flex-row items-center");
@@ -8299,7 +8299,7 @@ function ShortcutRow(props) {
 				return {
 					width: 310,
 					backgroundColor: c.card,
-					borderColor: mixHex$1(c.card, c.foreground, .23),
+					borderColor: mixHex(c.card, c.foreground, .23),
 					boxShadow: "0 8px 26px rgba(0,0,0,0.28)"
 				};
 			},
@@ -11600,7 +11600,7 @@ function ReportDialog(props) {
 				prop(__nsh_hv5, "accessibilityLabel", "Описание");
 				prop(__nsh_hv5, "class", "mb-3 min-h-[92px] rounded-[10px] px-3 py-2");
 				bindProp(__nsh_hv5, "style", () => ({
-					backgroundColor: mixHex$1(colors.card, colors.foreground, .1),
+					backgroundColor: mixHex(colors.card, colors.foreground, .1),
 					color: colors.foreground,
 					fontSize: interfaceSize()
 				}));
@@ -13494,7 +13494,7 @@ function groupItems(list) {
 function QuickSearch(props) {
 	const query = signal("");
 	const selectedIndex = signal(0);
-	const ink = (amount) => mixHex$1(props.colors.card, props.colors.foreground, amount);
+	const ink = (amount) => mixHex(props.colors.card, props.colors.foreground, amount);
 	const items = () => {
 		const needle = query().trim().toLocaleLowerCase();
 		if (!needle) return [...(props.spaces ?? []).map((space) => ({

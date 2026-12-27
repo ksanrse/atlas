@@ -15,7 +15,7 @@ import {
 import { Input } from "nsh/base";
 import { Menu, windows } from "nsh/desktop";
 import type { ThemeColors } from "./themes";
-import { GhostButton, SolidButton, colorAlpha } from "./chrome";
+import { GhostButton, SolidButton, colorAlpha, mixHex } from "./chrome";
 import { EngineBanner } from "./engine-banner";
 import { Glyph } from "./glyph";
 import { VoiceLine } from "./voice-line";
