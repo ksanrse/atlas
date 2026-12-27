@@ -8801,7 +8801,12 @@ function UpdatesSection(props) {
 		if (updatePhase().kind === "idle") return ports.version() ? versionLine(ports.version(), ports.build(), ports.commit?.(), ports.commitTime?.()) : "Atlas";
 		return statusText();
 	};
-	const subtitle = () => notesHeadline(foundUpdate()?.notes) || lastCheckedLabel(lastCheckedAt());
+	const subtitle = () => {
+		const notes = notesHeadline(foundUpdate()?.notes);
+		if (notes) return notes;
+		const checked = lastCheckedAt();
+		return checked === null ? null : lastCheckedLabel(checked);
+	};
 	return component(SettingsSection, {
 		get colors() {
 			return colors();
@@ -8837,14 +8842,16 @@ function UpdatesSection(props) {
 						fontWeight: 600
 					}));
 					insert(__nsh_hv3, () => headline());
-					const __nsh_hv4 = element("text");
-					bindProp(__nsh_hv4, "style", () => ({
-						color: colors().muted,
-						fontSize: interfaceSize() - 1
-					}));
-					insert(__nsh_hv4, () => subtitle());
 					append(__nsh_hv2, __nsh_hv3);
-					append(__nsh_hv2, __nsh_hv4);
+					insert(__nsh_hv2, () => subtitle() ? (() => {
+						const __nsh_hv4 = element("text");
+						bindProp(__nsh_hv4, "style", () => ({
+							color: colors().muted,
+							fontSize: interfaceSize() - 1
+						}));
+						insert(__nsh_hv4, () => subtitle());
+						return __nsh_hv4;
+					})() : null);
 					append(__nsh_hv0, __nsh_hv1);
 					append(__nsh_hv0, __nsh_hv2);
 					insert(__nsh_hv0, component(Button, {

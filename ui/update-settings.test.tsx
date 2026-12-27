@@ -12,7 +12,7 @@ test("a check offers the release, the download runs and the restart asks the hos
     height: 700,
   });
   expect(app.texts().join("\n")).toContain("Версия 0.0.4, сборка 4000");
-  expect(app.texts().join("\n")).toContain("Проверка ещё не выполнялась.");
+  expect(app.texts().join("\n")).not.toContain("Проверка ещё не выполнялась.");
   await app.press("Проверить");
   await app.waitFor("text:Доступна версия 0.0.5.", { timeout: 5000 });
   expect(app.texts().join("\n")).toContain("Голосовые заметки и общий поиск.");
@@ -51,5 +51,5 @@ test("the settings page offers the update card", async () => {
   const shown = app.texts().join("\n");
   expect(shown).toContain("Общие");
   expect(shown).toContain("Канал обновлений");
-  expect(shown).toContain("Проверка ещё не выполнялась.");
+  expect(shown).not.toContain("Проверка ещё не выполнялась.");
 });

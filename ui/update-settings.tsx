@@ -117,8 +117,12 @@ export function UpdatesSection(props: {
     }
     return statusText();
   };
-  const subtitle = () =>
-    notesHeadline(foundUpdate()?.notes) || lastCheckedLabel(lastCheckedAt());
+  const subtitle = () => {
+    const notes = notesHeadline(foundUpdate()?.notes);
+    if (notes) return notes;
+    const checked = lastCheckedAt();
+    return checked === null ? null : lastCheckedLabel(checked);
+  };
 
   return (
     <SettingsSection colors={colors()}>
@@ -150,14 +154,16 @@ export function UpdatesSection(props: {
           >
             {headline()}
           </Text>
-          <Text
-            style={{
-              color: colors().muted,
-              fontSize: interfaceSize() - 1,
-            }}
-          >
-            {subtitle()}
-          </Text>
+          {subtitle() ? (
+            <Text
+              style={{
+                color: colors().muted,
+                fontSize: interfaceSize() - 1,
+              }}
+            >
+              {subtitle()}
+            </Text>
+          ) : null}
         </View>
         <Button
           colors={colors()}
