@@ -268,6 +268,7 @@ export function sidebarInset() {
 export function SidebarEdge(props: {
   dimmed: () => boolean;
   onCollapse: () => void;
+  offset?: () => number;
 }) {
   let grabbed = 0;
   // A drag that closed the bar: what is left of it is the hand still moving.
@@ -276,13 +277,18 @@ export function SidebarEdge(props: {
     <View
       role="adjustable"
       accessibilityLabel="Ширина боковой панели"
-      class="absolute top-0 bottom-0"
+      class="absolute"
       style={{
-        left: sidebarInset() - HAIR,
+        top: currentLayout() === "rail" ? TITLEBAR_HEIGHT : 0,
+        bottom: currentLayout() === "rail" ? CARD_GAP : 0,
+        left:
+          currentLayout() === "rail"
+            ? (props.offset?.() ?? 0) + sidebarInset() - 4
+            : sidebarInset() - HAIR,
         // Over the sheet: the seam takes the presses on the sheet's own left
-        // border, which is the edge a hand grabs.
+        // border (or the inner divider in rail mode), which is the edge a hand grabs.
         zIndex: 15,
-        width: CARD_GAP + HAIR + REACH,
+        width: currentLayout() === "rail" ? 9 : CARD_GAP + HAIR + REACH,
         cursor: "col-resize",
         pointerEvents: sidebarInset() > 0 && !props.dimmed() ? "auto" : "none",
       }}
@@ -330,12 +336,21 @@ export function shellFill(colors: { sidebar: string }) {
 }
 
 /**
- * A plate raised over the shell: the row being read, a foot button that is lit.
- * A small step, taken from the ground rather than from the page, so a selected
- * row reads as a shade of the sidebar and not as a card lying on it.
+ * A plate raised over the shell or the unified desktop card: the row being
+ * read, a foot button that is lit. Taken from the surface it sits on so a
+ * selected row reads clearly in both the outer sidebar and the rail desktop.
  */
-export function raisedFill(colors: { sidebar: string }, dark: boolean) {
-  return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", 0.03);
+export function raisedFill(
+  colors: { sidebar: string; background?: string },
+  dark: boolean,
+  surface: "sidebar" | "background" = "sidebar",
+) {
+  const base =
+    surface === "background" && colors.background
+      ? colors.background
+      : colors.sidebar;
+  const step = surface === "background" ? (dark ? 0.06 : 0.04) : 0.03;
+  return mixHex(base, dark ? "#ffffff" : "#000000", step);
 }
 
 /// Where a control of `size` starts: on the bar's own line, a card gap in from
@@ -346,11 +361,11 @@ export function titlebarControlTop(size: number) {
   return CLUSTER_START + (TOGGLE_SIZE - size) / 2 + TITLEBAR_TOP_PAD / 2;
 }
 
-/// The page's own top edge: right under the bar while it carries the row of
-/// tabs, and the card's own gap from the window's edge without it — the sheet
-/// runs to the top under a bar that keeps the height it always had.
+/// The page's own top edge: right under the bar when tabs ride on top or in
+/// the rail layout (where the desktop card starts below the title bar), and
+/// the card's own gap from the window's edge in the other layouts.
 export function pageTopInset() {
-  return tabsShown() ? TITLEBAR_HEIGHT : CARD_GAP;
+  return tabsShown() || currentLayout() === "rail" ? TITLEBAR_HEIGHT : CARD_GAP;
 }
 
 /// What a tab stands for: a page, or one note beside the list it came from.
@@ -944,6 +959,9 @@ export function TitlebarOverlay(props: {
   /// re-evaluates the moment it flips: the search mini-button leaves with the
   /// bar, quickly, instead of floating over the page while the bar slides shut.
   sidebarVisible?: () => boolean;
+  /// Width of the left navigation rail when active, so the search button
+  /// stays aligned with the sidebar's right edge.
+  railOffset?: number;
   /// The search as one mini icon at the bar's top right, in the burger's row;
   /// hidden where the strip carries its own search (the tabs along the top).
   onSearch?: () => void;
@@ -1136,7 +1154,11 @@ export function TitlebarOverlay(props: {
                   // The bar's top right corner: the same row as the burger and
                   // the toggle, against the bar's right edge, and it tracks the
                   // bar's width when a drag resizes it.
-                  left: sidebarInset() - TOGGLE_SIZE - CARD_GAP,
+                  left:
+                    (props.railOffset ?? 0) +
+                    sidebarInset() -
+                    TOGGLE_SIZE -
+                    CARD_GAP,
                   width: TOGGLE_SIZE,
                   height: TOGGLE_SIZE,
                   borderRadius: TOGGLE_SIZE / 2,
@@ -1531,6 +1553,8 @@ export function SidebarRow(props: {
   onPress: () => void;
   /// Sidebar rows match the recent list: shorter rows, same icon.
   compact?: boolean;
+  /// Which surface the row sits on: outer shell sidebar or desktop card.
+  surface?: "sidebar" | "background";
 }) {
   const wash = hoverWash(props.dark);
   return (
@@ -1553,7 +1577,7 @@ export function SidebarRow(props: {
         paddingRight: 10,
         borderRadius: NAV_ROW_RADIUS,
         backgroundColor: props.selected
-          ? raisedFill(props.colors, props.dark)
+          ? raisedFill(props.colors, props.dark, props.surface)
           : "transparent",
         cursor: "pointer",
       }}
@@ -1591,6 +1615,7 @@ export function SidebarFootButton(props: {
   colors: ThemeColors;
   dark: boolean;
   selected?: boolean;
+  surface?: "sidebar" | "background";
   onPress: () => void;
 }) {
   const ink = navInk(!!props.selected, false, props.colors);
@@ -1626,7 +1651,7 @@ export function SidebarFootButton(props: {
         height: FOOT_BUTTON_SIZE,
         borderRadius: NAV_ROW_RADIUS,
         backgroundColor: props.selected
-          ? raisedFill(props.colors, props.dark)
+          ? raisedFill(props.colors, props.dark, props.surface)
           : "transparent",
         cursor: "pointer",
       }}

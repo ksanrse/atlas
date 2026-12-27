@@ -1425,6 +1425,224 @@ function App() {
     sidebarVisible.set(true);
     animateSidebar(true);
   };
+  const sidebarBody = (surface: "sidebar" | "background") => (
+    <View class="h-full flex-col">
+      {/* Arc-style spaces: horizontal section switcher at the top
+          of the sidebar. Only in the spaces layout. */}
+      {currentLayout() === "spaces" && (
+        <View
+          class="flex-col"
+          style={{
+            gap: 8,
+            paddingBottom: 12,
+            marginBottom: 4,
+            borderBottomWidth: 1,
+            borderBottomColor: colorAlpha(snapshot().colors.border, 0.4),
+          }}
+        >
+          {chunkSpaceRows(railItems.filter((item) => offersRoute(item.id))).map(
+            (row) => (
+              <View key={row[0].id} class="flex-row" style={{ gap: 8 }}>
+                {row.map((item) => {
+                  const active = railSection() === item.id;
+                  const face = tabTileGradient(
+                    item.id,
+                    snapshot().colors,
+                    dark(),
+                  );
+                  const ink = dark() ? "#ffffff" : colorAlpha("#ffffff", 0.95);
+                  return (
+                    <View
+                      key={item.id}
+                      onPress={() => selectRailSection(item.id)}
+                      role="button"
+                      accessibilityLabel={item.label}
+                      accessibilityState={{ selected: active }}
+                      desktop={{ windowDrag: false }}
+                      class="items-center justify-center"
+                      hoverStyle={{
+                        opacity: 0.85,
+                      }}
+                      style={{
+                        flex: 1,
+                        height: 36,
+                        borderRadius: 8,
+                        backgroundImage: `linear-gradient(180deg, ${face.top} 0%, ${face.bottom} 100%)`,
+                        borderWidth: 2,
+                        borderColor: active
+                          ? snapshot().colors.accent
+                          : "transparent",
+                        cursor: "pointer",
+                        opacity: active ? 1 : 0.55,
+                      }}
+                    >
+                      <Glyph name={item.icon} size={18} color={ink} />
+                    </View>
+                  );
+                })}
+              </View>
+            ),
+          )}
+        </View>
+      )}
+      {/* Contextual sidebar content: each space shows its own
+          set of buttons. Trainings has sub-pages; other spaces
+          show their relevant page rows. */}
+      {railSection() === "trainings" ? (
+        <View style={{ gap: 1 }}>
+          {TRAININGS_SUBPAGES.map((sub) => (
+            <SidebarRow
+              key={"trainings:" + sub.id}
+              compact
+              surface={surface}
+              label={sub.label}
+              icon={sub.icon as GlyphName}
+              selected={trainingsView() === sub.id}
+              colors={snapshot().colors}
+              dark={dark()}
+              onPress={() => selectTrainingsView(sub.id)}
+            />
+          ))}
+        </View>
+      ) : railSection() === "notes" ? (
+        <View style={{ gap: 1 }}>
+          <SidebarRow
+            compact
+            surface={surface}
+            label="Дневник"
+            icon="journal"
+            selected={route() === "journal"}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("journal")}
+          />
+          <SidebarRow
+            compact
+            surface={surface}
+            label="Все заметки"
+            icon="note"
+            selected={route() === "notes" && !openNoteId()}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("notes")}
+          />
+          {recentNotes().length > 0 && (
+            <View style={{ gap: 1, marginTop: 10 }}>
+              <Text
+                class="mb-1 text-[12px] font-medium"
+                style={{
+                  color: snapshot().colors.muted,
+                  paddingLeft: 10,
+                }}
+              >
+                Недавние
+              </Text>
+              {recentNotes().map((note) => {
+                const id = String(note.id);
+                return (
+                  <SidebarRow
+                    key={id}
+                    compact
+                    surface={surface}
+                    label={noteLabel(note.title)}
+                    icon="note"
+                    selected={route() === "notes" && openNoteId() === id}
+                    colors={snapshot().colors}
+                    dark={dark()}
+                    onPress={() =>
+                      openRecentEntry({
+                        kind: "note",
+                        id,
+                        title: note.title,
+                      })
+                    }
+                  />
+                );
+              })}
+            </View>
+          )}
+        </View>
+      ) : railSection() === "tasks" ? (
+        <View style={{ gap: 1 }}>
+          <SidebarRow
+            compact
+            surface={surface}
+            label="Все задачи"
+            icon="check"
+            selected={route() === "tasks"}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("tasks")}
+          />
+        </View>
+      ) : (
+        // The final else: railSection is provably one of the four
+        // spaces (see spaceForRoute), so this is the games context.
+        <View style={{ gap: 1 }}>
+          <SidebarRow
+            compact
+            surface={surface}
+            label="Все игры"
+            icon="gamepad"
+            selected={route() === "games"}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("games")}
+          />
+        </View>
+      )}
+      {/* The foot of the bar: icons in a row along its bottom edge,
+        held to its left edge, the door to the tracker last. A page
+        only a dev build has follows them, still on the left: it is
+        here for the time of the build, and the right edge of the row
+        is where the button for a new version goes when there is
+        one. */}
+      <View
+        class="mt-auto flex-row items-center"
+        style={{
+          gap: 4,
+          paddingLeft: 10,
+          paddingBottom: 2,
+          pointerEvents: "box-none",
+        }}
+      >
+        {visibleNavigation(true)
+          .filter((item) => !item.devOnly)
+          .map((item) => (
+            <SidebarFootButton
+              surface={surface}
+              label={item.label}
+              icon={iconForNavigation(item.id)}
+              selected={route() === item.id}
+              dark={dark()}
+              colors={snapshot().colors}
+              onPress={() => selectSidebarPage(item.id)}
+            />
+          ))}
+        <SidebarFootButton
+          surface={surface}
+          label="Сообщить об ошибке"
+          icon="bug"
+          dark={dark()}
+          colors={snapshot().colors}
+          onPress={openReport}
+        />
+        {visibleNavigation(true)
+          .filter((item) => item.devOnly)
+          .map((item) => (
+            <SidebarFootButton
+              surface={surface}
+              label={item.label}
+              icon={iconForNavigation(item.id)}
+              selected={route() === item.id}
+              dark={dark()}
+              colors={snapshot().colors}
+              onPress={() => selectSidebarPage(item.id)}
+            />
+          ))}
+      </View>
+    </View>
+  );
   return (
     <View
       class="relative h-full w-full"
@@ -1623,259 +1841,51 @@ function App() {
               />
             </View>
           )}
-          {shell && !benchPanel() && sidebarInset() > 0 && (
-            // The bar holds its width while it hides: the page slides over it, so
-            // the rows do not move and nothing is cut off on the way out. It goes
-            // when the page has covered it — the last frame of the tween — and
-            // until then it is out of the accessibility tree and off the mouse.
-            <View
-              class="absolute top-0 bottom-0 overflow-hidden"
-              accessibilityElementsHidden={!sidebarVisible()}
-              style={{
-                left: railOffset(),
-                width: sidebarRestingWidth(),
-                pointerEvents: sidebarVisible() ? "auto" : "none",
-              }}
-            >
+          {shell &&
+            !benchPanel() &&
+            currentLayout() !== "rail" &&
+            sidebarInset() > 0 && (
+              // The bar holds its width while it hides: the page slides over it, so
+              // the rows do not move and nothing is cut off on the way out. It goes
+              // when the page has covered it — the last frame of the tween — and
+              // until then it is out of the accessibility tree and off the mouse.
               <View
-                class="relative box-border h-full"
-                // The sidebar is the window's other titlebar: a press on
-                // anywhere it does not hold a control drags the window. The
-                // host gives a press to the innermost view of the parent
-                // chain at the press's point, so the handler belongs on this
-                // container — a sibling underlay is never consulted. Rows
-                // and buttons sit innermost and keep their own presses;
-                // only the empty ground falls through to this handler.
-                onPressDown={() => askEngine("window.drag")}
+                class="absolute top-0 bottom-0 overflow-hidden"
+                accessibilityElementsHidden={!sidebarVisible()}
                 style={{
+                  left: railOffset(),
                   width: sidebarRestingWidth(),
-                  paddingTop: TITLEBAR_HEIGHT + 8,
-                  // The card's own gap and no more: the last rows of the list
-                  // end on the page's bottom edge, not above it.
-                  paddingBottom: CARD_GAP,
-                  // One grid on both sides: the same card gap left and right,
-                  // so tiles, row highlights and the foot all keep equal
-                  // margins inside the bar instead of touching its right edge.
-                  paddingLeft: CARD_GAP,
-                  paddingRight: CARD_GAP,
-                  backgroundColor: shellFill(snapshot().colors),
+                  pointerEvents: sidebarVisible() ? "auto" : "none",
                 }}
               >
-                {/* Arc-style spaces: horizontal section switcher at the top
-                    of the sidebar. Only in the spaces layout. */}
-                {currentLayout() === "spaces" && (
-                  <View
-                    class="flex-col"
-                    style={{
-                      gap: 8,
-                      paddingBottom: 12,
-                      marginBottom: 4,
-                      borderBottomWidth: 1,
-                      borderBottomColor: colorAlpha(
-                        snapshot().colors.border,
-                        0.4,
-                      ),
-                    }}
-                  >
-                    {chunkSpaceRows(
-                      railItems.filter((item) => offersRoute(item.id)),
-                    ).map((row) => (
-                      <View key={row[0].id} class="flex-row" style={{ gap: 8 }}>
-                        {row.map((item) => {
-                          const active = railSection() === item.id;
-                          const face = tabTileGradient(
-                            item.id,
-                            snapshot().colors,
-                            dark(),
-                          );
-                          const ink = dark()
-                            ? "#ffffff"
-                            : colorAlpha("#ffffff", 0.95);
-                          return (
-                            <View
-                              key={item.id}
-                              onPress={() => selectRailSection(item.id)}
-                              role="button"
-                              accessibilityLabel={item.label}
-                              accessibilityState={{ selected: active }}
-                              desktop={{ windowDrag: false }}
-                              class="items-center justify-center"
-                              hoverStyle={{
-                                opacity: 0.85,
-                              }}
-                              style={{
-                                flex: 1,
-                                height: 36,
-                                borderRadius: 8,
-                                backgroundImage: `linear-gradient(180deg, ${face.top} 0%, ${face.bottom} 100%)`,
-                                borderWidth: 2,
-                                borderColor: active
-                                  ? snapshot().colors.accent
-                                  : "transparent",
-                                cursor: "pointer",
-                                opacity: active ? 1 : 0.55,
-                              }}
-                            >
-                              <Glyph name={item.icon} size={18} color={ink} />
-                            </View>
-                          );
-                        })}
-                      </View>
-                    ))}
-                  </View>
-                )}
-                {/* Contextual sidebar content: each space shows its own
-                    set of buttons. Trainings has sub-pages; other spaces
-                    show their relevant page rows. */}
-                {railSection() === "trainings" ? (
-                  <View style={{ gap: 1 }}>
-                    {TRAININGS_SUBPAGES.map((sub) => (
-                      <SidebarRow
-                        key={"trainings:" + sub.id}
-                        compact
-                        label={sub.label}
-                        icon={sub.icon as GlyphName}
-                        selected={trainingsView() === sub.id}
-                        colors={snapshot().colors}
-                        dark={dark()}
-                        onPress={() => selectTrainingsView(sub.id)}
-                      />
-                    ))}
-                  </View>
-                ) : railSection() === "notes" ? (
-                  <View style={{ gap: 1 }}>
-                    <SidebarRow
-                      compact
-                      label="Дневник"
-                      icon="journal"
-                      selected={route() === "journal"}
-                      colors={snapshot().colors}
-                      dark={dark()}
-                      onPress={() => selectSidebarPage("journal")}
-                    />
-                    <SidebarRow
-                      compact
-                      label="Все заметки"
-                      icon="note"
-                      selected={route() === "notes" && !openNoteId()}
-                      colors={snapshot().colors}
-                      dark={dark()}
-                      onPress={() => selectSidebarPage("notes")}
-                    />
-                    {recentNotes().length > 0 && (
-                      <View style={{ gap: 1, marginTop: 10 }}>
-                        <Text
-                          class="mb-1 text-[12px] font-medium"
-                          style={{
-                            color: snapshot().colors.muted,
-                            paddingLeft: 10,
-                          }}
-                        >
-                          Недавние
-                        </Text>
-                        {recentNotes().map((note) => {
-                          const id = String(note.id);
-                          return (
-                            <SidebarRow
-                              key={id}
-                              compact
-                              label={noteLabel(note.title)}
-                              icon="note"
-                              selected={
-                                route() === "notes" && openNoteId() === id
-                              }
-                              colors={snapshot().colors}
-                              dark={dark()}
-                              onPress={() =>
-                                openRecentEntry({
-                                  kind: "note",
-                                  id,
-                                  title: note.title,
-                                })
-                              }
-                            />
-                          );
-                        })}
-                      </View>
-                    )}
-                  </View>
-                ) : railSection() === "tasks" ? (
-                  <View style={{ gap: 1 }}>
-                    <SidebarRow
-                      compact
-                      label="Все задачи"
-                      icon="check"
-                      selected={route() === "tasks"}
-                      colors={snapshot().colors}
-                      dark={dark()}
-                      onPress={() => selectSidebarPage("tasks")}
-                    />
-                  </View>
-                ) : (
-                  // The final else: railSection is provably one of the four
-                  // spaces (see spaceForRoute), so this is the games context.
-                  <View style={{ gap: 1 }}>
-                    <SidebarRow
-                      compact
-                      label="Все игры"
-                      icon="gamepad"
-                      selected={route() === "games"}
-                      colors={snapshot().colors}
-                      dark={dark()}
-                      onPress={() => selectSidebarPage("games")}
-                    />
-                  </View>
-                )}
-                {/* The foot of the bar: icons in a row along its bottom edge,
-                  held to its left edge, the door to the tracker last. A page
-                  only a dev build has follows them, still on the left: it is
-                  here for the time of the build, and the right edge of the row
-                  is where the button for a new version goes when there is
-                  one. */}
                 <View
-                  class="mt-auto flex-row items-center"
+                  class="relative box-border h-full"
+                  // The sidebar is the window's other titlebar: a press on
+                  // anywhere it does not hold a control drags the window. The
+                  // host gives a press to the innermost view of the parent
+                  // chain at the press's point, so the handler belongs on this
+                  // container — a sibling underlay is never consulted. Rows
+                  // and buttons sit innermost and keep their own presses;
+                  // only the empty ground falls through to this handler.
+                  onPressDown={() => askEngine("window.drag")}
                   style={{
-                    gap: 4,
-                    paddingLeft: 10,
-                    paddingBottom: 2,
-                    pointerEvents: "box-none",
+                    width: sidebarRestingWidth(),
+                    paddingTop: TITLEBAR_HEIGHT + 8,
+                    // The card's own gap and no more: the last rows of the list
+                    // end on the page's bottom edge, not above it.
+                    paddingBottom: CARD_GAP,
+                    // One grid on both sides: the same card gap left and right,
+                    // so tiles, row highlights and the foot all keep equal
+                    // margins inside the bar instead of touching its right edge.
+                    paddingLeft: CARD_GAP,
+                    paddingRight: CARD_GAP,
+                    backgroundColor: shellFill(snapshot().colors),
                   }}
                 >
-                  {visibleNavigation(true)
-                    .filter((item) => !item.devOnly)
-                    .map((item) => (
-                      <SidebarFootButton
-                        label={item.label}
-                        icon={iconForNavigation(item.id)}
-                        selected={route() === item.id}
-                        dark={dark()}
-                        colors={snapshot().colors}
-                        onPress={() => selectSidebarPage(item.id)}
-                      />
-                    ))}
-                  <SidebarFootButton
-                    label="Сообщить об ошибке"
-                    icon="bug"
-                    dark={dark()}
-                    colors={snapshot().colors}
-                    onPress={openReport}
-                  />
-                  {visibleNavigation(true)
-                    .filter((item) => item.devOnly)
-                    .map((item) => (
-                      <SidebarFootButton
-                        label={item.label}
-                        icon={iconForNavigation(item.id)}
-                        selected={route() === item.id}
-                        dark={dark()}
-                        colors={snapshot().colors}
-                        onPress={() => selectSidebarPage(item.id)}
-                      />
-                    ))}
+                  {sidebarBody("sidebar")}
                 </View>
               </View>
-            </View>
-          )}
+            )}
           {/* The bar draws before the sheet, so a switch between layouts carries
             the row of tabs behind it: they leave and arrive at the sheet's edge
             instead of sliding across what a person is reading. While the tabs
@@ -1889,8 +1899,11 @@ function App() {
               pageInset={
                 pageLeft() > 0
                   ? pageLeft()
-                  : railOffset() + sidebarInset() + CARD_GAP
+                  : currentLayout() === "rail"
+                    ? RAIL_WIDTH
+                    : railOffset() + sidebarInset() + CARD_GAP
               }
+              railOffset={railOffset()}
               pages={tabsShown() ? stripPages() : []}
               foot={tabsShown() ? stripFoot() : []}
               route={route()}
@@ -1915,7 +1928,7 @@ function App() {
         </View>
         <View
           testID="page"
-          class="relative min-h-0 min-w-0 flex-1"
+          class="relative min-h-0 min-w-0 flex-1 flex-row"
           // Where the page actually starts, measured rather than computed: the
           // bar's row of tabs keeps to it, so it can never run over the list.
           onLayout={(event) => {
@@ -1924,16 +1937,16 @@ function App() {
           }}
           // Round the page off from the sidebar and the window's edges: the
           // content is a sheet, the shell's tone shows in the gap around it.
+          // In the rail layout the desktop sheet starts below the title bar
+          // and spans both the sidebar and the page, separated by a divider.
           style={{
             ...(shell
               ? {
-                  // The bar's inset, not its width: the page is what moves.
-                  marginLeft: railOffset() + sidebarInset() + CARD_GAP,
+                  marginLeft:
+                    currentLayout() === "rail"
+                      ? RAIL_WIDTH
+                      : railOffset() + sidebarInset() + CARD_GAP,
                   marginRight: CARD_GAP,
-                  // MonoCode's rhythm: the bar is 48 with its row of tabs,
-                  // and the page starts right under it. Without the row the
-                  // sheet runs to the top, its own gap the only margin, and
-                  // the bar's controls keep their line over it.
                   marginTop: pageTopInset(),
                   marginBottom: CARD_GAP,
                   // The sheet is the surface everything else passes under: the
@@ -1950,6 +1963,36 @@ function App() {
               : {}),
           }}
         >
+          {shell &&
+            !benchPanel() &&
+            currentLayout() === "rail" &&
+            sidebarInset() > 0 && (
+              <View
+                testID="desktop-sidebar"
+                class="h-full shrink-0 overflow-hidden"
+                accessibilityElementsHidden={!sidebarVisible()}
+                style={{
+                  width: sidebarInset(),
+                  borderRightWidth: 1,
+                  borderRightColor: snapshot().colors.border,
+                  pointerEvents: sidebarVisible() ? "auto" : "none",
+                }}
+              >
+                <View
+                  class="relative box-border h-full"
+                  style={{
+                    width: Math.max(0, sidebarRestingWidth() - 1),
+                    paddingTop: CARD_GAP,
+                    paddingBottom: CARD_GAP,
+                    paddingLeft: CARD_GAP,
+                    paddingRight: CARD_GAP,
+                    backgroundColor: snapshot().colors.background,
+                  }}
+                >
+                  {sidebarBody("background")}
+                </View>
+              </View>
+            )}
           <View class="min-h-0 min-w-0 flex-col" style={{ flex: 1 }}>
             {benchPanel() && (
               <BenchmarkPanel
@@ -2230,7 +2273,11 @@ function App() {
           as its width changes, so a drag inside it would hold a view that is
           gone, and a seam under the page would lose every press to its border. */}
       {shell && (
-        <SidebarEdge dimmed={dialogOpen} onCollapse={collapseSidebar} />
+        <SidebarEdge
+          dimmed={dialogOpen}
+          onCollapse={collapseSidebar}
+          offset={railOffset}
+        />
       )}
     </View>
   );

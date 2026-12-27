@@ -26,9 +26,7 @@ function RailButton(props: {
   dark: boolean;
   onPress: () => void;
 }) {
-  const ink = props.active
-    ? props.colors.accent
-    : props.colors.muted;
+  const ink = props.active ? props.colors.accent : props.colors.muted;
   const bg = props.active
     ? colorAlpha(props.colors.accent, 0.15)
     : "transparent";
@@ -77,8 +75,6 @@ export function NavigationRail(props: {
         paddingBottom: 8,
         gap: 4,
         backgroundColor: props.colors.sidebar,
-        borderRightWidth: 1,
-        borderRightColor: props.colors.border,
       }}
     >
       {/* Top sections */}

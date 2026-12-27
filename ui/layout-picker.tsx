@@ -61,65 +61,79 @@ function LayoutCard(props: {
           }}
         >
           {props.mode === "rail" ? (
-            <View class="h-full flex-row">
-              {/* Narrow icon rail */}
+            <View class="h-full flex-col">
+              {/* Top titlebar strip */}
+              <View style={{ height: 9 }} />
               <View
-                class="h-full items-center border-r"
-                style={{
-                  width: 18,
-                  padding: 3,
-                  gap: 3,
-                  borderColor: ink(0.1),
-                }}
+                class="min-h-0 flex-1 flex-row"
+                style={{ paddingRight: 3, paddingBottom: 3 }}
               >
-                {[0, 1, 2, 3].map((i) => (
+                {/* Narrow icon rail */}
+                <View
+                  class="h-full items-center"
+                  style={{
+                    width: 16,
+                    paddingTop: 2,
+                    gap: 3,
+                  }}
+                >
+                  {[0, 1, 2, 3].map((i) => (
+                    <View
+                      style={{
+                        width: 9,
+                        height: 9,
+                        borderRadius: 2.5,
+                        backgroundColor: i === 0 ? marker() : ink(0.15),
+                      }}
+                    />
+                  ))}
+                </View>
+                {/* Unified desktop card containing sidebar + content */}
+                <View
+                  class="min-h-0 flex-1 flex-row overflow-hidden rounded border"
+                  style={{
+                    backgroundColor: c.background,
+                    borderColor: ink(0.16),
+                  }}
+                >
                   <View
+                    class="h-full border-r"
                     style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: 3,
-                      backgroundColor: i === 0 ? marker() : ink(0.15),
-                    }}
-                  />
-                ))}
-              </View>
-              {/* Sidebar next to rail */}
-              <View
-                class="h-full border-r"
-                style={{
-                  width: "38%",
-                  padding: 4,
-                  gap: 3,
-                  borderColor: ink(0.1),
-                }}
-              >
-                {[1, 2, 3].map((i) => (
-                  <View
-                    class="flex-row items-center rounded-sm"
-                    style={{
-                      height: 8,
-                      gap: 3,
-                      paddingLeft: 2,
-                      backgroundColor: i === 1 ? marker() : "transparent",
+                      width: "44%",
+                      padding: 3,
+                      gap: 2.5,
+                      borderColor: ink(0.12),
                     }}
                   >
-                    <View
-                      style={{
-                        width: 4,
-                        height: 4,
-                        borderRadius: 1,
-                        backgroundColor: ink(0.23),
-                      }}
-                    />
-                    <View
-                      style={{
-                        width: i % 2 ? "55%" : "70%",
-                        height: 2,
-                        backgroundColor: ink(0.2),
-                      }}
-                    />
+                    {[1, 2, 3].map((i) => (
+                      <View
+                        class="flex-row items-center rounded-sm"
+                        style={{
+                          height: 7,
+                          gap: 2,
+                          paddingLeft: 2,
+                          backgroundColor: i === 1 ? marker() : "transparent",
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 3.5,
+                            height: 3.5,
+                            borderRadius: 1,
+                            backgroundColor: ink(0.23),
+                          }}
+                        />
+                        <View
+                          style={{
+                            width: i % 2 ? "55%" : "70%",
+                            height: 2,
+                            backgroundColor: ink(0.2),
+                          }}
+                        />
+                      </View>
+                    ))}
                   </View>
-                ))}
+                </View>
               </View>
             </View>
           ) : props.mode === "spaces" ? (
