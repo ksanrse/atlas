@@ -70,7 +70,7 @@ jobs:
           # `audiopus_sys` links against: without it the crate falls back to
           # building Opus from its vendored sources through `autoreconf`, which
           # needs autoconf and automake on the runner as well.
-          sudo apt-get install -y \
+          sudo apt-get install -y --no-install-recommends \
             clang libasound2-dev libegl1-mesa-dev libfontconfig-dev libgtk-3-dev \
             libopus-dev libssl-dev libvulkan1 libwayland-dev libx11-xcb-dev \
             libxdo-dev libxkbcommon-x11-dev libzstd-dev
@@ -190,7 +190,7 @@ jobs:
       - name: Runtime libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfontconfig1 libfreetype6 libwayland-client0 libxkbcommon0 libx11-6 libxcb1 libvulkan1
+          sudo apt-get install -y --no-install-recommends libfontconfig1 libfreetype6 libwayland-client0 libxkbcommon0 libx11-6 libxcb1 libvulkan1
       - name: UI tests
         working-directory: ui
         run: '"$HOME/nsh/bin/nsh" test'
