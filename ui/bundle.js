@@ -7440,15 +7440,15 @@ const sections = [
 		id: "general",
 		label: "Общие",
 		icon: "sliders",
-		hint: "Обновления, версия и макет интерфейса.",
-		keywords: "макет интерфейса вкладки сверху сбоку входящие обновления версия пробные ночные сборки"
+		hint: "Обновления и версия приложения.",
+		keywords: "обновления версия пробные ночные сборки канал"
 	},
 	{
 		id: "appearance",
 		label: "Внешний вид",
 		icon: "palette",
-		hint: "Настройте тему и размер текста.",
-		keywords: "цветовая схема тема шрифт размер текста код интерфейс дневник заметки"
+		hint: "Настройте макет, тему и размер текста.",
+		keywords: "макет интерфейса вкладки сверху сбоку входящие цветовая схема тема шрифт размер текста код интерфейс дневник заметки"
 	},
 	{
 		id: "shortcuts",
@@ -7633,18 +7633,18 @@ function SettingsHub(props) {
 		})()
 	];
 	const sectionBody = () => [
-		() => selected().id === "general" && [() => props.updates(), component(SettingsSection, {
+		() => selected().id === "general" && props.updates(),
+		() => selected().id === "appearance" && [component(SettingsSection, {
 			get colors() {
 				return colors();
 			},
-			title: "Основные",
+			title: "Макет",
 			get children() {
 				return component(LayoutPicker, { get colors() {
 					return colors();
 				} });
 			}
-		})],
-		() => selected().id === "appearance" && props.appearance(),
+		}), () => props.appearance()],
 		() => selected().id === "shortcuts" && props.shortcuts(),
 		() => selected().id === "feedback" && props.feedback()
 	];
@@ -8892,29 +8892,24 @@ function UpdatesSection(props) {
 						})();
 					}
 				}),
-				component(SettingsRow, {
-					get colors() {
-						return colors();
-					},
-					title: "Пробные версии",
-					get children() {
-						return component(Toggle, {
-							get colors() {
-								return colors();
-							},
-							label: "Пробные версии",
-							get on() {
-								return beta();
-							},
-							get disabled() {
-								return !installable();
-							},
-							onPress: () => {
-								const next = !beta();
-								beta.set(next);
-								Storage.setItem(UPDATE_CHANNEL_KEY, storedChannel$1(next ? "beta" : "stable"));
-							}
-						});
+				() => SelectRow({
+					id: "update-channel",
+					colors: colors(),
+					title: "Канал обновлений",
+					label: "Выбрать канал обновлений",
+					disabled: !installable(),
+					value: beta() ? "beta" : "stable",
+					options: [{
+						value: "stable",
+						label: "Стабильный"
+					}, {
+						value: "beta",
+						label: "Пробный"
+					}],
+					onSelect: (value) => {
+						const next = value === "beta";
+						beta.set(next);
+						Storage.setItem(UPDATE_CHANNEL_KEY, storedChannel$1(next ? "beta" : "stable"));
 					}
 				}),
 				() => foundUpdate() ? (() => {

@@ -2,7 +2,7 @@ import { Image, Text, View, signal, Storage } from "nsh";
 import { appIcon } from "./app-icon";
 import { Button } from "./kit";
 import { interfaceSize } from "./reading-size";
-import { SettingsRow, SettingsSection, Toggle } from "./settings";
+import { SelectRow, SettingsRow, SettingsSection } from "./settings";
 import type { ThemeColors } from "./themes";
 import {
   UPDATE_CHANNEL_KEY,
@@ -183,22 +183,26 @@ export function UpdatesSection(props: {
           )}
         </Text>
       </SettingsRow>
-      <SettingsRow colors={colors()} title="Пробные версии">
-        <Toggle
-          colors={colors()}
-          label="Пробные версии"
-          on={beta()}
-          disabled={!installable()}
-          onPress={() => {
-            const next = !beta();
-            beta.set(next);
-            void Storage.setItem(
-              UPDATE_CHANNEL_KEY,
-              storedChannel(next ? "beta" : "stable"),
-            );
-          }}
-        />
-      </SettingsRow>
+      {SelectRow({
+        id: "update-channel",
+        colors: colors(),
+        title: "Канал обновлений",
+        label: "Выбрать канал обновлений",
+        disabled: !installable(),
+        value: beta() ? "beta" : "stable",
+        options: [
+          { value: "stable", label: "Стабильный" },
+          { value: "beta", label: "Пробный" },
+        ],
+        onSelect: (value) => {
+          const next = value === "beta";
+          beta.set(next);
+          void Storage.setItem(
+            UPDATE_CHANNEL_KEY,
+            storedChannel(next ? "beta" : "stable"),
+          );
+        },
+      })}
       {foundUpdate() ? (
         <View
           style={{

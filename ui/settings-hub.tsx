@@ -12,17 +12,16 @@ const sections = [
     id: "general",
     label: "Общие",
     icon: "sliders",
-    hint: "Обновления, версия и макет интерфейса.",
-    keywords:
-      "макет интерфейса вкладки сверху сбоку входящие обновления версия пробные ночные сборки",
+    hint: "Обновления и версия приложения.",
+    keywords: "обновления версия пробные ночные сборки канал",
   },
   {
     id: "appearance",
     label: "Внешний вид",
     icon: "palette",
-    hint: "Настройте тему и размер текста.",
+    hint: "Настройте макет, тему и размер текста.",
     keywords:
-      "цветовая схема тема шрифт размер текста код интерфейс дневник заметки",
+      "макет интерфейса вкладки сверху сбоку входящие цветовая схема тема шрифт размер текста код интерфейс дневник заметки",
   },
   {
     id: "shortcuts",
@@ -214,15 +213,15 @@ export function SettingsHub(props: {
 
   const sectionBody = () => (
     <>
-      {selected().id === "general" && (
+      {selected().id === "general" && props.updates()}
+      {selected().id === "appearance" && (
         <>
-          {props.updates()}
-          <SettingsSection colors={colors()} title="Основные">
+          <SettingsSection colors={colors()} title="Макет">
             <LayoutPicker colors={colors()} />
           </SettingsSection>
+          {props.appearance()}
         </>
       )}
-      {selected().id === "appearance" && props.appearance()}
       {selected().id === "shortcuts" && props.shortcuts()}
       {selected().id === "feedback" && props.feedback()}
     </>
