@@ -1,4 +1,12 @@
-import { Scroll, Text, View, effect, keymap, signal } from "nsh";
+import {
+  LayoutAnimation,
+  Scroll,
+  Text,
+  View,
+  effect,
+  keymap,
+  signal,
+} from "nsh";
 import { Input } from "nsh/base";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
@@ -158,6 +166,7 @@ export function QuickSearch(props: {
   return (
     <Modal
       flush
+      topInset={110}
       colors={props.colors}
       onDismiss={props.onDismiss}
       onBack={preview() ? () => preview.set(null) : undefined}
@@ -186,7 +195,7 @@ export function QuickSearch(props: {
             style={{
               height: 48,
               gap: 10,
-              paddingHorizontal: 18,
+              paddingHorizontal: 16,
             }}
           >
             <Input
@@ -195,6 +204,10 @@ export function QuickSearch(props: {
               accessibilityLabel="Поисковый запрос"
               placeholder="Введите команду или запрос..."
               onChange={(event) => {
+                LayoutAnimation.configureNext({
+                  duration: 140,
+                  update: { type: "easeOut", duration: 140 },
+                });
                 query.set(event.value);
                 selectedIndex.set(0);
               }}
@@ -220,6 +233,10 @@ export function QuickSearch(props: {
                 class="h-6 w-6 items-center justify-center rounded-md"
                 hoverStyle={{ backgroundColor: ink(0.08) }}
                 onPress={() => {
+                  LayoutAnimation.configureNext({
+                    duration: 140,
+                    update: { type: "easeOut", duration: 140 },
+                  });
                   query.set("");
                   selectedIndex.set(0);
                 }}
@@ -237,7 +254,7 @@ export function QuickSearch(props: {
                 style={{
                   color: props.colors.muted,
                   fontSize: 13,
-                  paddingHorizontal: 18,
+                  paddingHorizontal: 16,
                   paddingVertical: 14,
                 }}
               >
@@ -251,7 +268,7 @@ export function QuickSearch(props: {
                     color: props.colors.muted,
                     fontSize: 12,
                     fontWeight: 500,
-                    paddingHorizontal: 18,
+                    paddingHorizontal: 16,
                     paddingTop: 10,
                     paddingBottom: 4,
                   }}
@@ -271,7 +288,9 @@ export function QuickSearch(props: {
                       }
                       style={{
                         height: 36,
-                        paddingHorizontal: 18,
+                        marginHorizontal: 4,
+                        paddingHorizontal: 12,
+                        borderRadius: 8,
                         gap: 10,
                         cursor: "pointer",
                         backgroundColor: active() ? ink(0.09) : "transparent",

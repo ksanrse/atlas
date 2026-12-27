@@ -9548,11 +9548,12 @@ function Modal(props) {
 	const closeIcon = props.closeIcon ?? true;
 	return (() => {
 		const __nsh_hv0 = element("view");
-		prop(__nsh_hv0, "class", "inset-0 items-center justify-center px-6");
-		prop(__nsh_hv0, "style", {
+		bindProp(__nsh_hv0, "class", () => `inset-0 items-center px-6 ${props.topInset !== void 0 ? "justify-start" : "justify-center"}`);
+		bindProp(__nsh_hv0, "style", () => ({
 			position: "fixed",
-			zIndex: 30
-		});
+			zIndex: 30,
+			...props.topInset !== void 0 ? { paddingTop: props.topInset } : {}
+		}));
 		const __nsh_hv1 = element("view");
 		bindProp(__nsh_hv1, "onPress", () => props.onDismiss);
 		prop(__nsh_hv1, "accessibilityLabel", "Закрыть диалог");
@@ -13513,6 +13514,7 @@ function QuickSearch(props) {
 	});
 	return component(Modal, {
 		flush: true,
+		topInset: 110,
 		get colors() {
 			return props.colors;
 		},
@@ -13552,7 +13554,7 @@ function QuickSearch(props) {
 				prop(__nsh_hv4, "style", {
 					height: 48,
 					gap: 10,
-					paddingHorizontal: 18
+					paddingHorizontal: 16
 				});
 				const __nsh_hv5 = element("input");
 				prop(__nsh_hv5, "autoFocus", true);
@@ -13560,6 +13562,13 @@ function QuickSearch(props) {
 				prop(__nsh_hv5, "accessibilityLabel", "Поисковый запрос");
 				prop(__nsh_hv5, "placeholder", "Введите команду или запрос...");
 				prop(__nsh_hv5, "onChange", (event) => {
+					LayoutAnimation.configureNext({
+						duration: 140,
+						update: {
+							type: "easeOut",
+							duration: 140
+						}
+					});
 					query.set(event.value);
 					selectedIndex.set(0);
 				});
@@ -13584,6 +13593,13 @@ function QuickSearch(props) {
 					prop(__nsh_hv6, "class", "h-6 w-6 items-center justify-center rounded-md");
 					bindProp(__nsh_hv6, "hoverStyle", () => ({ backgroundColor: ink(.08) }));
 					prop(__nsh_hv6, "onPress", () => {
+						LayoutAnimation.configureNext({
+							duration: 140,
+							update: {
+								type: "easeOut",
+								duration: 140
+							}
+						});
 						query.set("");
 						selectedIndex.set(0);
 					});
@@ -13607,7 +13623,7 @@ function QuickSearch(props) {
 					bindProp(__nsh_hv8, "style", () => ({
 						color: props.colors.muted,
 						fontSize: 13,
-						paddingHorizontal: 18,
+						paddingHorizontal: 16,
 						paddingVertical: 14
 					}));
 					const __nsh_hv9 = text("Ничего не найдено");
@@ -13620,7 +13636,7 @@ function QuickSearch(props) {
 						color: props.colors.muted,
 						fontSize: 12,
 						fontWeight: 500,
-						paddingHorizontal: 18,
+						paddingHorizontal: 16,
 						paddingTop: 10,
 						paddingBottom: 4
 					}));
@@ -13637,7 +13653,9 @@ function QuickSearch(props) {
 							bindProp(__nsh_hv12, "hoverStyle", () => active() ? void 0 : { backgroundColor: ink(.05) });
 							bindProp(__nsh_hv12, "style", () => ({
 								height: 36,
-								paddingHorizontal: 18,
+								marginHorizontal: 4,
+								paddingHorizontal: 12,
+								borderRadius: 8,
 								gap: 10,
 								cursor: "pointer",
 								backgroundColor: active() ? ink(.09) : "transparent"
