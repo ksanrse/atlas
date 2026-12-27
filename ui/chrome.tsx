@@ -5,6 +5,7 @@ import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
 import { platform } from "os";
 import { accentMark, type ThemeColors } from "./themes";
+import { currentLayout } from "./interface-layout";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import { interfaceSize, navLine, navSize } from "./reading-size";
@@ -32,9 +33,12 @@ export const TITLEBAR_HEIGHT = 48;
 /// a gap to the window's edges, a radius of its own, a hairline border.
 export const CARD_GAP = 8;
 export const CARD_RADIUS = 14;
-/// How far the bar's controls sit below its top edge. Zero centres a control
-/// of any height in the bar; a positive pad pushed everything down by half of it.
-export const TITLEBAR_TOP_PAD = 0;
+/// Half the vertical shift of the bar's control line: the pad is added to
+/// every control's top, so -6 raises the line 3pt — from 28pt to 25pt from
+/// the window's top edge. That puts the controls on the traffic lights'
+/// line (main.rs centres the lights at 25pt from the top too), the way the
+/// Rex reference lines lights and toolbar icons up on one line.
+export const TITLEBAR_TOP_PAD = -6;
 /// The bar's width until a person drags its edge: what a window opens with.
 /// The bar keeps its width whether it shows or not — hiding slides the page
 /// over it — so nothing squeezes and the rows stay where the eye left them.
@@ -93,13 +97,6 @@ export function animateTabs() {
     create: { type: "easeOut", duration: 160 },
     update: { type: "easeOut", duration: 160 },
     delete: { type: "easeIn", duration: 120 },
-  });
-}
-
-export function animatePanes() {
-  LayoutAnimation.configureNext({
-    duration: 200,
-    update: { type: "easeOut", duration: 200 },
   });
 }
 
@@ -271,6 +268,7 @@ export function sidebarInset() {
 export function SidebarEdge(props: {
   dimmed: () => boolean;
   onCollapse: () => void;
+  offset?: () => number;
 }) {
   let grabbed = 0;
   // A drag that closed the bar: what is left of it is the hand still moving.
@@ -279,13 +277,18 @@ export function SidebarEdge(props: {
     <View
       role="adjustable"
       accessibilityLabel="Ширина боковой панели"
-      class="absolute top-0 bottom-0"
+      class="absolute"
       style={{
-        left: sidebarInset() - HAIR,
+        top: currentLayout() === "rail" ? TITLEBAR_HEIGHT : 0,
+        bottom: currentLayout() === "rail" ? CARD_GAP : 0,
+        left:
+          currentLayout() === "rail"
+            ? (props.offset?.() ?? 0) + sidebarInset() - 4
+            : sidebarInset() - HAIR,
         // Over the sheet: the seam takes the presses on the sheet's own left
-        // border, which is the edge a hand grabs.
+        // border (or the inner divider in rail mode), which is the edge a hand grabs.
         zIndex: 15,
-        width: CARD_GAP + HAIR + REACH,
+        width: currentLayout() === "rail" ? 9 : CARD_GAP + HAIR + REACH,
         cursor: "col-resize",
         pointerEvents: sidebarInset() > 0 && !props.dimmed() ? "auto" : "none",
       }}
@@ -333,12 +336,21 @@ export function shellFill(colors: { sidebar: string }) {
 }
 
 /**
- * A plate raised over the shell: the row being read, a foot button that is lit.
- * A small step, taken from the ground rather than from the page, so a selected
- * row reads as a shade of the sidebar and not as a card lying on it.
+ * A plate raised over the shell or the unified desktop card: the row being
+ * read, a foot button that is lit. Taken from the surface it sits on so a
+ * selected row reads clearly in both the outer sidebar and the rail desktop.
  */
-export function raisedFill(colors: { sidebar: string }, dark: boolean) {
-  return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", 0.03);
+export function raisedFill(
+  colors: { sidebar: string; background?: string },
+  dark: boolean,
+  surface: "sidebar" | "background" = "sidebar",
+) {
+  const base =
+    surface === "background" && colors.background
+      ? colors.background
+      : colors.sidebar;
+  const step = surface === "background" ? (dark ? 0.06 : 0.04) : 0.03;
+  return mixHex(base, dark ? "#ffffff" : "#000000", step);
 }
 
 /// Where a control of `size` starts: on the bar's own line, a card gap in from
@@ -349,11 +361,11 @@ export function titlebarControlTop(size: number) {
   return CLUSTER_START + (TOGGLE_SIZE - size) / 2 + TITLEBAR_TOP_PAD / 2;
 }
 
-/// The page's own top edge: right under the bar while it carries the row of
-/// tabs, and the card's own gap from the window's edge without it — the sheet
-/// runs to the top under a bar that keeps the height it always had.
+/// The page's own top edge: right under the bar when tabs ride on top or in
+/// the rail layout (where the desktop card starts below the title bar), and
+/// the card's own gap from the window's edge in the other layouts.
 export function pageTopInset() {
-  return tabsShown() ? TITLEBAR_HEIGHT : CARD_GAP;
+  return tabsShown() || currentLayout() === "rail" ? TITLEBAR_HEIGHT : CARD_GAP;
 }
 
 /// What a tab stands for: a page, or one note beside the list it came from.
@@ -411,6 +423,10 @@ const TILE_JOURNAL = { top: "#ff8f3d", bottom: "#ff6800" };
 const TILE_NOTES = { top: "#3f7fd6", bottom: "#1f4fa8" };
 /// Wine, not a signal red: the tile's bottom is a deep burgundy.
 const TILE_GAMES = { top: "#a02b3c", bottom: "#6b1224" };
+/// Green for tasks: the check marks off, the colour reads as «done».
+const TILE_TASKS = { top: "#2d9e5f", bottom: "#1a6b3d" };
+/// Violet for trainings: energy and effort, distinct from the journal's orange.
+const TILE_TRAININGS = { top: "#7b5cd6", bottom: "#4a2fa8" };
 /// Settings and the developer page have no page colour of their own. The tile
 /// is still the tasks' slate: a wash a step above the chip disappears, and the
 /// bare glyph then reads as a smaller plate than the journal's.
@@ -422,6 +438,8 @@ function pageFace(route: string) {
   if (route === "journal") return TILE_JOURNAL;
   if (route === "notes") return TILE_NOTES;
   if (route === "games") return TILE_GAMES;
+  if (route === "tasks") return TILE_TASKS;
+  if (route === "trainings") return TILE_TRAININGS;
   return TILE_NEUTRAL;
 }
 
@@ -541,12 +559,6 @@ export function PageTile(props: {
       </View>
     </View>
   );
-}
-
-/// The mark of what a recent row holds: the same icon the page wears.
-/// A note reads as an open book, a game as its pad.
-function recentIcon(kind: string): "note" | "gamepad" {
-  return kind === "game" ? "gamepad" : "note";
 }
 
 /// One chip of the bar's row, the way MonoCode's title tabs are built: a flat
@@ -947,6 +959,9 @@ export function TitlebarOverlay(props: {
   /// re-evaluates the moment it flips: the search mini-button leaves with the
   /// bar, quickly, instead of floating over the page while the bar slides shut.
   sidebarVisible?: () => boolean;
+  /// Width of the left navigation rail when active, so the search button
+  /// stays aligned with the sidebar's right edge.
+  railOffset?: number;
   /// The search as one mini icon at the bar's top right, in the burger's row;
   /// hidden where the strip carries its own search (the tabs along the top).
   onSearch?: () => void;
@@ -1066,11 +1081,11 @@ export function TitlebarOverlay(props: {
                     left: sidebarLeft,
                     width: TOGGLE_SIZE,
                     height: TOGGLE_SIZE,
-                    borderRadius: CONTROL_RADIUS,
+                    borderRadius: TOGGLE_SIZE / 2,
                     cursor: "pointer",
                   }}
                 >
-                  <Glyph name="menu" size={14} color={props.colors.muted} />
+                  <Glyph name="menu" size={16} color={props.colors.muted} />
                 </View>
               }
               open={menuOpen()}
@@ -1114,11 +1129,11 @@ export function TitlebarOverlay(props: {
                 left: sidebarLeft + menuSlot,
                 width: TOGGLE_SIZE,
                 height: TOGGLE_SIZE,
-                borderRadius: CONTROL_RADIUS,
+                borderRadius: TOGGLE_SIZE / 2,
                 cursor: "pointer",
               }}
             >
-              <Glyph name="sidebar" size={14} color={props.colors.muted} />
+              <Glyph name="sidebar" size={16} color={props.colors.muted} />
             </View>
           )}
           {!tabsShown() &&
@@ -1128,7 +1143,9 @@ export function TitlebarOverlay(props: {
               <View
                 onPress={props.onSearch}
                 role="button"
-                accessibilityLabel="Поиск"
+                accessibilityLabel={
+                  currentLayout() === "palette" ? "Командная палитра" : "Поиск"
+                }
                 class="absolute items-center justify-center"
                 desktop={{ windowDrag: false }}
                 hoverStyle={{ backgroundColor: wash }}
@@ -1137,14 +1154,22 @@ export function TitlebarOverlay(props: {
                   // The bar's top right corner: the same row as the burger and
                   // the toggle, against the bar's right edge, and it tracks the
                   // bar's width when a drag resizes it.
-                  left: sidebarInset() - TOGGLE_SIZE - CARD_GAP,
+                  left:
+                    (props.railOffset ?? 0) +
+                    sidebarInset() -
+                    TOGGLE_SIZE -
+                    CARD_GAP,
                   width: TOGGLE_SIZE,
                   height: TOGGLE_SIZE,
-                  borderRadius: CONTROL_RADIUS,
+                  borderRadius: TOGGLE_SIZE / 2,
                   cursor: "pointer",
                 }}
               >
-                <Glyph name="search" size={14} color={props.colors.muted} />
+                <Glyph
+                  name={currentLayout() === "palette" ? "command" : "search"}
+                  size={16}
+                  color={props.colors.muted}
+                />
               </View>
             )}
           {props.showAddGame && (
@@ -1481,6 +1506,40 @@ export function TitlebarTabs(props: {
   );
 }
 
+/// The row's icon plate: a rounded square the way the Rex reference wears
+/// its session icons — a raised neutral plate with the glyph centered
+/// inside, so the icon reads bigger than a bare glyph without shouting.
+function RowIconPlate(props: {
+  icon: GlyphName;
+  selected: boolean;
+  colors: ThemeColors;
+  dark: boolean;
+}) {
+  return (
+    <View
+      class="items-center justify-center"
+      style={{
+        width: 22,
+        height: 22,
+        borderRadius: 6,
+        backgroundColor: props.dark
+          ? colorAlpha("#ffffff", 0.1)
+          : colorAlpha("#000000", 0.05),
+        borderWidth: 1,
+        borderColor: props.dark
+          ? colorAlpha("#ffffff", 0.12)
+          : colorAlpha("#000000", 0.08),
+      }}
+    >
+      <Glyph
+        name={props.icon}
+        size={13}
+        color={navInk(props.selected, false, props.colors)}
+      />
+    </View>
+  );
+}
+
 export function SidebarRow(props: {
   label: string;
   tabKey?: string;
@@ -1494,9 +1553,8 @@ export function SidebarRow(props: {
   onPress: () => void;
   /// Sidebar rows match the recent list: shorter rows, same icon.
   compact?: boolean;
-  /// A page row wears the page's plate instead of the bare glyph: the same
-  /// tile the tab chips carry, with the row's own glyph on it.
-  tileRoute?: string;
+  /// Which surface the row sits on: outer shell sidebar or desktop card.
+  surface?: "sidebar" | "background";
 }) {
   const wash = hoverWash(props.dark);
   return (
@@ -1504,7 +1562,9 @@ export function SidebarRow(props: {
       sharedBounds={
         props.tabKey ? `tab-${props.tabKey}` : (props.sharedKey ?? undefined)
       }
-      sharedTransition={layoutGlide}
+      sharedTransition={
+        props.tabKey || props.sharedKey ? layoutGlide : undefined
+      }
       onPress={props.onPress}
       role="button"
       accessibilityLabel={props.label}
@@ -1519,26 +1579,17 @@ export function SidebarRow(props: {
         paddingRight: 10,
         borderRadius: NAV_ROW_RADIUS,
         backgroundColor: props.selected
-          ? raisedFill(props.colors, props.dark)
+          ? raisedFill(props.colors, props.dark, props.surface)
           : "transparent",
         cursor: "pointer",
       }}
     >
-      {props.tileRoute ? (
-        <PageTile
-          route={props.tileRoute}
-          icon={props.icon}
-          colors={props.colors}
-          dark={props.dark}
-          testID={`page-tile:${props.tileRoute}`}
-        />
-      ) : (
-        <Glyph
-          name={props.icon}
-          size={16}
-          color={navInk(props.selected, false, props.colors)}
-        />
-      )}
+      <RowIconPlate
+        icon={props.icon}
+        selected={props.selected}
+        colors={props.colors}
+        dark={props.dark}
+      />
       <Text
         class="min-w-0 flex-1 truncate"
         style={{
@@ -1566,6 +1617,7 @@ export function SidebarFootButton(props: {
   colors: ThemeColors;
   dark: boolean;
   selected?: boolean;
+  surface?: "sidebar" | "background";
   onPress: () => void;
 }) {
   const ink = navInk(!!props.selected, false, props.colors);
@@ -1601,35 +1653,13 @@ export function SidebarFootButton(props: {
         height: FOOT_BUTTON_SIZE,
         borderRadius: NAV_ROW_RADIUS,
         backgroundColor: props.selected
-          ? raisedFill(props.colors, props.dark)
+          ? raisedFill(props.colors, props.dark, props.surface)
           : "transparent",
         cursor: "pointer",
       }}
     >
       <Glyph name={props.icon} size={FOOT_GLYPH_SIZE} color={ink} />
     </View>
-  );
-}
-
-/// A row under the widgets: something opened not long ago. Quieter than a
-/// widget: smaller text and no icon, lit with the same raised fill when active.
-export function RecentRow(props: {
-  entry: { kind: string; id: string; title: string };
-  selected?: boolean;
-  colors: ThemeColors;
-  dark: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <SidebarRow
-      compact
-      label={props.entry.title}
-      icon={recentIcon(props.entry.kind)}
-      selected={!!props.selected}
-      dark={props.dark}
-      colors={props.colors}
-      onPress={props.onPress}
-    />
   );
 }
 

@@ -321,6 +321,11 @@ export function SelectRow(props: {
               cursor: "pointer",
             }}
           >
+            <View style={{ width: 14, alignItems: "center" }}>
+              {option.value === props.value ? (
+                <Glyph name="check" size={14} color={colors.foreground} />
+              ) : null}
+            </View>
             {option.swatches ? (
               <SwatchStrip swatches={option.swatches} colors={colors} />
             ) : null}
@@ -330,9 +335,6 @@ export function SelectRow(props: {
             >
               {option.label}
             </Text>
-            {option.value === props.value ? (
-              <Glyph name="check" size={14} color={colors.foreground} />
-            ) : null}
           </View>
         ))}
       </View>

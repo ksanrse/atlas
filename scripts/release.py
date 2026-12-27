@@ -333,6 +333,7 @@ def package(target):
                 "CFBundleExecutable": "atlas", "CFBundlePackageType": "APPL",
                 "CFBundleIconFile": "atlas",
                 "CFBundleShortVersionString": version, "CFBundleVersion": version,
+                "NSHumanReadableCopyright": "Сделано ksanrse",
                 "NSHighResolutionCapable": True,
                 # macOS asks for the microphone only when the bundle says why
                 # it wants it: without the key the journal's recorder is

@@ -34,6 +34,7 @@ pub(crate) use transport::config_base;
 mod transport_tests;
 mod types;
 mod usage;
+pub(crate) mod workouts;
 
 use crate::model::Project;
 use crate::model::Todo;

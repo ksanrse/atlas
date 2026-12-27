@@ -16,7 +16,7 @@ import {
 } from "nsh";
 import { Input } from "nsh/base";
 import type { Point } from "nsh";
-import { Menu, windows } from "nsh/desktop";
+import { Menu, Window, windows } from "nsh/desktop";
 import { Button } from "./kit";
 import navigation from "./navigation.json";
 import {
@@ -42,6 +42,7 @@ import {
   JournalPage,
   confirmJournalCreate,
   failJournalCreate,
+  focusJournalEntry,
   markJournalArriving,
 } from "./JournalPage";
 import {
@@ -101,6 +102,18 @@ import { loadRecent } from "./recent";
 import { voiceFailureLine } from "./journal-model";
 import type { ProgramUsage } from "./games";
 import {
+  TrainingsActivityView,
+  TrainingsChartsView,
+  TrainingsPageHeader,
+  TRAININGS_PAGE_WIDTH,
+  trainingsView,
+  TRAININGS_SUBPAGES,
+} from "./trainings";
+import type { TrainingsView } from "./trainings";
+import type { Workout } from "./trainings-model";
+import { NavigationRail, RAIL_WIDTH } from "./navigation-rail";
+import type { RailItem } from "./navigation-rail";
+import {
   CARD_GAP,
   CARD_RADIUS,
   TITLEBAR_HEIGHT,
@@ -115,6 +128,9 @@ import {
   shellFill,
   SidebarEdge,
   SidebarFootButton,
+  SidebarRow,
+  colorAlpha,
+  tabTileGradient,
 } from "./chrome";
 import type { TabView, WindowMenuItem } from "./chrome";
 import { loadPreview, persistPreview } from "./preview";
@@ -123,8 +139,11 @@ import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
 import { QuickSearch } from "./quick-search";
 import { interfaceSize } from "./reading-size";
-import { SidebarNavigation } from "./sidebar-navigation";
-import { tabsShown } from "./interface-layout";
+import { tabsShown, currentLayout, layoutGlide } from "./interface-layout";
+
+/// Horizontal offset the rail adds to the sidebar and page. Zero when the
+/// spaces layout is active (no icon rail, spaces live inside the sidebar).
+const railOffset = () => (currentLayout() === "rail" ? RAIL_WIDTH : 0);
 
 const initialValue: unknown =
   Reflect.get(globalThis, "__MUNDUS_ATLAS_INITIAL__") ?? host.params.atlas;
@@ -249,6 +268,82 @@ effect(() => {
   return () => clearInterval(timer);
 });
 const route = signal<Route>(initial.route);
+
+/// The space a route belongs to, or null for utility pages that are not
+/// spaces of their own (settings, developers). The journal lives inside
+/// the Notes space.
+function spaceForRoute(r: string): string | null {
+  const section = r === "journal" ? "notes" : r;
+  return section === "notes" ||
+    section === "tasks" ||
+    section === "trainings" ||
+    section === "games"
+    ? section
+    : null;
+}
+
+/// Which top-level section the navigation rail has active. The rail picks
+/// the type; the sidebar beside it lists the pages within that type.
+/// Only the four spaces drive it: utility pages (settings, developers)
+/// leave the current space untouched, so opening them does not reshuffle
+/// the sidebar into the full page list.
+const railSection = signal<string>(spaceForRoute(initial.route) ?? "notes");
+
+/// Rail items: top-level sections as icons. Footer items sit at the bottom.
+const railItems: RailItem[] = [
+  { id: "notes", icon: "note", label: "Заметки" },
+  { id: "tasks", icon: "check", label: "Задачи" },
+  { id: "trainings", icon: "dumbbell", label: "Тренировки" },
+  { id: "games", icon: "gamepad", label: "Игры" },
+];
+/// The rail's foot: the page only a dev build has on top, the door to the
+/// tracker in the middle, and settings always at the very bottom. `report` is
+/// not a route: it opens the dialog over whatever page is shown.
+const railFooterItems: RailItem[] = [
+  { id: "developers", icon: "code", label: "Для разработчиков" },
+  { id: "report", icon: "bug", label: "Сообщить об ошибке" },
+  { id: "settings", icon: "settings", label: "Настройки" },
+];
+
+/// Chunk space tiles into rows for the Circles switcher: at most two per
+/// row while there are four or fewer spaces, at most three beyond that,
+/// spread as evenly as possible (2 -> [2], 3 -> [2,1], 4 -> [2,2],
+/// 5 -> [3,2], 6 -> [3,3], 7 -> [3,2,2]). Each row is rendered as its own
+/// flex-row whose tiles share the width, so a row with fewer tiles gives
+/// each tile a proportionally larger share — the pair in a 3:2 layout is
+/// one and a half times as wide as the triple above it.
+function chunkSpaceRows<T>(items: T[]): T[][] {
+  const n = items.length;
+  if (n === 0) return [];
+  const maxPerRow = n <= 4 ? 2 : 3;
+  const rowCount = Math.ceil(n / maxPerRow);
+  const base = Math.floor(n / rowCount);
+  const extra = n % rowCount;
+  const rows: T[][] = [];
+  let at = 0;
+  for (let r = 0; r < rowCount; r++) {
+    const size = base + (r < extra ? 1 : 0);
+    rows.push(items.slice(at, at + size));
+    at += size;
+  }
+  return rows;
+}
+
+/// The ten most recently touched notes for the Notes space sidebar: quiet
+/// rows without icons, newest first. Read during render so the list follows
+/// the notes signal.
+const recentNotes = () =>
+  [...notes()]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 10);
+
+/// Keep the rail in sync with the route: navigating to a space activates
+/// it. Utility pages don't change the rail — only the top-level route does.
+effect(() => {
+  const section = spaceForRoute(route());
+  if (section !== null && railSection() !== section) railSection.set(section);
+});
+
 /// A page this build does not offer must not stay open either: `ATLAS_ROUTE`
 /// can name a dev screen, and a snapshot that says `devPages: false` hides it
 /// from the sidebar. The journal is what such a build does offer.
@@ -287,6 +382,9 @@ const pickSource = signal("manual");
 /// reads its own from the snapshot (`storage`), which the app shell owns.
 const journalError = signal<string | null>(null);
 const notesError = signal<string | null>(null);
+/// The trainings screen's data and its Engine failure, from its own bridge.
+const trainingsData = signal<Workout[]>([]);
+const trainingsError = signal<string | null>(null);
 /// The ingest's answer to the last report, as the host relays it: the dialog in
 /// the settings page shows it and nothing else reads it.
 const reportResult = signal<ReportResult | null>(null);
@@ -296,7 +394,9 @@ const reportResult = signal<ReportResult | null>(null);
 function retryEngine() {
   journalError.set(null);
   notesError.set(null);
+  trainingsError.set(null);
   askEngine("reload");
+  askEngine("trainings.load");
 }
 /// The sidebar's page list. A component body runs once, so the list a
 /// setting hides lives in a signal the effect below keeps current.
@@ -358,6 +458,7 @@ const Bridge = nativeComponent<
     benchmarkStatus: import("./benchmark-plan").BenchStatus;
     appearanceImported: Appearance | null;
     report: ReportResult;
+    trainings: Workout[];
   }
 >("atlas.bridge", {
   props: ["route"],
@@ -388,6 +489,7 @@ const Bridge = nativeComponent<
     "benchmarkStatus",
     "appearanceImported",
     "report",
+    "trainings",
   ],
 });
 
@@ -401,6 +503,8 @@ function iconForNavigation(id: string): GlyphName {
       return "check";
     case "games":
       return "gamepad";
+    case "trainings":
+      return "dumbbell";
     // The developer pages are not the settings: an icon of their own, or the
     // foot of the bar would show the same gear twice.
     case "developers":
@@ -733,7 +837,7 @@ effect(() => {
   return () => unbind.forEach((remove) => remove());
 });
 
-function SettingsPage(props: { onBack: () => void }) {
+function SettingsPage(props: { onBack?: () => void }) {
   return (
     <SettingsHub
       colors={() => snapshot().colors}
@@ -1117,8 +1221,52 @@ function App() {
       activeTabKey.set(key);
     });
   });
+  /// Settings live in a window of their own: Window.open renders the page in
+  /// a second OS window and focuses it when it is already open, so pressing
+  /// the gear again never stacks windows. The window shares this app's
+  /// signals, so the theme and every setting follow live in both. Returns
+  /// false when the windows capability is not granted (a stale dev server):
+  /// the caller then keeps the in-window page as the fallback.
+  const openSettingsWindow = (): boolean => {
+    try {
+      const win = Window.open(
+        () => (
+          <View
+            class="min-h-0 flex-1"
+            style={{ backgroundColor: snapshot().colors.background }}
+          >
+            <SettingsPage />
+          </View>
+        ),
+        {
+          id: "settings",
+          title: "Настройки",
+          defaultSize: { width: 880, height: 640 },
+          minSize: { width: 640, height: 480 },
+          titleBar: { style: "hidden", height: TITLEBAR_HEIGHT },
+          closeOnEscape: true,
+          restoreBounds: true,
+        },
+      );
+      setTimeout(() => {
+        win.set({
+          titleBar: {
+            style: "hidden",
+            height: TITLEBAR_HEIGHT,
+            controlsOffset: { x: 18, y: 18 },
+          },
+        });
+      }, 50);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const changeRoute = (target: string) => {
     if (!isRoute(target)) return;
+    // Settings are a window of their own now, not a page in this one.
+    if (target === "settings" && openSettingsWindow()) return;
     // A main page is the buttons' own job now: the route changes and no tab
     // opens for it — the tabs that remain belong to the content inside the
     // pages, a note of its own. No tab stays active on a main page: the
@@ -1138,6 +1286,7 @@ function App() {
       ...visibleNavigation(false).filter((item) => item.id === "tasks"),
       ...visibleNavigation(false).filter((item) => item.id === "notes"),
       ...visibleNavigation(false).filter((item) => item.id === "games"),
+      ...visibleNavigation(false).filter((item) => item.id === "trainings"),
     ],
   ];
   const stripIcon = (id: string): GlyphName =>
@@ -1182,6 +1331,30 @@ function App() {
     // the way out is put away, so the page always lands on all of them.
     // changeRoute puts any open note away and opens no tab for the page.
     changeRoute(target);
+  };
+
+  /// Rail selection: switch to a top-level section. For trainings, reset
+  /// to the default sub-page (list). For other sections, navigate to the
+  /// section's route directly.
+  const selectRailSection = (id: string) => {
+    if (id === "report") {
+      openReport();
+      return;
+    }
+    if (id === "trainings") {
+      trainingsView.set("activity");
+    }
+    if (id === "developers" && !offersRoute("developers")) return;
+    if (id === "tasks" && !offersRoute("tasks")) return;
+    if (id === "games" && !offersRoute("games")) return;
+    if (id === "trainings" && !offersRoute("trainings")) return;
+    selectSidebarPage(id);
+  };
+
+  /// Sub-page selection within trainings: set the view signal. The route
+  /// stays "trainings"; only the sub-view changes.
+  const selectTrainingsView = (view: TrainingsView) => {
+    trainingsView.set(view);
   };
   const openRecentEntry = (entry: {
     kind: string;
@@ -1260,6 +1433,240 @@ function App() {
     sidebarVisible.set(true);
     animateSidebar(true);
   };
+  const sidebarSurface = () =>
+    currentLayout() === "rail" ? "background" : "sidebar";
+  const spaceRows = () =>
+    chunkSpaceRows(railItems.filter((item) => offersRoute(item.id)));
+  const spaceStripHeight = () => {
+    const rows = spaceRows().length;
+    if (rows === 0) return 0;
+    return rows * 36 + (rows - 1) * 8 + 12 + 1;
+  };
+  const sidebarBody = () => (
+    <View class="h-full flex-col">
+      {/* Arc-style spaces: horizontal section switcher at the top
+          of the sidebar. Kept mounted inside a clipped height container so
+          switching layouts glides smoothly without re-mounting gradient tiles
+          or re-rasterising icons on every frame. */}
+      <View
+        class="overflow-hidden"
+        accessibilityElementsHidden={currentLayout() !== "spaces"}
+        style={{
+          height: currentLayout() === "spaces" ? spaceStripHeight() : 0,
+          marginBottom: currentLayout() === "spaces" ? 4 : 0,
+          borderBottomWidth: currentLayout() === "spaces" ? 1 : 0,
+          borderBottomColor: colorAlpha(snapshot().colors.border, 0.4),
+          pointerEvents: currentLayout() === "spaces" ? "auto" : "none",
+        }}
+      >
+        <View
+          class="flex-col"
+          style={{
+            gap: 8,
+            paddingBottom: 12,
+          }}
+        >
+          {spaceRows().map((row) => (
+            <View class="flex-row" style={{ gap: 8 }}>
+              {row.map((item) => {
+                const active = () => railSection() === item.id;
+                const face = () =>
+                  tabTileGradient(item.id, snapshot().colors, dark());
+                const ink = () =>
+                  dark() ? "#ffffff" : colorAlpha("#ffffff", 0.95);
+                return (
+                  <View
+                    onPress={() => selectRailSection(item.id)}
+                    role="button"
+                    accessibilityLabel={item.label}
+                    accessibilityState={{ selected: active() }}
+                    desktop={{ windowDrag: false }}
+                    class="items-center justify-center"
+                    hoverStyle={{
+                      opacity: 0.85,
+                    }}
+                    style={{
+                      flex: 1,
+                      height: 36,
+                      borderRadius: 8,
+                      backgroundImage: `linear-gradient(180deg, ${face().top} 0%, ${face().bottom} 100%)`,
+                      borderWidth: 2,
+                      borderColor: active()
+                        ? snapshot().colors.accent
+                        : "transparent",
+                      cursor: "pointer",
+                      opacity: active() ? 1 : 0.55,
+                    }}
+                  >
+                    <Glyph name={item.icon} size={18} color={ink()} />
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      </View>
+      {/* Contextual sidebar content: each space shows its own
+          set of buttons. Trainings has sub-pages; other spaces
+          show their relevant page rows. */}
+      {railSection() === "trainings" ? (
+        <View style={{ gap: 1 }}>
+          {TRAININGS_SUBPAGES.map((sub) => (
+            <SidebarRow
+              compact
+              surface={sidebarSurface()}
+              label={sub.label}
+              icon={sub.icon as GlyphName}
+              selected={trainingsView() === sub.id}
+              colors={snapshot().colors}
+              dark={dark()}
+              onPress={() => selectTrainingsView(sub.id)}
+            />
+          ))}
+        </View>
+      ) : railSection() === "notes" ? (
+        <View style={{ gap: 1 }}>
+          <SidebarRow
+            compact
+            surface={sidebarSurface()}
+            label="Дневник"
+            icon="journal"
+            selected={route() === "journal"}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("journal")}
+          />
+          <SidebarRow
+            compact
+            surface={sidebarSurface()}
+            label="Все заметки"
+            icon="note"
+            selected={route() === "notes" && !openNoteId()}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("notes")}
+          />
+          {recentNotes().length > 0 && (
+            <View style={{ gap: 1, marginTop: 10 }}>
+              <Text
+                class="mb-1 text-[12px] font-medium"
+                style={{
+                  color: snapshot().colors.muted,
+                  paddingLeft: 10,
+                }}
+              >
+                Недавние
+              </Text>
+              {recentNotes().map((note) => {
+                const id = String(note.id);
+                return (
+                  <SidebarRow
+                    compact
+                    surface={sidebarSurface()}
+                    label={noteLabel(note.title)}
+                    icon="note"
+                    selected={route() === "notes" && openNoteId() === id}
+                    colors={snapshot().colors}
+                    dark={dark()}
+                    onPress={() =>
+                      openRecentEntry({
+                        kind: "note",
+                        id,
+                        title: note.title,
+                      })
+                    }
+                  />
+                );
+              })}
+            </View>
+          )}
+        </View>
+      ) : railSection() === "tasks" ? (
+        <View style={{ gap: 1 }}>
+          <SidebarRow
+            compact
+            surface={sidebarSurface()}
+            label="Все задачи"
+            icon="check"
+            selected={route() === "tasks"}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("tasks")}
+          />
+        </View>
+      ) : (
+        // The final else: railSection is provably one of the four
+        // spaces (see spaceForRoute), so this is the games context.
+        <View style={{ gap: 1 }}>
+          <SidebarRow
+            compact
+            surface={sidebarSurface()}
+            label="Все игры"
+            icon="gamepad"
+            selected={route() === "games"}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("games")}
+          />
+        </View>
+      )}
+      {/* The foot of the bar: icons in a row along its bottom edge,
+        held to its left edge, the door to the tracker last. A page
+        only a dev build has follows them, still on the left: it is
+        here for the time of the build, and the right edge of the row
+        is where the button for a new version goes when there is
+        one. The rail keeps these doors in its own bottom corner, so
+        there the bar has no foot at all: a row clipped to nothing
+        would still take the keyboard's focus. */}
+      {currentLayout() !== "rail" && sidebarFoot()}
+    </View>
+  );
+  const sidebarFoot = () => (
+    <View
+      class="mt-auto flex-row items-center"
+      style={{
+        gap: 4,
+        paddingLeft: 10,
+        paddingBottom: 2,
+        pointerEvents: "box-none",
+      }}
+    >
+      {visibleNavigation(true)
+        .filter((item) => !item.devOnly)
+        .map((item) => (
+          <SidebarFootButton
+            surface={sidebarSurface()}
+            label={item.label}
+            icon={iconForNavigation(item.id)}
+            selected={route() === item.id}
+            dark={dark()}
+            colors={snapshot().colors}
+            onPress={() => selectSidebarPage(item.id)}
+          />
+        ))}
+      <SidebarFootButton
+        surface={sidebarSurface()}
+        label="Сообщить об ошибке"
+        icon="bug"
+        dark={dark()}
+        colors={snapshot().colors}
+        onPress={openReport}
+      />
+      {visibleNavigation(true)
+        .filter((item) => item.devOnly)
+        .map((item) => (
+          <SidebarFootButton
+            surface={sidebarSurface()}
+            label={item.label}
+            icon={iconForNavigation(item.id)}
+            selected={route() === item.id}
+            dark={dark()}
+            colors={snapshot().colors}
+            onPress={() => selectSidebarPage(item.id)}
+          />
+        ))}
+    </View>
+  );
   return (
     <View
       class="relative h-full w-full"
@@ -1293,6 +1700,7 @@ function App() {
           // диалогом, и ничего не ставится без действия человека.
           startUpdateChecks(updatePorts);
           gameLibrary.bindCommand((name, args) => node.command(name, args));
+          askEngine("trainings.load");
           bindNoteCommands({
             create: (title, doc) =>
               node.command("notes.create", { title, doc }),
@@ -1352,6 +1760,8 @@ function App() {
             // A save that did not reach the Engine must stay unsaved, so the
             // retry sends it again instead of trusting the old copy.
             if (event.message) failNoteSave(null);
+          } else if (event.scope === "trainings") {
+            trainingsError.set(event.message);
           }
         }}
         onNoteSaved={(event) => confirmNoteSave(event.id)}
@@ -1418,6 +1828,7 @@ function App() {
           finishAppearanceImport(appearance ?? undefined)
         }
         onReport={(value) => reportResult.set(value)}
+        onTrainings={(list) => trainingsData.set(list)}
       />
       <View class="relative h-full w-full flex-row">
         {/* The navigation layer: the bar and the sidebar, under the sheet. A
@@ -1429,107 +1840,31 @@ function App() {
           class="absolute inset-0"
           style={{ zIndex: 0, pointerEvents: "box-none" }}
         >
-          {shell && !benchPanel() && sidebarInset() > 0 && (
-            // The bar holds its width while it hides: the page slides over it, so
-            // the rows do not move and nothing is cut off on the way out. It goes
-            // when the page has covered it — the last frame of the tween — and
-            // until then it is out of the accessibility tree and off the mouse.
+          {/* The navigation rail: a narrow icon strip on the far left, kept
+              mounted and slid off the left edge when another layout is active
+              so switching into or out of rail glides at 60 FPS with zero view
+              re-creation or icon texture churn. */}
+          {shell && !benchPanel() && (
             <View
-              class="absolute top-0 bottom-0 left-0 overflow-hidden"
-              accessibilityElementsHidden={!sidebarVisible()}
+              class="absolute top-0 bottom-0"
+              accessibilityElementsHidden={currentLayout() !== "rail"}
               style={{
-                width: sidebarRestingWidth(),
-                pointerEvents: sidebarVisible() ? "auto" : "none",
+                left: currentLayout() === "rail" ? 0 : -RAIL_WIDTH,
+                width: RAIL_WIDTH,
+                paddingTop: TITLEBAR_HEIGHT,
+                pointerEvents: currentLayout() === "rail" ? "auto" : "none",
               }}
             >
-              <View
-                class="relative box-border h-full"
-                // The sidebar is the window's other titlebar: a press on
-                // anywhere it does not hold a control drags the window. The
-                // host gives a press to the innermost view of the parent
-                // chain at the press's point, so the handler belongs on this
-                // container — a sibling underlay is never consulted. Rows
-                // and buttons sit innermost and keep their own presses;
-                // only the empty ground falls through to this handler.
-                onPressDown={() => askEngine("window.drag")}
-                style={{
-                  width: sidebarRestingWidth(),
-                  paddingTop: TITLEBAR_HEIGHT + 8,
-                  // The card's own gap and no more: the last rows of the list
-                  // end on the page's bottom edge, not above it.
-                  paddingBottom: CARD_GAP,
-                  paddingLeft: 8,
-                  // The card brings its own gap: the sidebar keeps only the
-                  // window's, so the page sits as far from the rows as from the
-                  // window's edge.
-                  paddingRight: shell ? 0 : 8,
-                  backgroundColor: shellFill(snapshot().colors),
-                }}
-              >
-                <SidebarNavigation
-                  colors={snapshot().colors}
-                  dark={dark()}
-                  pages={visibleNavigation(false)}
-                  route={route()}
-                  noteId={openNoteId()}
-                  tabs={tabViews()}
-                  icon={iconForNavigation}
-                  onPage={selectSidebarPage}
-                  onRecent={openRecentEntry}
-                  todos={snapshot().todos}
-                  onComplete={completeTodo}
-                  onSelect={activateTab}
-                  onClose={closeTab}
-                  onMenu={tabMenu}
-                />
-                {/* The foot of the bar: icons in a row along its bottom edge,
-                  held to its left edge, the door to the tracker last. A page
-                  only a dev build has follows them, still on the left: it is
-                  here for the time of the build, and the right edge of the row
-                  is where the button for a new version goes when there is
-                  one. */}
-                <View
-                  class="mt-auto flex-row items-center"
-                  style={{
-                    gap: 4,
-                    paddingLeft: 10,
-                    paddingBottom: 2,
-                    pointerEvents: "box-none",
-                  }}
-                >
-                  {visibleNavigation(true)
-                    .filter((item) => !item.devOnly)
-                    .map((item) => (
-                      <SidebarFootButton
-                        label={item.label}
-                        icon={iconForNavigation(item.id)}
-                        selected={route() === item.id}
-                        dark={dark()}
-                        colors={snapshot().colors}
-                        onPress={() => selectSidebarPage(item.id)}
-                      />
-                    ))}
-                  <SidebarFootButton
-                    label="Сообщить об ошибке"
-                    icon="bug"
-                    dark={dark()}
-                    colors={snapshot().colors}
-                    onPress={openReport}
-                  />
-                  {visibleNavigation(true)
-                    .filter((item) => item.devOnly)
-                    .map((item) => (
-                      <SidebarFootButton
-                        label={item.label}
-                        icon={iconForNavigation(item.id)}
-                        selected={route() === item.id}
-                        dark={dark()}
-                        colors={snapshot().colors}
-                        onPress={() => selectSidebarPage(item.id)}
-                      />
-                    ))}
-                </View>
-              </View>
+              <NavigationRail
+                items={railItems.filter((item) => offersRoute(item.id))}
+                footerItems={railFooterItems.filter(
+                  (item) => item.id === "report" || offersRoute(item.id),
+                )}
+                activeId={spaceForRoute(route()) ?? route()}
+                colors={snapshot().colors}
+                dark={dark()}
+                onSelect={selectRailSection}
+              />
             </View>
           )}
           {/* The bar draws before the sheet, so a switch between layouts carries
@@ -1543,8 +1878,13 @@ function App() {
               dark={dark()}
               showAddGame={route() === "games"}
               pageInset={
-                pageLeft() > 0 ? pageLeft() : sidebarInset() + CARD_GAP
+                pageLeft() > 0
+                  ? pageLeft()
+                  : currentLayout() === "rail"
+                    ? RAIL_WIDTH
+                    : railOffset() + sidebarInset() + CARD_GAP
               }
+              railOffset={railOffset()}
               pages={tabsShown() ? stripPages() : []}
               foot={tabsShown() ? stripFoot() : []}
               route={route()}
@@ -1567,27 +1907,91 @@ function App() {
             />
           )}
         </View>
+        {/* One persistent sidebar across rail, spaces, and palette: switching
+            layouts glides the same mounted subtree between the outer shell and
+            the unified desktop card without tearing down rows, text, or icons. */}
+        {shell && !benchPanel() && sidebarInset() > 0 && (
+          <View
+            testID={
+              currentLayout() === "rail" ? "desktop-sidebar" : "outer-sidebar"
+            }
+            class="absolute overflow-hidden"
+            accessibilityElementsHidden={!sidebarVisible()}
+            style={{
+              top:
+                currentLayout() === "rail"
+                  ? TITLEBAR_HEIGHT + 1
+                  : TITLEBAR_HEIGHT,
+              bottom: currentLayout() === "rail" ? CARD_GAP + 1 : 0,
+              left: currentLayout() === "rail" ? RAIL_WIDTH + 1 : 0,
+              width:
+                currentLayout() === "rail"
+                  ? sidebarInset()
+                  : sidebarRestingWidth(),
+              zIndex:
+                currentLayout() === "rail" ||
+                (sidebarVisible() && sidebarInset() >= sidebarRestingWidth())
+                  ? 11
+                  : 1,
+              borderTopLeftRadius:
+                currentLayout() === "rail" ? CARD_RADIUS - 1 : 0,
+              borderBottomLeftRadius:
+                currentLayout() === "rail" ? CARD_RADIUS - 1 : 0,
+              borderRightWidth: currentLayout() === "rail" ? 1 : 0,
+              borderRightColor: snapshot().colors.border,
+              pointerEvents: sidebarVisible() ? "auto" : "none",
+            }}
+          >
+            <View
+              class="relative box-border h-full"
+              // Outside the desktop card, empty sidebar ground drags the window.
+              onPressDown={() => {
+                if (currentLayout() !== "rail") askEngine("window.drag");
+              }}
+              style={{
+                width:
+                  currentLayout() === "rail"
+                    ? Math.max(0, sidebarRestingWidth() - 1)
+                    : sidebarRestingWidth(),
+                paddingTop: CARD_GAP,
+                paddingBottom: CARD_GAP,
+                paddingLeft: CARD_GAP,
+                paddingRight: CARD_GAP,
+                backgroundColor:
+                  currentLayout() === "rail"
+                    ? snapshot().colors.background
+                    : shellFill(snapshot().colors),
+                transitionProperty: "background-color",
+                transitionDuration: `${layoutGlide.duration}ms`,
+                transitionTimingFunction: "ease-out",
+              }}
+            >
+              {sidebarBody()}
+            </View>
+          </View>
+        )}
         <View
           testID="page"
-          class="relative min-h-0 min-w-0 flex-1"
+          class="relative min-h-0 min-w-0 flex-1 flex-row"
           // Where the page actually starts, measured rather than computed: the
           // bar's row of tabs keeps to it, so it can never run over the list.
           onLayout={(event) => {
+            if (!tabsShown()) return;
             pageLeft.set(event.bounds.origin.x);
             pageWidth.set(event.bounds.size.width);
           }}
           // Round the page off from the sidebar and the window's edges: the
           // content is a sheet, the shell's tone shows in the gap around it.
+          // In the rail layout the desktop sheet starts below the title bar
+          // and spans both the sidebar and the page, separated by a divider.
           style={{
             ...(shell
               ? {
-                  // The bar's inset, not its width: the page is what moves.
-                  marginLeft: sidebarInset() + CARD_GAP,
+                  marginLeft:
+                    currentLayout() === "rail"
+                      ? RAIL_WIDTH
+                      : railOffset() + sidebarInset() + CARD_GAP,
                   marginRight: CARD_GAP,
-                  // MonoCode's rhythm: the bar is 48 with its row of tabs,
-                  // and the page starts right under it. Without the row the
-                  // sheet runs to the top, its own gap the only margin, and
-                  // the bar's controls keep their line over it.
                   marginTop: pageTopInset(),
                   marginBottom: CARD_GAP,
                   // The sheet is the surface everything else passes under: the
@@ -1604,7 +2008,16 @@ function App() {
               : {}),
           }}
         >
-          <View class="min-h-0 min-w-0 flex-col" style={{ flex: 1 }}>
+          <View
+            class="min-h-0 min-w-0 flex-col"
+            style={{
+              flex: 1,
+              marginLeft:
+                shell && !benchPanel() && currentLayout() === "rail"
+                  ? sidebarInset()
+                  : 0,
+            }}
+          >
             {benchPanel() && (
               <BenchmarkPanel
                 colors={snapshot().colors}
@@ -1694,6 +2107,43 @@ function App() {
                 />
               </View>
             )}
+            {!benchPanel() && route() === "trainings" && (
+              <Scroll
+                class="min-h-0 flex-1 px-7 pt-4 pb-8"
+                style={{ backgroundColor: snapshot().colors.background }}
+              >
+                <EngineBanner
+                  message={trainingsError}
+                  onRetry={retryEngine}
+                  colors={snapshot().colors}
+                  retryLabel="Повторить загрузку тренировок"
+                />
+                <View
+                  class="mx-auto w-full"
+                  style={{ maxWidth: TRAININGS_PAGE_WIDTH, gap: 18 }}
+                >
+                  <TrainingsPageHeader
+                    colors={snapshot().colors}
+                    workouts={trainingsData()}
+                    error={trainingsError}
+                  />
+                  {trainingsData().length > 0 &&
+                    trainingsView() === "activity" && (
+                      <TrainingsActivityView
+                        colors={snapshot().colors}
+                        workouts={trainingsData()}
+                      />
+                    )}
+                  {trainingsData().length > 0 &&
+                    trainingsView() === "charts" && (
+                      <TrainingsChartsView
+                        colors={snapshot().colors}
+                        workouts={trainingsData()}
+                      />
+                    )}
+                </View>
+              </Scroll>
+            )}
             {!benchPanel() && route() === "settings" && (
               <View class="min-h-0 flex-1">
                 <SettingsPage
@@ -1733,13 +2183,54 @@ function App() {
               colors={snapshot().colors}
               notes={notes()}
               journal={snapshot().journalEntries}
+              spaces={railItems
+                .filter((item) => offersRoute(item.id))
+                .map((item) => ({
+                  id: item.id,
+                  label: item.label,
+                  icon: item.icon,
+                  select: () => {
+                    searchOpen.set(false);
+                    selectRailSection(item.id);
+                  },
+                }))}
+              commands={[
+                {
+                  label: "Новая заметка",
+                  icon: "note",
+                  shortcut: shortcuts().note,
+                  select: () => {
+                    searchOpen.set(false);
+                    route.set("notes");
+                    createOpenNote();
+                  },
+                },
+                {
+                  label: "Новая задача",
+                  icon: "check",
+                  shortcut: shortcuts().create,
+                  select: () => {
+                    searchOpen.set(false);
+                    openNewTask();
+                  },
+                },
+                {
+                  label: "Настройки",
+                  icon: "settings",
+                  select: () => {
+                    searchOpen.set(false);
+                    changeRoute("settings");
+                  },
+                },
+              ]}
               onDismiss={() => searchOpen.set(false)}
               onNote={(id) => {
                 searchOpen.set(false);
                 openRecentEntry({ kind: "note", id, title: "" });
               }}
-              onJournal={() => {
+              onJournal={(entryId) => {
                 searchOpen.set(false);
+                focusJournalEntry(entryId);
                 changeRoute("journal");
               }}
             />
@@ -1806,7 +2297,11 @@ function App() {
           as its width changes, so a drag inside it would hold a view that is
           gone, and a seam under the page would lose every press to its border. */}
       {shell && (
-        <SidebarEdge dimmed={dialogOpen} onCollapse={collapseSidebar} />
+        <SidebarEdge
+          dimmed={dialogOpen}
+          onCollapse={collapseSidebar}
+          offset={railOffset}
+        />
       )}
     </View>
   );

@@ -12,7 +12,7 @@ test("a check offers the release, the download runs and the restart asks the hos
     height: 700,
   });
   expect(app.texts().join("\n")).toContain("Версия 0.0.4, сборка 4000");
-  expect(app.texts().join("\n")).toContain("Проверка ещё не выполнялась.");
+  expect(app.texts().join("\n")).not.toContain("Проверка ещё не выполнялась.");
   await app.press("Проверить");
   await app.waitFor("text:Доступна версия 0.0.5.", { timeout: 5000 });
   expect(app.texts().join("\n")).toContain("Голосовые заметки и общий поиск.");
@@ -47,9 +47,9 @@ test("a failed check says so in Russian and leaves the section usable", async ()
 test("the settings page offers the update card", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 900 });
   await app.press("Настройки");
-  await app.press("label:Обновления");
+  await app.press("label:Общие");
   const shown = app.texts().join("\n");
-  expect(shown).toContain("Обновления");
-  expect(shown).toContain("Версия и канал");
-  expect(shown).toContain("Проверка ещё не выполнялась.");
+  expect(shown).toContain("Общие");
+  expect(shown).toContain("Канал обновлений");
+  expect(shown).not.toContain("Проверка ещё не выполнялась.");
 });

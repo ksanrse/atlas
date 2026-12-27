@@ -19,7 +19,13 @@ export type Appearance = {
 };
 
 export type Route =
-  "journal" | "notes" | "tasks" | "games" | "settings" | "developers";
+  | "journal"
+  | "notes"
+  | "tasks"
+  | "games"
+  | "trainings"
+  | "settings"
+  | "developers";
 export type Todo = {
   id: string;
   title: string;
@@ -196,6 +202,7 @@ export function isRoute(value: unknown): value is Route {
     value === "notes" ||
     value === "tasks" ||
     value === "games" ||
+    value === "trainings" ||
     value === "settings" ||
     value === "developers"
   );

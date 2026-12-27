@@ -1,4 +1,5 @@
 import { Scroll, Text, View } from "nsh";
+import { mixHex } from "./chrome";
 import type { ThemeColors } from "./themes";
 import { interfaceSize } from "./reading-size";
 
@@ -15,6 +16,7 @@ export function Button(props: {
   onPress: () => void;
   selected?: boolean;
   disabled?: boolean;
+  compact?: boolean;
   className?: string;
   style?: Record<string, unknown>;
   /// The plate under the pointer, for a button whose border is its own edge:
@@ -24,33 +26,74 @@ export function Button(props: {
   textColor?: string;
   primary?: boolean;
 }) {
+  const pillFill = () =>
+    props.selected
+      ? props.colors.accent
+      : mixHex(props.colors.card, props.colors.foreground, 0.08);
+  const pillHover = () =>
+    props.selected
+      ? { opacity: 0.9 }
+      : {
+          backgroundColor: mixHex(
+            props.colors.card,
+            props.colors.foreground,
+            0.14,
+          ),
+        };
   return (
     <View
       onPress={props.disabled ? undefined : props.onPress}
-      hoverStyle={props.disabled ? undefined : props.hoverStyle}
+      hoverStyle={
+        props.disabled
+          ? undefined
+          : (props.hoverStyle ?? (props.compact ? pillHover() : undefined))
+      }
       role="button"
       accessibilityLabel={props.primary ? props.label : undefined}
       accessibilityState={{
         selected: !!props.selected,
         disabled: !!props.disabled,
       }}
-      class={`rounded-md border px-3 py-2 ${props.className ?? ""}`}
-      style={{
-        backgroundColor: props.selected
-          ? props.colors.card
-          : props.colors.background,
-        borderColor: props.selected ? props.colors.accent : props.colors.border,
-        opacity: props.disabled ? 0.5 : 1,
-        ...props.style,
-      }}
+      class={
+        props.compact
+          ? `items-center justify-center rounded-full ${props.className ?? ""}`
+          : `rounded-md border px-3 py-2 ${props.className ?? ""}`
+      }
+      style={
+        props.compact
+          ? {
+              height: 28,
+              paddingHorizontal: 13,
+              backgroundColor: pillFill(),
+              cursor: props.disabled ? "default" : "pointer",
+              opacity: props.disabled ? 0.5 : 1,
+              ...props.style,
+            }
+          : {
+              backgroundColor: props.selected
+                ? props.colors.card
+                : props.colors.background,
+              borderColor: props.selected
+                ? props.colors.accent
+                : props.colors.border,
+              opacity: props.disabled ? 0.5 : 1,
+              ...props.style,
+            }
+      }
     >
       <Text
-        class="text-[15px]"
+        class={props.compact ? "text-[13px]" : "text-[15px]"}
         style={{
-          fontWeight: props.primary ? 600 : 400,
+          fontWeight: props.primary ? 600 : props.compact ? 500 : 400,
           color:
             props.textColor ??
-            (props.selected ? props.colors.foreground : props.colors.muted),
+            (props.compact
+              ? props.selected
+                ? "#ffffff"
+                : props.colors.foreground
+              : props.selected
+                ? props.colors.foreground
+                : props.colors.muted),
         }}
       >
         {props.label}

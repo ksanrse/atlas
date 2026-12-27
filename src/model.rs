@@ -232,12 +232,13 @@ mod capture;
 #[cfg(test)]
 mod lists;
 mod seed;
+mod seed_journal;
 #[cfg(test)]
 pub use capture::{parse_project_mention, parse_quick_entry_capture};
 #[cfg(test)]
 pub use lists::{filter_idx, SmartList};
 pub use seed::new_todo;
-pub use seed::seed_journal;
 pub use seed::seed_todos;
 #[cfg(test)]
 pub(crate) use seed::todo;
+pub use seed_journal::seed_journal;

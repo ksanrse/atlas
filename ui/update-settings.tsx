@@ -2,7 +2,7 @@ import { Image, Text, View, signal, Storage } from "nsh";
 import { appIcon } from "./app-icon";
 import { Button } from "./kit";
 import { interfaceSize } from "./reading-size";
-import { SettingsRow, SettingsSection, Toggle } from "./settings";
+import { SelectRow, SettingsSection } from "./settings";
 import type { ThemeColors } from "./themes";
 import {
   UPDATE_CHANNEL_KEY,
@@ -97,22 +97,40 @@ export function UpdatesSection(props: {
   const colors = () => props.colors;
   const ports = props.ports;
   const beta = signal(channelFromStored(null) === "beta");
-  const installable = () => canCheckUpdates(ports);
   const action = () => actionOf(ports);
 
   void Storage.getItem(UPDATE_CHANNEL_KEY).then((value) => {
     beta.set(channelFromStored(value) === "beta");
   });
 
+  const headline = () => {
+    const kind = updatePhase().kind;
+    if (kind !== "idle") return statusText();
+    if (!ports.version()) return "Демо-сборка Atlas";
+    if (lastCheckedAt() !== null) return "У вас актуальная версия Atlas";
+    return versionLine(
+      ports.version(),
+      ports.build(),
+      ports.commit?.(),
+      ports.commitTime?.(),
+    );
+  };
+  const subtitle = () => {
+    const notes = notesHeadline(foundUpdate()?.notes);
+    if (notes) return notes;
+    const checked = lastCheckedAt();
+    if (checked !== null) return lastCheckedLabel(checked);
+    return canCheckUpdates(ports)
+      ? null
+      : "Обновления работают только в установленном приложении";
+  };
+
   return (
-    <SettingsSection
-      colors={colors()}
-      title="Версия и канал"
-      note="Atlas ставит новую версию сам: скачивает, проверяет подпись и заменяет приложение при выходе."
-    >
-      {/* The update card: the app's own icon, the status of the shared phase,
-          the release's first line and the one action that fits it. */}
+    <SettingsSection colors={colors()}>
+      {/* The update card: the app's own icon, the running version (or active
+          update phase), the last-check or release note line, and the action. */}
       <View
+        class="flex-row items-center"
         style={{
           paddingLeft: 14,
           paddingRight: 14,
@@ -120,93 +138,69 @@ export function UpdatesSection(props: {
           paddingBottom: 12,
           borderBottomWidth: 1,
           borderColor: colors().border,
-          gap: 8,
+          gap: 12,
         }}
       >
-        <View class="flex-row items-center" style={{ gap: 12 }}>
-          <Image
-            src={appIcon}
-            style={{ width: 40, height: 40, borderRadius: 10 }}
-          />
-          <View class="flex-1" style={{ gap: 2 }}>
+        <Image
+          src={appIcon}
+          style={{ width: 40, height: 40, borderRadius: 10 }}
+        />
+        <View class="min-w-0 flex-1" style={{ gap: 2 }}>
+          <Text
+            style={{
+              color: colors().foreground,
+              fontSize: interfaceSize(),
+              fontWeight: 600,
+            }}
+          >
+            {headline()}
+          </Text>
+          {subtitle() ? (
             <Text
               style={{
-                color: colors().foreground,
-                fontSize: interfaceSize(),
-                fontWeight: 600,
+                color: colors().muted,
+                fontSize: interfaceSize() - 1,
               }}
             >
-              {statusText()}
+              {subtitle()}
             </Text>
-            {notesHeadline(foundUpdate()?.notes) ? (
-              <Text
-                style={{
-                  color: colors().muted,
-                  fontSize: interfaceSize() - 1,
-                }}
-              >
-                {notesHeadline(foundUpdate()?.notes)}
-              </Text>
-            ) : null}
-          </View>
-          <Button
-            colors={colors()}
-            label={action().label}
-            disabled={action().disabled}
-            selected={action().selected}
-            onPress={() => {
-              const kind = updatePhase().kind;
-              if (kind === "available" || kind === "ready")
-                void runUpdateAction(ports);
-              else if (kind !== "checking" && kind !== "downloading")
-                void checkForUpdates(ports);
-            }}
-          />
+          ) : null}
         </View>
-        <Text
-          style={{
-            color: colors().muted,
-            fontSize: interfaceSize() - 2,
-          }}
-        >
-          {lastCheckedLabel(lastCheckedAt())}
-        </Text>
-      </View>
-      <SettingsRow
-        colors={colors()}
-        title="Установленная версия"
-        description={ports.version() ? undefined : "Демо или сборка без пакета"}
-        first
-      >
-        <Text style={{ color: colors().muted, fontSize: interfaceSize() - 1 }}>
-          {versionLine(
-            ports.version(),
-            ports.build(),
-            ports.commit?.(),
-            ports.commitTime?.(),
-          )}
-        </Text>
-      </SettingsRow>
-      <SettingsRow
-        colors={colors()}
-        title="Пробные версии"
-        description="Ночные сборки: новые возможности раньше, но ошибки возможны."
-      >
-        <Toggle
+        <Button
+          compact
           colors={colors()}
-          label="Пробные версии"
-          on={beta()}
-          disabled={!installable()}
+          label={action().label}
+          disabled={action().disabled}
+          selected={action().selected}
           onPress={() => {
-            const next = !beta();
-            beta.set(next);
-            void Storage.setItem(
-              UPDATE_CHANNEL_KEY,
-              storedChannel(next ? "beta" : "stable"),
-            );
+            const kind = updatePhase().kind;
+            if (kind === "available" || kind === "ready")
+              void runUpdateAction(ports);
+            else if (kind !== "checking" && kind !== "downloading")
+              void checkForUpdates(ports);
           }}
         />
-      </SettingsRow>
+      </View>
+      {SelectRow({
+        id: "update-channel",
+        colors: colors(),
+        title: "Канал обновлений",
+        label: "Выбрать канал обновлений",
+        first: true,
+        value: beta() ? "beta" : "stable",
+        options: [
+          { value: "stable", label: "Stable" },
+          { value: "beta", label: "Nightly" },
+        ],
+        onSelect: (value) => {
+          const next = value === "beta";
+          beta.set(next);
+          void Storage.setItem(
+            UPDATE_CHANNEL_KEY,
+            storedChannel(next ? "beta" : "stable"),
+          );
+        },
+      })}
       {foundUpdate() ? (
         <View
           style={{
