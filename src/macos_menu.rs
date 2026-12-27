@@ -7,11 +7,106 @@
 //! friends: selectors AppKit already implements, so nothing here reimplements
 //! them, and no key is taken away from the system.
 
+use std::cell::RefCell;
+
 use objc2::rc::Retained;
-use objc2::runtime::Sel;
-use objc2::{sel, MainThreadOnly};
-use objc2_app_kit::{NSApplication, NSEventModifierFlags, NSMenu, NSMenuItem};
-use objc2_foundation::{MainThreadMarker, NSString};
+use objc2::runtime::{AnyObject, NSObject, ProtocolObject, Sel};
+use objc2::{define_class, msg_send, sel, AnyThread, MainThreadOnly};
+use objc2_app_kit::{
+    NSAboutPanelOptionApplicationIcon, NSAboutPanelOptionApplicationName,
+    NSAboutPanelOptionApplicationVersion, NSAboutPanelOptionKey, NSAboutPanelOptionVersion,
+    NSApplication, NSEventModifierFlags, NSImage, NSMenu, NSMenuItem,
+};
+use objc2_foundation::{MainThreadMarker, NSBundle, NSMutableDictionary, NSString};
+
+const ABOUT_COPYRIGHT: &str = "Сделано ksanrse";
+
+define_class!(
+    // SAFETY:
+    // - `NSObject` has no subclassing requirements.
+    // - `AtlasMenuTarget` does not implement `Drop`.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "AtlasMenuTarget"]
+    struct AtlasMenuTarget;
+
+    impl AtlasMenuTarget {
+        #[unsafe(method(openAbout:))]
+        fn open_about(&self, _sender: Option<&AnyObject>) {
+            show_about(MainThreadMarker::from(self));
+        }
+    }
+);
+
+thread_local! {
+    /// AppKit keeps `NSMenuItem.target` unretained, so we hold the target
+    /// instance on the main thread for the lifetime of the menu bar.
+    static ABOUT_TARGET: RefCell<Option<Retained<AtlasMenuTarget>>> = const { RefCell::new(None) };
+}
+
+fn show_about(mtm: MainThreadMarker) {
+    let app = NSApplication::sharedApplication(mtm);
+    let bundle = NSBundle::mainBundle();
+    let short_version = bundle_string(&bundle, "CFBundleShortVersionString")
+        .unwrap_or_else(|| NSString::from_str(env!("CARGO_PKG_VERSION")));
+    let build_version = bundle_string(&bundle, "CFBundleVersion")
+        .unwrap_or_else(|| NSString::from_str(env!("CARGO_PKG_VERSION")));
+
+    let options: Retained<NSMutableDictionary<NSAboutPanelOptionKey, AnyObject>> =
+        NSMutableDictionary::new();
+    let app_name = NSString::from_str("Atlas");
+    let copyright_key = NSString::from_str("Copyright");
+    let copyright = NSString::from_str(ABOUT_COPYRIGHT);
+
+    // SAFETY: `NSAboutPanelOption*` are AppKit's static `NSString` keys and the
+    // inserted values match the Objective-C types documented for
+    // `-orderFrontStandardAboutPanelWithOptions:`.
+    unsafe {
+        options.setObject_forKey(
+            app_name.as_ref(),
+            ProtocolObject::from_ref(NSAboutPanelOptionApplicationName),
+        );
+        options.setObject_forKey(
+            short_version.as_ref(),
+            ProtocolObject::from_ref(NSAboutPanelOptionApplicationVersion),
+        );
+        options.setObject_forKey(
+            build_version.as_ref(),
+            ProtocolObject::from_ref(NSAboutPanelOptionVersion),
+        );
+        options.setObject_forKey(
+            copyright.as_ref(),
+            ProtocolObject::from_ref(&*copyright_key),
+        );
+    }
+
+    // Outside a `.app` bundle (e.g. `cargo run` / `just demo`) AppKit has no
+    // `CFBundleIconFile`, so load the repo icon directly when present.
+    if bundle_string(&bundle, "CFBundleIconFile").is_none() {
+        let icon_path =
+            NSString::from_str(concat!(env!("CARGO_MANIFEST_DIR"), "/windows/app-icon.png"));
+        if let Some(icon) = NSImage::initWithContentsOfFile(NSImage::alloc(), &icon_path) {
+            // SAFETY: `NSAboutPanelOptionApplicationIcon` expects an `NSImage`.
+            unsafe {
+                options.setObject_forKey(
+                    icon.as_ref(),
+                    ProtocolObject::from_ref(NSAboutPanelOptionApplicationIcon),
+                );
+            }
+        }
+    }
+
+    // SAFETY: All keys and value types in `options` match AppKit's documented
+    // `NSAboutPanelOptionKey` contract, and we are on the main thread.
+    unsafe {
+        app.orderFrontStandardAboutPanelWithOptions(&options);
+    }
+}
+
+fn bundle_string(bundle: &NSBundle, key: &str) -> Option<Retained<NSString>> {
+    let value = bundle.objectForInfoDictionaryKey(&NSString::from_str(key))?;
+    value.downcast::<NSString>().ok()
+}
 
 /// Installs the menu bar. Called once, on the main thread, after the app has
 /// started: AppKit owns `mainMenu` from then on.
@@ -21,10 +116,22 @@ pub(crate) fn install() {
     };
     let app = NSApplication::sharedApplication(mtm);
 
+    // SAFETY: `AtlasMenuTarget` is a `MainThreadOnly` subclass of `NSObject`
+    // with no ivars, so `alloc` + `init` yields a valid retained instance.
+    let target: Retained<AtlasMenuTarget> =
+        unsafe { msg_send![mtm.alloc::<AtlasMenuTarget>(), init] };
+    let target_ref: &AnyObject = target.as_ref();
+
     let main = NSMenu::new(mtm);
 
     // The application menu: its title is drawn from the bundle name.
     let app_menu = NSMenu::new(mtm);
+    let about = item(mtm, "О приложении Atlas", Some(sel!(openAbout:)), "");
+    // SAFETY: `target` is stored in `ABOUT_TARGET` below and stays alive on the
+    // main thread for as long as the menu exists.
+    unsafe { about.setTarget(Some(target_ref)) };
+    app_menu.addItem(&about);
+    app_menu.addItem(&NSMenuItem::separatorItem(mtm));
     app_menu.addItem(&item(mtm, "Завершить Atlas", Some(sel!(terminate:)), "q"));
     app_menu.addItem(&NSMenuItem::separatorItem(mtm));
     app_menu.addItem(&item(mtm, "Скрыть Atlas", Some(sel!(hide:)), "h"));
@@ -44,6 +151,10 @@ pub(crate) fn install() {
         "",
     ));
     main.addItem(&submenu(mtm, "Atlas", &app_menu));
+
+    ABOUT_TARGET.with(|slot| {
+        *slot.borrow_mut() = Some(target);
+    });
 
     // Edit: the items act on whatever holds the keyboard, through the chain.
     let edit = titled(mtm, "Правка");
