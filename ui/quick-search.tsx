@@ -263,7 +263,7 @@ export function QuickSearch(props: {
                   const active = () => index === selectedIndex();
                   return (
                     <View
-                      class="flex-row items-center rounded-lg"
+                      class="flex-row items-center"
                       role="button"
                       accessibilityState={{ selected: active() }}
                       onPress={item.select}
@@ -272,8 +272,7 @@ export function QuickSearch(props: {
                       }
                       style={{
                         height: 36,
-                        marginHorizontal: 8,
-                        paddingHorizontal: 10,
+                        paddingHorizontal: 18,
                         gap: 10,
                         cursor: "pointer",
                         backgroundColor: active() ? ink(0.09) : "transparent",

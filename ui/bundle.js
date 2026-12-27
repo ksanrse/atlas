@@ -13631,15 +13631,14 @@ function QuickSearch(props) {
 						const active = () => index === selectedIndex();
 						return (() => {
 							const __nsh_hv12 = element("view");
-							prop(__nsh_hv12, "class", "flex-row items-center rounded-lg");
+							prop(__nsh_hv12, "class", "flex-row items-center");
 							prop(__nsh_hv12, "role", "button");
 							bindProp(__nsh_hv12, "accessibilityState", () => ({ selected: active() }));
 							bindProp(__nsh_hv12, "onPress", () => item.select);
 							bindProp(__nsh_hv12, "hoverStyle", () => active() ? void 0 : { backgroundColor: ink(.05) });
 							bindProp(__nsh_hv12, "style", () => ({
 								height: 36,
-								marginHorizontal: 8,
-								paddingHorizontal: 10,
+								paddingHorizontal: 18,
 								gap: 10,
 								cursor: "pointer",
 								backgroundColor: active() ? ink(.09) : "transparent"
