@@ -292,9 +292,7 @@ test("settings navigation separates sections and returns to the previous page", 
   expect(row("Поиск").y).toEqual(row("Настройки").y);
   await app.press("Дневник");
   await app.press("Настройки");
-  expect(row("Предпочтения").x < app.layout("text:Макет интерфейса")!.x).toBe(
-    true,
-  );
+  expect(row("Общие").x < app.layout("text:Макет интерфейса")!.x).toBe(true);
   expect(app.texts()).not.toContain("Размер текста");
   await app.type("Поиск по настройкам", "шрифт");
   expect(app.shows("label:Горячие клавиши")).toBe(false);

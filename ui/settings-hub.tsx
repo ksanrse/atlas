@@ -1,6 +1,5 @@
-import { Image, Scroll, Text, View, signal } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
 import { Input } from "nsh/base";
-import { appIcon } from "./app-icon";
 import { Glyph } from "./glyph";
 import { LayoutPicker } from "./layout-picker";
 import { SettingsSection } from "./settings";
@@ -8,21 +7,14 @@ import { TITLEBAR_HEIGHT, mixHex } from "./chrome";
 import { interfaceSize } from "./reading-size";
 import type { ThemeColors } from "./themes";
 
-const atlasSection = {
-  id: "updates",
-  label: "Atlas",
-  icon: "download",
-  hint: "",
-  keywords: "обновления версия пробные ночные сборки atlas",
-} as const;
-
 const sections = [
   {
-    id: "preferences",
-    label: "Предпочтения",
+    id: "general",
+    label: "Общие",
     icon: "sliders",
-    hint: "Выберите расположение вкладок и содержимое боковой панели.",
-    keywords: "макет интерфейса вкладки сверху сбоку входящие",
+    hint: "Обновления, версия и макет интерфейса.",
+    keywords:
+      "макет интерфейса вкладки сверху сбоку входящие обновления версия пробные ночные сборки",
   },
   {
     id: "appearance",
@@ -47,12 +39,11 @@ const sections = [
     keywords: "отчёт ошибка сбои идея",
   },
 ] as const;
-type Section = (typeof sections)[number] | typeof atlasSection;
+type Section = (typeof sections)[number];
 
 export function SettingsHub(props: {
   colors: () => ThemeColors;
   onBack?: () => void;
-  atlasStatus?: () => string;
   appearance: () => ReturnType<typeof View>;
   shortcuts: () => ReturnType<typeof View>;
   updates: () => ReturnType<typeof View>;
@@ -72,14 +63,16 @@ export function SettingsHub(props: {
   const colors = props.colors;
   const ink = (amount: number) =>
     mixHex(colors().background, colors().foreground, amount);
-  const matchesItem = (item: Section) =>
-    [item.label, item.hint, item.keywords]
-      .join(" ")
-      .toLowerCase()
-      .replaceAll("ё", "е")
-      .includes(query().trim().toLowerCase().replaceAll("ё", "е"));
-  const matches = () => (rail() ? sections : sections.filter(matchesItem));
-  const showAtlasCard = () => rail() || matchesItem(atlasSection);
+  const matches = () =>
+    rail()
+      ? sections
+      : sections.filter((item) =>
+          [item.label, item.hint, item.keywords]
+            .join(" ")
+            .toLowerCase()
+            .replaceAll("ё", "е")
+            .includes(query().trim().toLowerCase().replaceAll("ё", "е")),
+        );
   const select = (item: Section) => {
     content?.scrollTo({ y: 0, animated: false });
     if (selected().id !== item.id) {
@@ -162,64 +155,10 @@ export function SettingsHub(props: {
             value={query()}
             onChange={(event) => query.set(event.value)}
             onSubmit={() => {
-              const first = showAtlasCard() ? atlasSection : matches()[0];
+              const first = matches()[0];
               if (first) select(first);
             }}
           />
-        </View>
-      )}
-      {showAtlasCard() && (
-        <View
-          role="button"
-          accessibilityLabel="Atlas"
-          accessibilityState={{ selected: selected().id === "updates" }}
-          onPress={() => select(atlasSection)}
-          class="flex-row items-center"
-          hoverStyle={{ backgroundColor: ink(0.09) }}
-          style={{
-            borderRadius: 10,
-            paddingHorizontal: rail() ? 4 : 10,
-            paddingVertical: rail() ? 4 : 8,
-            gap: 10,
-            marginBottom: 14,
-            cursor: "pointer",
-            backgroundColor:
-              selected().id === "updates"
-                ? ink(0.13)
-                : standalone
-                  ? ink(0.04)
-                  : "transparent",
-          }}
-        >
-          <Image
-            src={appIcon}
-            style={{
-              width: rail() ? 26 : 34,
-              height: rail() ? 26 : 34,
-              borderRadius: rail() ? 6 : 8,
-            }}
-          />
-          {!rail() && (
-            <View class="min-w-0 flex-1" style={{ gap: 1 }}>
-              <Text
-                style={{
-                  fontSize: size(),
-                  fontWeight: 600,
-                  color: colors().foreground,
-                }}
-              >
-                Atlas
-              </Text>
-              <Text
-                style={{
-                  fontSize: size() - 2,
-                  color: colors().muted,
-                }}
-              >
-                {props.atlasStatus?.() ?? "Обновления"}
-              </Text>
-            </View>
-          )}
         </View>
       )}
       <View style={{ gap: 3 }}>
@@ -264,7 +203,7 @@ export function SettingsHub(props: {
             )}
           </View>
         ))}
-        {matches().length === 0 && !showAtlasCard() && (
+        {matches().length === 0 && (
           <Text style={{ fontSize: size(), color: colors().muted }}>
             Ничего не найдено
           </Text>
@@ -275,14 +214,16 @@ export function SettingsHub(props: {
 
   const sectionBody = () => (
     <>
-      {selected().id === "preferences" && (
-        <SettingsSection colors={colors()} title="Основные">
-          <LayoutPicker colors={colors()} />
-        </SettingsSection>
+      {selected().id === "general" && (
+        <>
+          {props.updates()}
+          <SettingsSection colors={colors()} title="Основные">
+            <LayoutPicker colors={colors()} />
+          </SettingsSection>
+        </>
       )}
       {selected().id === "appearance" && props.appearance()}
       {selected().id === "shortcuts" && props.shortcuts()}
-      {selected().id === "updates" && props.updates()}
       {selected().id === "feedback" && props.feedback()}
     </>
   );
