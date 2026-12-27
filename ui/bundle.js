@@ -7404,27 +7404,33 @@ function SelectRow(props) {
 						height: interfaceSize() + 15,
 						cursor: "pointer"
 					}));
-					const __nsh_hv18 = element("text");
-					prop(__nsh_hv18, "class", "flex-1");
-					bindProp(__nsh_hv18, "style", () => ({
-						color: colors.foreground,
-						fontSize: interfaceSize()
-					}));
-					insert(__nsh_hv18, () => option.label);
-					append(__nsh_hv17, __nsh_hv18);
-					insert(__nsh_hv17, () => option.swatches ? component(SwatchStrip, {
-						get swatches() {
-							return option.swatches;
-						},
-						colors
-					}) : null, __nsh_hv18);
-					insert(__nsh_hv17, () => option.value === props.value ? component(Glyph, {
+					const __nsh_hv18 = element("view");
+					prop(__nsh_hv18, "style", {
+						width: 14,
+						alignItems: "center"
+					});
+					insert(__nsh_hv18, () => option.value === props.value ? component(Glyph, {
 						name: "check",
 						size: 14,
 						get color() {
 							return colors.foreground;
 						}
 					}) : null);
+					const __nsh_hv19 = element("text");
+					prop(__nsh_hv19, "class", "flex-1");
+					bindProp(__nsh_hv19, "style", () => ({
+						color: colors.foreground,
+						fontSize: interfaceSize()
+					}));
+					insert(__nsh_hv19, () => option.label);
+					append(__nsh_hv17, __nsh_hv18);
+					append(__nsh_hv17, __nsh_hv19);
+					insert(__nsh_hv17, () => option.swatches ? component(SwatchStrip, {
+						get swatches() {
+							return option.swatches;
+						},
+						colors
+					}) : null, __nsh_hv19);
 					return __nsh_hv17;
 				})()));
 				return __nsh_hv16;
