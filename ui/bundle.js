@@ -13917,9 +13917,9 @@ const railItems = [
 ];
 const railFooterItems = [
 	{
-		id: "settings",
-		icon: "settings",
-		label: "Настройки"
+		id: "developers",
+		icon: "code",
+		label: "Для разработчиков"
 	},
 	{
 		id: "report",
@@ -13927,9 +13927,9 @@ const railFooterItems = [
 		label: "Сообщить об ошибке"
 	},
 	{
-		id: "developers",
-		icon: "code",
-		label: "Для разработчиков"
+		id: "settings",
+		icon: "settings",
+		label: "Настройки"
 	}
 ];
 function chunkSpaceRows(items) {

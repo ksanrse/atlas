@@ -296,13 +296,13 @@ const railItems: RailItem[] = [
   { id: "trainings", icon: "dumbbell", label: "Тренировки" },
   { id: "games", icon: "gamepad", label: "Игры" },
 ];
-/// The rail's foot, in the order the bar's foot keeps: the settings, the door
-/// to the tracker, then the page only a dev build has. `report` is not a
-/// route: it opens the dialog over whatever page is shown.
+/// The rail's foot: the page only a dev build has on top, the door to the
+/// tracker in the middle, and settings always at the very bottom. `report` is
+/// not a route: it opens the dialog over whatever page is shown.
 const railFooterItems: RailItem[] = [
-  { id: "settings", icon: "settings", label: "Настройки" },
-  { id: "report", icon: "bug", label: "Сообщить об ошибке" },
   { id: "developers", icon: "code", label: "Для разработчиков" },
+  { id: "report", icon: "bug", label: "Сообщить об ошибке" },
+  { id: "settings", icon: "settings", label: "Настройки" },
 ];
 
 /// Chunk space tiles into rows for the Circles switcher: at most two per

@@ -133,10 +133,10 @@ test("rail layout keeps the foot buttons in the rail's bottom-left corner", asyn
     storage: { "mundus.atlas.layout.v1": "rail" },
   });
 
-  // Settings, the tracker's door and the developers' page stand once, in the
-  // rail, stacked against the window's bottom edge: the bar beside it keeps
+  // Developers at the top of the foot, the tracker's door in the middle, and
+  // settings always at the very bottom of the rail: the bar beside it keeps
   // no foot of its own.
-  const foot = ["Настройки", "Сообщить об ошибке", "Для разработчиков"];
+  const foot = ["Для разработчиков", "Сообщить об ошибке", "Настройки"];
   const sidebar = app.layout("id:desktop-sidebar")!;
   let above = app.layout("label:Игры")!;
   for (const name of foot) {
@@ -150,8 +150,8 @@ test("rail layout keeps the foot buttons in the rail's bottom-left corner", asyn
   expect(above.y + above.height).toEqual(800 - 8);
   // The top sections stay at the top: the foot is pushed away from them.
   const games = app.layout("label:Игры")!;
-  const settings = app.layout("label:Настройки")!;
-  expect(settings.y - (games.y + games.height)).toBeGreaterThan(100);
+  const developers = app.layout("label:Для разработчиков")!;
+  expect(developers.y - (games.y + games.height)).toBeGreaterThan(100);
 
   await app.press("label:Сообщить об ошибке");
   await app.waitFor("label:Описание", { timeout: 5000 });
