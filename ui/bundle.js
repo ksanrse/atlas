@@ -13484,7 +13484,7 @@ function QuickSearch(props) {
 		for (const entry of props.journal) {
 			if (!entry.text.toLocaleLowerCase().includes(needle)) continue;
 			found.push({
-				label: entry.text.slice(0, 100),
+				label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
 				icon: "journal",
 				group: "Дневник",
 				select: () => preview.set(entry)
@@ -13661,7 +13661,7 @@ function QuickSearch(props) {
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14

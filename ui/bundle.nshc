@@ -1,4 +1,4 @@
-Ç8„¨bundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
+i^4„¨bundle.jsnsh:rtnshnsh/desktopnsh/baseosnsh/updaterappendbindProp
 clonecomponenteachelementinsertlistprop
 setuptemplatetextCanvasClipboardEasingLayoutAnimationPath2DStorage
 batchcolorSchemecreateMotioneffecthostkeymap
@@ -32375,7 +32375,7 @@ N	 /# 	  è() => {
 ŠxØ @ œ! p˜0pš0pöp¨	p¢˜Ô±žú€	òüðöî‚ŽöB††Žˆ¬šìB
     ž$  ¢ Ø ãä@'  @Ø  ä@'  @Ò  ×# â‚i9&92F(amount) => mixHex(props.colors.card, props.colors.foreground, amount)B
    
-¤œ0 0®0Ò0¸0ôp ´0Ô ÌpØ ˜0œ! ÔB
+¿œ0 0®0Ò0¸0ôp ´0Ô ÌpØ ˜0œ! ÔB
      8Ò  ×@Z  KZ  ×@K  KK  ×@¢  K¢    K§  ×@  K  (â…i0I::m(space) => ({
 			label: space.label,
 			icon: space.icon,
@@ -32390,7 +32390,7 @@ N	 /# 	  è() => {
 			group: "ÐšÐ¾Ð¼Ð°Ð½Ð´Ñ‹",
 			select: cmd.select
 		})B
-       Ø ôãA  8¡   d @Í  õ% â§i #() => props.onNote(String(note.id))B
+       Ø ôãA  8¡   d @Í  õ% â§i #() => props.onNote(String(note.id))\s+<        õÿÿÿ úÿÿÿ B
        ˜0Ìd  AF   d % â²i*() => preview.set(entry)` ` `  d ôA}  $  A
 
   $  Ïa  ñ9&  ºã@ê  ¯ð&  Aª  Å $ Qã@m  ¯ð&  Aª  Å$ Q(&  Ð` ã@ê  ¯ð&  ~òjÑa @Z  A
@@ -32399,12 +32399,12 @@ N	 /# 	  è() => {
 
   $  AS  a  $ ðLa A©  a @Z  KZ  a @K  KK  a @¢  K¢    K§  a @  K  $  ð”ƒ` ã@„  g ~ó„ È` æa @8  õÈÆa qœh  œa @  qœA
 
-  $  AS  a  $ ð6a A©  a KZ  :  KK  •  K§  ÅL  K  $ a ïÂ­ðg òg  h{ÿÿÿƒg ºÈ` ã@-  g ~ó€ Èa @  A
+  $  AS  a  $ ð6a A©  a KZ  :  KK  •  K§  ÅL  K  $ a ïÂ­ðg òg  h{ÿÿÿƒg ºÈ` ã@-  g ~ó› Èa @  A
 
-  $  AS  a  $ ñg ò[a A©  a @  Aƒ  ºÂd$ KZ  -  KK    K§  ÅL  K  $ a Žb Â
-­ðg òg  hÿÿÿƒg a (âƒi‡0/*1/(a( Ga, \0C*:**·DDw 	 $\4C*:**³DDw 	 &]?!9M*:** -‡" + 
-(NC*:DY*C /
-* ! ‹() => {
+  $  AS  a  $ ñg òva A©  a @  AÝ  ÄÄ4h  $ A}  $  Aƒ  ºÃŒ $ KZ  -  KK    K§  ÅL  K  $ a Žb Â
+­ðg òg  hdÿÿÿƒg a (âƒi‹0/*1/(a( Ga, \0C*:**·DDw 	 $\4C*:**³DDw 	 &]?!9M*:** -‡" + 
+(NC*:DY*C\** 0
+Q* ! §() => {
 		const needle = query().trim().toLocaleLowerCase();
 		if (!needle) return [...(props.spaces ?? []).map((space) => ({
 			label: space.label,
@@ -32448,7 +32448,7 @@ N	 /# 	  è() => {
 		for (const entry of props.journal) {
 			if (!entry.text.toLocaleLowerCase().includes(needle)) continue;
 			found.push({
-				label: entry.text.slice(0, 100),
+				label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
 				icon: "journal",
 				group: "Ð”Ð½ÐµÐ²Ð½Ð¸Ðº",
 				select: () => preview.set(entry)
@@ -32797,10 +32797,10 @@ X	 $ ¿() => {
 									return __nsh_hv15;
 								})()));
 								return __nsh_hv14;
-							})() : null` `  d   õÏd a     v  ÷d a    j  ÷d a  u  Å ÷d a  i  Å÷d a  n  Å÷d a  ô  Å÷d   õÐd a    5	  ÷d a ô  Å÷d a Åöd	 a  a öd a  Åa ÷d a  Åöa  (âÏjB!5%
+							})() : null` `  d   õÏd a     v  ÷d a    j  ÷d a  u  Å ÷d a  i  Å÷d a  n  Å÷d a  ô  Å÷d   õÐd a      ÷d a ô  Å÷d a Åöd	 a  a öd a  Åa ÷d a  Åöa  (âÏjB!5%
 N	
 N	??? 5%
-N	 &%  0 ó() => {
+N	 &%  0 ü() => {
 							const __nsh_hv12 = element("view");
 							prop(__nsh_hv12, "class", "flex-row items-center");
 							prop(__nsh_hv12, "role", "button");
@@ -32817,7 +32817,7 @@ N	 &%  0 ó() => {
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14
@@ -32858,7 +32858,7 @@ N	 &%  0 ó() => {
 								return __nsh_hv14;
 							})() : null);
 							return __nsh_hv12;
-						}×p@•  Ï@_   Ð` Å L5  ÑÅ#  âÍj+ xGÙ({ item, index }) => {
+						}×p@•  Ï@_   Ð` Å L5  ÑÅ#  âÍj+ xGâ({ item, index }) => {
 						const active = () => index === selectedIndex();
 						return (() => {
 							const __nsh_hv12 = element("view");
@@ -32877,7 +32877,7 @@ N	 &%  0 ó() => {
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14
@@ -32919,7 +32919,7 @@ N	 &%  0 ó() => {
 							})() : null);
 							return __nsh_hv12;
 						})();
-					}] @T  Aª  Å % âÍjCð() => group.items.map(({ item, index }) => {
+					}] @T  Aª  Å % âÍjCù() => group.items.map(({ item, index }) => {
 						const active = () => index === selectedIndex();
 						return (() => {
 							const __nsh_hv12 = element("view");
@@ -32938,7 +32938,7 @@ N	 &%  0 ó() => {
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14
@@ -32980,7 +32980,7 @@ N	 &%  0 ó() => {
 							})() : null);
 							return __nsh_hv12;
 						})();
-					})` `  d   õÏd   õÐd a ô  Å ÷d a Åöd	 a  a öd a  Åöa  (âÀj4!55 5% &% | Ÿ() => {
+					})` `  d   õÏd   õÐd a ô  Å ÷d a Åöd	 a  a öd a  Åöa  (âÀj4!55 5% &% | ¨() => {
 					const __nsh_hv10 = element("view");
 					const __nsh_hv11 = element("text");
 					bindProp(__nsh_hv11, "style", () => ({
@@ -33012,7 +33012,7 @@ N	 &%  0 ó() => {
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14
@@ -33056,7 +33056,7 @@ N	 &%  0 ó() => {
 						})();
 					}));
 					return __nsh_hv10;
-				}Å #  âÀj% ˜?®(group) => (() => {
+				}Å #  âÀj% ˜?·(group) => (() => {
 					const __nsh_hv10 = element("view");
 					const __nsh_hv11 = element("text");
 					bindProp(__nsh_hv11, "style", () => ({
@@ -33088,7 +33088,7 @@ N	 &%  0 ó() => {
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14
@@ -33132,7 +33132,7 @@ N	 &%  0 ó() => {
 						})();
 					}));
 					return __nsh_hv10;
-				})()] d ôõAª  Å % âÀj4Í() => groupItems(items()).map((group) => (() => {
+				})()] d ôõAª  Å % âÀj4Ö() => groupItems(items()).map((group) => (() => {
 					const __nsh_hv10 = element("view");
 					const __nsh_hv11 = element("text");
 					bindProp(__nsh_hv11, "style", () => ({
@@ -33164,7 +33164,7 @@ N	 &%  0 ó() => {
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14
@@ -33220,7 +33220,7 @@ N	
  	
  	 # 45#
  	
-:	 °#”*() => {
+:	 °#*() => {
 				const __nsh_hv3 = element("view");
 				const __nsh_hv4 = element("view");
 				prop(__nsh_hv4, "class", "flex-row items-center");
@@ -33334,7 +33334,7 @@ N	
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14
@@ -33382,7 +33382,7 @@ N	
 				append(__nsh_hv3, __nsh_hv4);
 				append(__nsh_hv3, __nsh_hv7);
 				return __nsh_hv3;
-			}d ôðÅ ô(Åô(âØi * Ä ‰0get children() {
+			}d ôðÅ ô(Åô(âØi * Ä ’0get children() {
 			return preview() ? (() => {
 				const __nsh_hv0 = element("view");
 				prop(__nsh_hv0, "class", "gap-3 px-5 pb-5");
@@ -33518,7 +33518,7 @@ N	
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14
@@ -33570,7 +33570,7 @@ N	
 		}` ` ` ` `  d ÆõÏd õÐd ºõÑÅ L;  ÒÅLT  Èd Åõd ] 
 K  ÂnK<
   ÅS'  ÅS>
-  ÅSo  ÃlKî  ÅS¼  # âþhN! n+ &ÍCfunction QuickSearch(props) {
+  ÅSo  ÃlKî  ÅS¼  # âþhN! n+ &òCfunction QuickSearch(props) {
 	const query = signal("");
 	const preview = signal(null);
 	const selectedIndex = signal(0);
@@ -33619,7 +33619,7 @@ K  ÂnK<
 		for (const entry of props.journal) {
 			if (!entry.text.toLocaleLowerCase().includes(needle)) continue;
 			found.push({
-				label: entry.text.slice(0, 100),
+				label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
 				icon: "journal",
 				group: "Ð”Ð½ÐµÐ²Ð½Ð¸Ðº",
 				select: () => preview.set(entry)
@@ -33796,7 +33796,7 @@ K  ÂnK<
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
 							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1");
+							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
 							bindProp(__nsh_hv13, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14

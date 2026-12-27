@@ -137,7 +137,7 @@ export function QuickSearch(props: {
     for (const entry of props.journal) {
       if (!entry.text.toLocaleLowerCase().includes(needle)) continue;
       found.push({
-        label: entry.text.slice(0, 100),
+        label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
         icon: "journal",
         group: "Дневник",
         select: () => preview.set(entry),
@@ -308,7 +308,7 @@ export function QuickSearch(props: {
                         />
                       ) : null}
                       <Text
-                        class="min-w-0 flex-1"
+                        class="min-w-0 flex-1 truncate"
                         style={{
                           color: props.colors.foreground,
                           fontSize: 14,
