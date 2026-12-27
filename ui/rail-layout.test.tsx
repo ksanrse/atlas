@@ -79,7 +79,7 @@ test("rail layout transitions smoothly between rail, spaces, and palette", async
   expect(app.layout("id:page")!.y).toEqual(TITLEBAR_HEIGHT);
   expect(app.shows("id:desktop-sidebar")).toBe(true);
 
-  await app.press("id:desktop-sidebar >> Настройки");
+  await app.press("label:Настройки");
   await app.waitFor("label:Внешний вид");
   await app.press("label:Внешний вид");
   await app.waitFor("label:Circles");
@@ -95,6 +95,8 @@ test("rail layout transitions smoothly between rail, spaces, and palette", async
   expect(outer.x).toEqual(0);
   expect(outer.y).toEqual(TITLEBAR_HEIGHT);
   expect(outer.width).toEqual(SIDEBAR_WIDTH);
+  // Out of the rail the bar gets its foot back.
+  expect(app.shows("id:outer-sidebar >> Сообщить об ошибке")).toBe(true);
 
   // Switch spaces -> palette hides spaces tiles and updates titlebar search button.
   await app.press("label:Palette");
@@ -111,6 +113,8 @@ test("rail layout transitions smoothly between rail, spaces, and palette", async
   expect(desktopSidebar.y).toEqual(TITLEBAR_HEIGHT + 1);
   expect(desktopSidebar.width).toEqual(SIDEBAR_WIDTH);
   expect(app.shows("label:Поиск")).toBe(true);
+  // Back in the rail the foot is the rail's alone again.
+  expect(app.count("label:Сообщить об ошибке")).toEqual(1);
 
   // Space tiles are hidden from accessibility in rail mode, and rail buttons
   // stay reactive without remounting when switching sections.
@@ -119,4 +123,52 @@ test("rail layout transitions smoothly between rail, spaces, and palette", async
     () => app.accessibility("label:Задачи")?.selected === true,
   );
   expect(app.shows("label:Все задачи")).toBe(true);
+});
+
+test("rail layout keeps the foot buttons in the rail's bottom-left corner", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+    storage: { "mundus.atlas.layout.v1": "rail" },
+  });
+
+  // Settings, the tracker's door and the developers' page stand once, in the
+  // rail, stacked against the window's bottom edge: the bar beside it keeps
+  // no foot of its own.
+  const foot = ["Настройки", "Сообщить об ошибке", "Для разработчиков"];
+  const sidebar = app.layout("id:desktop-sidebar")!;
+  let above = app.layout("label:Игры")!;
+  for (const name of foot) {
+    expect(app.count("label:" + name)).toEqual(1);
+    const at = app.layout("label:" + name)!;
+    expect(at.x + at.width).toBeLessThanOrEqual(RAIL_WIDTH);
+    expect(at.x + at.width).toBeLessThanOrEqual(sidebar.x);
+    expect(at.y).toBeGreaterThan(above.y + above.height - 1);
+    above = at;
+  }
+  expect(above.y + above.height).toEqual(800 - 8);
+  // The top sections stay at the top: the foot is pushed away from them.
+  const games = app.layout("label:Игры")!;
+  const settings = app.layout("label:Настройки")!;
+  expect(settings.y - (games.y + games.height)).toBeGreaterThan(100);
+
+  await app.press("label:Сообщить об ошибке");
+  await app.waitFor("label:Описание", { timeout: 5000 });
+});
+
+test("rail layout leaves the foot buttons in the sidebar for spaces", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+    storage: { "mundus.atlas.layout.v1": "spaces" },
+  });
+
+  const sidebar = app.layout("id:outer-sidebar")!;
+  for (const name of ["Настройки", "Сообщить об ошибке"]) {
+    const at = app.layout("id:outer-sidebar >> " + name)!;
+    expect(at.x).toBeGreaterThanOrEqual(sidebar.x);
+    expect(at.y).toBeGreaterThan(700);
+  }
 });

@@ -296,8 +296,12 @@ const railItems: RailItem[] = [
   { id: "trainings", icon: "dumbbell", label: "Тренировки" },
   { id: "games", icon: "gamepad", label: "Игры" },
 ];
+/// The rail's foot, in the order the bar's foot keeps: the settings, the door
+/// to the tracker, then the page only a dev build has. `report` is not a
+/// route: it opens the dialog over whatever page is shown.
 const railFooterItems: RailItem[] = [
   { id: "settings", icon: "settings", label: "Настройки" },
+  { id: "report", icon: "bug", label: "Сообщить об ошибке" },
   { id: "developers", icon: "code", label: "Для разработчиков" },
 ];
 
@@ -1333,6 +1337,10 @@ function App() {
   /// to the default sub-page (list). For other sections, navigate to the
   /// section's route directly.
   const selectRailSection = (id: string) => {
+    if (id === "report") {
+      openReport();
+      return;
+    }
     if (id === "trainings") {
       trainingsView.set("activity");
     }
@@ -1607,51 +1615,56 @@ function App() {
         only a dev build has follows them, still on the left: it is
         here for the time of the build, and the right edge of the row
         is where the button for a new version goes when there is
-        one. */}
-      <View
-        class="mt-auto flex-row items-center"
-        style={{
-          gap: 4,
-          paddingLeft: 10,
-          paddingBottom: 2,
-          pointerEvents: "box-none",
-        }}
-      >
-        {visibleNavigation(true)
-          .filter((item) => !item.devOnly)
-          .map((item) => (
-            <SidebarFootButton
-              surface={sidebarSurface()}
-              label={item.label}
-              icon={iconForNavigation(item.id)}
-              selected={route() === item.id}
-              dark={dark()}
-              colors={snapshot().colors}
-              onPress={() => selectSidebarPage(item.id)}
-            />
-          ))}
-        <SidebarFootButton
-          surface={sidebarSurface()}
-          label="Сообщить об ошибке"
-          icon="bug"
-          dark={dark()}
-          colors={snapshot().colors}
-          onPress={openReport}
-        />
-        {visibleNavigation(true)
-          .filter((item) => item.devOnly)
-          .map((item) => (
-            <SidebarFootButton
-              surface={sidebarSurface()}
-              label={item.label}
-              icon={iconForNavigation(item.id)}
-              selected={route() === item.id}
-              dark={dark()}
-              colors={snapshot().colors}
-              onPress={() => selectSidebarPage(item.id)}
-            />
-          ))}
-      </View>
+        one. The rail keeps these doors in its own bottom corner, so
+        there the bar has no foot at all: a row clipped to nothing
+        would still take the keyboard's focus. */}
+      {currentLayout() !== "rail" && sidebarFoot()}
+    </View>
+  );
+  const sidebarFoot = () => (
+    <View
+      class="mt-auto flex-row items-center"
+      style={{
+        gap: 4,
+        paddingLeft: 10,
+        paddingBottom: 2,
+        pointerEvents: "box-none",
+      }}
+    >
+      {visibleNavigation(true)
+        .filter((item) => !item.devOnly)
+        .map((item) => (
+          <SidebarFootButton
+            surface={sidebarSurface()}
+            label={item.label}
+            icon={iconForNavigation(item.id)}
+            selected={route() === item.id}
+            dark={dark()}
+            colors={snapshot().colors}
+            onPress={() => selectSidebarPage(item.id)}
+          />
+        ))}
+      <SidebarFootButton
+        surface={sidebarSurface()}
+        label="Сообщить об ошибке"
+        icon="bug"
+        dark={dark()}
+        colors={snapshot().colors}
+        onPress={openReport}
+      />
+      {visibleNavigation(true)
+        .filter((item) => item.devOnly)
+        .map((item) => (
+          <SidebarFootButton
+            surface={sidebarSurface()}
+            label={item.label}
+            icon={iconForNavigation(item.id)}
+            selected={route() === item.id}
+            dark={dark()}
+            colors={snapshot().colors}
+            onPress={() => selectSidebarPage(item.id)}
+          />
+        ))}
     </View>
   );
   return (
@@ -1844,8 +1857,8 @@ function App() {
             >
               <NavigationRail
                 items={railItems.filter((item) => offersRoute(item.id))}
-                footerItems={railFooterItems.filter((item) =>
-                  offersRoute(item.id),
+                footerItems={railFooterItems.filter(
+                  (item) => item.id === "report" || offersRoute(item.id),
                 )}
                 activeId={spaceForRoute(route()) ?? route()}
                 colors={snapshot().colors}

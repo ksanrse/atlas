@@ -13418,7 +13418,7 @@ function RailButton(props) {
 function NavigationRail(props) {
 	return (() => {
 		const __nsh_hv1 = element("view");
-		prop(__nsh_hv1, "class", "items-center");
+		prop(__nsh_hv1, "class", "flex-1 items-center");
 		bindProp(__nsh_hv1, "style", () => ({
 			width: 52,
 			paddingTop: 8,
@@ -13915,15 +13915,23 @@ const railItems = [
 		label: "Игры"
 	}
 ];
-const railFooterItems = [{
-	id: "settings",
-	icon: "settings",
-	label: "Настройки"
-}, {
-	id: "developers",
-	icon: "code",
-	label: "Для разработчиков"
-}];
+const railFooterItems = [
+	{
+		id: "settings",
+		icon: "settings",
+		label: "Настройки"
+	},
+	{
+		id: "report",
+		icon: "bug",
+		label: "Сообщить об ошибке"
+	},
+	{
+		id: "developers",
+		icon: "code",
+		label: "Для разработчиков"
+	}
+];
 function chunkSpaceRows(items) {
 	const n = items.length;
 	if (n === 0) return [];
@@ -14722,6 +14730,10 @@ function App() {
 		changeRoute(target);
 	};
 	const selectRailSection = (id) => {
+		if (id === "report") {
+			openReport();
+			return;
+		}
 		if (id === "trainings") trainingsView.set("activity");
 		if (id === "developers" && !offersRoute("developers")) return;
 		if (id === "tasks" && !offersRoute("tasks")) return;
@@ -14859,75 +14871,8 @@ function App() {
 			return __nsh_hv13;
 		})()));
 		append(__nsh_hv11, __nsh_hv12);
-		const __nsh_hv22 = element("view");
-		prop(__nsh_hv22, "class", "mt-auto flex-row items-center");
-		prop(__nsh_hv22, "style", {
-			gap: 4,
-			paddingLeft: 10,
-			paddingBottom: 2,
-			pointerEvents: "box-none"
-		});
-		insert(__nsh_hv22, [
-			() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
-				get surface() {
-					return sidebarSurface();
-				},
-				get label() {
-					return item.label;
-				},
-				get icon() {
-					return iconForNavigation(item.id);
-				},
-				get selected() {
-					return route() === item.id;
-				},
-				get dark() {
-					return dark();
-				},
-				get colors() {
-					return snapshot().colors;
-				},
-				onPress: () => selectSidebarPage(item.id)
-			})),
-			component(SidebarFootButton, {
-				get surface() {
-					return sidebarSurface();
-				},
-				label: "Сообщить об ошибке",
-				icon: "bug",
-				get dark() {
-					return dark();
-				},
-				get colors() {
-					return snapshot().colors;
-				},
-				onPress: openReport
-			}),
-			() => visibleNavigation(true).filter((item) => item.devOnly).map((item) => component(SidebarFootButton, {
-				get surface() {
-					return sidebarSurface();
-				},
-				get label() {
-					return item.label;
-				},
-				get icon() {
-					return iconForNavigation(item.id);
-				},
-				get selected() {
-					return route() === item.id;
-				},
-				get dark() {
-					return dark();
-				},
-				get colors() {
-					return snapshot().colors;
-				},
-				onPress: () => selectSidebarPage(item.id)
-			}))
-		]);
 		append(__nsh_hv10, __nsh_hv11);
-		append(__nsh_hv10, __nsh_hv22);
-		insert(__nsh_hv10, () => railSection() === "trainings" ? (() => {
+		insert(__nsh_hv10, [() => railSection() === "trainings" ? (() => {
 			const __nsh_hv15 = element("view");
 			prop(__nsh_hv15, "style", { gap: 1 });
 			insert(__nsh_hv15, () => TRAININGS_SUBPAGES.map((sub) => component(SidebarRow, {
@@ -15083,8 +15028,77 @@ function App() {
 				onPress: () => selectSidebarPage("games")
 			}));
 			return __nsh_hv21;
-		})(), __nsh_hv22);
+		})(), () => currentLayout() !== "rail" && sidebarFoot()]);
 		return __nsh_hv10;
+	})();
+	const sidebarFoot = () => (() => {
+		const __nsh_hv22 = element("view");
+		prop(__nsh_hv22, "class", "mt-auto flex-row items-center");
+		prop(__nsh_hv22, "style", {
+			gap: 4,
+			paddingLeft: 10,
+			paddingBottom: 2,
+			pointerEvents: "box-none"
+		});
+		insert(__nsh_hv22, [
+			() => visibleNavigation(true).filter((item) => !item.devOnly).map((item) => component(SidebarFootButton, {
+				get surface() {
+					return sidebarSurface();
+				},
+				get label() {
+					return item.label;
+				},
+				get icon() {
+					return iconForNavigation(item.id);
+				},
+				get selected() {
+					return route() === item.id;
+				},
+				get dark() {
+					return dark();
+				},
+				get colors() {
+					return snapshot().colors;
+				},
+				onPress: () => selectSidebarPage(item.id)
+			})),
+			component(SidebarFootButton, {
+				get surface() {
+					return sidebarSurface();
+				},
+				label: "Сообщить об ошибке",
+				icon: "bug",
+				get dark() {
+					return dark();
+				},
+				get colors() {
+					return snapshot().colors;
+				},
+				onPress: openReport
+			}),
+			() => visibleNavigation(true).filter((item) => item.devOnly).map((item) => component(SidebarFootButton, {
+				get surface() {
+					return sidebarSurface();
+				},
+				get label() {
+					return item.label;
+				},
+				get icon() {
+					return iconForNavigation(item.id);
+				},
+				get selected() {
+					return route() === item.id;
+				},
+				get dark() {
+					return dark();
+				},
+				get colors() {
+					return snapshot().colors;
+				},
+				onPress: () => selectSidebarPage(item.id)
+			}))
+		]);
+		return __nsh_hv22;
 	})();
 	return (() => {
 		const __nsh_hv23 = element("view");
@@ -15117,7 +15131,7 @@ function App() {
 					return railItems.filter((item) => offersRoute(item.id));
 				},
 				get footerItems() {
-					return railFooterItems.filter((item) => offersRoute(item.id));
+					return railFooterItems.filter((item) => item.id === "report" || offersRoute(item.id));
 				},
 				get activeId() {
 					return spaceForRoute(route()) ?? route();

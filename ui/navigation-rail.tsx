@@ -67,7 +67,7 @@ export function NavigationRail(props: {
 }) {
   return (
     <View
-      class="items-center"
+      class="flex-1 items-center"
       style={{
         width: RAIL_WIDTH,
         paddingTop: 8,
@@ -87,10 +87,10 @@ export function NavigationRail(props: {
         />
       ))}
 
-      {/* Spacer pushes footer to the bottom */}
+      {/* Spacer pushes the foot into the rail's bottom-left corner */}
       <View class="flex-1" />
 
-      {/* Footer sections (settings, etc.) */}
+      {/* The foot: settings, the tracker's door, the developers' page */}
       {props.footerItems.map((item) => (
         <RailButton
           item={item}
