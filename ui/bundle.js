@@ -8787,7 +8787,6 @@ function UpdatesSection(props) {
 	const colors = () => props.colors;
 	const ports = props.ports;
 	const beta = signal(channelFromStored(null) === "beta");
-	const installable = () => canCheckUpdates(ports);
 	const action = () => actionOf(ports);
 	Storage.getItem(UPDATE_CHANNEL_KEY).then((value) => {
 		beta.set(channelFromStored(value) === "beta");
@@ -8897,7 +8896,6 @@ function UpdatesSection(props) {
 					colors: colors(),
 					title: "Канал обновлений",
 					label: "Выбрать канал обновлений",
-					disabled: !installable(),
 					value: beta() ? "beta" : "stable",
 					options: [{
 						value: "stable",
