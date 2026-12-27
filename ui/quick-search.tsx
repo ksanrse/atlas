@@ -12,7 +12,7 @@ import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import type { ThemeColors } from "./themes";
 import { mixHex } from "./chrome";
-import { Modal, ModalGhost } from "./modal";
+import { Modal } from "./modal";
 import { noteLabel, type Note, type JournalEntry } from "./state";
 import { apple, keyLabel } from "./app-shortcuts";
 
@@ -70,11 +70,10 @@ export function QuickSearch(props: {
   spaces?: PaletteSpace[];
   commands?: PaletteCommand[];
   onNote: (id: string) => void;
-  onJournal: () => void;
+  onJournal: (entryId: string) => void;
   onDismiss: () => void;
 }) {
   const query = signal("");
-  const preview = signal<JournalEntry | null>(null);
   const selectedIndex = signal(0);
   const ink = (amount: number) =>
     mixHex(props.colors.card, props.colors.foreground, amount);
@@ -140,7 +139,7 @@ export function QuickSearch(props: {
         label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
         icon: "journal",
         group: "Дневник",
-        select: () => preview.set(entry),
+        select: () => props.onJournal(String(entry.id)),
       });
       if (++count === 10) break;
     }
@@ -148,7 +147,6 @@ export function QuickSearch(props: {
   };
 
   effect(() => {
-    if (preview()) return;
     const move = (delta: -1 | 1) => {
       const list = items();
       if (list.length === 0) return;
@@ -169,185 +167,163 @@ export function QuickSearch(props: {
       topInset={110}
       colors={props.colors}
       onDismiss={props.onDismiss}
-      onBack={preview() ? () => preview.set(null) : undefined}
       width={620}
     >
-      {preview() ? (
-        <View class="gap-3 px-5 pb-5">
-          <Scroll style={{ maxHeight: 250 }}>
-            <Text
-              class="select-text"
-              style={{ color: props.colors.foreground }}
-            >
-              {preview()?.text}
-            </Text>
-          </Scroll>
-          <ModalGhost
-            colors={props.colors}
-            label="Открыть дневник"
-            onPress={props.onJournal}
-          />
-        </View>
-      ) : (
-        <View>
-          <View
-            class="flex-row items-center"
-            style={{
-              height: 48,
-              gap: 10,
-              paddingHorizontal: 16,
+      <View>
+        <View
+          class="flex-row items-center"
+          style={{
+            height: 48,
+            gap: 10,
+            paddingHorizontal: 16,
+          }}
+        >
+          <Input
+            autoFocus
+            value={query()}
+            accessibilityLabel="Поисковый запрос"
+            placeholder="Введите команду или запрос..."
+            onChange={(event) => {
+              LayoutAnimation.configureNext({
+                duration: 140,
+                update: { type: "easeOut", duration: 140 },
+              });
+              query.set(event.value);
+              selectedIndex.set(0);
             }}
-          >
-            <Input
-              autoFocus
-              value={query()}
-              accessibilityLabel="Поисковый запрос"
-              placeholder="Введите команду или запрос..."
-              onChange={(event) => {
+            onSubmit={() => {
+              const list = items();
+              const current = list[selectedIndex()] ?? list[0];
+              current?.select();
+            }}
+            style={{
+              flex: 1,
+              height: 28,
+              fontSize: 15,
+              backgroundColor: "transparent",
+              borderWidth: 0,
+              color: props.colors.foreground,
+              placeholderColor: props.colors.muted,
+            }}
+          />
+          {!!query() && (
+            <View
+              role="button"
+              accessibilityLabel="Очистить запрос"
+              class="h-6 w-6 items-center justify-center rounded-md"
+              hoverStyle={{ backgroundColor: ink(0.08) }}
+              onPress={() => {
                 LayoutAnimation.configureNext({
                   duration: 140,
                   update: { type: "easeOut", duration: 140 },
                 });
-                query.set(event.value);
+                query.set("");
                 selectedIndex.set(0);
               }}
-              onSubmit={() => {
-                const list = items();
-                const current = list[selectedIndex()] ?? list[0];
-                current?.select();
-              }}
+            >
+              <Glyph name="close" size={14} color={props.colors.muted} />
+            </View>
+          )}
+        </View>
+        <Scroll style={{ maxHeight: 380, paddingBottom: 8 }} scrollbar={false}>
+          {items().length === 0 && (
+            <Text
               style={{
-                flex: 1,
-                height: 28,
-                fontSize: 15,
-                backgroundColor: "transparent",
-                borderWidth: 0,
-                color: props.colors.foreground,
-                placeholderColor: props.colors.muted,
+                color: props.colors.muted,
+                fontSize: 13,
+                paddingHorizontal: 16,
+                paddingVertical: 14,
               }}
-            />
-            {!!query() && (
-              <View
-                role="button"
-                accessibilityLabel="Очистить запрос"
-                class="h-6 w-6 items-center justify-center rounded-md"
-                hoverStyle={{ backgroundColor: ink(0.08) }}
-                onPress={() => {
-                  LayoutAnimation.configureNext({
-                    duration: 140,
-                    update: { type: "easeOut", duration: 140 },
-                  });
-                  query.set("");
-                  selectedIndex.set(0);
-                }}
-              >
-                <Glyph name="close" size={14} color={props.colors.muted} />
-              </View>
-            )}
-          </View>
-          <Scroll
-            style={{ maxHeight: 380, paddingBottom: 8 }}
-            scrollbar={false}
-          >
-            {items().length === 0 && (
+            >
+              Ничего не найдено
+            </Text>
+          )}
+          {groupItems(items()).map((group) => (
+            <View>
               <Text
                 style={{
                   color: props.colors.muted,
-                  fontSize: 13,
+                  fontSize: 12,
+                  fontWeight: 500,
                   paddingHorizontal: 16,
-                  paddingVertical: 14,
+                  paddingTop: 10,
+                  paddingBottom: 4,
                 }}
               >
-                Ничего не найдено
+                {group.title}
               </Text>
-            )}
-            {groupItems(items()).map((group) => (
-              <View>
-                <Text
-                  style={{
-                    color: props.colors.muted,
-                    fontSize: 12,
-                    fontWeight: 500,
-                    paddingHorizontal: 16,
-                    paddingTop: 10,
-                    paddingBottom: 4,
-                  }}
-                >
-                  {group.title}
-                </Text>
-                {group.items.map(({ item, index }) => {
-                  const active = () => index === selectedIndex();
-                  return (
-                    <View
-                      class="flex-row items-center"
-                      role="button"
-                      accessibilityState={{ selected: active() }}
-                      onPress={item.select}
-                      hoverStyle={
-                        active() ? undefined : { backgroundColor: ink(0.05) }
-                      }
+              {group.items.map(({ item, index }) => {
+                const active = () => index === selectedIndex();
+                return (
+                  <View
+                    class="flex-row items-center"
+                    role="button"
+                    accessibilityState={{ selected: active() }}
+                    onPress={item.select}
+                    hoverStyle={
+                      active() ? undefined : { backgroundColor: ink(0.05) }
+                    }
+                    style={{
+                      height: 36,
+                      marginHorizontal: 4,
+                      paddingHorizontal: 12,
+                      borderRadius: 8,
+                      gap: 10,
+                      cursor: "pointer",
+                      backgroundColor: active() ? ink(0.09) : "transparent",
+                    }}
+                  >
+                    {item.icon ? (
+                      <Glyph
+                        name={item.icon}
+                        size={15}
+                        color={
+                          active()
+                            ? props.colors.foreground
+                            : props.colors.muted
+                        }
+                      />
+                    ) : null}
+                    <Text
+                      class="min-w-0 flex-1 truncate"
                       style={{
-                        height: 36,
-                        marginHorizontal: 4,
-                        paddingHorizontal: 12,
-                        borderRadius: 8,
-                        gap: 10,
-                        cursor: "pointer",
-                        backgroundColor: active() ? ink(0.09) : "transparent",
+                        color: props.colors.foreground,
+                        fontSize: 14,
                       }}
                     >
-                      {item.icon ? (
-                        <Glyph
-                          name={item.icon}
-                          size={15}
-                          color={
-                            active()
-                              ? props.colors.foreground
-                              : props.colors.muted
-                          }
-                        />
-                      ) : null}
-                      <Text
-                        class="min-w-0 flex-1 truncate"
-                        style={{
-                          color: props.colors.foreground,
-                          fontSize: 14,
-                        }}
-                      >
-                        {item.label}
-                      </Text>
-                      {item.shortcut ? (
-                        <View class="flex-row items-center" style={{ gap: 4 }}>
-                          {formatShortcutParts(item.shortcut).map((part) => (
-                            <View
+                      {item.label}
+                    </Text>
+                    {item.shortcut ? (
+                      <View class="flex-row items-center" style={{ gap: 4 }}>
+                        {formatShortcutParts(item.shortcut).map((part) => (
+                          <View
+                            style={{
+                              backgroundColor: ink(0.07),
+                              borderRadius: 5,
+                              paddingHorizontal: 6,
+                              paddingVertical: 2,
+                            }}
+                          >
+                            <Text
                               style={{
-                                backgroundColor: ink(0.07),
-                                borderRadius: 5,
-                                paddingHorizontal: 6,
-                                paddingVertical: 2,
+                                color: props.colors.muted,
+                                fontSize: 11,
+                                fontWeight: 500,
                               }}
                             >
-                              <Text
-                                style={{
-                                  color: props.colors.muted,
-                                  fontSize: 11,
-                                  fontWeight: 500,
-                                }}
-                              >
-                                {part}
-                              </Text>
-                            </View>
-                          ))}
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </View>
-            ))}
-          </Scroll>
-        </View>
-      )}
+                              {part}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </Scroll>
+      </View>
     </Modal>
   );
 }

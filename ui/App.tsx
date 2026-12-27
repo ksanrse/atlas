@@ -42,6 +42,7 @@ import {
   JournalPage,
   confirmJournalCreate,
   failJournalCreate,
+  focusJournalEntry,
   markJournalArriving,
 } from "./JournalPage";
 import {
@@ -2160,8 +2161,9 @@ function App() {
                 searchOpen.set(false);
                 openRecentEntry({ kind: "note", id, title: "" });
               }}
-              onJournal={() => {
+              onJournal={(entryId) => {
                 searchOpen.set(false);
+                focusJournalEntry(entryId);
                 changeRoute("journal");
               }}
             />

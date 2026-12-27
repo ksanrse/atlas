@@ -183,6 +183,18 @@ const journalScrollY = signal(0);
 const editingJournalId = signal<string | null>(null);
 const editingJournalText = signal("");
 const arrivingId = signal<string | null>(null);
+const focusedJournalId = signal<string | null>(null);
+const highlightedJournalId = signal<string | null>(null);
+let highlightTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function focusJournalEntry(id: string) {
+  focusedJournalId.set(id);
+  highlightedJournalId.set(id);
+  if (highlightTimer) clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => {
+    if (highlightedJournalId() === id) highlightedJournalId.set(null);
+  }, 2600);
+}
 /**
  * The create the composer is waiting on. The field keeps its text until the
  * bridge confirms the write: a failed create must not eat what the person
@@ -538,12 +550,14 @@ function VoiceBubble(props: {
 function JournalBubble(props: {
   entry: JournalEntry;
   arriving: boolean;
+  highlighted: boolean;
   colors: ThemeColors;
   dark: boolean;
   playing: boolean;
   onPlay(entry: JournalEntry): void;
   onUpdate(id: string, text: string): void;
   onDelete(id: string): void;
+  onLayout?: (y: number, height: number) => void;
 }) {
   const sendMotion = props.arriving
     ? createMotion({
@@ -581,6 +595,9 @@ function JournalBubble(props: {
   };
   return (
     <View
+      onLayout={(e) =>
+        props.onLayout?.(e.bounds.origin.y, e.bounds.size.height)
+      }
       onMouseEnter={() => showJournalDate(props.entry.id)}
       onMouseLeave={() => hideJournalDate(props.entry.id)}
       class="mb-1 w-full flex-row items-center justify-end"
@@ -600,7 +617,11 @@ function JournalBubble(props: {
           backgroundColor:
             editingJournalId() === props.entry.id
               ? props.colors.card
-              : bubbleBg(),
+              : props.highlighted
+                ? mixHex(bubbleBg(), props.colors.accent, 0.22)
+                : bubbleBg(),
+          borderWidth: props.highlighted ? 2 : 0,
+          borderColor: props.highlighted ? props.colors.accent : "transparent",
           borderRadius: BUBBLE_RADIUS,
           transformOrigin: "bottom right",
           ...(sendMotion?.style ?? {}),
@@ -738,13 +759,43 @@ export function JournalPage(props: {
     }
   });
   const groups = () => buildJournalDays(props.entries());
+  const groupTops = new Map<string, number>();
+  const entryBoxes = new Map<
+    string,
+    { groupKey: string; y: number; height: number }
+  >();
+  const scrollToFocused = () => {
+    const id = focusedJournalId();
+    if (!id || !feedRef) return false;
+    const box = entryBoxes.get(id);
+    if (!box) return false;
+    const groupTop = groupTops.get(box.groupKey);
+    if (groupTop === undefined) return false;
+    const viewH = feedBox().height;
+    const targetY = Math.max(
+      0,
+      groupTop + box.y - Math.max(0, (viewH - box.height) * 0.42),
+    );
+    feedRef.scrollTo({ y: targetY, animated: feedOpened });
+    feedOpened = true;
+    focusedJournalId.set(null);
+    return true;
+  };
   // The first scroll to the end is the page opening: it lands instantly so
   // the feed does not glide into place; later ones (a new entry arriving)
-  // keep the glide.
+  // keep the glide. When a search jump targets a specific entry, scroll there
+  // instead of jumping to the bottom.
   let feedOpened = false;
   effect(() => {
     const entries = props.entries();
+    const target = focusedJournalId();
     if (!entries.length) return;
+    if (target) {
+      queueMicrotask(() => {
+        scrollToFocused();
+      });
+      return;
+    }
     const opening = !feedOpened;
     feedOpened = true;
     queueMicrotask(() => feedRef?.scrollToEnd({ animated: !opening }));
@@ -860,7 +911,13 @@ export function JournalPage(props: {
                 key={((group: { key: string }) => group.key) as any}
               >
                 {(group) => (
-                  <View class="mb-4">
+                  <View
+                    class="mb-4"
+                    onLayout={(e) => {
+                      groupTops.set(group().key, e.bounds.origin.y);
+                      if (focusedJournalId()) scrollToFocused();
+                    }}
+                  >
                     <Text
                       class="mb-3 text-center text-[14px]"
                       style={{ color: props.colors.muted }}
@@ -875,12 +932,23 @@ export function JournalPage(props: {
                         <JournalBubble
                           entry={entry()}
                           arriving={arrivingId() === entry().id}
+                          highlighted={highlightedJournalId() === entry().id}
                           colors={props.colors}
                           dark={props.dark}
                           playing={props.playing() === entry().id}
                           onPlay={props.onPlayVoice}
                           onUpdate={props.onUpdate}
                           onDelete={props.onDelete}
+                          onLayout={(y, height) => {
+                            entryBoxes.set(entry().id, {
+                              groupKey: group().key,
+                              y,
+                              height,
+                            });
+                            if (focusedJournalId() === entry().id) {
+                              scrollToFocused();
+                            }
+                          }}
                         />
                       )}
                     </Each>

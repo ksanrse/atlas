@@ -456,7 +456,7 @@ function shellFill(colors) {
 * row reads as a shade of the sidebar and not as a card lying on it.
 */
 function raisedFill(colors, dark) {
-	return mixHex(colors.sidebar, dark ? "#ffffff" : "#000000", .03);
+	return mixHex$1(colors.sidebar, dark ? "#ffffff" : "#000000", .03);
 }
 function titlebarControlTop(size) {
 	return CLUSTER_START + (TOGGLE_SIZE - size) / 2 + -6 / 2;
@@ -516,12 +516,12 @@ function tabTileGradient(route, colors, dark) {
 	const face = pageFace(route);
 	if (dark) return face;
 	return {
-		top: mixHex(face.top, colors.card, .62),
-		bottom: mixHex(face.bottom, colors.card, .5)
+		top: mixHex$1(face.top, colors.card, .62),
+		bottom: mixHex$1(face.bottom, colors.card, .5)
 	};
 }
 function tabChipPlate(colors, state) {
-	return mixHex(shellFill(colors), colors.foreground, state.active ? .1 : state.over ? .07 : .04);
+	return mixHex$1(shellFill(colors), colors.foreground, state.active ? .1 : state.over ? .07 : .04);
 }
 function tabGlyph(route) {
 	if (route === "journal") return "journal";
@@ -597,7 +597,7 @@ function TabChip(props) {
 		active: props.tab.active,
 		over: over()
 	});
-	const ink = (t) => mixHex(shellFill(props.colors), props.colors.foreground, t);
+	const ink = (t) => mixHex$1(shellFill(props.colors), props.colors.foreground, t);
 	return (() => {
 		const __nsh_hv5 = element("view");
 		bindProp(__nsh_hv5, "onPress", () => props.onSelect);
@@ -704,7 +704,7 @@ function channel(hex, shift) {
 	if (Number.isNaN(n)) return null;
 	return n >> shift & 255;
 }
-function mixHex(from, to, t) {
+function mixHex$1(from, to, t) {
 	const fr = channel(from, 16);
 	const fg = channel(from, 8);
 	const fb = channel(from, 0);
@@ -723,7 +723,7 @@ function colorAlpha(hex, alpha) {
 	return `rgba(${r},${g},${b},${alpha})`;
 }
 function navInk(_selected, _hot, colors) {
-	return mixHex(colors.muted, colors.foreground, .4);
+	return mixHex$1(colors.muted, colors.foreground, .4);
 }
 function hostOs() {
 	const name = platform();
@@ -1539,8 +1539,8 @@ function SolidButton(props) {
 //#endregion
 //#region kit.tsx
 function Button(props) {
-	const pillFill = () => props.selected ? props.colors.accent : mixHex(props.colors.card, props.colors.foreground, .08);
-	const pillHover = () => props.selected ? { opacity: .9 } : { backgroundColor: mixHex(props.colors.card, props.colors.foreground, .14) };
+	const pillFill = () => props.selected ? props.colors.accent : mixHex$1(props.colors.card, props.colors.foreground, .08);
+	const pillHover = () => props.selected ? { opacity: .9 } : { backgroundColor: mixHex$1(props.colors.card, props.colors.foreground, .14) };
 	return (() => {
 		const __nsh_hv0 = element("view");
 		bindProp(__nsh_hv0, "onPress", () => props.disabled ? void 0 : props.onPress);
@@ -2301,6 +2301,17 @@ const journalScrollY = signal(0);
 const editingJournalId = signal(null);
 const editingJournalText = signal("");
 const arrivingId = signal(null);
+const focusedJournalId = signal(null);
+const highlightedJournalId = signal(null);
+let highlightTimer;
+function focusJournalEntry(id) {
+	focusedJournalId.set(id);
+	highlightedJournalId.set(id);
+	if (highlightTimer) clearTimeout(highlightTimer);
+	highlightTimer = setTimeout(() => {
+		if (highlightedJournalId() === id) highlightedJournalId.set(null);
+	}, 2600);
+}
 /**
 * The create the composer is waiting on. The field keeps its text until the
 * bridge confirms the write: a failed create must not eat what the person
@@ -2630,6 +2641,7 @@ function JournalBubble(props) {
 	};
 	return (() => {
 		const __nsh_hv7 = element("view");
+		prop(__nsh_hv7, "onLayout", (e) => props.onLayout?.(e.bounds.origin.y, e.bounds.size.height));
 		prop(__nsh_hv7, "onMouseEnter", () => showJournalDate(props.entry.id));
 		prop(__nsh_hv7, "onMouseLeave", () => hideJournalDate(props.entry.id));
 		prop(__nsh_hv7, "class", "mb-1 w-full flex-row items-center justify-end");
@@ -2637,7 +2649,9 @@ function JournalBubble(props) {
 		prop(__nsh_hv9, "onContextMenu", openEntryMenu);
 		prop(__nsh_hv9, "class", "max-w-[75%] px-3 py-2");
 		bindProp(__nsh_hv9, "style", () => ({
-			backgroundColor: editingJournalId() === props.entry.id ? props.colors.card : bubbleBg(),
+			backgroundColor: editingJournalId() === props.entry.id ? props.colors.card : props.highlighted ? mixHex(bubbleBg(), props.colors.accent, .22) : bubbleBg(),
+			borderWidth: props.highlighted ? 2 : 0,
+			borderColor: props.highlighted ? props.colors.accent : "transparent",
 			borderRadius: BUBBLE_RADIUS,
 			transformOrigin: "bottom right",
 			...sendMotion?.style ?? {}
@@ -2779,9 +2793,36 @@ function JournalPage(props) {
 		}
 	});
 	const groups = () => buildJournalDays(props.entries());
+	const groupTops = /* @__PURE__ */ new Map();
+	const entryBoxes = /* @__PURE__ */ new Map();
+	const scrollToFocused = () => {
+		const id = focusedJournalId();
+		if (!id || !feedRef) return false;
+		const box = entryBoxes.get(id);
+		if (!box) return false;
+		const groupTop = groupTops.get(box.groupKey);
+		if (groupTop === void 0) return false;
+		const viewH = feedBox().height;
+		const targetY = Math.max(0, groupTop + box.y - Math.max(0, (viewH - box.height) * .42));
+		feedRef.scrollTo({
+			y: targetY,
+			animated: feedOpened
+		});
+		feedOpened = true;
+		focusedJournalId.set(null);
+		return true;
+	};
 	let feedOpened = false;
 	effect(() => {
-		if (!props.entries().length) return;
+		const entries = props.entries();
+		const target = focusedJournalId();
+		if (!entries.length) return;
+		if (target) {
+			queueMicrotask(() => {
+				scrollToFocused();
+			});
+			return;
+		}
 		const opening = !feedOpened;
 		feedOpened = true;
 		queueMicrotask(() => feedRef?.scrollToEnd({ animated: !opening }));
@@ -2878,6 +2919,10 @@ function JournalPage(props) {
 		insert(__nsh_hv19, [each(() => groups(), (group) => (() => {
 			const __nsh_hv20 = element("view");
 			prop(__nsh_hv20, "class", "mb-4");
+			prop(__nsh_hv20, "onLayout", (e) => {
+				groupTops.set(group().key, e.bounds.origin.y);
+				if (focusedJournalId()) scrollToFocused();
+			});
 			const __nsh_hv21 = element("text");
 			prop(__nsh_hv21, "class", "mb-3 text-center text-[14px]");
 			bindProp(__nsh_hv21, "style", () => ({ color: props.colors.muted }));
@@ -2889,6 +2934,9 @@ function JournalPage(props) {
 				},
 				get arriving() {
 					return arrivingId() === entry().id;
+				},
+				get highlighted() {
+					return highlightedJournalId() === entry().id;
 				},
 				get colors() {
 					return props.colors;
@@ -2907,6 +2955,14 @@ function JournalPage(props) {
 				},
 				get onDelete() {
 					return props.onDelete;
+				},
+				onLayout: (y, height) => {
+					entryBoxes.set(entry().id, {
+						groupKey: group().key,
+						y,
+						height
+					});
+					if (focusedJournalId() === entry().id) scrollToFocused();
 				}
 			}), ((entry) => entry.id)));
 			return __nsh_hv20;
@@ -6798,8 +6854,8 @@ function inlineText(node) {
 function cardShadow(dark) {
 	return dark ? "0 1px 2px rgba(0,0,0,0.45), 0 8px 24px rgba(0,0,0,0.35)" : "0 1px 2px rgba(15,23,42,0.06), 0 10px 26px rgba(15,23,42,0.09)";
 }
-const filledHover = (accent) => mixHex(accent, accentMark(accent), .12);
-const filledPressed = (accent) => mixHex(accent, accentMark(accent), .22);
+const filledHover = (accent) => mixHex$1(accent, accentMark(accent), .12);
+const filledPressed = (accent) => mixHex$1(accent, accentMark(accent), .22);
 const MONTHS_SHORT$1 = [
 	"янв",
 	"фев",
@@ -6836,7 +6892,7 @@ const fade = {
 function LayoutCard(props) {
 	const c = props.colors;
 	const active = () => currentLayout() === props.mode;
-	const ink = (amount) => mixHex(c.background, c.foreground, amount);
+	const ink = (amount) => mixHex$1(c.background, c.foreground, amount);
 	const marker = () => active() ? colorAlpha(c.accent, .44) : ink(.16);
 	return (() => {
 		const __nsh_hv0 = element("view");
@@ -7584,7 +7640,7 @@ function SettingsHub(props) {
 	const compact = () => width() < 800;
 	const standalone = !props.onBack;
 	const colors = props.colors;
-	const ink = (amount) => mixHex(colors().background, colors().foreground, amount);
+	const ink = (amount) => mixHex$1(colors().background, colors().foreground, amount);
 	const matches = () => rail() ? sections : sections.filter((item) => [
 		item.label,
 		item.hint,
@@ -8109,7 +8165,7 @@ function Keycaps(props) {
 			const __nsh_hv1 = element("view");
 			prop(__nsh_hv1, "class", "items-center justify-center");
 			bindProp(__nsh_hv1, "style", () => ({
-				backgroundColor: mixHex(c.card, props.lit ? c.accent : c.foreground, props.lit ? .16 : .09),
+				backgroundColor: mixHex$1(c.card, props.lit ? c.accent : c.foreground, props.lit ? .16 : .09),
 				borderRadius: props.large ? 7 : 4,
 				height: props.large ? 32 : 19,
 				minWidth: props.large ? 32 : 18,
@@ -8206,7 +8262,7 @@ function ShortcutRow(props) {
 			if (id === generation) pending.set(false);
 		}
 	}
-	const wash = mixHex(c.card, c.foreground, .055);
+	const wash = mixHex$1(c.card, c.foreground, .055);
 	return (() => {
 		const __nsh_hv3 = element("view");
 		prop(__nsh_hv3, "class", "flex-row items-center");
@@ -8243,7 +8299,7 @@ function ShortcutRow(props) {
 				return {
 					width: 310,
 					backgroundColor: c.card,
-					borderColor: mixHex(c.card, c.foreground, .23),
+					borderColor: mixHex$1(c.card, c.foreground, .23),
 					boxShadow: "0 8px 26px rgba(0,0,0,0.28)"
 				};
 			},
@@ -11544,7 +11600,7 @@ function ReportDialog(props) {
 				prop(__nsh_hv5, "accessibilityLabel", "Описание");
 				prop(__nsh_hv5, "class", "mb-3 min-h-[92px] rounded-[10px] px-3 py-2");
 				bindProp(__nsh_hv5, "style", () => ({
-					backgroundColor: mixHex(colors.card, colors.foreground, .1),
+					backgroundColor: mixHex$1(colors.card, colors.foreground, .1),
 					color: colors.foreground,
 					fontSize: interfaceSize()
 				}));
@@ -13437,9 +13493,8 @@ function groupItems(list) {
 }
 function QuickSearch(props) {
 	const query = signal("");
-	const preview = signal(null);
 	const selectedIndex = signal(0);
-	const ink = (amount) => mixHex(props.colors.card, props.colors.foreground, amount);
+	const ink = (amount) => mixHex$1(props.colors.card, props.colors.foreground, amount);
 	const items = () => {
 		const needle = query().trim().toLocaleLowerCase();
 		if (!needle) return [...(props.spaces ?? []).map((space) => ({
@@ -13487,14 +13542,13 @@ function QuickSearch(props) {
 				label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
 				icon: "journal",
 				group: "Дневник",
-				select: () => preview.set(entry)
+				select: () => props.onJournal(String(entry.id))
 			});
 			if (++count === 10) break;
 		}
 		return found;
 	};
 	effect(() => {
-		if (preview()) return;
 		const move = (delta) => {
 			const list = items();
 			if (list.length === 0) return;
@@ -13521,47 +13575,23 @@ function QuickSearch(props) {
 		get onDismiss() {
 			return props.onDismiss;
 		},
-		get onBack() {
-			return preview() ? () => preview.set(null) : void 0;
-		},
 		width: 620,
 		get children() {
-			return preview() ? (() => {
+			return (() => {
 				const __nsh_hv0 = element("view");
-				prop(__nsh_hv0, "class", "gap-3 px-5 pb-5");
-				const __nsh_hv1 = element("scroll");
-				prop(__nsh_hv1, "style", { maxHeight: 250 });
-				const __nsh_hv2 = element("text");
-				prop(__nsh_hv2, "class", "select-text");
-				bindProp(__nsh_hv2, "style", () => ({ color: props.colors.foreground }));
-				insert(__nsh_hv2, () => preview()?.text);
-				append(__nsh_hv1, __nsh_hv2);
-				append(__nsh_hv0, __nsh_hv1);
-				insert(__nsh_hv0, component(ModalGhost, {
-					get colors() {
-						return props.colors;
-					},
-					label: "Открыть дневник",
-					get onPress() {
-						return props.onJournal;
-					}
-				}));
-				return __nsh_hv0;
-			})() : (() => {
-				const __nsh_hv3 = element("view");
-				const __nsh_hv4 = element("view");
-				prop(__nsh_hv4, "class", "flex-row items-center");
-				prop(__nsh_hv4, "style", {
+				const __nsh_hv1 = element("view");
+				prop(__nsh_hv1, "class", "flex-row items-center");
+				prop(__nsh_hv1, "style", {
 					height: 48,
 					gap: 10,
 					paddingHorizontal: 16
 				});
-				const __nsh_hv5 = element("input");
-				prop(__nsh_hv5, "autoFocus", true);
-				bindProp(__nsh_hv5, "value", () => query());
-				prop(__nsh_hv5, "accessibilityLabel", "Поисковый запрос");
-				prop(__nsh_hv5, "placeholder", "Введите команду или запрос...");
-				prop(__nsh_hv5, "onChange", (event) => {
+				const __nsh_hv2 = element("input");
+				prop(__nsh_hv2, "autoFocus", true);
+				bindProp(__nsh_hv2, "value", () => query());
+				prop(__nsh_hv2, "accessibilityLabel", "Поисковый запрос");
+				prop(__nsh_hv2, "placeholder", "Введите команду или запрос...");
+				prop(__nsh_hv2, "onChange", (event) => {
 					LayoutAnimation.configureNext({
 						duration: 140,
 						update: {
@@ -13572,11 +13602,11 @@ function QuickSearch(props) {
 					query.set(event.value);
 					selectedIndex.set(0);
 				});
-				prop(__nsh_hv5, "onSubmit", () => {
+				prop(__nsh_hv2, "onSubmit", () => {
 					const list = items();
 					(list[selectedIndex()] ?? list[0])?.select();
 				});
-				bindProp(__nsh_hv5, "style", () => ({
+				bindProp(__nsh_hv2, "style", () => ({
 					flex: 1,
 					height: 28,
 					fontSize: 15,
@@ -13585,14 +13615,14 @@ function QuickSearch(props) {
 					color: props.colors.foreground,
 					placeholderColor: props.colors.muted
 				}));
-				append(__nsh_hv4, __nsh_hv5);
-				insert(__nsh_hv4, () => !!query() && (() => {
-					const __nsh_hv6 = element("view");
-					prop(__nsh_hv6, "role", "button");
-					prop(__nsh_hv6, "accessibilityLabel", "Очистить запрос");
-					prop(__nsh_hv6, "class", "h-6 w-6 items-center justify-center rounded-md");
-					bindProp(__nsh_hv6, "hoverStyle", () => ({ backgroundColor: ink(.08) }));
-					prop(__nsh_hv6, "onPress", () => {
+				append(__nsh_hv1, __nsh_hv2);
+				insert(__nsh_hv1, () => !!query() && (() => {
+					const __nsh_hv3 = element("view");
+					prop(__nsh_hv3, "role", "button");
+					prop(__nsh_hv3, "accessibilityLabel", "Очистить запрос");
+					prop(__nsh_hv3, "class", "h-6 w-6 items-center justify-center rounded-md");
+					bindProp(__nsh_hv3, "hoverStyle", () => ({ backgroundColor: ink(.08) }));
+					prop(__nsh_hv3, "onPress", () => {
 						LayoutAnimation.configureNext({
 							duration: 140,
 							update: {
@@ -13603,36 +13633,36 @@ function QuickSearch(props) {
 						query.set("");
 						selectedIndex.set(0);
 					});
-					insert(__nsh_hv6, component(Glyph, {
+					insert(__nsh_hv3, component(Glyph, {
 						name: "close",
 						size: 14,
 						get color() {
 							return props.colors.muted;
 						}
 					}));
-					return __nsh_hv6;
+					return __nsh_hv3;
 				})());
-				const __nsh_hv7 = element("scroll");
-				prop(__nsh_hv7, "style", {
+				const __nsh_hv4 = element("scroll");
+				prop(__nsh_hv4, "style", {
 					maxHeight: 380,
 					paddingBottom: 8
 				});
-				prop(__nsh_hv7, "scrollbar", false);
-				insert(__nsh_hv7, [() => items().length === 0 && (() => {
-					const __nsh_hv8 = element("text");
-					bindProp(__nsh_hv8, "style", () => ({
+				prop(__nsh_hv4, "scrollbar", false);
+				insert(__nsh_hv4, [() => items().length === 0 && (() => {
+					const __nsh_hv5 = element("text");
+					bindProp(__nsh_hv5, "style", () => ({
 						color: props.colors.muted,
 						fontSize: 13,
 						paddingHorizontal: 16,
 						paddingVertical: 14
 					}));
-					const __nsh_hv9 = text("Ничего не найдено");
-					append(__nsh_hv8, __nsh_hv9);
-					return __nsh_hv8;
+					const __nsh_hv6 = text("Ничего не найдено");
+					append(__nsh_hv5, __nsh_hv6);
+					return __nsh_hv5;
 				})(), () => groupItems(items()).map((group) => (() => {
-					const __nsh_hv10 = element("view");
-					const __nsh_hv11 = element("text");
-					bindProp(__nsh_hv11, "style", () => ({
+					const __nsh_hv7 = element("view");
+					const __nsh_hv8 = element("text");
+					bindProp(__nsh_hv8, "style", () => ({
 						color: props.colors.muted,
 						fontSize: 12,
 						fontWeight: 500,
@@ -13640,18 +13670,18 @@ function QuickSearch(props) {
 						paddingTop: 10,
 						paddingBottom: 4
 					}));
-					insert(__nsh_hv11, () => group.title);
-					append(__nsh_hv10, __nsh_hv11);
-					insert(__nsh_hv10, () => group.items.map(({ item, index }) => {
+					insert(__nsh_hv8, () => group.title);
+					append(__nsh_hv7, __nsh_hv8);
+					insert(__nsh_hv7, () => group.items.map(({ item, index }) => {
 						const active = () => index === selectedIndex();
 						return (() => {
-							const __nsh_hv12 = element("view");
-							prop(__nsh_hv12, "class", "flex-row items-center");
-							prop(__nsh_hv12, "role", "button");
-							bindProp(__nsh_hv12, "accessibilityState", () => ({ selected: active() }));
-							bindProp(__nsh_hv12, "onPress", () => item.select);
-							bindProp(__nsh_hv12, "hoverStyle", () => active() ? void 0 : { backgroundColor: ink(.05) });
-							bindProp(__nsh_hv12, "style", () => ({
+							const __nsh_hv9 = element("view");
+							prop(__nsh_hv9, "class", "flex-row items-center");
+							prop(__nsh_hv9, "role", "button");
+							bindProp(__nsh_hv9, "accessibilityState", () => ({ selected: active() }));
+							bindProp(__nsh_hv9, "onPress", () => item.select);
+							bindProp(__nsh_hv9, "hoverStyle", () => active() ? void 0 : { backgroundColor: ink(.05) });
+							bindProp(__nsh_hv9, "style", () => ({
 								height: 36,
 								marginHorizontal: 4,
 								paddingHorizontal: 12,
@@ -13660,15 +13690,15 @@ function QuickSearch(props) {
 								cursor: "pointer",
 								backgroundColor: active() ? ink(.09) : "transparent"
 							}));
-							const __nsh_hv13 = element("text");
-							prop(__nsh_hv13, "class", "min-w-0 flex-1 truncate");
-							bindProp(__nsh_hv13, "style", () => ({
+							const __nsh_hv10 = element("text");
+							prop(__nsh_hv10, "class", "min-w-0 flex-1 truncate");
+							bindProp(__nsh_hv10, "style", () => ({
 								color: props.colors.foreground,
 								fontSize: 14
 							}));
-							insert(__nsh_hv13, () => item.label);
-							append(__nsh_hv12, __nsh_hv13);
-							insert(__nsh_hv12, () => item.icon ? component(Glyph, {
+							insert(__nsh_hv10, () => item.label);
+							append(__nsh_hv9, __nsh_hv10);
+							insert(__nsh_hv9, () => item.icon ? component(Glyph, {
 								get name() {
 									return item.icon;
 								},
@@ -13676,39 +13706,39 @@ function QuickSearch(props) {
 								get color() {
 									return active() ? props.colors.foreground : props.colors.muted;
 								}
-							}) : null, __nsh_hv13);
-							insert(__nsh_hv12, () => item.shortcut ? (() => {
-								const __nsh_hv14 = element("view");
-								prop(__nsh_hv14, "class", "flex-row items-center");
-								prop(__nsh_hv14, "style", { gap: 4 });
-								insert(__nsh_hv14, () => formatShortcutParts(item.shortcut).map((part) => (() => {
-									const __nsh_hv15 = element("view");
-									bindProp(__nsh_hv15, "style", () => ({
+							}) : null, __nsh_hv10);
+							insert(__nsh_hv9, () => item.shortcut ? (() => {
+								const __nsh_hv11 = element("view");
+								prop(__nsh_hv11, "class", "flex-row items-center");
+								prop(__nsh_hv11, "style", { gap: 4 });
+								insert(__nsh_hv11, () => formatShortcutParts(item.shortcut).map((part) => (() => {
+									const __nsh_hv12 = element("view");
+									bindProp(__nsh_hv12, "style", () => ({
 										backgroundColor: ink(.07),
 										borderRadius: 5,
 										paddingHorizontal: 6,
 										paddingVertical: 2
 									}));
-									const __nsh_hv16 = element("text");
-									bindProp(__nsh_hv16, "style", () => ({
+									const __nsh_hv13 = element("text");
+									bindProp(__nsh_hv13, "style", () => ({
 										color: props.colors.muted,
 										fontSize: 11,
 										fontWeight: 500
 									}));
-									insert(__nsh_hv16, part);
-									append(__nsh_hv15, __nsh_hv16);
-									return __nsh_hv15;
+									insert(__nsh_hv13, part);
+									append(__nsh_hv12, __nsh_hv13);
+									return __nsh_hv12;
 								})()));
-								return __nsh_hv14;
+								return __nsh_hv11;
 							})() : null);
-							return __nsh_hv12;
+							return __nsh_hv9;
 						})();
 					}));
-					return __nsh_hv10;
+					return __nsh_hv7;
 				})())]);
-				append(__nsh_hv3, __nsh_hv4);
-				append(__nsh_hv3, __nsh_hv7);
-				return __nsh_hv3;
+				append(__nsh_hv0, __nsh_hv1);
+				append(__nsh_hv0, __nsh_hv4);
+				return __nsh_hv0;
 			})();
 		}
 	});
@@ -15380,8 +15410,9 @@ function App() {
 						title: ""
 					});
 				},
-				onJournal: () => {
+				onJournal: (entryId) => {
 					searchOpen.set(false);
+					focusJournalEntry(entryId);
 					changeRoute("journal");
 				}
 			}),
