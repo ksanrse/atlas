@@ -39,32 +39,22 @@ test("shows the shared Atlas navigation and the journal's own screen", async () 
   const app = await open("./App.tsx", {
     clock: { time: new Date(2026, 11, 11, 9) },
   });
-  // The pages are icons along the top, where the tabs sit: they answer to
-  // their names in the accessibility tree and the words stay out of the row.
-  const named = [
+  // Rail holds the top-level spaces and utility buttons; the sidebar lists
+  // the active space's sub-pages (journal + all notes).
+  for (const name of [
     "Поиск",
-    "Дневник",
-    "Задачи",
     "Заметки",
+    "Задачи",
+    "Тренировки",
     "Игры",
     "Для разработчиков",
+    "Сообщить об ошибке",
     "Настройки",
-  ];
-  for (const name of named) expect(app.texts()).not.toContain(name);
-  // The main page stands right under the search, then the rest of the bar.
-  const pages = ["search", "journal", "tasks", "notes", "games"];
-  for (const id of pages) expect(app.count("id:strip-page:" + id)).toEqual(1);
-  // They stand in one row, each a control wide, hard against the trail.
-  const at = (id: string) => app.layout("id:strip-page:" + id)!;
-  for (let i = 1; i < pages.length; i += 1) {
-    expect(at(pages[i]).y).toEqual(at(pages[0]).y);
-    expect(at(pages[i]).x - at(pages[i - 1]).x).toEqual(24 + 4);
+  ]) {
+    expect(app.count("label:" + name)).toEqual(1);
   }
-  // The bar's foot stands at the window's right end, the same row of controls.
-  for (const id of ["settings", "report", "developers"]) {
-    expect(app.count("id:strip-foot:" + id)).toEqual(1);
-    expect(at(pages[0]).y).toEqual(app.layout("id:strip-foot:" + id)!.y);
-  }
+  expect(app.texts()).toContain("Дневник");
+  expect(app.texts()).toContain("Все заметки");
   expect(app.texts()).not.toContain("О приложении");
   // The landing screen is the journal: its composer is there, and no tab
   // exists for the page itself.
@@ -420,18 +410,18 @@ test("toggles the sidebar from the keyboard without the engine", async () => {
     platform: "macos",
     width: 1200,
     height: 800,
-    // Tabs along the top replace the bar outright: only the layout beside the
-    // page has one to hide.
-    storage: { "mundus.atlas.layout.v1": "side" },
+    storage: { "mundus.atlas.layout.v1": "spaces" },
   });
-  // The row carries the name alone now — a main page opens no tab that could
-  // carry it a second time — so hiding the pane takes the one occurrence away.
-  expect(app.texts().filter((text) => text === "Задачи").length).toEqual(1);
+  // Hiding the pane takes its row away and brings it back on the next press.
+  expect(app.texts().filter((text) => text === "Все заметки").length).toEqual(
+    1,
+  );
   // Shifted: plain mod+b is the note editor's bold, so the sidebar takes the
   // shifted key everywhere.
   // The pane slides over 150 ms: the count is read once it has landed, not on
   // the frame the key was pressed.
-  const rows = () => app.texts().filter((text) => text === "Задачи").length;
+  const rows = () =>
+    app.texts().filter((text) => text === "Все заметки").length;
   await app.keyboard.press("mod+shift+b");
   await app.waitUntil(() => rows() === 0);
   await app.keyboard.press("mod+shift+b");

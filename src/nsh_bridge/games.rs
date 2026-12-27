@@ -1,3 +1,5 @@
+#[path = "games_demo.rs"]
+mod demo;
 #[path = "games_discovery.rs"]
 mod discovery;
 #[path = "games_metadata.rs"]

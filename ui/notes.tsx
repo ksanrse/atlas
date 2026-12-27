@@ -454,13 +454,16 @@ const slashQuery = signal("");
 const slashIndex = signal(0);
 const slashTop = signal(0);
 const slashLeft = signal(0);
-/// The room the library has: measured, so a phone's width picks the narrow
-/// layout.
-const gridWidth = signal(0);
+/// Whether the library or page is narrow enough for the phone layout: stored
+/// as a discrete flag so width changes within the same band do not remount the
+/// whole notes table during layout transitions or sidebar drags.
+const compactGrid = signal<boolean | null>(null);
 
 /// A phone's width: the library and the page take the narrow layout.
 function compact() {
-  const room = gridWidth() > 0 ? gridWidth() : pageRoom();
+  const measured = compactGrid();
+  if (measured !== null) return measured;
+  const room = pageRoom();
   return room > 0 && room < COMPACT_LIBRARY;
 }
 /// The library shows its skeletons until the host answers with the notes.
@@ -2470,7 +2473,11 @@ function LibraryView(props: {
       <View
         class="min-h-0 flex-1"
         style={{ pointerEvents: props.benchmarkNotes ? "none" : "auto" }}
-        onLayout={(event) => gridWidth.set(event.bounds.size.width)}
+        onLayout={(event) => {
+          const w = event.bounds.size.width;
+          const next = w > 0 ? w < COMPACT_LIBRARY : null;
+          if (compactGrid() !== next) compactGrid.set(next);
+        }}
       >
         {loading() && !props.benchmarkNotes ? (
           skeletonLibrary(colors, props.dark)

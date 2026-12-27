@@ -1,6 +1,6 @@
 //! The settings switch `atlas.toggle` draws: the 44.8 x 28.8 pill with a
-//! travelling thumb, a dash mark when on, a ring mark when off, and a native
-//! tick on every activation.
+//! smoothly travelling thumb, interpolated track tint, and a native tick on
+//! every activation.
 //!
 //! The shape and the tints come from the house switch: `nsh-base`'s `Switch`
 //! (through `gpui::base`) owns the press, focus, disabled state and the
@@ -87,7 +87,7 @@ struct Travel {
 
 impl Travel {
     fn value(&self, now: Instant) -> f32 {
-        let t = (now.duration_since(self.started).as_secs_f32() / 0.18).min(1.0);
+        let t = (now.duration_since(self.started).as_secs_f32() / 0.22).min(1.0);
         self.from + (self.target - self.from) * (1.0 - (1.0 - t).powi(3))
     }
 }
@@ -188,18 +188,17 @@ impl RenderOnce for Toggle {
         let colors = self.colors;
         let dark = is_dark(colors.surface);
         let surface = colors.surface;
-        let track = if self.checked {
-            if dark {
-                mix(0, 0.14, colors.accent)
-            } else {
-                mix(0xffffff, 0.10, colors.accent)
-            }
+        let track_on = if dark {
+            mix(0, 0.14, colors.accent)
         } else {
-            let opacity = if dark { 0.18 } else { 0.10 };
-            mix(colors.foreground, opacity, surface)
+            mix(0xffffff, 0.10, colors.accent)
         };
+        let track_off = mix(colors.foreground, if dark { 0.18 } else { 0.10 }, surface);
+        let track = track_off.blend(track_on.opacity(position));
+        let border_on = track_on.blend(white().opacity(0.12));
+        let border_off = track_off.blend(rgba(colors.foreground, 0.08));
+        let border = border_off.blend(border_on.opacity(position));
         let thumb = mix(0xffffff, if dark { 0.96 } else { 1.0 }, surface);
-        let mark_padding = (WIDTH - THUMB - INSET - 7.2) / 2.0;
         let visual = div()
             .relative()
             .w(px(WIDTH))
@@ -218,50 +217,7 @@ impl RenderOnce for Toggle {
                         linear_color_stop(track, 1.),
                     ))
                     .border_1()
-                    .border_color(if self.checked {
-                        track.blend(white().opacity(0.12))
-                    } else {
-                        track.blend(rgba(colors.foreground, 0.08))
-                    })
-                    .child(
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .px(px(mark_padding))
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .size(px(7.2))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .opacity(position)
-                                    .child(
-                                        div()
-                                            .w(px(1.2))
-                                            .h(px(7.2))
-                                            .rounded_full()
-                                            .bg(white().opacity(0.96)),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .size(px(7.2))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .opacity(1.0 - position)
-                                    .child(
-                                        div()
-                                            .size(px(6.4))
-                                            .rounded_full()
-                                            .border_1()
-                                            .border_color(white().opacity(0.92)),
-                                    ),
-                            ),
-                    ),
+                    .border_color(border),
             )
             .child(
                 div()

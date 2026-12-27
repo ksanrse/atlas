@@ -15,7 +15,7 @@ import {
 import { Input } from "nsh/base";
 import { Menu, windows } from "nsh/desktop";
 import type { ThemeColors } from "./themes";
-import { CARD_RADIUS, GhostButton, SolidButton, colorAlpha } from "./chrome";
+import { GhostButton, SolidButton, colorAlpha } from "./chrome";
 import { EngineBanner } from "./engine-banner";
 import { Glyph } from "./glyph";
 import { VoiceLine } from "./voice-line";
@@ -48,6 +48,10 @@ const CARET_BLINK_MS = 530;
 const COMPOSER_BOTTOM_MARGIN = 18;
 const COMPOSER_FEED_GAP = 14;
 const COMPOSER_FADE = 20;
+/** The feed's fading edges, and the breathing room kept above its first
+ *  message so a scrolled-to-top feed does not glue to the edge. */
+const FEED_FADE = 24;
+const FEED_TOP_PAD_SHARE = 0.1;
 const BUBBLE_RADIUS = 18;
 const FEED_PAD = 16;
 const THREAD_WIDTH = 650;
@@ -179,6 +183,18 @@ const journalScrollY = signal(0);
 const editingJournalId = signal<string | null>(null);
 const editingJournalText = signal("");
 const arrivingId = signal<string | null>(null);
+const focusedJournalId = signal<string | null>(null);
+const highlightedJournalId = signal<string | null>(null);
+let highlightTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function focusJournalEntry(id: string) {
+  focusedJournalId.set(id);
+  highlightedJournalId.set(id);
+  if (highlightTimer) clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => {
+    if (highlightedJournalId() === id) highlightedJournalId.set(null);
+  }, 2600);
+}
 /**
  * The create the composer is waiting on. The field keeps its text until the
  * bridge confirms the write: a failed create must not eat what the person
@@ -534,12 +550,14 @@ function VoiceBubble(props: {
 function JournalBubble(props: {
   entry: JournalEntry;
   arriving: boolean;
+  highlighted: boolean;
   colors: ThemeColors;
   dark: boolean;
   playing: boolean;
   onPlay(entry: JournalEntry): void;
   onUpdate(id: string, text: string): void;
   onDelete(id: string): void;
+  onLayout?: (y: number, height: number) => void;
 }) {
   const sendMotion = props.arriving
     ? createMotion({
@@ -577,9 +595,18 @@ function JournalBubble(props: {
   };
   return (
     <View
+      onLayout={(e) =>
+        props.onLayout?.(e.bounds.origin.y, e.bounds.size.height)
+      }
       onMouseEnter={() => showJournalDate(props.entry.id)}
       onMouseLeave={() => hideJournalDate(props.entry.id)}
       class="mb-1 w-full flex-row items-center justify-end"
+      style={{
+        backgroundColor: props.highlighted
+          ? colorAlpha(props.colors.accent, props.dark ? 0.18 : 0.14)
+          : "transparent",
+        borderRadius: 12,
+      }}
     >
       {journalDateShown() === props.entry.id && (
         <Text
@@ -713,7 +740,11 @@ export function JournalPage(props: {
     | { scrollTo: (options: { y?: number; animated?: boolean }) => void }
     | undefined;
   /// Room above the first day's date, over the window's own inset.
-  const feedTopInset = () => props.titlebarInset + FEED_PAD;
+  const feedTopInset = () =>
+    Math.max(
+      props.titlebarInset + FEED_PAD,
+      feedBox().height * FEED_TOP_PAD_SHARE,
+    );
   const revealComposer = (caret: { y: number; height: number }) => {
     const viewport = composerViewportHeight();
     const max = composerMaxScroll();
@@ -736,10 +767,46 @@ export function JournalPage(props: {
     }
   });
   const groups = () => buildJournalDays(props.entries());
+  const groupTops = new Map<string, number>();
+  const entryBoxes = new Map<
+    string,
+    { groupKey: string; y: number; height: number }
+  >();
+  const scrollToFocused = () => {
+    const id = focusedJournalId();
+    if (!id || !feedRef) return false;
+    const box = entryBoxes.get(id);
+    if (!box) return false;
+    const groupTop = groupTops.get(box.groupKey);
+    if (groupTop === undefined) return false;
+    const viewH = feedBox().height;
+    const targetY = Math.max(
+      0,
+      groupTop + box.y - Math.max(0, (viewH - box.height) * 0.42),
+    );
+    feedRef.scrollTo({ y: targetY, animated: feedOpened });
+    feedOpened = true;
+    focusedJournalId.set(null);
+    return true;
+  };
+  // The first scroll to the end is the page opening: it lands instantly so
+  // the feed does not glide into place; later ones (a new entry arriving)
+  // keep the glide. When a search jump targets a specific entry, scroll there
+  // instead of jumping to the bottom.
+  let feedOpened = false;
   effect(() => {
     const entries = props.entries();
-    if (entries.length)
-      queueMicrotask(() => feedRef?.scrollToEnd({ animated: true }));
+    const target = focusedJournalId();
+    if (!entries.length) return;
+    if (target) {
+      queueMicrotask(() => {
+        scrollToFocused();
+      });
+      return;
+    }
+    const opening = !feedOpened;
+    feedOpened = true;
+    queueMicrotask(() => feedRef?.scrollToEnd({ animated: !opening }));
   });
   let prevEditing = editingJournalId();
   effect(() => {
@@ -821,12 +888,14 @@ export function JournalPage(props: {
             ref={(node) => {
               feedRef = node;
             }}
-            onLayout={(e) =>
-              feedBox.set({
-                width: e.bounds.size.width,
-                height: e.bounds.size.height,
-              })
-            }
+            onLayout={(e) => {
+              const width = e.bounds.size.width;
+              const height = e.bounds.size.height;
+              const prev = feedBox();
+              if (prev.width !== width || prev.height !== height) {
+                feedBox.set({ width, height });
+              }
+            }}
             contentStyle={{ flexGrow: 1 }}
             // No scroll bar: the journal is read from its own top, and a thumb
             // over the card's edge is one mark too many (`ui/kit.tsx`
@@ -835,6 +904,7 @@ export function JournalPage(props: {
             scrollbar={false}
             testID="journal-feed"
             class="min-h-0 w-full flex-1"
+            fadingEdgeLength={FEED_FADE}
           >
             <View
               onMouseLeave={leaveJournalDates}
@@ -856,7 +926,13 @@ export function JournalPage(props: {
                 key={((group: { key: string }) => group.key) as any}
               >
                 {(group) => (
-                  <View class="mb-4">
+                  <View
+                    class="mb-4"
+                    onLayout={(e) => {
+                      groupTops.set(group().key, e.bounds.origin.y);
+                      if (focusedJournalId()) scrollToFocused();
+                    }}
+                  >
                     <Text
                       class="mb-3 text-center text-[14px]"
                       style={{ color: props.colors.muted }}
@@ -871,12 +947,23 @@ export function JournalPage(props: {
                         <JournalBubble
                           entry={entry()}
                           arriving={arrivingId() === entry().id}
+                          highlighted={highlightedJournalId() === entry().id}
                           colors={props.colors}
                           dark={props.dark}
                           playing={props.playing() === entry().id}
                           onPlay={props.onPlayVoice}
                           onUpdate={props.onUpdate}
                           onDelete={props.onDelete}
+                          onLayout={(y, height) => {
+                            entryBoxes.set(entry().id, {
+                              groupKey: group().key,
+                              y,
+                              height,
+                            });
+                            if (focusedJournalId() === entry().id) {
+                              scrollToFocused();
+                            }
+                          }}
                         />
                       )}
                     </Each>
@@ -895,17 +982,6 @@ export function JournalPage(props: {
               )}
             </View>
           </Scroll>
-          <View
-            class="absolute right-0 top-0 bottom-0 w-[8px]"
-            style={{
-              backgroundColor: props.colors.background,
-              opacity: 0.86,
-              // The page is a rounded card now: the gutter follows its curve
-              // instead of squaring off the corner it sits in.
-              borderRadius: CARD_RADIUS,
-              pointerEvents: "none",
-            }}
-          />
         </View>
         <View
           class="absolute left-0 right-0 bottom-0 items-center"

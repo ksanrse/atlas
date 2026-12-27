@@ -33,6 +33,10 @@ ignore = [
     "RUSTSEC-2026-0371", # zbus_names
     "RUSTSEC-2026-0370", # zvariant
     "RUSTSEC-2026-0372", # zvariant_derive
+    # zbus 5.19.0 / 6.3.0 via gpui-fast-linux/gpui_platform_linux/ashpd/oo7
+    # (Linux-only deps; Atlas ships Windows/macOS/Android, not Linux). Fix
+    # requires >=6.9.0, unreachable under the pinned GPUI stack.
+    "RUSTSEC-2026-0724", # zbus
 ]
 
 [bans]

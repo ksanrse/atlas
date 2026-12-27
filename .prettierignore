@@ -14,6 +14,9 @@ vendor/gpui-fast-windows/Cargo.toml.orig
 # _palette` test: byte-for-byte, so the formatter must not touch it.
 ui/theme.json
 
+# Generated Open-Muscle-Map SVG path data: compact on purpose.
+ui/body-map-data.json
+
 # `bun fmt` formats Markdown, YAML and TOML too; this repo's are Rust-side
 # manifests, CI workflows and hand-written docs, so the formatter is scoped to
 # the UI sources and scripts (see the `ui-fmt` step in hk.pkl).

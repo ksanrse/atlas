@@ -1,0 +1,28 @@
+[tasks.demo]
+description = "Демо с горячей перезагрузкой экранов, без Engine"
+run = "node scripts/demo-dev.mjs"
+
+[tasks.demo-off]
+description = "Демо вне экрана и без фокуса"
+run = "node scripts/demo-dev.mjs --offscreen"
+
+[tasks.demo-watch]
+description = "Демо с пересборкой окна на правках в src/"
+run = "node scripts/demo-dev.mjs --watch"
+
+[tasks.shot]
+description = "Снимок окна Atlas"
+run = "node scripts/shot.mjs ${1:-/tmp/atlas.png}"
+
+[tasks.run]
+description = "Приложение против живого Engine"
+run = "cargo run --bin atlas"
+
+[tasks.demo-app]
+description = "Демо без hot reload и без dev-сервера"
+env = { ATLAS_DEMO = "1" }
+run = "cargo run --bin atlas"
+
+[tasks.test]
+description = "Полный прогон Rust-тестов"
+run = "scripts/test-all.sh"

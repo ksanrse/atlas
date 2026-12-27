@@ -20,6 +20,8 @@ pub const TASK_VERSION: &str = "0.2.0";
 pub const PROJECT_TYPE: &str = "core.project";
 pub const PROJECT_VERSION: &str = "0.1.0";
 pub const NOTE_TYPE: &str = "core.note";
+/// Read-only: the Hevy connector writes these, Atlas only lists them.
+pub const WORKOUT_TYPE: &str = "core.workout";
 
 /// What Atlas wrote before the move: read, then rewritten by `migrate`.
 pub const LEGACY_TASK_TYPE: &str = "com.mundus.atlas.task";
@@ -37,8 +39,8 @@ mod tests {
     #[test]
     fn writes_the_canonical_ids_and_versions() {
         assert_eq!(
-            [TASK_TYPE, PROJECT_TYPE, NOTE_TYPE],
-            ["core.task", "core.project", "core.note"]
+            [TASK_TYPE, PROJECT_TYPE, NOTE_TYPE, WORKOUT_TYPE],
+            ["core.task", "core.project", "core.note", "core.workout"]
         );
         assert_eq!(
             [TASK_VERSION, PROJECT_VERSION, NOTE_VERSION],
@@ -53,7 +55,7 @@ mod tests {
         for id in [LEGACY_TASK_TYPE, LEGACY_PROJECT_TYPE, LEGACY_JOURNAL_TYPE] {
             assert!(id.starts_with("com.mundus.atlas."), "{id}");
         }
-        for id in [TASK_TYPE, PROJECT_TYPE, NOTE_TYPE] {
+        for id in [TASK_TYPE, PROJECT_TYPE, NOTE_TYPE, WORKOUT_TYPE] {
             assert!(!id.starts_with("com.mundus.atlas."), "{id}");
         }
     }

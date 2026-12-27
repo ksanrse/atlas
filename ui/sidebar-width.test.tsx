@@ -14,9 +14,8 @@ test("drags the bar's edge to a width of its own", async () => {
     platform: "macos",
     width: 1200,
     height: 800,
-    // Tabs along the top replace the bar outright: a seam needs a layout with
-    // a bar to drag.
-    storage: { "mundus.atlas.layout.v1": "side" },
+    // Spaces keeps an outer sidebar separated from the page by a seam.
+    storage: { "mundus.atlas.layout.v1": "spaces" },
   });
   const edge = () => app.layout("label:Ширина боковой панели")!;
   const before = edge();
@@ -46,9 +45,8 @@ test("the seam reaches past the page's own left border", async () => {
     platform: "macos",
     width: 1200,
     height: 800,
-    // Tabs along the top replace the bar outright: a seam needs a layout with
-    // a bar to drag.
-    storage: { "mundus.atlas.layout.v1": "side" },
+    // Spaces keeps an outer sidebar separated from the page by a seam.
+    storage: { "mundus.atlas.layout.v1": "spaces" },
   });
   const edge = app.layout("label:Ширина боковой панели")!;
   // The bar opens at 240 and the page's border stands 8 past it.
@@ -64,14 +62,12 @@ test("pulling the seam past the narrowest hides the bar", async () => {
     platform: "macos",
     width: 1200,
     height: 800,
-    // Tabs along the top replace the bar outright: a seam needs a layout with
-    // a bar to drag.
-    storage: { "mundus.atlas.layout.v1": "side" },
+    // Spaces keeps an outer sidebar separated from the page by a seam.
+    storage: { "mundus.atlas.layout.v1": "spaces" },
   });
-  // The bar's own row carries the name and leaves with the bar: with the tabs
-  // beside the page there is nothing else to hold it — a main page opens no
-  // tab that could carry the name a second time.
-  const rows = () => app.texts().filter((text) => text === "Задачи").length;
+  // The bar's own row carries the name and leaves with the bar.
+  const rows = () =>
+    app.texts().filter((text) => text === "Все заметки").length;
   expect(rows()).toEqual(1);
   await app.drag("label:Ширина боковой панели", { x: -120 });
   await app.waitUntil(() => rows() === 0);
