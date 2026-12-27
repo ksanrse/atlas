@@ -882,12 +882,14 @@ export function JournalPage(props: {
             ref={(node) => {
               feedRef = node;
             }}
-            onLayout={(e) =>
-              feedBox.set({
-                width: e.bounds.size.width,
-                height: e.bounds.size.height,
-              })
-            }
+            onLayout={(e) => {
+              const width = e.bounds.size.width;
+              const height = e.bounds.size.height;
+              const prev = feedBox();
+              if (prev.width !== width || prev.height !== height) {
+                feedBox.set({ width, height });
+              }
+            }}
             contentStyle={{ flexGrow: 1 }}
             class="min-h-0 w-full flex-1"
             scrollbar={false}

@@ -15,7 +15,6 @@ export function chooseLayout(next: Layout) {
   if (layout() !== next) {
     LayoutAnimation.configureNext({
       duration: layoutGlide.duration,
-      create: { type: "easeOut", duration: 200 },
       update: layoutGlide,
       delete: undefined,
     });

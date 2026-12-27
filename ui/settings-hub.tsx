@@ -55,9 +55,14 @@ export function SettingsHub(props: {
   const history = signal<Section[]>([sections[0]]);
   const historyIndex = signal(0);
   const query = signal("");
-  const width = signal(960);
-  const rail = () => width() < 505;
-  const compact = () => width() < 800;
+  const widthBand = signal<"rail" | "compact" | "medium" | "wide">("wide");
+  const setWidth = (w: number) => {
+    const next =
+      w < 505 ? "rail" : w < 800 ? "compact" : w < 960 ? "medium" : "wide";
+    if (widthBand() !== next) widthBand.set(next);
+  };
+  const rail = () => widthBand() === "rail";
+  const compact = () => widthBand() === "rail" || widthBand() === "compact";
   const standalone = !props.onBack;
   const colors = props.colors;
   const ink = (amount: number) =>
@@ -258,7 +263,7 @@ export function SettingsHub(props: {
     return (
       <View
         class="min-h-0 flex-1 flex-row"
-        onLayout={(e) => width.set(e.bounds.size.width)}
+        onLayout={(e) => setWidth(e.bounds.size.width)}
       >
         <Scroll
           scrollbar={false}
@@ -388,7 +393,7 @@ export function SettingsHub(props: {
   return (
     <View
       class="min-h-0 flex-1 items-center"
-      onLayout={(e) => width.set(e.bounds.size.width)}
+      onLayout={(e) => setWidth(e.bounds.size.width)}
     >
       <View
         class="min-h-0 w-full flex-1 flex-row"
@@ -402,7 +407,13 @@ export function SettingsHub(props: {
         <Scroll
           scrollbar={false}
           style={{
-            width: rail() ? 34 : compact() ? 158 : width() < 960 ? 192 : 230,
+            width: rail()
+              ? 34
+              : compact()
+                ? 158
+                : widthBand() === "medium"
+                  ? 192
+                  : 230,
             flexShrink: 0,
           }}
         >

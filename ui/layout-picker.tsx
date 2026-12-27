@@ -337,7 +337,10 @@ export function LayoutPicker(props: { colors: ThemeColors }) {
   const narrow = signal(false);
   return (
     <View
-      onLayout={(e) => narrow.set(e.bounds.size.width < 620)}
+      onLayout={(e) => {
+        const next = e.bounds.size.width < 620;
+        if (narrow() !== next) narrow.set(next);
+      }}
       style={{
         padding: 18,
         gap: 16,

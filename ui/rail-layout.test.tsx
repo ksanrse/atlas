@@ -66,3 +66,57 @@ test("rail layout keeps spaces mode unaffected with outer sidebar", async () => 
   expect(page.x).toEqual(SIDEBAR_WIDTH + CARD_GAP);
   expect(page.y).toEqual(CARD_GAP);
 });
+
+test("rail layout transitions smoothly between rail, spaces, and palette", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+    storage: { "mundus.atlas.layout.v1": "rail" },
+  });
+
+  expect(app.layout("id:page")!.x).toEqual(RAIL_WIDTH);
+  expect(app.layout("id:page")!.y).toEqual(TITLEBAR_HEIGHT);
+  expect(app.shows("id:desktop-sidebar")).toBe(true);
+
+  await app.press("id:desktop-sidebar >> Настройки");
+  await app.waitFor("label:Внешний вид");
+  await app.press("label:Внешний вид");
+  await app.waitFor("label:Circles");
+
+  // Switch rail -> spaces.
+  await app.press("label:Circles");
+  await app.waitUntil(
+    () => app.layout("id:page")!.x === SIDEBAR_WIDTH + CARD_GAP,
+  );
+  expect(app.layout("id:page")!.y).toEqual(CARD_GAP);
+  expect(app.shows("id:desktop-sidebar")).toBe(false);
+  const outer = app.layout("id:outer-sidebar")!;
+  expect(outer.x).toEqual(0);
+  expect(outer.y).toEqual(TITLEBAR_HEIGHT);
+  expect(outer.width).toEqual(SIDEBAR_WIDTH);
+
+  // Switch spaces -> palette hides spaces tiles and updates titlebar search button.
+  await app.press("label:Palette");
+  await app.waitUntil(() => app.shows("label:Командная палитра"));
+  expect(app.layout("id:page")!.x).toEqual(SIDEBAR_WIDTH + CARD_GAP);
+  expect(app.layout("id:page")!.y).toEqual(CARD_GAP);
+
+  // Switch palette -> rail restores the unified desktop card and persistent sidebar.
+  await app.press("label:Rail");
+  await app.waitUntil(() => app.layout("id:page")!.x === RAIL_WIDTH);
+  expect(app.layout("id:page")!.y).toEqual(TITLEBAR_HEIGHT);
+  const desktopSidebar = app.layout("id:desktop-sidebar")!;
+  expect(desktopSidebar.x).toEqual(RAIL_WIDTH + 1);
+  expect(desktopSidebar.y).toEqual(TITLEBAR_HEIGHT + 1);
+  expect(desktopSidebar.width).toEqual(SIDEBAR_WIDTH);
+  expect(app.shows("label:Поиск")).toBe(true);
+
+  // Space tiles are hidden from accessibility in rail mode, and rail buttons
+  // stay reactive without remounting when switching sections.
+  await app.press("label:Задачи");
+  await app.waitUntil(
+    () => app.accessibility("label:Задачи")?.selected === true,
+  );
+  expect(app.shows("label:Все задачи")).toBe(true);
+});

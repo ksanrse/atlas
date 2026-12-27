@@ -1562,7 +1562,9 @@ export function SidebarRow(props: {
       sharedBounds={
         props.tabKey ? `tab-${props.tabKey}` : (props.sharedKey ?? undefined)
       }
-      sharedTransition={layoutGlide}
+      sharedTransition={
+        props.tabKey || props.sharedKey ? layoutGlide : undefined
+      }
       onPress={props.onPress}
       role="button"
       accessibilityLabel={props.label}

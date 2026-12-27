@@ -26,10 +26,9 @@ function RailButton(props: {
   dark: boolean;
   onPress: () => void;
 }) {
-  const ink = props.active ? props.colors.accent : props.colors.muted;
-  const bg = props.active
-    ? colorAlpha(props.colors.accent, 0.15)
-    : "transparent";
+  const ink = () => (props.active ? props.colors.accent : props.colors.muted);
+  const bg = () =>
+    props.active ? colorAlpha(props.colors.accent, 0.15) : "transparent";
   return (
     <View
       onPress={props.onPress}
@@ -45,11 +44,11 @@ function RailButton(props: {
         width: RAIL_WIDTH - 8,
         height: RAIL_WIDTH - 8,
         borderRadius: 10,
-        backgroundColor: bg,
+        backgroundColor: bg(),
         cursor: "pointer",
       }}
     >
-      <Glyph name={props.item.icon} size={20} color={ink} />
+      <Glyph name={props.item.icon} size={20} color={ink()} />
     </View>
   );
 }

@@ -139,7 +139,7 @@ import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
 import { QuickSearch } from "./quick-search";
 import { interfaceSize } from "./reading-size";
-import { tabsShown, currentLayout } from "./interface-layout";
+import { tabsShown, currentLayout, layoutGlide } from "./interface-layout";
 
 /// Horizontal offset the rail adds to the sidebar and page. Zero when the
 /// spaces layout is active (no icon rail, spaces live inside the sidebar).
@@ -1425,66 +1425,79 @@ function App() {
     sidebarVisible.set(true);
     animateSidebar(true);
   };
-  const sidebarBody = (surface: "sidebar" | "background") => (
+  const sidebarSurface = () =>
+    currentLayout() === "rail" ? "background" : "sidebar";
+  const spaceRows = () =>
+    chunkSpaceRows(railItems.filter((item) => offersRoute(item.id)));
+  const spaceStripHeight = () => {
+    const rows = spaceRows().length;
+    if (rows === 0) return 0;
+    return rows * 36 + (rows - 1) * 8 + 12 + 1;
+  };
+  const sidebarBody = () => (
     <View class="h-full flex-col">
       {/* Arc-style spaces: horizontal section switcher at the top
-          of the sidebar. Only in the spaces layout. */}
-      {currentLayout() === "spaces" && (
+          of the sidebar. Kept mounted inside a clipped height container so
+          switching layouts glides smoothly without re-mounting gradient tiles
+          or re-rasterising icons on every frame. */}
+      <View
+        class="overflow-hidden"
+        accessibilityElementsHidden={currentLayout() !== "spaces"}
+        style={{
+          height: currentLayout() === "spaces" ? spaceStripHeight() : 0,
+          marginBottom: currentLayout() === "spaces" ? 4 : 0,
+          borderBottomWidth: currentLayout() === "spaces" ? 1 : 0,
+          borderBottomColor: colorAlpha(snapshot().colors.border, 0.4),
+          pointerEvents: currentLayout() === "spaces" ? "auto" : "none",
+        }}
+      >
         <View
           class="flex-col"
           style={{
             gap: 8,
             paddingBottom: 12,
-            marginBottom: 4,
-            borderBottomWidth: 1,
-            borderBottomColor: colorAlpha(snapshot().colors.border, 0.4),
           }}
         >
-          {chunkSpaceRows(railItems.filter((item) => offersRoute(item.id))).map(
-            (row) => (
-              <View key={row[0].id} class="flex-row" style={{ gap: 8 }}>
-                {row.map((item) => {
-                  const active = railSection() === item.id;
-                  const face = tabTileGradient(
-                    item.id,
-                    snapshot().colors,
-                    dark(),
-                  );
-                  const ink = dark() ? "#ffffff" : colorAlpha("#ffffff", 0.95);
-                  return (
-                    <View
-                      key={item.id}
-                      onPress={() => selectRailSection(item.id)}
-                      role="button"
-                      accessibilityLabel={item.label}
-                      accessibilityState={{ selected: active }}
-                      desktop={{ windowDrag: false }}
-                      class="items-center justify-center"
-                      hoverStyle={{
-                        opacity: 0.85,
-                      }}
-                      style={{
-                        flex: 1,
-                        height: 36,
-                        borderRadius: 8,
-                        backgroundImage: `linear-gradient(180deg, ${face.top} 0%, ${face.bottom} 100%)`,
-                        borderWidth: 2,
-                        borderColor: active
-                          ? snapshot().colors.accent
-                          : "transparent",
-                        cursor: "pointer",
-                        opacity: active ? 1 : 0.55,
-                      }}
-                    >
-                      <Glyph name={item.icon} size={18} color={ink} />
-                    </View>
-                  );
-                })}
-              </View>
-            ),
-          )}
+          {spaceRows().map((row) => (
+            <View class="flex-row" style={{ gap: 8 }}>
+              {row.map((item) => {
+                const active = () => railSection() === item.id;
+                const face = () =>
+                  tabTileGradient(item.id, snapshot().colors, dark());
+                const ink = () =>
+                  dark() ? "#ffffff" : colorAlpha("#ffffff", 0.95);
+                return (
+                  <View
+                    onPress={() => selectRailSection(item.id)}
+                    role="button"
+                    accessibilityLabel={item.label}
+                    accessibilityState={{ selected: active() }}
+                    desktop={{ windowDrag: false }}
+                    class="items-center justify-center"
+                    hoverStyle={{
+                      opacity: 0.85,
+                    }}
+                    style={{
+                      flex: 1,
+                      height: 36,
+                      borderRadius: 8,
+                      backgroundImage: `linear-gradient(180deg, ${face().top} 0%, ${face().bottom} 100%)`,
+                      borderWidth: 2,
+                      borderColor: active()
+                        ? snapshot().colors.accent
+                        : "transparent",
+                      cursor: "pointer",
+                      opacity: active() ? 1 : 0.55,
+                    }}
+                  >
+                    <Glyph name={item.icon} size={18} color={ink()} />
+                  </View>
+                );
+              })}
+            </View>
+          ))}
         </View>
-      )}
+      </View>
       {/* Contextual sidebar content: each space shows its own
           set of buttons. Trainings has sub-pages; other spaces
           show their relevant page rows. */}
@@ -1492,9 +1505,8 @@ function App() {
         <View style={{ gap: 1 }}>
           {TRAININGS_SUBPAGES.map((sub) => (
             <SidebarRow
-              key={"trainings:" + sub.id}
               compact
-              surface={surface}
+              surface={sidebarSurface()}
               label={sub.label}
               icon={sub.icon as GlyphName}
               selected={trainingsView() === sub.id}
@@ -1508,7 +1520,7 @@ function App() {
         <View style={{ gap: 1 }}>
           <SidebarRow
             compact
-            surface={surface}
+            surface={sidebarSurface()}
             label="Дневник"
             icon="journal"
             selected={route() === "journal"}
@@ -1518,7 +1530,7 @@ function App() {
           />
           <SidebarRow
             compact
-            surface={surface}
+            surface={sidebarSurface()}
             label="Все заметки"
             icon="note"
             selected={route() === "notes" && !openNoteId()}
@@ -1541,9 +1553,8 @@ function App() {
                 const id = String(note.id);
                 return (
                   <SidebarRow
-                    key={id}
                     compact
-                    surface={surface}
+                    surface={sidebarSurface()}
                     label={noteLabel(note.title)}
                     icon="note"
                     selected={route() === "notes" && openNoteId() === id}
@@ -1566,7 +1577,7 @@ function App() {
         <View style={{ gap: 1 }}>
           <SidebarRow
             compact
-            surface={surface}
+            surface={sidebarSurface()}
             label="Все задачи"
             icon="check"
             selected={route() === "tasks"}
@@ -1581,7 +1592,7 @@ function App() {
         <View style={{ gap: 1 }}>
           <SidebarRow
             compact
-            surface={surface}
+            surface={sidebarSurface()}
             label="Все игры"
             icon="gamepad"
             selected={route() === "games"}
@@ -1610,7 +1621,7 @@ function App() {
           .filter((item) => !item.devOnly)
           .map((item) => (
             <SidebarFootButton
-              surface={surface}
+              surface={sidebarSurface()}
               label={item.label}
               icon={iconForNavigation(item.id)}
               selected={route() === item.id}
@@ -1620,7 +1631,7 @@ function App() {
             />
           ))}
         <SidebarFootButton
-          surface={surface}
+          surface={sidebarSurface()}
           label="Сообщить об ошибке"
           icon="bug"
           dark={dark()}
@@ -1631,7 +1642,7 @@ function App() {
           .filter((item) => item.devOnly)
           .map((item) => (
             <SidebarFootButton
-              surface={surface}
+              surface={sidebarSurface()}
               label={item.label}
               icon={iconForNavigation(item.id)}
               selected={route() === item.id}
@@ -1816,17 +1827,19 @@ function App() {
           class="absolute inset-0"
           style={{ zIndex: 0, pointerEvents: "box-none" }}
         >
-          {/* The navigation rail: a narrow icon strip on the far left, always
-              visible. It picks the top-level section; the sidebar beside it
-              lists the pages within that section. Only in the rail layout. */}
-          {shell && !benchPanel() && currentLayout() === "rail" && (
+          {/* The navigation rail: a narrow icon strip on the far left, kept
+              mounted and slid off the left edge when another layout is active
+              so switching into or out of rail glides at 60 FPS with zero view
+              re-creation or icon texture churn. */}
+          {shell && !benchPanel() && (
             <View
               class="absolute top-0 bottom-0"
+              accessibilityElementsHidden={currentLayout() !== "rail"}
               style={{
-                left: 0,
+                left: currentLayout() === "rail" ? 0 : -RAIL_WIDTH,
                 width: RAIL_WIDTH,
                 paddingTop: TITLEBAR_HEIGHT,
-                pointerEvents: "auto",
+                pointerEvents: currentLayout() === "rail" ? "auto" : "none",
               }}
             >
               <NavigationRail
@@ -1841,51 +1854,6 @@ function App() {
               />
             </View>
           )}
-          {shell &&
-            !benchPanel() &&
-            currentLayout() !== "rail" &&
-            sidebarInset() > 0 && (
-              // The bar holds its width while it hides: the page slides over it, so
-              // the rows do not move and nothing is cut off on the way out. It goes
-              // when the page has covered it — the last frame of the tween — and
-              // until then it is out of the accessibility tree and off the mouse.
-              <View
-                class="absolute top-0 bottom-0 overflow-hidden"
-                accessibilityElementsHidden={!sidebarVisible()}
-                style={{
-                  left: railOffset(),
-                  width: sidebarRestingWidth(),
-                  pointerEvents: sidebarVisible() ? "auto" : "none",
-                }}
-              >
-                <View
-                  class="relative box-border h-full"
-                  // The sidebar is the window's other titlebar: a press on
-                  // anywhere it does not hold a control drags the window. The
-                  // host gives a press to the innermost view of the parent
-                  // chain at the press's point, so the handler belongs on this
-                  // container — a sibling underlay is never consulted. Rows
-                  // and buttons sit innermost and keep their own presses;
-                  // only the empty ground falls through to this handler.
-                  onPressDown={() => askEngine("window.drag")}
-                  style={{
-                    width: sidebarRestingWidth(),
-                    paddingTop: TITLEBAR_HEIGHT + 8,
-                    // The card's own gap and no more: the last rows of the list
-                    // end on the page's bottom edge, not above it.
-                    paddingBottom: CARD_GAP,
-                    // One grid on both sides: the same card gap left and right,
-                    // so tiles, row highlights and the foot all keep equal
-                    // margins inside the bar instead of touching its right edge.
-                    paddingLeft: CARD_GAP,
-                    paddingRight: CARD_GAP,
-                    backgroundColor: shellFill(snapshot().colors),
-                  }}
-                >
-                  {sidebarBody("sidebar")}
-                </View>
-              </View>
-            )}
           {/* The bar draws before the sheet, so a switch between layouts carries
             the row of tabs behind it: they leave and arrive at the sheet's edge
             instead of sliding across what a person is reading. While the tabs
@@ -1926,12 +1894,76 @@ function App() {
             />
           )}
         </View>
+        {/* One persistent sidebar across rail, spaces, and palette: switching
+            layouts glides the same mounted subtree between the outer shell and
+            the unified desktop card without tearing down rows, text, or icons. */}
+        {shell && !benchPanel() && sidebarInset() > 0 && (
+          <View
+            testID={
+              currentLayout() === "rail" ? "desktop-sidebar" : "outer-sidebar"
+            }
+            class="absolute overflow-hidden"
+            accessibilityElementsHidden={!sidebarVisible()}
+            style={{
+              top:
+                currentLayout() === "rail"
+                  ? TITLEBAR_HEIGHT + 1
+                  : TITLEBAR_HEIGHT,
+              bottom: currentLayout() === "rail" ? CARD_GAP + 1 : 0,
+              left: currentLayout() === "rail" ? RAIL_WIDTH + 1 : 0,
+              width:
+                currentLayout() === "rail"
+                  ? sidebarInset()
+                  : sidebarRestingWidth(),
+              zIndex:
+                currentLayout() === "rail" ||
+                (sidebarVisible() && sidebarInset() >= sidebarRestingWidth())
+                  ? 11
+                  : 1,
+              borderTopLeftRadius:
+                currentLayout() === "rail" ? CARD_RADIUS - 1 : 0,
+              borderBottomLeftRadius:
+                currentLayout() === "rail" ? CARD_RADIUS - 1 : 0,
+              borderRightWidth: currentLayout() === "rail" ? 1 : 0,
+              borderRightColor: snapshot().colors.border,
+              pointerEvents: sidebarVisible() ? "auto" : "none",
+            }}
+          >
+            <View
+              class="relative box-border h-full"
+              // Outside the desktop card, empty sidebar ground drags the window.
+              onPressDown={() => {
+                if (currentLayout() !== "rail") askEngine("window.drag");
+              }}
+              style={{
+                width:
+                  currentLayout() === "rail"
+                    ? Math.max(0, sidebarRestingWidth() - 1)
+                    : sidebarRestingWidth(),
+                paddingTop: CARD_GAP,
+                paddingBottom: CARD_GAP,
+                paddingLeft: CARD_GAP,
+                paddingRight: CARD_GAP,
+                backgroundColor:
+                  currentLayout() === "rail"
+                    ? snapshot().colors.background
+                    : shellFill(snapshot().colors),
+                transitionProperty: "background-color",
+                transitionDuration: `${layoutGlide.duration}ms`,
+                transitionTimingFunction: "ease-out",
+              }}
+            >
+              {sidebarBody()}
+            </View>
+          </View>
+        )}
         <View
           testID="page"
           class="relative min-h-0 min-w-0 flex-1 flex-row"
           // Where the page actually starts, measured rather than computed: the
           // bar's row of tabs keeps to it, so it can never run over the list.
           onLayout={(event) => {
+            if (!tabsShown()) return;
             pageLeft.set(event.bounds.origin.x);
             pageWidth.set(event.bounds.size.width);
           }}
@@ -1963,37 +1995,16 @@ function App() {
               : {}),
           }}
         >
-          {shell &&
-            !benchPanel() &&
-            currentLayout() === "rail" &&
-            sidebarInset() > 0 && (
-              <View
-                testID="desktop-sidebar"
-                class="h-full shrink-0 overflow-hidden"
-                accessibilityElementsHidden={!sidebarVisible()}
-                style={{
-                  width: sidebarInset(),
-                  borderRightWidth: 1,
-                  borderRightColor: snapshot().colors.border,
-                  pointerEvents: sidebarVisible() ? "auto" : "none",
-                }}
-              >
-                <View
-                  class="relative box-border h-full"
-                  style={{
-                    width: Math.max(0, sidebarRestingWidth() - 1),
-                    paddingTop: CARD_GAP,
-                    paddingBottom: CARD_GAP,
-                    paddingLeft: CARD_GAP,
-                    paddingRight: CARD_GAP,
-                    backgroundColor: snapshot().colors.background,
-                  }}
-                >
-                  {sidebarBody("background")}
-                </View>
-              </View>
-            )}
-          <View class="min-h-0 min-w-0 flex-col" style={{ flex: 1 }}>
+          <View
+            class="min-h-0 min-w-0 flex-col"
+            style={{
+              flex: 1,
+              marginLeft:
+                shell && !benchPanel() && currentLayout() === "rail"
+                  ? sidebarInset()
+                  : 0,
+            }}
+          >
             {benchPanel() && (
               <BenchmarkPanel
                 colors={snapshot().colors}
