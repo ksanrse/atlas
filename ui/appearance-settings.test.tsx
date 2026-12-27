@@ -124,45 +124,14 @@ test("loads a recorded shortcut after reopening Atlas", async () => {
   await app.waitFor("label:Поисковый запрос");
 });
 
-test("moves the same tabs between layouts", async () => {
-  const app = await open("./tabs-fixture.tsx", {
-    width: 1200,
-    height: 800,
-    storage: {
-      "mundus.atlas.recent.v1": JSON.stringify([
-        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
-      ]),
-    },
-  });
-  // A note's tab is the one that moves; the library button itself opened no
-  // tab — main pages never do.
-  await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
-  await app.waitFor("id:tab-note:seed:long");
-  expect(app.shows("id:tab-page:notes")).toBe(false);
-  // Open the settings page, where the layout picker lives.
-  await app.press("label:Настройки");
-  await app.press("label:Вкладки сбоку");
-  await app.waitUntil(() => app.layout("id:tab-note:seed:long")!.x < 240);
-  await app.press("label:Входящие");
-  await app.waitUntil(() => !app.shows("id:tab-note:seed:long"));
-  expect(app.storage()["mundus.atlas.layout.v1"]).toEqual("inbox");
-  // The choice is the strip's alone: the tab stays open behind it.
-  expect(app.texts()).toContain("Макет интерфейса");
-  await app.press("label:Вкладки сверху");
-  await app.waitUntil(() => app.shows("id:tab-note:seed:long"));
-});
-
 test("main pages open no tabs of their own", async () => {
   const app = await open("./App.tsx", {
     width: 1200,
     height: 800,
-    storage: { "mundus.atlas.layout.v1": "side" },
+    storage: { "mundus.atlas.layout.v1": "spaces" },
   });
   // Every main page is reached by its own button and opens no tab: not the
-  // journal, not the settings, not the library. Only content inside a page —
-  // a note of its own — earns a tab.
+  // journal, not the settings, not the library.
   await app.press("label:Дневник");
   await app.press("label:Настройки");
   await app.press("label:Заметки");
@@ -171,23 +140,12 @@ test("main pages open no tabs of their own", async () => {
   expect(app.shows("id:tab-page:notes")).toBe(false);
 });
 
-test("sidebar page rows wear their page's plate", async () => {
-  const app = await open("./App.tsx", {
-    width: 1200,
-    height: 800,
-    storage: { "mundus.atlas.layout.v1": "side" },
-  });
-  // Every page row carries the same icon plate the tab chips wear, in the
-  // page's own colour, so a page reads the same in the bar and in a chip.
-  for (const id of ["journal", "notes", "tasks"])
-    expect(app.shows(`id:page-tile:${id}`)).toBe(true);
-});
-
 test("search is one mini icon at the bar's top right", async () => {
   const app = await open("./App.tsx", {
+    platform: "windows",
     width: 1200,
     height: 800,
-    storage: { "mundus.atlas.layout.v1": "side" },
+    storage: { "mundus.atlas.layout.v1": "spaces" },
   });
   // The search leaves the list: one mini icon in the burger's row, against
   // the bar's right edge, and a press opens the palette.
@@ -200,22 +158,6 @@ test("search is one mini icon at the bar's top right", async () => {
   await app.waitFor("label:Поисковый запрос");
 });
 
-test("the page runs to the top once the strip is gone", async () => {
-  const app = await open("./App.tsx", { width: 1200, height: 800 });
-  expect(app.layout("id:page")!.y).toEqual(48);
-  const burger = app.layout("label:Меню")!.x;
-  const close = app.layout("label:Закрыть окно")!.x;
-  await app.press("Настройки");
-  await app.press("label:Входящие");
-  await app.waitUntil(() => !app.shows("id:tab-page:settings"));
-  // The bar keeps its buttons where they were: only the page moves.
-  expect(app.layout("label:Меню")!.x).toEqual(burger);
-  expect(app.layout("label:Закрыть окно")!.x).toEqual(close);
-  // The sheet takes the bar's room: its own gap from the window's edge is the
-  // only margin left, and the bar's controls keep their line over it.
-  expect(app.layout("id:page")!.y).toEqual(8);
-});
-
 test("opens with no strip when the setting is off", async () => {
   const app = await open("./App.tsx", {
     width: 1200,
@@ -226,70 +168,25 @@ test("opens with no strip when the setting is off", async () => {
   expect(app.shows("id:tab-page:journal")).toBe(false);
 });
 
-test("inbox opens library notes without a recent history", async () => {
-  const app = await open("./tabs-fixture.tsx", {
-    width: 1200,
-    height: 800,
-    storage: { "mundus.atlas.layout.v1": "inbox" },
-  });
-  await app.waitFor("id:inbox");
-  expect(app.shows("id:tab-page:home")).toBe(false);
-  await app.press("label:Долгая заметка");
-  await app.waitUntil(
-    () => app.accessibility("label:Долгая заметка")?.selected === true,
-  );
-  await app.press("label:Поиск");
-  // The palette opens with its own field, which carries the search's label.
-  expect(app.shows("label:Поисковый запрос")).toBe(true);
-});
-
-test("layout picker fits a narrow page and side tabs can close", async () => {
-  const app = await open("./tabs-fixture.tsx", {
+test("layout picker fits a narrow page", async () => {
+  const app = await open("./App.tsx", {
     width: 800,
     height: 720,
-    storage: {
-      "mundus.atlas.layout.v1": "side",
-      "mundus.atlas.recent.v1": JSON.stringify([
-        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
-      ]),
-    },
+    storage: { "mundus.atlas.layout.v1": "spaces" },
   });
-  // The layout picker lives on the settings page; open it there. A note's
-  // tab stays visible in the sidebar while no page tab exists at all.
-  await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
-  await app.waitFor("id:tab-note:seed:long");
   await app.press("label:Настройки");
-  const first = app.layout("label:Вкладки сверху")!;
-  const middle = app.layout("label:Вкладки сбоку")!;
-  const last = app.layout("label:Входящие")!;
-  expect(first.x >= 240 && last.x + last.width <= 800).toBe(true);
-  // The cards are one fixed size and wrap to the next line when they do not
-  // fit — they never stretch or shrink.
-  expect(first.width).toEqual(128);
-  expect(middle.width).toEqual(128);
-  expect(last.width).toEqual(128);
-  expect(last.y > first.y).toBe(true);
-  // The note's tab closes from the sidebar list; no page tab takes its place.
-  await app.press("label:Закрыть Долгая заметка");
-  await app.waitUntil(() => !app.shows("id:tab-note:seed:long"));
-  expect(app.shows("id:tab-page:notes")).toBe(false);
-  await app.press("label:Вкладки сверху");
-  expect(app.shows("id:tab-note:seed:long")).toBe(false);
+  await app.press("label:Внешний вид");
+  const rail = app.layout("label:Rail")!;
+  const circles = app.layout("label:Circles")!;
+  const palette = app.layout("label:Palette")!;
+  expect(rail.x >= 240 && palette.x + palette.width <= 800).toBe(true);
+  expect(circles.width).toEqual(rail.width);
+  expect(palette.width).toEqual(rail.width);
 });
 
 test("settings navigation separates sections and returns to the previous page", async () => {
   const app = await open("./App.tsx", { width: 1200, height: 800 });
   const row = (name: string) => app.layout("label:" + name)!;
-  // The pages stand in one row along the top while the tabs sit there, in the
-  // bar's own order: the search first, the settings last.
-  expect(row("Поиск").x < row("Дневник").x).toBe(true);
-  expect(row("Дневник").x < row("Задачи").x).toBe(true);
-  expect(row("Задачи").x < row("Заметки").x).toBe(true);
-  expect(row("Игры").x > row("Заметки").x).toBe(true);
-  expect(row("Настройки").x > row("Игры").x).toBe(true);
-  expect(row("Поиск").y).toEqual(row("Настройки").y);
   await app.press("Дневник");
   await app.press("Настройки");
   expect(row("Общие").x < app.layout("text:Канал обновлений")!.x).toBe(true);

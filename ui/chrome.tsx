@@ -1,9 +1,8 @@
-import { LayoutAnimation, Storage, Text, View, signal } from "nsh";
+import { LayoutAnimation, Storage, Text, View, platform, signal } from "nsh";
 import { Popover } from "nsh/base";
 import type { Point } from "nsh";
 import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
-import { platform } from "os";
 import { accentMark, type ThemeColors } from "./themes";
 import { currentLayout } from "./interface-layout";
 import { Glyph } from "./glyph";
@@ -758,9 +757,9 @@ export function navInk(
 }
 
 export function hostOs() {
-  const name = platform();
-  if (name === "darwin" || name === "macos") return "macos";
-  if (name === "win32" || name === "windows") return "windows";
+  const name = platform.os;
+  if (name === "macos") return "macos";
+  if (name === "windows") return "windows";
   return name;
 }
 

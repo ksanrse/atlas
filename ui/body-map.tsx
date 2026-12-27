@@ -2,10 +2,7 @@ import { Canvas, Path2D, View } from "nsh";
 import type { CanvasRenderingContext2D, CanvasSize } from "nsh";
 import type { ThemeColors } from "./themes";
 import { colorAlpha } from "./chrome";
-import {
-  BODY_SILHOUETTES,
-  MUSCLE_REGIONS,
-} from "./body-map-data";
+import { BODY_SILHOUETTES, MUSCLE_REGIONS } from "./body-map-data";
 
 /// The full source canvas: front view occupies x 0-627, rear x 627-1254.
 /// Each shape keeps its source transform, which places it in its own half,
@@ -66,7 +63,7 @@ export function BodyMap(props: {
   const fillFor = (group: string): string => {
     const volume = volumeByGroup.get(group) ?? 0;
     if (maxVolume <= 0 || volume <= 0) {
-      return colorAlpha(props.colors.muted, 0.10);
+      return colorAlpha(props.colors.muted, 0.1);
     }
     const share = volume / maxVolume;
     const alpha = 0.2 + share * 0.7;

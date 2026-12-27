@@ -33,7 +33,11 @@ export type TrainingsView = "activity" | "charts";
 export const trainingsView = signal<TrainingsView>("activity");
 
 /// The sub-pages of the trainings section, for the sidebar to list.
-export const TRAININGS_SUBPAGES: { id: TrainingsView; label: string; icon: string }[] = [
+export const TRAININGS_SUBPAGES: {
+  id: TrainingsView;
+  label: string;
+  icon: string;
+}[] = [
   { id: "activity", label: "Активность", icon: "clock" },
   { id: "charts", label: "Графики", icon: "week" },
 ];
@@ -106,7 +110,11 @@ function HBarRow(props: {
     <View class="flex-row items-center" style={{ gap: 8, height: 28 }}>
       <Text
         class="text-[12px]"
-        style={{ color: props.colors.foreground, width: 140, overflow: "hidden" }}
+        style={{
+          color: props.colors.foreground,
+          width: 140,
+          overflow: "hidden",
+        }}
       >
         {props.label}
       </Text>
@@ -142,8 +150,18 @@ function HBarRow(props: {
 // ---------------------------------------------------------------------------
 
 const MONTHS_SHORT = [
-  "янв", "фев", "мар", "апр", "мая", "июн",
-  "июл", "авг", "сен", "окт", "ноя", "дек",
+  "янв",
+  "фев",
+  "мар",
+  "апр",
+  "мая",
+  "июн",
+  "июл",
+  "авг",
+  "сен",
+  "окт",
+  "ноя",
+  "дек",
 ];
 
 function formatShortDate(iso: string): string {
@@ -151,7 +169,11 @@ function formatShortDate(iso: string): string {
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
-function WorkoutSquare(props: { workout: Workout; colors: ThemeColors; maxVolume: number }) {
+function WorkoutSquare(props: {
+  workout: Workout;
+  colors: ThemeColors;
+  maxVolume: number;
+}) {
   const w = props.workout;
   const volume = workoutVolume(w);
   const sets = workoutSetCount(w);
@@ -231,16 +253,9 @@ export function TrainingsActivityView(props: {
           Чем темнее карточка, тем больше объём тренировки.
         </Text>
       </View>
-      <View
-        class="flex-row flex-wrap"
-        style={{ gap: 10 }}
-      >
+      <View class="flex-row flex-wrap" style={{ gap: 10 }}>
         {history.map((w) => (
-          <WorkoutSquare
-            workout={w}
-            colors={colors}
-            maxVolume={maxVolume}
-          />
+          <WorkoutSquare workout={w} colors={colors} maxVolume={maxVolume} />
         ))}
       </View>
     </View>
@@ -259,7 +274,10 @@ export function TrainingsChartsView(props: {
   const volume = volumeSeries(props.workouts);
   const duration = durationSeries(props.workouts);
   const exercises = exerciseVolumes(props.workouts).slice(0, 10);
-  const maxExerciseVolume = exercises.reduce((m, e) => Math.max(m, e.volume), 0);
+  const maxExerciseVolume = exercises.reduce(
+    (m, e) => Math.max(m, e.volume),
+    0,
+  );
 
   const volumeBars = volume.map((v) => ({
     label: v.date.slice(5),
@@ -339,7 +357,10 @@ function TrainingsMusclesCard(props: {
 }) {
   const colors = props.colors;
   const muscleGroups = muscleGroupVolumes(props.workouts);
-  const maxMuscleVolume = muscleGroups.reduce((m, g) => Math.max(m, g.volume), 0);
+  const maxMuscleVolume = muscleGroups.reduce(
+    (m, g) => Math.max(m, g.volume),
+    0,
+  );
 
   if (muscleGroups.length === 0) return null;
 
@@ -416,8 +437,8 @@ export function TrainingsPageHeader(props: {
           }}
         >
           <Text class="text-[13px]" style={{ color: colors.muted }}>
-            Пока пусто. Импортируйте тренировки коннектором Hevy — они
-            появятся здесь.
+            Пока пусто. Импортируйте тренировки коннектором Hevy — они появятся
+            здесь.
           </Text>
         </View>
       )}

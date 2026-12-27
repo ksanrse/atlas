@@ -43,7 +43,7 @@ test("quick search opens a matching note from Ctrl+K", async () => {
   });
   await app.keyboard.press("ctrl+k");
   await app.type("Поисковый запрос", "из недавних");
-  await app.press("text:Долгая заметка");
+  await app.press("text:Долгая заметка >> nth=1");
   expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
 });
 

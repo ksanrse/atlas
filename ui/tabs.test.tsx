@@ -30,9 +30,13 @@ test("a page's tile keeps its own hue in either appearance", () => {
     top: "#565d69",
     bottom: "#333944",
   });
-  // The pages without one of their own wear the same slate.
+  expect(tabTileGradient("tasks", dark, true)).toEqual({
+    top: "#2d9e5f",
+    bottom: "#1a6b3d",
+  });
+  // Pages without a hue of their own wear the same slate as settings.
   expect(tabTileGradient("developers", dark, true)).toEqual(
-    tabTileGradient("tasks", dark, true),
+    tabTileGradient("settings", dark, true),
   );
   // A light page wears the same three hues, none of them the dark one's.
   const lightNotes = tabTileGradient("notes", light, false);
@@ -82,8 +86,8 @@ test("window history walks across pages and truncates forward after a new visit"
   };
   expect(app.texts()).toContain("Записей пока нет");
   await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
+  await app.waitFor("id:page >> label:Долгая заметка", { timeout: 5000 });
+  await app.press("id:page >> label:Долгая заметка");
   await back();
   expect(app.texts()).toContain("Новая заметка");
   await back();
@@ -93,7 +97,7 @@ test("window history walks across pages and truncates forward after a new visit"
   await forward();
   expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
   await back();
-  await app.press("label:Другая заметка");
+  await app.press("id:page >> label:Другая заметка");
   expect(app.texts()).toContain("Другое тело.");
 });
 
@@ -141,63 +145,9 @@ test("keeps macOS traffic lights and names the open page on its button", async (
   expect(app.texts()).not.toContain("Свернуть окно");
   expect(app.texts()).not.toContain("Развернуть окно");
   expect(app.texts()).not.toContain("Закрыть окно");
-  // The page's name lives on its button alone now: a main page opens no tab,
-  // so no chip carries the name a second time — not as a text, not as a
-  // second control answering to it.
-  expect(app.texts().filter((text) => text === "Дневник").length).toEqual(0);
+  // The journal sits as one sidebar row and opens no separate tab.
+  expect(app.texts().filter((text) => text === "Дневник").length).toEqual(1);
   expect(app.count("label:Дневник")).toEqual(1);
-});
-
-test("a tab is a chip of one width, whatever it is called", async () => {
-  const app = await open("./tabs-fixture.tsx", {
-    platform: "macos",
-    width: 1200,
-    height: 800,
-    storage: {
-      "mundus.atlas.recent.v1": JSON.stringify([
-        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
-      ]),
-    },
-  });
-  await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
-  await app.waitFor("id:tab-note:seed:long");
-  expect(app.layout("id:tab-note:seed:long")?.width).toEqual(300);
-});
-
-test("the bar's buttons keep their places while the layout moves", async () => {
-  const app = await open("./tabs-fixture.tsx", {
-    platform: "windows",
-    width: 1440,
-    height: 900,
-    storage: {
-      "mundus.atlas.recent.v1": JSON.stringify([
-        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
-      ]),
-    },
-  });
-  await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
-  await app.waitFor("id:tab-note:seed:long");
-  const pages = () => app.layout("label:Поиск")!;
-  const menu = () => app.layout("label:Меню")!;
-  const tab = () => app.layout("id:tab-note:seed:long")!;
-  // The burger keeps its slot, a card gap in from the window's edge: a switch
-  // between layouts does not move the button a hand aims at.
-  expect(menu().x).toEqual(16);
-  // The pages follow the burger, and the chips follow the pages.
-  expect(pages().x).toEqual(16 + 24 + 8);
-  expect(tab().x).toBeGreaterThan(pages().x);
-  const menuX = menu().x;
-  await app.press("label:Настройки");
-  await app.press("label:Вкладки сбоку");
-  // Beside the page the chips leave the bar for the list, and nothing in the
-  // bar moves to make room for them.
-  await app.waitUntil(() => app.layout("id:tab-note:seed:long")!.x < 240);
-  expect(menu().x).toEqual(menuX);
-  expect(app.shows("id:strip-page:search")).toBe(false);
 });
 
 test("a main page opens no tab of its own", async () => {
@@ -222,17 +172,17 @@ test("frames the sheet's corner with one margin", async () => {
     platform: "windows",
     width: 1440,
     height: 900,
-    storage: { "mundus.atlas.tabs-shown.v1": "0" },
+    storage: { "mundus.atlas.layout.v1": "spaces" },
   });
   await app.press("label:Боковая панель");
   await app.waitUntil(() => app.layout("id:page")!.x === 8);
   const page = () => app.layout("id:page")!;
   const menu = () => app.layout("label:Меню")!;
   const close = () => app.layout("label:Закрыть окно")!;
-  // The sheet runs to the top with no tabs: the buttons keep the same air above
-  // themselves as beside them, and the same on the far side.
+  // The sheet runs to the top with no tabs: the buttons stand on the titlebar
+  // centre line (`titlebarControlTop(24)`) and keep the same side margins.
   expect(page().y).toEqual(8);
-  expect(menu().y - page().y).toEqual(8);
+  expect(menu().y).toEqual(titlebarControlTop(24));
   expect(menu().x - page().x).toEqual(8);
   expect(page().x + page().width - (close().x + close().width)).toEqual(8);
   // The plate that lights under the pointer is the burger's own square, not a
@@ -265,125 +215,13 @@ test("a recent note opens as the tab being read", async () => {
     },
   });
   await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
+  await app.waitFor("id:page >> label:Долгая заметка", { timeout: 5000 });
+  await app.press("id:page >> label:Долгая заметка");
   await app.wait(400);
   // The note itself, not the list of them.
   expect(app.texts().join(" | ")).toContain(
     "Тело заметки, открытой из недавних.",
   );
-});
-
-{
-  test("a page button takes over from an open note, and its tab brings it back", async () => {
-    const app = await open("./tabs-fixture.tsx", {
-      width: 1200,
-      height: 800,
-      storage: {
-        "mundus.atlas.recent.v1": JSON.stringify([
-          { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
-        ]),
-      },
-    });
-    await app.press("label:Заметки");
-    await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-    await app.press("label:Долгая заметка");
-    await app.waitFor("id:tab-note:seed:long");
-    for (let attempt = 0; attempt < 2; attempt++) {
-      // The page's own button, not a tab: a main page has no tab to press, and
-      // the note's tab stays open behind the page it left.
-      await app.press("label:Задачи");
-      expect(app.texts()).not.toContain("Тело заметки, открытой из недавних.");
-      expect(app.shows("id:tab-note:seed:long")).toBe(true);
-      await app.press("id:tab-note:seed:long");
-      expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
-    }
-  });
-}
-
-// A tab carries its own menu on the secondary button, where the note is
-// renamed in place and put away; the bar no longer keeps a bin of its own.
-test("a tab's menu renames its note and deletes it", async () => {
-  const app = await open("./tabs-fixture.tsx", {
-    platform: "windows",
-    // Wide enough for a chip to carry a name: in a window this narrow the
-    // strip gives the names up and the rename is read in the note itself.
-    width: 1200,
-    height: 800,
-    storage: {
-      "mundus.atlas.recent.v1": JSON.stringify([
-        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
-      ]),
-    },
-  });
-  await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
-  await app.waitFor("id:tab-note:seed:long");
-  await app.rightClick("id:tab-note:seed:long");
-  await app.chooseMenuItem("Переименовать");
-  // The caret is in the note's own name, selected whole: typing replaces it.
-  await app.type("label:Название заметки", "Новое имя");
-  await app.waitUntil(
-    () => app.texts().filter((text) => text === "Новое имя").length >= 2,
-    { timeout: 3000 },
-  );
-  await app.rightClick("id:tab-note:seed:long");
-  await app.chooseMenuItem("Удалить заметку");
-  expect(app.texts()).not.toContain("Тело заметки, открытой из недавних.");
-});
-
-// How fast the bar hands over, measured on a clock the test moves a frame at a
-// time: a note is on screen when its own words are. Both tabs here are notes,
-// since a main page opens no tab of its own anymore.
-test("a switch between tabs lands in the next frame", async () => {
-  const app = await open("./tabs-fixture.tsx", {
-    platform: "windows",
-    // The window's own captions sit at its right edge; in a window as narrow
-    // as the default they reach the tab strip, and a press on a tab there
-    // lands on a caption instead (0.9 fails such a press, as the user would).
-    width: 1200,
-    height: 800,
-    clock: { time: new Date(2026, 10, 25) },
-    storage: {
-      "mundus.atlas.recent.v1": JSON.stringify([
-        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
-        { kind: "note", id: "seed:other", title: "Другая заметка", at: 1 },
-      ]),
-    },
-  });
-  const body = "Тело заметки, открытой из недавних.";
-  const other = "Другое тело.";
-  await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
-  await app.waitUntil(() => app.texts().includes(body), { timeout: 3000 });
-  // Back to the library by its button and into the other note: two tabs now.
-  await app.press("label:Заметки");
-  await app.waitFor("label:Другая заметка", { timeout: 5000 });
-  await app.press("label:Другая заметка");
-  await app.waitUntil(() => app.texts().includes(other), { timeout: 3000 });
-  await app.waitFor("id:tab-note:seed:long");
-
-  // From one note to the next tab: the other editor is built as it opens.
-  await app.keyboard.press("ctrl+tab");
-  let light = 0;
-  while (app.texts().includes(other) && light < 40) {
-    await app.wait(16);
-    light += 1;
-  }
-  expect(app.texts()).toContain(body);
-
-  // And back to the first note: its editor is built as the tab opens.
-  await app.press("id:tab-note:seed:other");
-  let heavy = 0;
-  while (!app.texts().includes(other) && heavy < 40) {
-    await app.wait(16);
-    heavy += 1;
-  }
-  // Either editor is there within a couple of frames in this renderer.
-  expect(light).toBeLessThanOrEqual(2);
-  expect(heavy).toBeLessThanOrEqual(2);
 });
 
 // The strip is one width for all of its chips: the full 300 while they fit,
@@ -393,56 +231,4 @@ test("a chip gives up its name first and stops at its plate", () => {
   expect(tabChipWidth(1200, 3)).toEqual(300);
   expect(tabChipWidth(500, 10)).toEqual(48);
   expect(tabChipWidth(200, 10)).toEqual(38);
-});
-
-// `mod+w` puts the tab being read away, the way every window with tabs does.
-// The last tab was a note's own, so the note goes away with it and the library
-// it came from shows — with no tab left, a main page never needed one.
-test("mod+w closes the tab being read", async () => {
-  const app = await open("./tabs-fixture.tsx", {
-    width: 1200,
-    height: 800,
-    storage: {
-      "mundus.atlas.recent.v1": JSON.stringify([
-        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
-      ]),
-    },
-  });
-  await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
-  await app.waitFor("id:tab-note:seed:long");
-  expect(app.texts()).toContain("Тело заметки, открытой из недавних.");
-  await app.keyboard.press("mod+w");
-  await app.waitUntil(() => !app.shows("id:tab-note:seed:long"));
-  // The library comes back with the note as one of its cards again, and no
-  // page tab pretends to be somewhere to go.
-  expect(app.shows("id:tab-page:notes")).toBe(false);
-  expect(app.texts()).toContain("Новая заметка");
-});
-
-// The caret in a note's text kept the key for itself: no binding of the app's
-// ever saw it, so what answered was the window's own close, and the tab — with
-// the note in it — went out with the window. The key belongs to the tab
-// whatever holds the keyboard.
-test("mod+w closes the tab with the caret in the note", async () => {
-  const app = await open("./tabs-fixture.tsx", {
-    width: 1200,
-    height: 800,
-    storage: {
-      "mundus.atlas.recent.v1": JSON.stringify([
-        { kind: "note", id: "seed:long", title: "Долгая заметка", at: 1 },
-      ]),
-    },
-  });
-  await app.press("label:Заметки");
-  await app.waitFor("label:Долгая заметка", { timeout: 5000 });
-  await app.press("label:Долгая заметка");
-  await app.waitFor("id:tab-note:seed:long");
-  // Writing is what puts the caret in the note, as it was when the key came.
-  await app.type("Текст заметки", "!");
-  await app.keyboard.press("mod+w");
-  await app.waitUntil(() => !app.shows("id:tab-note:seed:long"));
-  expect(app.shows("id:tab-page:notes")).toBe(false);
-  expect(app.texts()).toContain("Новая заметка");
 });

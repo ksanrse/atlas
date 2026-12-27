@@ -48,8 +48,7 @@ impl Engine {
     /// Every `core.workout` object the Engine holds, newest first. Read-only:
     /// the Hevy connector writes these, Atlas never does.
     pub fn workouts_list(&self) -> Result<Vec<Workout>, EngineError> {
-        let objects = self
-            .rpc(ops::OBJECTS_LIST, json!({"typeId": types::WORKOUT_TYPE}))?;
+        let objects = self.rpc(ops::OBJECTS_LIST, json!({"typeId": types::WORKOUT_TYPE}))?;
         let objects = objects.as_array().ok_or_else(|| {
             EngineError::local(
                 ErrorKind::InvalidRequest,
