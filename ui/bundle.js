@@ -11,155 +11,6 @@ import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/up
 setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#96631a\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#e8ddcd\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#96631a\",\n      \"selection\": \"#96631a38\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#222118\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#cc9630\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#8f8a80\",\n      \"accent\": \"#4e4228\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#423b2d\",\n      \"input\": \"#423b2d\",\n      \"ring\": \"#cc9630\",\n      \"selection\": \"#cc963038\",\n      \"sidebar\": \"#1b1a14\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#262519\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"0.0.5\",\"build\":15,\"development\":true}");
 
 //#endregion
-//#region reading-size.ts
-const textSize = signal(16);
-const codeSize = signal(15);
-const interfaceSize = signal(15);
-const secondarySize = () => interfaceSize() - 1;
-const contentSize = () => interfaceSize() + 1;
-const navSize = contentSize;
-const navLine = () => interfaceSize() + 7;
-function headingFontSize(level) {
-	const t = textSize();
-	if (level <= 1) return Math.round(t * 1.75);
-	if (level === 2) return Math.round(t * 1.375);
-	if (level === 3) return Math.round(t * 1.125);
-	if (level === 4) return t;
-	if (level === 5) return t - 1;
-	return t - 2;
-}
-function headingLineHeight(level) {
-	const base = [
-		36,
-		30,
-		26,
-		24,
-		22,
-		20
-	][level - 1] ?? 20;
-	return Math.round(base * textSize() / 16);
-}
-for (const [key, size] of [["text", textSize], ["code", codeSize]]) {
-	const storageKey = `mundus.atlas.font.${key}`;
-	Storage.getItem(storageKey).then((value) => {
-		const px = Number(value);
-		if (px >= 12 && px <= 24) size.set(px);
-	});
-}
-function setReadingSize(kind, px) {
-	if (!Number.isFinite(px) || px < 12 || px > 24) return;
-	(kind === "text" ? textSize : codeSize).set(px);
-	Storage.setItem(`mundus.atlas.font.${kind}`, String(px));
-}
-
-//#endregion
-//#region kit.tsx
-function Button(props) {
-	return (() => {
-		const __nsh_hv0 = element("view");
-		bindProp(__nsh_hv0, "onPress", () => props.disabled ? void 0 : props.onPress);
-		bindProp(__nsh_hv0, "hoverStyle", () => props.disabled ? void 0 : props.hoverStyle);
-		prop(__nsh_hv0, "role", "button");
-		bindProp(__nsh_hv0, "accessibilityLabel", () => props.primary ? props.label : void 0);
-		bindProp(__nsh_hv0, "accessibilityState", () => ({
-			selected: !!props.selected,
-			disabled: !!props.disabled
-		}));
-		bindProp(__nsh_hv0, "class", () => `rounded-md border px-3 py-2 ${props.className ?? ""}`);
-		bindProp(__nsh_hv0, "style", () => ({
-			backgroundColor: props.selected ? props.colors.card : props.colors.background,
-			borderColor: props.selected ? props.colors.accent : props.colors.border,
-			opacity: props.disabled ? .5 : 1,
-			...props.style
-		}));
-		const __nsh_hv1 = element("text");
-		prop(__nsh_hv1, "class", "text-[15px]");
-		bindProp(__nsh_hv1, "style", () => ({
-			fontWeight: props.primary ? 600 : 400,
-			color: props.textColor ?? (props.selected ? props.colors.foreground : props.colors.muted)
-		}));
-		insert(__nsh_hv1, () => props.label);
-		append(__nsh_hv0, __nsh_hv1);
-		return __nsh_hv0;
-	})();
-}
-function SectionTitle(props) {
-	return (() => {
-		const __nsh_hv5 = element("text");
-		bindProp(__nsh_hv5, "style", () => ({
-			marginBottom: 12,
-			color: props.colors.foreground,
-			fontSize: interfaceSize() - 1,
-			fontWeight: 600,
-			lineHeight: interfaceSize() + 6
-		}));
-		insert(__nsh_hv5, () => props.children);
-		return __nsh_hv5;
-	})();
-}
-function PageScroll(props) {
-	return (() => {
-		const __nsh_hv6 = element("scroll");
-		prop(__nsh_hv6, "scrollbar", false);
-		prop(__nsh_hv6, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
-		bindProp(__nsh_hv6, "style", () => ({ backgroundColor: props.colors.background }));
-		insert(__nsh_hv6, () => props.children);
-		return __nsh_hv6;
-	})();
-}
-
-//#endregion
-//#region navigation.json
-var navigation_default = [
-	{
-		"id": "journal",
-		"label": "Дневник",
-		"icon": "book.closed",
-		"footer": false
-	},
-	{
-		"id": "notes",
-		"label": "Заметки",
-		"icon": "note.text",
-		"footer": false
-	},
-	{
-		"id": "tasks",
-		"label": "Задачи",
-		"icon": "checklist",
-		"footer": false,
-		"devOnly": true
-	},
-	{
-		"id": "games",
-		"label": "Игры",
-		"icon": "folder",
-		"footer": false,
-		"devOnly": true
-	},
-	{
-		"id": "trainings",
-		"label": "Тренировки",
-		"icon": "figure.run",
-		"footer": false,
-		"devOnly": true
-	},
-	{
-		"id": "developers",
-		"label": "Для разработчиков",
-		"icon": "gearshape",
-		"footer": true,
-		"devOnly": true
-	},
-	{
-		"id": "settings",
-		"label": "Настройки",
-		"icon": "gearshape",
-		"footer": true
-	}
-];
-
-//#endregion
 //#region theme.json
 var cssVars = {
 	"theme": {
@@ -265,200 +116,6 @@ function accentMark(hex) {
 }
 
 //#endregion
-//#region state.ts
-/** What a note without a name is called. */
-const NOTE_UNTITLED = "Без названия";
-/**
-* A note's name as it is shown: a note with no name keeps one that reads, so a
-* tab, a row or a card never stands blank because the name is an empty string.
-*/
-function noteLabel(title) {
-	return String(title ?? "").trim() || "Без названия";
-}
-const fallback = {
-	route: "journal",
-	title: "Дневник",
-	todos: [],
-	journalEntries: [],
-	version: "",
-	devPages: true,
-	appearance: {
-		settings: {
-			mode: "dark",
-			light_theme: "monoatlas",
-			dark_theme: "monoatlas",
-			accent_source: "theme",
-			material: "default",
-			font_size: 15,
-			font_family: "Inter"
-		},
-		policy: { following: false },
-		capabilities: {
-			materials: [
-				"default",
-				"frosted",
-				"mica"
-			],
-			wallpaper_accent: false
-		}
-	},
-	appearanceEditable: false,
-	themes: previewThemes,
-	colors: previewThemes[0].dark,
-	sidebarVisible: true,
-	chrome: "tsx"
-};
-function resolveAppearanceColors(appearance, themes, fallbackColors) {
-	const settings = appearance.settings;
-	const dark = settings.mode !== "light";
-	return (themes.find((item) => item.key === (dark ? settings.dark_theme : settings.light_theme)) ?? themes[0])?.[dark ? "dark" : "light"] ?? fallbackColors;
-}
-function isSnapshot(value) {
-	if (typeof value !== "object" || value === null || !("route" in value) || !isRoute(value.route)) return false;
-	if (!("title" in value) || typeof value.title !== "string" || !("todos" in value) || !Array.isArray(value.todos)) return false;
-	if (!value.todos.every(isTodo$1) || !("journalEntries" in value) || !Array.isArray(value.journalEntries) || !value.journalEntries.every(isJournalEntry$1)) return false;
-	return "version" in value && typeof value.version === "string" && "appearanceEditable" in value && typeof value.appearanceEditable === "boolean" && "themes" in value && Array.isArray(value.themes) && "colors" in value && isColors(value.colors) && "sidebarVisible" in value && typeof value.sidebarVisible === "boolean" && "chrome" in value && (value.chrome === "native" || value.chrome === "tsx");
-}
-function isRoute(value) {
-	return value === "journal" || value === "notes" || value === "tasks" || value === "games" || value === "trainings" || value === "settings" || value === "developers";
-}
-function isTodo$1(value) {
-	return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string" && "title" in value && typeof value.title === "string" && "is_completed" in value && typeof value.is_completed === "boolean";
-}
-function isJournalEntry$1(value) {
-	return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string" && "text" in value && typeof value.text === "string" && "createdAt" in value && typeof value.createdAt === "string" && (!("voice" in value) || value.voice === void 0 || isJournalVoice(value.voice));
-}
-function isJournalVoice(value) {
-	return typeof value === "object" && value !== null && "durationMs" in value && typeof value.durationMs === "number" && "data" in value && typeof value.data === "string" && "peaks" in value && Array.isArray(value.peaks) && value.peaks.every((peak) => typeof peak === "number");
-}
-function isColors(value) {
-	if (typeof value !== "object" || value === null) return false;
-	return "background" in value && typeof value.background === "string" && "foreground" in value && typeof value.foreground === "string" && "muted" in value && typeof value.muted === "string" && "border" in value && typeof value.border === "string" && "accent" in value && typeof value.accent === "string" && "card" in value && typeof value.card === "string" && "sidebar" in value && typeof value.sidebar === "string";
-}
-
-//#endregion
-//#region app-shortcuts.ts
-const titles = {
-	sidebar: "Боковая панель — открыть/скрыть",
-	create: "Новая задача",
-	search: "Быстрый поиск",
-	note: "Новая заметка",
-	next: "Следующая вкладка",
-	previous: "Предыдущая вкладка",
-	close: "Закрыть вкладку",
-	reload: "Обновить данные"
-};
-const names = Object.keys(titles);
-const defaults = {
-	sidebar: "mod+shift+b",
-	create: "mod+n",
-	search: "mod+k",
-	note: "mod+t",
-	next: "ctrl+tab",
-	previous: "ctrl+shift+tab",
-	close: "mod+w",
-	reload: "mod+r"
-};
-const storageKey = "mundus.atlas.shortcuts.v1";
-const shortcuts = signal(defaults);
-const recording = signal(null);
-const apple = () => keymap.label("mod+k").includes("⌘");
-function heldKeys(before, held) {
-	const active = [
-		held.control && (apple() ? "ctrl" : "mod"),
-		held.alt && "alt",
-		held.shift && "shift",
-		held.platform && (apple() ? "mod" : "cmd")
-	].filter(Boolean);
-	return [...before.filter((k) => active.includes(k)), ...active.filter((k) => !before.includes(k))];
-}
-const symbols = {
-	left: "←",
-	right: "→",
-	up: "↑",
-	down: "↓",
-	escape: "ESC",
-	backspace: "⌫",
-	enter: "↵"
-};
-function keyLabel(key) {
-	const mod = apple() ? {
-		mod: "⌘",
-		ctrl: "⌃",
-		alt: "⌥",
-		shift: "⇧",
-		cmd: "⌘"
-	} : {
-		mod: "CTRL",
-		ctrl: "CTRL",
-		alt: "ALT",
-		shift: "SHIFT",
-		cmd: "WIN"
-	};
-	return symbols[key] ?? mod[key] ?? key.toUpperCase();
-}
-function baseKey(raw) {
-	const key = raw.toLowerCase().replace(/^arrow/, "");
-	if (key === " ") return "space";
-	const shifted = "~!@#$%^&*()_+{}|:\"<>?".indexOf(key);
-	return shifted >= 0 ? "`1234567890-=[]\\;',./"[shifted] : key;
-}
-function identity(binding) {
-	const parts = binding.split("+");
-	const key = parts.pop();
-	return [...parts.map((m) => m === "mod" ? apple() ? "cmd" : "ctrl" : m).sort(), key].join("+");
-}
-function valid(binding) {
-	const parts = binding.split("+");
-	const key = parts.pop();
-	const fn = /^f([1-9]|1\d|2[0-4])$/.test(key);
-	if (!fn && !/^(?:[a-z0-9]|enter|space|tab|backspace|delete|insert|up|down|left|right|home|end|pageup|pagedown|[-=\[\]\\;\u0027,./`])$/.test(key)) return false;
-	if (!parts.every((m) => [
-		"ctrl",
-		"alt",
-		"shift",
-		"mod",
-		"cmd"
-	].includes(m))) return false;
-	const id = identity(binding);
-	if (new Set(id.split("+")).size !== parts.length + 1) return false;
-	return (fn || parts.some((m) => m !== "shift")) && ![
-		"ctrl+q",
-		"cmd+q",
-		"cmd+h",
-		"cmd+m",
-		"alt+cmd+h",
-		"cmd+ctrl+f",
-		"alt+f4",
-		"f11",
-		"alt+tab",
-		"ctrl+b",
-		"cmd+b"
-	].includes(id);
-}
-function conflict(name, binding) {
-	if (/^shift\+[a-z]$/.test(binding)) return `Shift+${binding.slice(-1).toUpperCase()} вводит букву. Добавьте ${apple() ? "⌘ или ⌥" : "Ctrl или Alt"}`;
-	if (!valid(binding)) return "Попробуйте другое сочетание";
-	const other = names.find((n) => n !== name && identity(shortcuts()[n]) === identity(binding));
-	return other ? "Уже используется: " + titles[other] : null;
-}
-let edited = false;
-Storage.getItem(storageKey).then((value) => {
-	if (!value || edited) return;
-	try {
-		const saved = JSON.parse(value);
-		const loaded = { ...defaults };
-		for (const name of names) if (typeof saved[name] === "string" && valid(saved[name])) loaded[name] = saved[name];
-		if (new Set(names.map((n) => identity(loaded[n]))).size === names.length) shortcuts.set(loaded);
-	} catch {}
-});
-async function saveShortcuts(next = defaults) {
-	edited = true;
-	await Storage.setItem(storageKey, JSON.stringify(next));
-	shortcuts.set(next);
-}
-
-//#endregion
 //#region icons.ts
 const glyphs = {
 	search: "data:image/svg+xml,%3Csvg%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M17%2017L21%2021%22%20stroke%3D%22currentColor%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%3Cpath%20d%3D%22M19%2011C19%206.58172%2015.4183%203%2011%203C6.58172%203%203%206.58172%203%2011C3%2015.4183%206.58172%2019%2011%2019C15.4183%2019%2019%2015.4183%2019%2011Z%22%20stroke%3D%22currentColor%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E%0A",
@@ -509,6 +166,48 @@ function Glyph(props) {
 		}));
 		return __nsh_hv0;
 	})();
+}
+
+//#endregion
+//#region reading-size.ts
+const textSize = signal(16);
+const codeSize = signal(15);
+const interfaceSize = signal(15);
+const secondarySize = () => interfaceSize() - 1;
+const contentSize = () => interfaceSize() + 1;
+const navSize = contentSize;
+const navLine = () => interfaceSize() + 7;
+function headingFontSize(level) {
+	const t = textSize();
+	if (level <= 1) return Math.round(t * 1.75);
+	if (level === 2) return Math.round(t * 1.375);
+	if (level === 3) return Math.round(t * 1.125);
+	if (level === 4) return t;
+	if (level === 5) return t - 1;
+	return t - 2;
+}
+function headingLineHeight(level) {
+	const base = [
+		36,
+		30,
+		26,
+		24,
+		22,
+		20
+	][level - 1] ?? 20;
+	return Math.round(base * textSize() / 16);
+}
+for (const [key, size] of [["text", textSize], ["code", codeSize]]) {
+	const storageKey = `mundus.atlas.font.${key}`;
+	Storage.getItem(storageKey).then((value) => {
+		const px = Number(value);
+		if (px >= 12 && px <= 24) size.set(px);
+	});
+}
+function setReadingSize(kind, px) {
+	if (!Number.isFinite(px) || px < 12 || px > 24) return;
+	(kind === "text" ? textSize : codeSize).set(px);
+	Storage.setItem(`mundus.atlas.font.${kind}`, String(px));
 }
 
 //#endregion
@@ -1832,6 +1531,316 @@ function SolidButton(props) {
 		append(__nsh_hv43, __nsh_hv44);
 		return __nsh_hv43;
 	})();
+}
+
+//#endregion
+//#region kit.tsx
+function Button(props) {
+	const pillFill = () => props.selected ? props.colors.accent : mixHex(props.colors.card, props.colors.foreground, .08);
+	const pillHover = () => props.selected ? { opacity: .9 } : { backgroundColor: mixHex(props.colors.card, props.colors.foreground, .14) };
+	return (() => {
+		const __nsh_hv0 = element("view");
+		bindProp(__nsh_hv0, "onPress", () => props.disabled ? void 0 : props.onPress);
+		bindProp(__nsh_hv0, "hoverStyle", () => props.disabled ? void 0 : props.hoverStyle ?? (props.compact ? pillHover() : void 0));
+		prop(__nsh_hv0, "role", "button");
+		bindProp(__nsh_hv0, "accessibilityLabel", () => props.primary ? props.label : void 0);
+		bindProp(__nsh_hv0, "accessibilityState", () => ({
+			selected: !!props.selected,
+			disabled: !!props.disabled
+		}));
+		bindProp(__nsh_hv0, "class", () => props.compact ? `items-center justify-center rounded-full ${props.className ?? ""}` : `rounded-md border px-3 py-2 ${props.className ?? ""}`);
+		bindProp(__nsh_hv0, "style", () => props.compact ? {
+			height: 28,
+			paddingHorizontal: 13,
+			backgroundColor: pillFill(),
+			cursor: props.disabled ? "default" : "pointer",
+			opacity: props.disabled ? .5 : 1,
+			...props.style
+		} : {
+			backgroundColor: props.selected ? props.colors.card : props.colors.background,
+			borderColor: props.selected ? props.colors.accent : props.colors.border,
+			opacity: props.disabled ? .5 : 1,
+			...props.style
+		});
+		const __nsh_hv1 = element("text");
+		bindProp(__nsh_hv1, "class", () => props.compact ? "text-[13px]" : "text-[15px]");
+		bindProp(__nsh_hv1, "style", () => ({
+			fontWeight: props.primary ? 600 : props.compact ? 500 : 400,
+			color: props.textColor ?? (props.compact ? props.selected ? "#ffffff" : props.colors.foreground : props.selected ? props.colors.foreground : props.colors.muted)
+		}));
+		insert(__nsh_hv1, () => props.label);
+		append(__nsh_hv0, __nsh_hv1);
+		return __nsh_hv0;
+	})();
+}
+function SectionTitle(props) {
+	return (() => {
+		const __nsh_hv5 = element("text");
+		bindProp(__nsh_hv5, "style", () => ({
+			marginBottom: 12,
+			color: props.colors.foreground,
+			fontSize: interfaceSize() - 1,
+			fontWeight: 600,
+			lineHeight: interfaceSize() + 6
+		}));
+		insert(__nsh_hv5, () => props.children);
+		return __nsh_hv5;
+	})();
+}
+function PageScroll(props) {
+	return (() => {
+		const __nsh_hv6 = element("scroll");
+		prop(__nsh_hv6, "scrollbar", false);
+		prop(__nsh_hv6, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
+		bindProp(__nsh_hv6, "style", () => ({ backgroundColor: props.colors.background }));
+		insert(__nsh_hv6, () => props.children);
+		return __nsh_hv6;
+	})();
+}
+
+//#endregion
+//#region navigation.json
+var navigation_default = [
+	{
+		"id": "journal",
+		"label": "Дневник",
+		"icon": "book.closed",
+		"footer": false
+	},
+	{
+		"id": "notes",
+		"label": "Заметки",
+		"icon": "note.text",
+		"footer": false
+	},
+	{
+		"id": "tasks",
+		"label": "Задачи",
+		"icon": "checklist",
+		"footer": false,
+		"devOnly": true
+	},
+	{
+		"id": "games",
+		"label": "Игры",
+		"icon": "folder",
+		"footer": false,
+		"devOnly": true
+	},
+	{
+		"id": "trainings",
+		"label": "Тренировки",
+		"icon": "figure.run",
+		"footer": false,
+		"devOnly": true
+	},
+	{
+		"id": "developers",
+		"label": "Для разработчиков",
+		"icon": "gearshape",
+		"footer": true,
+		"devOnly": true
+	},
+	{
+		"id": "settings",
+		"label": "Настройки",
+		"icon": "gearshape",
+		"footer": true
+	}
+];
+
+//#endregion
+//#region state.ts
+/** What a note without a name is called. */
+const NOTE_UNTITLED = "Без названия";
+/**
+* A note's name as it is shown: a note with no name keeps one that reads, so a
+* tab, a row or a card never stands blank because the name is an empty string.
+*/
+function noteLabel(title) {
+	return String(title ?? "").trim() || "Без названия";
+}
+const fallback = {
+	route: "journal",
+	title: "Дневник",
+	todos: [],
+	journalEntries: [],
+	version: "",
+	devPages: true,
+	appearance: {
+		settings: {
+			mode: "dark",
+			light_theme: "monoatlas",
+			dark_theme: "monoatlas",
+			accent_source: "theme",
+			material: "default",
+			font_size: 15,
+			font_family: "Inter"
+		},
+		policy: { following: false },
+		capabilities: {
+			materials: [
+				"default",
+				"frosted",
+				"mica"
+			],
+			wallpaper_accent: false
+		}
+	},
+	appearanceEditable: false,
+	themes: previewThemes,
+	colors: previewThemes[0].dark,
+	sidebarVisible: true,
+	chrome: "tsx"
+};
+function resolveAppearanceColors(appearance, themes, fallbackColors) {
+	const settings = appearance.settings;
+	const dark = settings.mode !== "light";
+	return (themes.find((item) => item.key === (dark ? settings.dark_theme : settings.light_theme)) ?? themes[0])?.[dark ? "dark" : "light"] ?? fallbackColors;
+}
+function isSnapshot(value) {
+	if (typeof value !== "object" || value === null || !("route" in value) || !isRoute(value.route)) return false;
+	if (!("title" in value) || typeof value.title !== "string" || !("todos" in value) || !Array.isArray(value.todos)) return false;
+	if (!value.todos.every(isTodo$1) || !("journalEntries" in value) || !Array.isArray(value.journalEntries) || !value.journalEntries.every(isJournalEntry$1)) return false;
+	return "version" in value && typeof value.version === "string" && "appearanceEditable" in value && typeof value.appearanceEditable === "boolean" && "themes" in value && Array.isArray(value.themes) && "colors" in value && isColors(value.colors) && "sidebarVisible" in value && typeof value.sidebarVisible === "boolean" && "chrome" in value && (value.chrome === "native" || value.chrome === "tsx");
+}
+function isRoute(value) {
+	return value === "journal" || value === "notes" || value === "tasks" || value === "games" || value === "trainings" || value === "settings" || value === "developers";
+}
+function isTodo$1(value) {
+	return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string" && "title" in value && typeof value.title === "string" && "is_completed" in value && typeof value.is_completed === "boolean";
+}
+function isJournalEntry$1(value) {
+	return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string" && "text" in value && typeof value.text === "string" && "createdAt" in value && typeof value.createdAt === "string" && (!("voice" in value) || value.voice === void 0 || isJournalVoice(value.voice));
+}
+function isJournalVoice(value) {
+	return typeof value === "object" && value !== null && "durationMs" in value && typeof value.durationMs === "number" && "data" in value && typeof value.data === "string" && "peaks" in value && Array.isArray(value.peaks) && value.peaks.every((peak) => typeof peak === "number");
+}
+function isColors(value) {
+	if (typeof value !== "object" || value === null) return false;
+	return "background" in value && typeof value.background === "string" && "foreground" in value && typeof value.foreground === "string" && "muted" in value && typeof value.muted === "string" && "border" in value && typeof value.border === "string" && "accent" in value && typeof value.accent === "string" && "card" in value && typeof value.card === "string" && "sidebar" in value && typeof value.sidebar === "string";
+}
+
+//#endregion
+//#region app-shortcuts.ts
+const titles = {
+	sidebar: "Боковая панель — открыть/скрыть",
+	create: "Новая задача",
+	search: "Быстрый поиск",
+	note: "Новая заметка",
+	next: "Следующая вкладка",
+	previous: "Предыдущая вкладка",
+	close: "Закрыть вкладку",
+	reload: "Обновить данные"
+};
+const names = Object.keys(titles);
+const defaults = {
+	sidebar: "mod+shift+b",
+	create: "mod+n",
+	search: "mod+k",
+	note: "mod+t",
+	next: "ctrl+tab",
+	previous: "ctrl+shift+tab",
+	close: "mod+w",
+	reload: "mod+r"
+};
+const storageKey = "mundus.atlas.shortcuts.v1";
+const shortcuts = signal(defaults);
+const recording = signal(null);
+const apple = () => keymap.label("mod+k").includes("⌘");
+function heldKeys(before, held) {
+	const active = [
+		held.control && (apple() ? "ctrl" : "mod"),
+		held.alt && "alt",
+		held.shift && "shift",
+		held.platform && (apple() ? "mod" : "cmd")
+	].filter(Boolean);
+	return [...before.filter((k) => active.includes(k)), ...active.filter((k) => !before.includes(k))];
+}
+const symbols = {
+	left: "←",
+	right: "→",
+	up: "↑",
+	down: "↓",
+	escape: "ESC",
+	backspace: "⌫",
+	enter: "↵"
+};
+function keyLabel(key) {
+	const mod = apple() ? {
+		mod: "⌘",
+		ctrl: "⌃",
+		alt: "⌥",
+		shift: "⇧",
+		cmd: "⌘"
+	} : {
+		mod: "CTRL",
+		ctrl: "CTRL",
+		alt: "ALT",
+		shift: "SHIFT",
+		cmd: "WIN"
+	};
+	return symbols[key] ?? mod[key] ?? key.toUpperCase();
+}
+function baseKey(raw) {
+	const key = raw.toLowerCase().replace(/^arrow/, "");
+	if (key === " ") return "space";
+	const shifted = "~!@#$%^&*()_+{}|:\"<>?".indexOf(key);
+	return shifted >= 0 ? "`1234567890-=[]\\;',./"[shifted] : key;
+}
+function identity(binding) {
+	const parts = binding.split("+");
+	const key = parts.pop();
+	return [...parts.map((m) => m === "mod" ? apple() ? "cmd" : "ctrl" : m).sort(), key].join("+");
+}
+function valid(binding) {
+	const parts = binding.split("+");
+	const key = parts.pop();
+	const fn = /^f([1-9]|1\d|2[0-4])$/.test(key);
+	if (!fn && !/^(?:[a-z0-9]|enter|space|tab|backspace|delete|insert|up|down|left|right|home|end|pageup|pagedown|[-=\[\]\\;\u0027,./`])$/.test(key)) return false;
+	if (!parts.every((m) => [
+		"ctrl",
+		"alt",
+		"shift",
+		"mod",
+		"cmd"
+	].includes(m))) return false;
+	const id = identity(binding);
+	if (new Set(id.split("+")).size !== parts.length + 1) return false;
+	return (fn || parts.some((m) => m !== "shift")) && ![
+		"ctrl+q",
+		"cmd+q",
+		"cmd+h",
+		"cmd+m",
+		"alt+cmd+h",
+		"cmd+ctrl+f",
+		"alt+f4",
+		"f11",
+		"alt+tab",
+		"ctrl+b",
+		"cmd+b"
+	].includes(id);
+}
+function conflict(name, binding) {
+	if (/^shift\+[a-z]$/.test(binding)) return `Shift+${binding.slice(-1).toUpperCase()} вводит букву. Добавьте ${apple() ? "⌘ или ⌥" : "Ctrl или Alt"}`;
+	if (!valid(binding)) return "Попробуйте другое сочетание";
+	const other = names.find((n) => n !== name && identity(shortcuts()[n]) === identity(binding));
+	return other ? "Уже используется: " + titles[other] : null;
+}
+let edited = false;
+Storage.getItem(storageKey).then((value) => {
+	if (!value || edited) return;
+	try {
+		const saved = JSON.parse(value);
+		const loaded = { ...defaults };
+		for (const name of names) if (typeof saved[name] === "string" && valid(saved[name])) loaded[name] = saved[name];
+		if (new Set(names.map((n) => identity(loaded[n]))).size === names.length) shortcuts.set(loaded);
+	} catch {}
+});
+async function saveShortcuts(next = defaults) {
+	edited = true;
+	await Storage.setItem(storageKey, JSON.stringify(next));
+	shortcuts.set(next);
 }
 
 //#endregion
@@ -8855,6 +8864,7 @@ function UpdatesSection(props) {
 					append(__nsh_hv0, __nsh_hv1);
 					append(__nsh_hv0, __nsh_hv2);
 					insert(__nsh_hv0, component(Button, {
+						compact: true,
 						get colors() {
 							return colors();
 						},

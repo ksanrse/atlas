@@ -166,6 +166,7 @@ export function UpdatesSection(props: {
           ) : null}
         </View>
         <Button
+          compact
           colors={colors()}
           label={action().label}
           disabled={action().disabled}
