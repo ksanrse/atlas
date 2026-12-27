@@ -9569,7 +9569,7 @@ function Modal(props) {
 		}));
 		prop(__nsh_hv2, "role", "none");
 		const __nsh_hv11 = element("view");
-		prop(__nsh_hv11, "class", "w-full px-5 pb-5");
+		bindProp(__nsh_hv11, "class", () => props.flush ? "w-full" : "w-full px-5 pb-5");
 		insert(__nsh_hv11, () => props.children);
 		append(__nsh_hv2, __nsh_hv11);
 		insert(__nsh_hv2, () => (props.title || props.onBack) && (() => {
@@ -13512,6 +13512,7 @@ function QuickSearch(props) {
 		};
 	});
 	return component(Modal, {
+		flush: true,
 		get colors() {
 			return props.colors;
 		},
@@ -13637,7 +13638,6 @@ function QuickSearch(props) {
 							bindProp(__nsh_hv12, "style", () => ({
 								height: 36,
 								paddingHorizontal: 18,
-								borderRadius: 8,
 								gap: 10,
 								cursor: "pointer",
 								backgroundColor: active() ? ink(.09) : "transparent"

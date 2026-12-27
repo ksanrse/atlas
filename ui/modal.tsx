@@ -18,6 +18,8 @@ export function Modal(props: {
   footer?: any;
   onBack?: () => void;
   width?: number;
+  /// Drop the body's own padding (for edge-to-edge command palettes).
+  flush?: boolean;
   /// The ✕ over the title. A dialog whose footer carries its own «Закрыть»
   /// turns it off: one way out is enough, and two read as two different ones.
   closeIcon?: boolean;
@@ -89,7 +91,9 @@ export function Modal(props: {
             )}
           </View>
         )}
-        <View class="w-full px-5 pb-5">{props.children}</View>
+        <View class={props.flush ? "w-full" : "w-full px-5 pb-5"}>
+          {props.children}
+        </View>
         {props.footer && (
           <View
             class="flex-row items-center justify-between border-t px-5 py-3"

@@ -157,6 +157,7 @@ export function QuickSearch(props: {
 
   return (
     <Modal
+      flush
       colors={props.colors}
       onDismiss={props.onDismiss}
       onBack={preview() ? () => preview.set(null) : undefined}
@@ -271,7 +272,6 @@ export function QuickSearch(props: {
                       style={{
                         height: 36,
                         paddingHorizontal: 18,
-                        borderRadius: 8,
                         gap: 10,
                         cursor: "pointer",
                         backgroundColor: active() ? ink(0.09) : "transparent",
