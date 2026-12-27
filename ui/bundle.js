@@ -8899,10 +8899,10 @@ function UpdatesSection(props) {
 					value: beta() ? "beta" : "stable",
 					options: [{
 						value: "stable",
-						label: "Стабильный"
+						label: "Stable"
 					}, {
 						value: "beta",
-						label: "Пробный"
+						label: "Nightly"
 					}],
 					onSelect: (value) => {
 						const next = value === "beta";

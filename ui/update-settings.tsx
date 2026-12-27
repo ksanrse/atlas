@@ -189,8 +189,8 @@ export function UpdatesSection(props: {
         label: "Выбрать канал обновлений",
         value: beta() ? "beta" : "stable",
         options: [
-          { value: "stable", label: "Стабильный" },
-          { value: "beta", label: "Пробный" },
+          { value: "stable", label: "Stable" },
+          { value: "beta", label: "Nightly" },
         ],
         onSelect: (value) => {
           const next = value === "beta";
