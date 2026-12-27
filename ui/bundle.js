@@ -13614,7 +13614,6 @@ function QuickSearch(props) {
 						}));
 						const __nsh_hv11 = element("text");
 						prop(__nsh_hv11, "class", "min-w-0 flex-1");
-						prop(__nsh_hv11, "numberOfLines", 1);
 						bindProp(__nsh_hv11, "style", () => ({
 							color: fg(),
 							fontSize: 13

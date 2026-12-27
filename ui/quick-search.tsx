@@ -255,7 +255,6 @@ export function QuickSearch(props: {
                   ) : null}
                   <Text
                     class="min-w-0 flex-1"
-                    numberOfLines={1}
                     style={{ color: fg(), fontSize: 13 }}
                   >
                     {item.label}
