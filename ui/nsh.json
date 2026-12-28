@@ -1,13 +1,15 @@
 {
   "name": "Atlas",
   "id": "com.mundus.atlas",
-  "version": "0.0.5",
-  "build": 15,
+  "version": "0.0.6",
+  "build": 16,
   "capabilities": {
     "host": [],
     "clipboard": true,
     "openUrl": true,
-    "windows": { "max": 2 }
+    "windows": {
+      "max": 2
+    }
   },
   "updater": {
     "github": "ksanrse/atlas",
