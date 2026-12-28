@@ -54,6 +54,7 @@ export function NoteTitlebar(props: {
   dark: boolean;
   onRename: (title: string) => void;
   onExportPdf: () => void;
+  onExportMarkdown: () => void;
   onDelete: () => void;
   /// A press on the bar's empty part, where the bar is the window's own band.
   onDrag?: (clicks: number) => void;
@@ -195,6 +196,10 @@ export function NoteTitlebar(props: {
             void Menu.popup(
               [
                 { label: "Экспорт в PDF…", onSelect: props.onExportPdf },
+                {
+                  label: "Экспорт в Markdown…",
+                  onSelect: props.onExportMarkdown,
+                },
                 { type: "separator" },
                 { label: "Удалить заметку", onSelect: props.onDelete },
               ],

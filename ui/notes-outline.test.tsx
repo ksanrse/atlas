@@ -194,3 +194,52 @@ test("heading positions are read once per document revision", () => {
   expect(other).toEqual([99]);
   expect(cachedByRev(cache, "session", 8, () => [0])).toEqual([8]);
 });
+
+test("tasks, marks and pictures reach the Markdown", () => {
+  const text = (value: string, ...marks: object[]) => ({
+    type: "text",
+    text: value,
+    marks,
+  });
+  const markdown = markdownOf(
+    doc(
+      {
+        type: "taskList",
+        content: [
+          {
+            type: "taskItem",
+            attrs: { checked: true },
+            content: [paragraph("готово")],
+          },
+          {
+            type: "taskItem",
+            attrs: { checked: false },
+            content: [paragraph("впереди")],
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        content: [
+          text("жирный", { type: "bold" }),
+          text(" и "),
+          text("ссылка", {
+            type: "link",
+            attrs: { href: "https://example.com" },
+          }),
+        ],
+      },
+      {
+        type: "paragraph",
+        content: [
+          { type: "image", attrs: { src: "https://example.com/a.png" } },
+        ],
+      },
+    ),
+  );
+  expect(markdown).toContain("[x] готово");
+  expect(markdown).toContain("[ ] впереди");
+  expect(markdown).toContain("**жирный**");
+  expect(markdown).toContain("[ссылка](https://example.com)");
+  expect(markdown).toContain("](https://example.com/a.png)");
+});

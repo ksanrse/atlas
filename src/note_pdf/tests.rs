@@ -94,8 +94,15 @@ fn sampler() -> Value {
                 ],
             ),
             json!({"type": "horizontalRule"}),
-            json!({"type": "image", "attrs": {"src": PIXEL, "width": 80}}),
-            json!({"type": "image", "attrs": {"src": "https://example.com/a.png", "alt": "схема"}}),
+            block(
+                "paragraph",
+                vec![
+                    text("До картинки"),
+                    json!({"type": "image", "attrs": {"src": PIXEL, "width": 80}}),
+                    text("после неё"),
+                    json!({"type": "image", "attrs": {"src": "https://example.com/a.png", "alt": "схема"}}),
+                ],
+            ),
         ],
     )
 }
@@ -133,6 +140,8 @@ fn every_block_reaches_the_file() {
         "Цитата",
         "println",
         "Альфа",
+        "До картинки",
+        "после неё",
         "[схема]",
     ] {
         assert!(words.contains(expected), "{expected} is not in {words}");

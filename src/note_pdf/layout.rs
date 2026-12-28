@@ -130,19 +130,18 @@ impl Layout {
             "blockquote" => self.quote(node, x, width),
             "codeBlock" => self.code(node, x, width),
             "table" => self.table(node, x, width),
-            "image" => self.image(node, x, width),
             "horizontalRule" => {
                 self.room(2.0 * GAP);
                 self.over(x, self.at.y + GAP, width, 0.75, PAPER.border, None);
                 self.at.y += 2.0 * GAP;
             }
-            "paragraph" => self.text(&spans(node), BODY, x, width),
+            "paragraph" => self.prose(node, BODY, x, width),
             // A block this version does not know still has its text.
             _ if children(node)
                 .iter()
                 .any(|child| child.get("text").is_some()) =>
             {
-                self.text(&spans(node), BODY, x, width);
+                self.prose(node, BODY, x, width);
             }
             _ => self.stack(children(node), x, width, GAP),
         }
@@ -165,7 +164,29 @@ impl Layout {
             weight: 650,
             ..BODY
         };
-        self.text(&spans(node), look, x, width);
+        self.prose(node, look, x, width);
+    }
+
+    /// A block's text. The editor keeps a picture among the words: on paper it
+    /// takes a line of its own between them.
+    fn prose(&mut self, node: &Value, look: Look, x: f32, width: f32) {
+        let picture = |node: &Value| kind(node) == "image";
+        let inline = children(node);
+        if inline.is_empty() {
+            return self.text(&[], look, x, width);
+        }
+        for (index, part) in inline
+            .chunk_by(|one, next| !picture(one) && !picture(next))
+            .enumerate()
+        {
+            if index > 0 {
+                self.at.y += ITEM_GAP;
+            }
+            match part {
+                [only] if picture(only) => self.image(only, x, width),
+                words => self.text(&spans(words), look, x, width),
+            }
+        }
     }
 
     fn list(&mut self, node: &Value, x: f32, width: f32) {
@@ -224,7 +245,12 @@ impl Layout {
         self.room(CODE.size * CODE.leading + 2.0 * CODE_PAD);
         let top = self.at;
         self.at.y += CODE_PAD;
-        self.text(&spans(node), CODE, x + CODE_PAD, width - 2.0 * CODE_PAD);
+        self.text(
+            &spans(children(node)),
+            CODE,
+            x + CODE_PAD,
+            width - 2.0 * CODE_PAD,
+        );
         self.at.y += CODE_PAD;
         self.ground(top, x, width, PAPER.wash, None);
     }

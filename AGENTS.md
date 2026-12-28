@@ -20,8 +20,8 @@ Releases этого репо.
   окно журнала приложения и вырезание путей и адресов перед отправкой),
   `report.check` — авто-отчёт о сбое при старте (`report_crash.rs`: маркер
   паники, `kind=crash`, анонимный id установки и тумблер в настройках).
-  `notes.export-pdf` — экспорт заметки: диалог в `note_export.rs`, вёрстка
-  страниц в `src/note_pdf.rs` и `src/note_pdf/`.
+  `notes.export-pdf`, `notes.export-markdown` — экспорт заметки: диалог в `note_export.rs`, вёрстка
+  страниц PDF в `src/note_pdf.rs` и `src/note_pdf/`.
 - `src/nsh_host.rs`, `src/e2e/` — хост NSH и сценарии e2e (только с фичей
   `e2e`).
 - `src/model.rs`, `src/model/` — модель задач и проектов (`Todo`, `Project`),

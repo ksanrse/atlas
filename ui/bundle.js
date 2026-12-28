@@ -3799,6 +3799,10 @@ function NoteTitlebar(props) {
 					label: "Экспорт в PDF…",
 					onSelect: props.onExportPdf
 				},
+				{
+					label: "Экспорт в Markdown…",
+					onSelect: props.onExportMarkdown
+				},
 				{ type: "separator" },
 				{
 					label: "Удалить заметку",
@@ -4838,6 +4842,18 @@ function documentOf(doc) {
 		};
 	}
 }
+function markdownOf(doc) {
+	const session = createRichEditor({
+		extensions: editorExtensions(),
+		content: documentOf(doc),
+		format: "json"
+	});
+	try {
+		return session.getMarkdown();
+	} finally {
+		session.dispose();
+	}
+}
 function headingsOf(doc) {
 	const root = doc;
 	if (!root || !Array.isArray(root.content)) return [];
@@ -5482,8 +5498,19 @@ let exportStatusTimer = null;
 function exportOpenNote() {
 	commands.exportPdf?.(noteLabel(openNoteTitle()), currentDoc());
 }
+function exportOpenNoteMarkdown() {
+	const title = noteLabel(openNoteTitle());
+	let body;
+	try {
+		body = markdownOf(currentDoc());
+	} catch (error) {
+		confirmNoteExport({ error: String(error) });
+		return;
+	}
+	commands.exportMarkdown?.(title, `# ${title}\n\n${body.trim()}\n`);
+}
 function confirmNoteExport(event) {
-	exportStatus.set(event.error ? "Не удалось сохранить PDF" : "PDF сохранён");
+	exportStatus.set(event.error ? "Не удалось сохранить файл" : "Файл сохранён");
 	if (exportStatusTimer) clearTimeout(exportStatusTimer);
 	exportStatusTimer = setTimeout(() => exportStatus.set(null), 4e3);
 }
@@ -6700,6 +6727,7 @@ function NoteView(props) {
 			},
 			onRename: renameOpenNote,
 			onExportPdf: exportOpenNote,
+			onExportMarkdown: exportOpenNoteMarkdown,
 			onDelete: removeNote,
 			get onDrag() {
 				return props.onDrag;
@@ -15896,6 +15924,10 @@ function App() {
 					exportPdf: (title, doc) => node.command("notes.export-pdf", {
 						title,
 						doc
+					}),
+					exportMarkdown: (title, text) => node.command("notes.export-markdown", {
+						title,
+						text
 					})
 				});
 			},

@@ -49,7 +49,16 @@ test("a note at its top keeps the bar empty but for the menu", async () => {
   expect(app.menu()?.map((item) => item.label)).toContain("Экспорт в PDF…");
   await app.chooseMenuItem("Экспорт в PDF…");
   await app.wait(100);
-  expect(app.texts()).toContain("PDF сохранён");
+  expect(app.texts()).toContain("Файл сохранён");
+});
+
+test("the menu exports the note as Markdown", async () => {
+  const app = await open("./notes-focus-fixture.tsx", page);
+  await app.press("label:Заметка 2");
+  await app.press("label:Действия с заметкой");
+  await app.chooseMenuItem("Экспорт в Markdown…");
+  await app.wait(100);
+  expect(app.texts()).toContain("Файл сохранён");
 });
 
 test("the menu deletes the open note", async () => {

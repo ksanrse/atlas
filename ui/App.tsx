@@ -1714,6 +1714,8 @@ function App() {
             reload: () => node.command("notes.reload"),
             exportPdf: (title, doc) =>
               node.command("notes.export-pdf", { title, doc }),
+            exportMarkdown: (title, text) =>
+              node.command("notes.export-markdown", { title, text }),
           });
         }}
         route={route()}

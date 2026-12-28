@@ -53,15 +53,15 @@ pub(super) struct Line {
     pub runs: Vec<Run>,
 }
 
-/// The inline children of `node`, a hard break as the newline it is.
-pub(super) fn spans(node: &Value) -> Vec<Span> {
+/// Inline nodes as text, a hard break as the newline it is.
+pub(super) fn spans(inline: &[Value]) -> Vec<Span> {
     let mut spans = Vec::new();
-    collect(node, &mut spans);
+    collect(inline, &mut spans);
     spans
 }
 
-fn collect(node: &Value, spans: &mut Vec<Span>) {
-    for child in children(node) {
+fn collect(inline: &[Value], spans: &mut Vec<Span>) {
+    for child in inline {
         if kind(child) == "hardBreak" {
             spans.push(Span {
                 text: "\n".to_owned(),
@@ -87,7 +87,7 @@ fn collect(node: &Value, spans: &mut Vec<Span>) {
             }
             spans.push(span);
         } else {
-            collect(child, spans);
+            collect(children(child), spans);
         }
     }
 }

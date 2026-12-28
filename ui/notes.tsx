@@ -90,6 +90,7 @@ type NoteCommands = {
   reload(): void;
   /// Missing where the host has no files to write to, as on a phone.
   exportPdf?(title: string, doc: unknown): void;
+  exportMarkdown?(title: string, text: string): void;
 };
 
 type SlashItem = {
@@ -1211,10 +1212,7 @@ function documentOf(doc: unknown): unknown {
 /// Markdown spelling is the check that it stays Markdown's shape.
 export function markdownOf(doc: unknown): string {
   const session = createRichEditor({
-    extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3, 4, 5, 6] } }),
-      TableKit.configure({}),
-    ],
+    extensions: editorExtensions(),
     content: documentOf(doc) as never,
     format: "json",
   });
@@ -2114,9 +2112,23 @@ function exportOpenNote() {
   commands.exportPdf?.(noteLabel(openNoteTitle()), currentDoc());
 }
 
+/// The name goes first as the page's own heading, so the file reads whole
+/// under any file name.
+function exportOpenNoteMarkdown() {
+  const title = noteLabel(openNoteTitle());
+  let body: string;
+  try {
+    body = markdownOf(currentDoc());
+  } catch (error) {
+    confirmNoteExport({ error: String(error) });
+    return;
+  }
+  commands.exportMarkdown?.(title, `# ${title}\n\n${body.trim()}\n`);
+}
+
 /// The host wrote the file, or says why it could not.
 export function confirmNoteExport(event: { error?: string | null }) {
-  exportStatus.set(event.error ? "Не удалось сохранить PDF" : "PDF сохранён");
+  exportStatus.set(event.error ? "Не удалось сохранить файл" : "Файл сохранён");
   if (exportStatusTimer) clearTimeout(exportStatusTimer);
   exportStatusTimer = setTimeout(() => exportStatus.set(null), 4000);
 }
@@ -3605,6 +3617,7 @@ function NoteView(props: {
             dark={props.dark}
             onRename={renameOpenNote}
             onExportPdf={exportOpenNote}
+            onExportMarkdown={exportOpenNoteMarkdown}
             onDelete={removeNote}
             onDrag={props.onDrag}
           />

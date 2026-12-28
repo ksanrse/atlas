@@ -45,8 +45,11 @@ bindNoteCommands({
   remove(id) {
     library = library.filter((note) => note.id !== id);
   },
-  exportPdf(title) {
-    (globalThis as { atlasExport?: string }).atlasExport = title;
+  exportPdf() {
+    confirmNoteExport({});
+  },
+  exportMarkdown(_title, text) {
+    console.log(`[export] ${JSON.stringify(text)}`);
     confirmNoteExport({});
   },
   reload() {

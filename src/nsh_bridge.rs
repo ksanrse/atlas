@@ -1194,7 +1194,8 @@ impl NativeComponent for AtlasBridge {
             "notes.reload" => {
                 let _ = self.notes_commands.send(NotesRequest::Reload);
             }
-            "notes.export-pdf" => note_export::ask(args, self.context.clone(), cx),
+            "notes.export-pdf" => note_export::pdf(args, self.context.clone(), cx),
+            "notes.export-markdown" => note_export::markdown(args, self.context.clone(), cx),
             "notes.delete" => {
                 if let Some(id) = args.get("id").and_then(Value::as_str) {
                     let _ = self
