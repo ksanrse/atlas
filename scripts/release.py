@@ -8,8 +8,10 @@ import plistlib
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
+import time
 import tomllib
 import zipfile
 
@@ -269,6 +271,35 @@ def write_resources(resources, bundle):
     )
 
 
+# How long to wait before each new try at a disk image, in seconds.
+DISK_IMAGE_PAUSES = (5, 10, 20, 40)
+
+
+def create_disk_image(source, target):
+    """Pack `source` into a disk image, trying again when macOS holds it.
+
+    On a hosted runner `hdiutil create` fails at random with "Resource busy"
+    while a system service scans the fresh files (actions/runner-images#7522).
+    Its own message is printed on every failure: captured and dropped, it left
+    a red nightly with no reason in the log.
+    """
+    command = [
+        "hdiutil", "create", "-volname", "Atlas", "-srcfolder", str(source),
+        "-ov", "-format", "UDZO", str(target),
+    ]
+    for pause in (*DISK_IMAGE_PAUSES, None):
+        try:
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            return
+        except subprocess.CalledProcessError as error:
+            reason = (error.stderr or error.stdout or "").strip()
+            print(f"hdiutil create failed ({error.returncode}): {reason}", file=sys.stderr, flush=True)
+            if pause is None:
+                raise
+        target.unlink(missing_ok=True)
+        time.sleep(pause)
+
+
 def package(target):
     version = tomllib.loads(Path("Cargo.toml").read_text("utf-8"))["package"]["version"]
     version_tuple(version)
@@ -354,11 +385,7 @@ def package(target):
         shutil.rmtree(image, ignore_errors=True)
         shutil.copytree(app, image / app.name, symlinks=True)
         (image / "Applications").symlink_to("/Applications")
-        subprocess.run(
-            ["hdiutil", "create", "-volname", "Atlas", "-srcfolder", str(image),
-             "-ov", "-format", "UDZO", str(dist / f"Atlas-{archive_version}.dmg")],
-            check=True, capture_output=True,
-        )
+        create_disk_image(image, dist / f"Atlas-{archive_version}.dmg")
         shutil.rmtree(image)
     else:
         # As on Windows: one directory, the executable and the resources in it.

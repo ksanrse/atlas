@@ -261,3 +261,63 @@ test("the palette picker lists the themes and sets both appearances", async () =
         true,
   );
 });
+
+test("the host's state keeps its whole theme table and paints the chosen one", async () => {
+  // Every state the host sends carries all its palettes. The screen once put
+  // its own two in their place, so the picker offered nothing else.
+  const themes: AtlasTheme[] = [
+    ...fallback.themes,
+    ...Array.from({ length: 30 }, (_, index) => ({
+      key: `extra-${index}`,
+      name: `Extra ${index}`,
+      light: { ...fallback.colors },
+      dark: { ...fallback.colors, background: "#123456" },
+    })),
+  ];
+  const state = { ...fallback, devPages: false, themes };
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+    host: { params: { atlas: state } },
+    storage: {
+      "mundus.atlas.appearance.v1": JSON.stringify({
+        mode: "dark",
+        light_theme: "extra-29",
+        dark_theme: "extra-29",
+        font_size: 13,
+      }),
+    },
+  });
+  await app.nativeEvent("id:atlas-bridge", "state", state);
+  await app.press("Настройки");
+  await app.press("label:Внешний вид");
+  await app.waitUntil(() => app.texts().includes("Extra 29"));
+  await app.press("label:Выбрать оформление");
+  await app.waitUntil(() => app.texts().includes("Extra 0"));
+  expect(app.texts()).toContain("Extra 28");
+});
+
+test("the layout previews wear the theme picked while they are open", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+    host: { params: { atlas: { ...fallback, devPages: false } } },
+    storage: {
+      "mundus.atlas.appearance.v1": JSON.stringify({
+        mode: "dark",
+        light_theme: "monoatlas",
+        dark_theme: "monoatlas",
+        font_size: 13,
+      }),
+    },
+  });
+  await app.press("Настройки");
+  await app.press("label:Внешний вид");
+  const ground = () => app.viewStyle("label:Rail")?.backgroundColor;
+  const before = ground();
+  await app.press("label:Выбрать оформление");
+  await app.press("Варианты выбора >> Mundus");
+  await app.waitUntil(() => ground() !== before);
+});

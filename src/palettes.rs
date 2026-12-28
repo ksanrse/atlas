@@ -254,6 +254,39 @@ mod tests {
         assert_eq!(keys.len(), THEMES.len());
     }
 
+    #[test]
+    fn every_border_is_a_hairline_on_its_page() {
+        // The Rune table once blended its borders the wrong way round, and
+        // every card and rule was drawn nearly black on light, white on dark.
+        fn luminance(color: u32) -> f64 {
+            let channel = |shift: u32| {
+                let c = f64::from((color >> shift) & 0xff) / 255.0;
+                if c <= 0.03928 {
+                    c / 12.92
+                } else {
+                    ((c + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+        }
+        fn contrast(a: u32, b: u32) -> f64 {
+            let (a, b) = (luminance(a), luminance(b));
+            (a.max(b) + 0.05) / (a.min(b) + 0.05)
+        }
+        for theme in THEMES.iter() {
+            for palette in [&theme.light, &theme.dark] {
+                for border in [palette.border, palette.sidebar_divider] {
+                    let ratio = contrast(palette.bg, border);
+                    assert!(
+                        ratio < 3.0,
+                        "{}: border {border:06x} at {ratio:.1}",
+                        theme.key
+                    );
+                }
+            }
+        }
+    }
+
     /// The theme the app opens with is Atlas's own file, `ui/theme.json`, and it
     /// is generated from the palette the app defaults to: the first frame
     /// already wears the scheme `setTheme` then keeps in sync, and nothing is

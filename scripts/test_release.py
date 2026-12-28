@@ -1,8 +1,9 @@
 """Run with: python scripts/test_release.py"""
 
-from pathlib import Path
+import io
 import json
 import os
+from pathlib import Path
 import plistlib
 import shutil
 import subprocess
@@ -371,5 +372,35 @@ def test_release():
     print("Release version checks passed")
 
 
+def test_disk_image_retries():
+    busy = subprocess.CalledProcessError(1, "hdiutil", stderr="hdiutil: create failed - Resource busy")
+    pauses = list(release.DISK_IMAGE_PAUSES)
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory) / "Atlas.dmg"
+        # A busy image is tried again, and the half-written file goes first.
+        target.write_bytes(b"half")
+        with patch.object(release.subprocess, "run", side_effect=[busy, busy, None]) as run, \
+                patch.object(release.time, "sleep") as sleep, \
+                patch.object(release.sys, "stderr", io.StringIO()) as log:
+            release.create_disk_image(Path("image"), target)
+        assert run.call_count == 3
+        assert [call.args[0] for call in sleep.call_args_list] == pauses[:2]
+        assert log.getvalue().count("Resource busy") == 2
+        assert not target.exists()
+        # A failure that never clears still fails the build.
+        with patch.object(release.subprocess, "run", side_effect=busy) as run, \
+                patch.object(release.time, "sleep"), \
+                patch.object(release.sys, "stderr", io.StringIO()):
+            try:
+                release.create_disk_image(Path("image"), target)
+            except subprocess.CalledProcessError:
+                pass
+            else:
+                raise AssertionError("Swallowed a disk image that was never made")
+        assert run.call_count == len(pauses) + 1
+    print("Disk image retry checks passed")
+
+
 if __name__ == "__main__":
     test_release()
+    test_disk_image_retries()
