@@ -401,6 +401,26 @@ def test_disk_image_retries():
     print("Disk image retry checks passed")
 
 
+def test_disk_image_size_is_stated():
+    with tempfile.TemporaryDirectory() as directory:
+        elsewhere = Path(directory) / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / "big").write_bytes(b"x" * 4_000_000)
+        source = Path(directory) / "image"
+        (source / "Atlas.app").mkdir(parents=True)
+        (source / "Atlas.app" / "atlas").write_bytes(b"x" * 1_024_000)
+        (source / "Applications").symlink_to(elsewhere)
+        # A quarter on top and the spare room; what a shortcut points at is not packed.
+        expected = 1250 + release.DISK_IMAGE_SPARE_KB
+        assert release.disk_image_kilobytes(source) == expected
+        with patch.object(release.subprocess, "run") as run:
+            release.create_disk_image(source, Path(directory) / "Atlas.dmg")
+        command = run.call_args.args[0]
+        assert command[command.index("-size") + 1] == f"{expected}k"
+    print("Disk image size checks passed")
+
+
 if __name__ == "__main__":
     test_release()
     test_disk_image_retries()
+    test_disk_image_size_is_stated()
