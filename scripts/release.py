@@ -273,18 +273,28 @@ def write_resources(resources, bundle):
 
 # How long to wait before each new try at a disk image, in seconds.
 DISK_IMAGE_PAUSES = (5, 10, 20, 40)
+DISK_IMAGE_SPARE_KB = 64 * 1024
+
+
+def disk_image_kilobytes(source):
+    """Room for every file by its full length, with a quarter and 64 MB to spare."""
+    files = [path for path in source.rglob("*") if path.is_file() and not path.is_symlink()]
+    content = sum(path.stat().st_size for path in files)
+    return content * 5 // 4 // 1024 + DISK_IMAGE_SPARE_KB
 
 
 def create_disk_image(source, target):
-    """Pack `source` into a disk image, trying again when macOS holds it.
+    """Pack `source` into a disk image whose size is stated, not guessed.
 
-    On a hosted runner `hdiutil create` fails at random with "Resource busy"
-    while a system service scans the fresh files (actions/runner-images#7522).
-    Its own message is printed on every failure: captured and dropped, it left
-    a red nightly with no reason in the log.
+    Left to itself, `hdiutil create -srcfolder` estimates the size, and on the
+    hosted runner it came out too small for files written a moment earlier:
+    "No space left on device" with 91 GB free (v0.0.6, 2026-12-28). The spare
+    room is empty and compresses away. Any other failure is tried again, and
+    `hdiutil`'s own message is printed each time.
     """
     command = [
         "hdiutil", "create", "-volname", "Atlas", "-srcfolder", str(source),
+        "-size", f"{disk_image_kilobytes(source)}k",
         "-ov", "-format", "UDZO", str(target),
     ]
     for pause in (*DISK_IMAGE_PAUSES, None):
