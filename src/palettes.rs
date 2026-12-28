@@ -51,6 +51,24 @@ const MONOATLAS: ThemeDef = ThemeDef {
     },
 };
 
+/// The tones of a page meant for paper (a note's PDF): white whatever theme the
+/// window wears, with the inks of the default scheme's light set.
+pub struct Paper {
+    pub ink: u32,
+    pub muted: u32,
+    pub border: u32,
+    pub accent: u32,
+    pub wash: u32,
+}
+
+pub const PAPER: Paper = Paper {
+    ink: MONOATLAS.light.fg,
+    muted: MONOATLAS.light.muted_fg,
+    border: MONOATLAS.light.border,
+    accent: MONOATLAS.light.accent,
+    wash: MONOATLAS.light.secondary,
+};
+
 /// Mundus: the scheme the Mundus Manager wears today — Yorha grey, a
 /// neutral graphite ground with one near-white accent (`manager/ui/nsh-ui/palettes.ts`
 /// `cobaltFoundry`/`cobaltFoundryLight`). `accent_dim` is derived from the accent.

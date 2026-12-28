@@ -1,5 +1,6 @@
 import {
   Clipboard,
+  computed,
   effect,
   keymap,
   List,
@@ -54,6 +55,13 @@ import {
   forgetRecent,
   stageRecent,
 } from "./recent";
+import {
+  NOTE_BAR_HEIGHT,
+  noteScrollY,
+  NoteTitlebar,
+  resetNoteBar,
+} from "./note-titlebar";
+import { noteCaret, useHiddenScrollbar } from "./note-look";
 import { NotesOutlineRail, activeOutlineIndex } from "./notes-outline";
 import type { OutlineMark } from "./notes-outline";
 import { noteLabel } from "./state";
@@ -80,6 +88,8 @@ type NoteCommands = {
   save(id: string, title: string, doc: unknown): void;
   remove(id: string): void;
   reload(): void;
+  /// Missing where the host has no files to write to, as on a phone.
+  exportPdf?(title: string, doc: unknown): void;
 };
 
 type SlashItem = {
@@ -1095,6 +1105,7 @@ function teardownEditors() {
 /// when it does.
 function open(note: Note | null) {
   teardownEditors();
+  resetNoteBar();
   closeSlash();
   slashIndex.set(0);
   if (note) {
@@ -1477,6 +1488,7 @@ function scheduleOutlineSync() {
 }
 
 function onSplitScroll(y: number) {
+  noteScrollY.set(y);
   splitScrollY = y;
   if (
     pinnedOutlinePos !== null &&
@@ -1964,6 +1976,12 @@ function selected(): Note | null {
   return notes().find((note) => text(note.id) === id) ?? null;
 }
 
+/// Whether a note is on the page, as a value of its own. The library is a new
+/// array after every save the Engine answers, and a page that asked the library
+/// itself was built again each time: a fresh editor, and the caret gone from
+/// under the person's hands.
+const noteShown = computed(() => selected() !== null);
+
 function editTitle(value: string) {
   draftTitle.set(value);
   scheduleSave();
@@ -2074,6 +2092,35 @@ function closeNote() {
   open(null);
 }
 
+/// The name typed in the note's bar goes into the big name's own editor, which
+/// is the one place the note's title is read and saved from.
+function renameOpenNote(title: string) {
+  titleSession?.setContent({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: title ? [{ type: "text", text: title }] : [],
+      },
+    ],
+  });
+}
+
+/// What the note's bar says about the last export, for a few seconds.
+const exportStatus = signal<string | null>(null);
+let exportStatusTimer: ReturnType<typeof setTimeout> | null = null;
+
+function exportOpenNote() {
+  commands.exportPdf?.(noteLabel(openNoteTitle()), currentDoc());
+}
+
+/// The host wrote the file, or says why it could not.
+export function confirmNoteExport(event: { error?: string | null }) {
+  exportStatus.set(event.error ? "Не удалось сохранить PDF" : "PDF сохранён");
+  if (exportStatusTimer) clearTimeout(exportStatusTimer);
+  exportStatusTimer = setTimeout(() => exportStatus.set(null), 4000);
+}
+
 /// Puts the caret in the open note's own name, where a document is renamed:
 /// the tab's "Переименовать" goes here. The page mounts in the frame the tab
 /// brings it in, so the name may not be there yet and this is asked again.
@@ -2128,6 +2175,8 @@ export function NotesPage(props: {
   /// The Engine's own Russian text while notes cannot be read or written.
   error?: () => string | null;
   onRetry?: () => void;
+  /// A press on the open note's bar where that bar is the window's own band.
+  onDrag?: (clicks: number) => void;
 }) {
   if (!asked) {
     // The page owns the read: the host answers with the current notes.
@@ -2155,12 +2204,18 @@ export function NotesPage(props: {
           retryLabel="Повторить сохранение заметки"
         />
       )}
-      {selected() ? (
+      {noteShown() ? (
         <Each
           of={[{ id: selectedId() ?? "" }]}
           key={((row: { id: string }) => row.id) as any}
         >
-          {(row) => <NoteView colors={props.colors} dark={props.dark} />}
+          {(row) => (
+            <NoteView
+              colors={props.colors}
+              dark={props.dark}
+              onDrag={props.onDrag}
+            />
+          )}
         </Each>
       ) : (
         <LibraryView
@@ -3401,7 +3456,12 @@ function onPageSpacePress() {
   caretToEnd();
 }
 
-function NoteView(props: { colors: ThemeColors; dark: boolean }) {
+function NoteView(props: {
+  colors: ThemeColors;
+  dark: boolean;
+  onDrag?: (clicks: number) => void;
+}) {
+  useHiddenScrollbar();
   const colors = props.colors;
   const wash = surfaceWash(props.dark, 0.07);
   const id = selectedId() ?? "";
@@ -3494,6 +3554,8 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
                       }
                       placeholder={NOTE_PLACEHOLDER}
                       accessibilityLabel="Текст заметки"
+                      scrollMargin={{ top: NOTE_BAR_HEIGHT }}
+                      onScroll={({ offset }) => noteScrollY.set(offset.y)}
                       onSelectionChange={({ selection }) =>
                         scheduleCaretOutline(null, selection.from)
                       }
@@ -3533,6 +3595,20 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
             {slashOpen() && slashMenu(colors, wash)}
           </View>
         </View>
+        {!compact() && (
+          <NoteTitlebar
+            title={openNoteTitle}
+            nameTop={noteTopPad}
+            nameHeight={titleHeight}
+            status={exportStatus}
+            colors={colors}
+            dark={props.dark}
+            onRename={renameOpenNote}
+            onExportPdf={exportOpenNote}
+            onDelete={removeNote}
+            onDrag={props.onDrag}
+          />
+        )}
         <NotesOutlineRail
           marks={outline}
           activePos={activeOutlinePos}
@@ -3555,11 +3631,7 @@ function NoteTitle(props: { colors: ThemeColors; pad?: boolean }) {
   return (
     <View
       class="shrink-0 flex-col justify-end"
-      onLayout={
-        props.pad
-          ? (event) => titleHeight.set(event.bounds.size.height)
-          : undefined
-      }
+      onLayout={(event) => titleHeight.set(event.bounds.size.height)}
       style={{
         minHeight: NOTE_TITLE_BLOCK,
         marginLeft: props.pad ? pagePad() : 0,
@@ -3645,7 +3717,7 @@ function titleStyles(colors: ThemeColors, empty: boolean) {
           minHeight: 0,
         },
         placeholder: { color: colors.muted },
-        caret: { backgroundColor: colors.accent },
+        caret: noteCaret(colors),
         nodes: {
           paragraph: {
             fontSize: 32,
@@ -3778,7 +3850,7 @@ function codeStyles(colors: ThemeColors, dark: boolean, pad: number) {
           minHeight: 0,
         },
         placeholder: { color: colors.muted },
-        caret: { backgroundColor: colors.accent },
+        caret: noteCaret(colors),
         nodes: {
           codeBlock: {
             fontFamily: MONO,
@@ -3834,7 +3906,7 @@ function documentStyles(
       minHeight: 0,
     },
     placeholder: { color: colors.muted },
-    caret: { backgroundColor: colors.accent },
+    caret: noteCaret(colors),
     // The box a task's checkbox sits in: the editor keeps room for it, and the
     // box itself is the square — a `Checkbox` draws nothing of its own. Its
     // size, border and checked fill come from the `checked:` classes in

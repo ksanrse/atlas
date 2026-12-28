@@ -1,8 +1,8 @@
 import * as rt from "nsh:rt";
 import { append, bindProp, clone, component, each, element, insert, list, prop, setup, template, text } from "nsh:rt";
-import { Canvas, Clipboard, Easing, LayoutAnimation, Path2D, Storage, batch, colorScheme, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, platform, setColorScheme, setTheme, signal, untracked } from "nsh";
+import { Canvas, Clipboard, Easing, LayoutAnimation, Path2D, Storage, batch, cleanup, colorScheme, computed, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, platform, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, Window, windows } from "nsh/desktop";
-import { Popover, RichEditor, RichEditorPlugin, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
+import { Popover, RichEditor, RichEditorPlugin, Scrollbar, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
 import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/updater";
 
 //#region \0nsh-app
@@ -174,11 +174,11 @@ const glyphs = {
 	arrowLeft: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M14.5%206L8.5%2012L14.5%2018%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	arrowRight: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M9.5%2018L15.5%2012L9.5%206%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	menu: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M4%207h16M4%2012h16M4%2017h16%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
+	more: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M12%205h.01M12%2012h.01M12%2019h.01%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	home: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M4.5%2010.7%2012%204l7.5%206.7M6.5%209.5V19a1%201%200%200%200%201%201h9a1%201%200%200%200%201-1V9.5M10%2020v-5.5h4V20%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	windowMin: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M6%2012h12%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	windowMax: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Crect%20x%3D%226.5%22%20y%3D%226.5%22%20width%3D%2211%22%20height%3D%2211%22%20rx%3D%221.5%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E%0A",
-	windowClose: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22m6%206%2012%2012M18%206%206%2018%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E%0A",
-	command: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%0A%3Cpath%20d%3D%22M9%209V6.5a2.5%202.5%200%201%200-2.5%202.5H9Zm0%200h6m-6%200v6m6-6V6.5a2.5%202.5%200%201%201%202.5%202.5H15Zm0%206v2.5a2.5%202.5%200%201%200%202.5-2.5H15Zm0%200H9m0%200v2.5A2.5%202.5%200%201%201%206.5%2015H9Z%22%20stroke%3D%22currentColor%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E%0A"
+	windowClose: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22m6%206%2012%2012M18%206%206%2018%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E%0A"
 };
 
 //#endregion
@@ -254,6 +254,8 @@ const NAV_ROW_RADIUS = 10;
 const CLUSTER_START_MACOS = 88;
 const CLUSTER_START = 16;
 const TRAILING_INSET = 16;
+const NOTE_BAR_INSET = 12;
+const CLUSTER_GAP = 8;
 const CAPTION_BUTTON_SIZE = 24;
 const SIDEBAR_COLLAPSE_BELOW = 150;
 const HAIR = 2;
@@ -460,6 +462,12 @@ function titlebarControlTop(size) {
 }
 function pageTopInset() {
 	return tabsShown() || currentLayout() === "rail" ? 48 : 8;
+}
+function noteBarInWindowBand() {
+	return !tabsShown() && currentLayout() !== "rail";
+}
+function noteBarTrailing() {
+	return noteBarInWindowBand() ? Math.max(NOTE_BAR_INSET, captionRoom() - 8 + CLUSTER_GAP) : NOTE_BAR_INSET;
 }
 const TAB_HEIGHT = 32;
 const TAB_TILE_WIDTH = 28;
@@ -974,7 +982,11 @@ function TitlebarOverlay(props) {
 				prop(__nsh_hv20, "class", "absolute top-0 bottom-0");
 				bindProp(__nsh_hv20, "style", () => ({
 					left: stripRoom() ? stripRoom().end + TAB_GAP : dragLeft,
-					right: stripRoom() ? stripRoom().inset : 0
+					right: stripRoom() ? stripRoom().inset : 0,
+					...props.noteBar && noteBarInWindowBand() ? {
+						right: void 0,
+						width: Math.max(0, (props.pageInset ?? 0) - dragLeft)
+					} : {}
 				}));
 				append(__nsh_hv19, __nsh_hv20);
 				insert(__nsh_hv19, [
@@ -3664,6 +3676,196 @@ function readJson$1(value) {
 }
 
 //#endregion
+//#region note-titlebar.tsx
+const NOTE_BAR_HEIGHT = 40;
+const BUTTON_SIZE = 24;
+const GLYPH_SIZE = 16;
+const NAME_CLEARANCE = 130;
+const NAME_MAX = 420;
+const noteScrollY = signal(0);
+const renaming = signal(false);
+const draft = signal("");
+function resetNoteBar() {
+	noteScrollY.set(0);
+	renaming.set(false);
+}
+function nameIsAway(scrollY, top, height) {
+	return scrollY > 0 && scrollY >= top + height - 40;
+}
+function NoteTitlebar(props) {
+	const named = computed(() => renaming() || nameIsAway(noteScrollY(), props.nameTop(), props.nameHeight()));
+	const top = (size) => noteBarInWindowBand() ? titlebarControlTop(size) - pageTopInset() - 1 : (40 - size) / 2;
+	const commit = () => {
+		if (!renaming()) return;
+		renaming.set(false);
+		const next = draft().trim();
+		if (next !== props.title().trim()) props.onRename(next);
+	};
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "testID", "note-titlebar");
+		prop(__nsh_hv0, "class", "absolute left-0 right-0 top-0");
+		prop(__nsh_hv0, "style", {
+			height: 60,
+			zIndex: 5,
+			pointerEvents: "box-none"
+		});
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "class", "absolute inset-0");
+		bindProp(__nsh_hv1, "style", () => ({
+			pointerEvents: "none",
+			backgroundImage: `linear-gradient(180deg, ${props.colors.background} 0%, ${props.colors.background} 62%, ${colorAlpha(props.colors.background, 0)} 100%)`
+		}));
+		const __nsh_hv3 = element("view");
+		prop(__nsh_hv3, "class", "absolute left-0 right-0 flex-row items-center justify-center");
+		bindProp(__nsh_hv3, "style", () => ({
+			top: top(BUTTON_SIZE),
+			height: BUTTON_SIZE,
+			paddingLeft: NAME_CLEARANCE,
+			paddingRight: NAME_CLEARANCE,
+			pointerEvents: "box-none"
+		}));
+		insert(__nsh_hv3, () => renaming() ? (() => {
+			const __nsh_hv4 = element("input");
+			bindProp(__nsh_hv4, "value", () => draft());
+			prop(__nsh_hv4, "onChange", (event) => draft.set(event.value));
+			prop(__nsh_hv4, "onSubmit", commit);
+			prop(__nsh_hv4, "onKeyPress", (event) => {
+				if (event.key === "Escape") renaming.set(false);
+			});
+			prop(__nsh_hv4, "onBlur", commit);
+			prop(__nsh_hv4, "autoFocus", true);
+			prop(__nsh_hv4, "selectTextOnFocus", true);
+			prop(__nsh_hv4, "accessibilityLabel", "Новое название заметки");
+			bindProp(__nsh_hv4, "style", () => ({
+				flex: 1,
+				maxWidth: NAME_MAX,
+				height: BUTTON_SIZE,
+				paddingLeft: 8,
+				paddingRight: 8,
+				borderRadius: 6,
+				borderWidth: 0,
+				backgroundColor: hoverWash(props.dark),
+				color: props.colors.foreground,
+				fontSize: secondarySize(),
+				textAlign: "center"
+			}));
+			return __nsh_hv4;
+		})() : named() ? (() => {
+			const __nsh_hv5 = element("view");
+			prop(__nsh_hv5, "onPress", () => {
+				draft.set(props.title());
+				renaming.set(true);
+			});
+			prop(__nsh_hv5, "role", "button");
+			prop(__nsh_hv5, "accessibilityLabel", "Переименовать заметку");
+			prop(__nsh_hv5, "desktop", { windowDrag: false });
+			prop(__nsh_hv5, "class", "items-center justify-center");
+			bindProp(__nsh_hv5, "hoverStyle", () => ({ backgroundColor: hoverWash(props.dark) }));
+			prop(__nsh_hv5, "style", {
+				maxWidth: NAME_MAX,
+				minWidth: 0,
+				flexShrink: 1,
+				height: BUTTON_SIZE,
+				paddingLeft: 8,
+				paddingRight: 8,
+				borderRadius: 6,
+				cursor: "pointer"
+			});
+			const __nsh_hv6 = element("text");
+			prop(__nsh_hv6, "class", "min-w-0 truncate");
+			bindProp(__nsh_hv6, "style", () => ({
+				color: props.colors.foreground,
+				fontSize: secondarySize(),
+				fontWeight: 500
+			}));
+			insert(__nsh_hv6, () => noteLabel(props.title()));
+			append(__nsh_hv5, __nsh_hv6);
+			return __nsh_hv5;
+		})() : null);
+		const __nsh_hv7 = element("view");
+		prop(__nsh_hv7, "class", "absolute flex-row items-center");
+		bindProp(__nsh_hv7, "style", () => ({
+			top: top(BUTTON_SIZE),
+			right: noteBarTrailing(),
+			height: BUTTON_SIZE,
+			gap: 8,
+			pointerEvents: "box-none"
+		}));
+		const __nsh_hv9 = element("view");
+		prop(__nsh_hv9, "onPress", (event) => {
+			Menu.popup([
+				{
+					label: "Экспорт в PDF…",
+					onSelect: props.onExportPdf
+				},
+				{ type: "separator" },
+				{
+					label: "Удалить заметку",
+					onSelect: props.onDelete
+				}
+			], event.pagePosition);
+		});
+		prop(__nsh_hv9, "role", "button");
+		prop(__nsh_hv9, "accessibilityLabel", "Действия с заметкой");
+		prop(__nsh_hv9, "desktop", { windowDrag: false });
+		prop(__nsh_hv9, "class", "items-center justify-center");
+		bindProp(__nsh_hv9, "hoverStyle", () => ({ backgroundColor: hoverWash(props.dark) }));
+		prop(__nsh_hv9, "style", {
+			width: BUTTON_SIZE,
+			height: BUTTON_SIZE,
+			borderRadius: BUTTON_SIZE / 2,
+			cursor: "pointer"
+		});
+		insert(__nsh_hv9, component(Glyph, {
+			name: "more",
+			size: GLYPH_SIZE,
+			get color() {
+				return props.colors.muted;
+			}
+		}));
+		append(__nsh_hv7, __nsh_hv9);
+		insert(__nsh_hv7, () => props.status() && (() => {
+			const __nsh_hv8 = element("text");
+			bindProp(__nsh_hv8, "style", () => ({
+				color: props.colors.muted,
+				fontSize: 13
+			}));
+			insert(__nsh_hv8, () => props.status());
+			return __nsh_hv8;
+		})(), __nsh_hv9);
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv3);
+		append(__nsh_hv0, __nsh_hv7);
+		insert(__nsh_hv0, () => noteBarInWindowBand() && (() => {
+			const __nsh_hv2 = element("view");
+			prop(__nsh_hv2, "class", "absolute left-0 right-0 top-0");
+			bindProp(__nsh_hv2, "style", () => ({ height: 48 - pageTopInset() }));
+			prop(__nsh_hv2, "onPressDown", (event) => props.onDrag?.(event?.clickCount ?? 1));
+			return __nsh_hv2;
+		})(), __nsh_hv3);
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
+//#region note-look.ts
+const NOTE_CARET_WIDTH = 2.5;
+const noteCaret = (colors) => ({
+	backgroundColor: colors.accent,
+	width: NOTE_CARET_WIDTH,
+	marginLeft: -.5,
+	borderRadius: NOTE_CARET_WIDTH / 2
+});
+function useHiddenScrollbar() {
+	Scrollbar.setTheme({ vertical: {
+		thumbStyle: { opacity: 0 },
+		style: { width: 0 }
+	} });
+	cleanup(() => Scrollbar.setTheme(null));
+}
+
+//#endregion
 //#region notes-outline.tsx
 /** AnyType draws at most fifty marks: a rail longer than the page stops pointing anywhere. */
 const OUTLINE_LIMIT = 50;
@@ -4561,6 +4763,7 @@ function teardownEditors() {
 }
 function open(note) {
 	teardownEditors();
+	resetNoteBar();
 	closeSlash();
 	slashIndex.set(0);
 	if (note) {
@@ -4819,6 +5022,7 @@ function scheduleOutlineSync() {
 	}, 60);
 }
 function onSplitScroll(y) {
+	noteScrollY.set(y);
 	splitScrollY = y;
 	if (pinnedOutlinePos !== null && !outlineSettleTimer && Math.abs(y - pinnedScrollY) > 24) pinnedOutlinePos = null;
 	scheduleOutlineSync();
@@ -5179,6 +5383,7 @@ function selected() {
 	if (!id) return null;
 	return notes().find((note) => text$1(note.id) === id) ?? null;
 }
+const noteShown = computed(() => selected() !== null);
 function editTitle(value) {
 	draftTitle.set(value);
 	scheduleSave();
@@ -5260,6 +5465,28 @@ function closeNote() {
 	draftTitle.set("");
 	open(null);
 }
+function renameOpenNote(title) {
+	titleSession?.setContent({
+		type: "doc",
+		content: [{
+			type: "paragraph",
+			content: title ? [{
+				type: "text",
+				text: title
+			}] : []
+		}]
+	});
+}
+const exportStatus = signal(null);
+let exportStatusTimer = null;
+function exportOpenNote() {
+	commands.exportPdf?.(noteLabel(openNoteTitle()), currentDoc());
+}
+function confirmNoteExport(event) {
+	exportStatus.set(event.error ? "Не удалось сохранить PDF" : "PDF сохранён");
+	if (exportStatusTimer) clearTimeout(exportStatusTimer);
+	exportStatusTimer = setTimeout(() => exportStatus.set(null), 4e3);
+}
 function requestNoteTitleFocus() {
 	const tryFocus = (tries) => {
 		const session = titleSession;
@@ -5314,12 +5541,15 @@ function NotesPage(props) {
 				return props.colors;
 			},
 			retryLabel: "Повторить сохранение заметки"
-		}), () => selected() ? each(() => [{ id: selectedId() ?? "" }], (row) => component(NoteView, {
+		}), () => noteShown() ? each(() => [{ id: selectedId() ?? "" }], (row) => component(NoteView, {
 			get colors() {
 				return props.colors;
 			},
 			get dark() {
 				return props.dark;
+			},
+			get onDrag() {
+				return props.onDrag;
 			}
 		}), ((row) => row.id)) : component(LibraryView, {
 			get colors() {
@@ -6363,6 +6593,7 @@ function onPageSpacePress() {
 	caretToEnd();
 }
 function NoteView(props) {
+	useHiddenScrollbar();
 	const colors = props.colors;
 	const wash = surfaceWash(props.dark, .07);
 	const id = selectedId() ?? "";
@@ -6434,6 +6665,8 @@ function NoteView(props) {
 				},
 				placeholder: NOTE_PLACEHOLDER,
 				accessibilityLabel: "Текст заметки",
+				scrollMargin: { top: 40 },
+				onScroll: ({ offset }) => noteScrollY.set(offset.y),
 				onSelectionChange: ({ selection }) => scheduleCaretOutline(null, selection.from),
 				onPasteFiles: (event) => {
 					pastePictures(event.paste, editor);
@@ -6456,7 +6689,22 @@ function NoteView(props) {
 		]);
 		append(__nsh_hv66, __nsh_hv67);
 		append(__nsh_hv65, __nsh_hv66);
-		insert(__nsh_hv65, component(NotesOutlineRail, {
+		insert(__nsh_hv65, [() => !compact() && component(NoteTitlebar, {
+			title: openNoteTitle,
+			nameTop: noteTopPad,
+			nameHeight: titleHeight,
+			status: exportStatus,
+			colors,
+			get dark() {
+				return props.dark;
+			},
+			onRename: renameOpenNote,
+			onExportPdf: exportOpenNote,
+			onDelete: removeNote,
+			get onDrag() {
+				return props.onDrag;
+			}
+		}), component(NotesOutlineRail, {
 			marks: outline,
 			activePos: activeOutlinePos,
 			colors,
@@ -6466,7 +6714,7 @@ function NoteView(props) {
 			maxHeight: () => pageTall(),
 			onHoverOpen: syncOutlineFromViewport,
 			onSelect: jumpToOutline
-		}));
+		})]);
 		append(__nsh_hv64, __nsh_hv65);
 		return __nsh_hv64;
 	})();
@@ -6479,7 +6727,7 @@ function NoteTitle(props) {
 	return (() => {
 		const __nsh_hv70 = element("view");
 		prop(__nsh_hv70, "class", "shrink-0 flex-col justify-end");
-		bindProp(__nsh_hv70, "onLayout", () => props.pad ? (event) => titleHeight.set(event.bounds.size.height) : void 0);
+		prop(__nsh_hv70, "onLayout", (event) => titleHeight.set(event.bounds.size.height));
 		bindProp(__nsh_hv70, "style", () => ({
 			minHeight: 80,
 			marginLeft: props.pad ? pagePad() : 0,
@@ -6543,7 +6791,7 @@ function titleStyles(colors, empty) {
 				minHeight: 0
 			},
 			placeholder: { color: colors.muted },
-			caret: { backgroundColor: colors.accent },
+			caret: noteCaret(colors),
 			nodes: { paragraph: {
 				fontSize: 32,
 				fontWeight: 600,
@@ -6623,7 +6871,7 @@ function codeStyles(colors, dark, pad) {
 				minHeight: 0
 			},
 			placeholder: { color: colors.muted },
-			caret: { backgroundColor: colors.accent },
+			caret: noteCaret(colors),
 			nodes: {
 				codeBlock: {
 					fontFamily: MONO,
@@ -6664,7 +6912,7 @@ function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = fa
 			minHeight: 0
 		},
 		placeholder: { color: colors.muted },
-		caret: { backgroundColor: colors.accent },
+		caret: noteCaret(colors),
 		taskCheckbox: {
 			marginRight: 8,
 			marginTop: 3
@@ -14031,6 +14279,7 @@ const Bridge = nativeComponent("atlas.bridge", {
 		"notes",
 		"notesCreated",
 		"noteSaved",
+		"noteExported",
 		"storage",
 		"voiceLevel",
 		"voiceRecorded",
@@ -15170,6 +15419,9 @@ function App() {
 			get showAddGame() {
 				return route() === "games";
 			},
+			get noteBar() {
+				return route() === "notes" && hasOpenNote();
+			},
 			get pageInset() {
 				return pageLeft() > 0 ? pageLeft() : currentLayout() === "rail" ? 52 : railOffset() + sidebarInset() + 8;
 			},
@@ -15281,7 +15533,8 @@ function App() {
 					return benchmarkNotes();
 				},
 				error: notesError,
-				onRetry: retryEngine
+				onRetry: retryEngine,
+				onDrag: (clicks) => askEngine(clicks >= 2 ? "window.titlebar-double-click" : "window.drag")
 			}),
 			() => !benchPanel() && route() === "tasks" && (() => {
 				const __nsh_hv31 = element("view");
@@ -15639,7 +15892,11 @@ function App() {
 						doc
 					}),
 					remove: (id) => node.command("notes.delete", { id }),
-					reload: () => node.command("notes.reload")
+					reload: () => node.command("notes.reload"),
+					exportPdf: (title, doc) => node.command("notes.export-pdf", {
+						title,
+						doc
+					})
 				});
 			},
 			get route() {
@@ -15689,6 +15946,7 @@ function App() {
 				} else if (event.scope === "trainings") trainingsError.set(event.message);
 			},
 			onNoteSaved: (event) => confirmNoteSave(event.id),
+			onNoteExported: (event) => confirmNoteExport(event),
 			onNotes: (next) => {
 				setNotes(next);
 				const first = snapshot().openNote;

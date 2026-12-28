@@ -57,6 +57,11 @@ tungstenite = { version = "0.28", default-features = false, features = ["handsha
 cpal = "0.18.2"
 audiopus = "0.2.0"
 base64 = "0.23.1"
+# A note's export to PDF (`src/note_pdf.rs`): krilla writes the file and embeds
+# only the glyphs used; cosmic-text breaks the lines and picks a fallback font.
+# cosmic-text is the version already in the tree under gpui.
+krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
+cosmic-text = { version = "0.19.0", default-features = false, features = ["std"] }
 
 # a11y-tree + UI autotests: #[gpui::test] + TestAppContext/VisualTestContext
 # live behind gpui's test-support feature (deterministic executors, test

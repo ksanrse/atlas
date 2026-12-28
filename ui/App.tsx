@@ -48,6 +48,7 @@ import {
   addNote,
   bindNoteCommands,
   closeOpenNote,
+  confirmNoteExport,
   confirmNoteSave,
   createOpenNote,
   failNoteSave,
@@ -439,6 +440,7 @@ const Bridge = nativeComponent<
     notes: Note[];
     notesCreated: Note;
     noteSaved: { id: string };
+    noteExported: { error?: string | null };
     storage: { scope: string; message: string | null };
     voiceLevel: { level: number };
     voiceRecorded: JournalVoice & Record<string, unknown>;
@@ -470,6 +472,7 @@ const Bridge = nativeComponent<
     "notes",
     "notesCreated",
     "noteSaved",
+    "noteExported",
     "storage",
     "voiceLevel",
     "voiceRecorded",
@@ -1709,6 +1712,8 @@ function App() {
               node.command("notes.save", { id, title, doc }),
             remove: (id) => node.command("notes.delete", { id }),
             reload: () => node.command("notes.reload"),
+            exportPdf: (title, doc) =>
+              node.command("notes.export-pdf", { title, doc }),
           });
         }}
         route={route()}
@@ -1765,6 +1770,7 @@ function App() {
           }
         }}
         onNoteSaved={(event) => confirmNoteSave(event.id)}
+        onNoteExported={(event) => confirmNoteExport(event)}
         onNotes={(next) => {
           setNotes(next);
           // A demo run names the note it opens on: the screen cannot take a
@@ -1877,6 +1883,7 @@ function App() {
               colors={snapshot().colors}
               dark={dark()}
               showAddGame={route() === "games"}
+              noteBar={route() === "notes" && hasOpenNote()}
               pageInset={
                 pageLeft() > 0
                   ? pageLeft()
@@ -2054,6 +2061,13 @@ function App() {
                 benchmarkNotes={benchmarkNotes()}
                 error={notesError}
                 onRetry={retryEngine}
+                onDrag={(clicks) =>
+                  askEngine(
+                    clicks >= 2
+                      ? "window.titlebar-double-click"
+                      : "window.drag",
+                  )
+                }
               />
             )}
             {!benchPanel() && route() === "tasks" && (

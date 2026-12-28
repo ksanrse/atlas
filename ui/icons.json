@@ -56,6 +56,7 @@
   },
   "local": {
     "menu": "menu.svg",
+    "more": "more.svg",
     "home": "home.svg",
     "windowMin": "window-min.svg",
     "windowMax": "window-max.svg",

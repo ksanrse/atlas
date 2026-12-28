@@ -60,6 +60,8 @@ const CLUSTER_START = 16;
 /// The same air on the far side: the caption buttons stop a card gap short of
 /// the sheet's right edge.
 const TRAILING_INSET = 16;
+/// The same air for the buttons of a note's own bar, inside the sheet.
+const NOTE_BAR_INSET = 12;
 /// Between the toggle and the trail beside it: one cluster, read at a glance.
 const CLUSTER_GAP = 8;
 /// The caption buttons are the toggle's own square, glyph 14: the plate that
@@ -365,6 +367,20 @@ export function titlebarControlTop(size: number) {
 /// the card's own gap from the window's edge in the other layouts.
 export function pageTopInset() {
   return tabsShown() || currentLayout() === "rail" ? TITLEBAR_HEIGHT : CARD_GAP;
+}
+
+/// Whether an open note's own bar shares the window's band: the sheet runs up
+/// to the window's top there, so the two bars are one line.
+export function noteBarInWindowBand() {
+  return !tabsShown() && currentLayout() !== "rail";
+}
+
+/// The air between that bar's last button and the sheet's right edge: clear of
+/// the window's own buttons where the two share a line.
+export function noteBarTrailing() {
+  return noteBarInWindowBand()
+    ? Math.max(NOTE_BAR_INSET, captionRoom() - CARD_GAP + CLUSTER_GAP)
+    : NOTE_BAR_INSET;
 }
 
 /// What a tab stands for: a page, or one note beside the list it came from.
@@ -925,6 +941,9 @@ function WindowMenuSubmenu(props: {
 export function TitlebarOverlay(props: {
   colors: ThemeColors;
   dark: boolean;
+  /// An open note draws its own bar on this line: the window's drag area stops
+  /// at the sheet's edge, or it would take the presses meant for that bar.
+  noteBar?: boolean;
   showAddGame?: boolean;
   /// Benchmark checklist: no burger, no tabs.
   bare?: boolean;
@@ -1064,6 +1083,12 @@ export function TitlebarOverlay(props: {
             style={{
               left: stripRoom() ? stripRoom()!.end + TAB_GAP : dragLeft,
               right: stripRoom() ? stripRoom()!.inset : 0,
+              ...(props.noteBar && noteBarInWindowBand()
+                ? {
+                    right: undefined,
+                    width: Math.max(0, (props.pageInset ?? 0) - dragLeft),
+                  }
+                : {}),
             }}
           />
           {drawsMenu && (

@@ -12,6 +12,7 @@ mod logging;
 #[cfg(target_os = "macos")]
 mod macos_menu;
 mod model;
+mod note_pdf;
 mod nsh_bridge;
 mod nsh_host;
 mod palettes;
