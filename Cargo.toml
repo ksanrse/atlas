@@ -62,6 +62,14 @@ base64 = "0.23.1"
 # cosmic-text is the version already in the tree under gpui.
 krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
 cosmic-text = { version = "0.19.0", default-features = false, features = ["std"] }
+# A pasted link's name and icon (`src/link_preview.rs`): the address, the page's
+# encoding and markup, the icon's pixels, and the cache's file names. Every one
+# is the version already in the tree under gpui, nsh and ureq.
+url = "2.5"
+encoding_rs = "0.8"
+html5ever = "0.27"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
+sha2 = "0.11"
 
 # a11y-tree + UI autotests: #[gpui::test] + TestAppContext/VisualTestContext
 # live behind gpui's test-support feature (deterministic executors, test

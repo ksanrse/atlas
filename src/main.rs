@@ -8,6 +8,7 @@ mod brand;
 #[cfg(feature = "e2e")]
 mod e2e;
 mod games;
+mod link_preview;
 mod logging;
 #[cfg(target_os = "macos")]
 mod macos_menu;

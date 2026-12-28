@@ -2,7 +2,7 @@ import * as rt from "nsh:rt";
 import { append, bindProp, clone, component, each, element, insert, list, prop, setup, template, text } from "nsh:rt";
 import { Canvas, Clipboard, Easing, LayoutAnimation, Path2D, Storage, batch, cleanup, colorScheme, computed, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, platform, reduceMotion, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, Window, windows } from "nsh/desktop";
-import { Popover, RichEditor, RichEditorPlugin, Scrollbar, StarterKit, TableKit, chain, command, createRichEditor, deleteRange, insertTable, markdown, selectAll, setNodeAttribute } from "nsh/base";
+import { Popover, RichEditor, RichEditorPlugin, Scrollbar, StarterKit, TableKit, Tooltip, chain, command, createRichEditor, defineExtension, deleteRange, insertContent, insertContentAt, insertTable, link, markdown, selectAll, setMeta, setNodeAttribute, setNodeSelection } from "nsh/base";
 import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/updater";
 
 //#region \0nsh-app
@@ -45,6 +45,9 @@ const glyphs = {
 	menu: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M4%207h16M4%2012h16M4%2017h16%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	more: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M12%205h.01M12%2012h.01M12%2019h.01%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	home: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M4.5%2010.7%2012%204l7.5%206.7M6.5%209.5V19a1%201%200%200%200%201%201h9a1%201%200%200%200%201-1V9.5M10%2020v-5.5h4V20%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
+	globe: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M12%203.5a8.5%208.5%200%201%200%200%2017%208.5%208.5%200%200%200%200-17ZM3.5%2012h17M12%203.5c2.4%202.3%203.6%205.1%203.6%208.5s-1.2%206.2-3.6%208.5c-2.4-2.3-3.6-5.1-3.6-8.5S9.600%205.800%2012%203.500Z%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
+	command: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%3E%0A%3Cpath%20d%3D%22M9%209V6.5a2.5%202.5%200%201%200-2.5%202.5H9Zm0%200h6m-6%200v6m6-6V6.5a2.5%202.5%200%201%201%202.5%202.5H15Zm0%206v2.5a2.5%202.5%200%201%200%202.5-2.5H15Zm0%200H9m0%200v2.5A2.5%202.5%200%201%201%206.5%2015H9Z%22%20stroke%3D%22currentColor%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E%0A",
+	noteSolid: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%0A%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M12.9922%202H12.4922C8.721%202%206.8353%202%205.6638%203.1716C4.4922%204.3431%204.4922%206.2288%204.4922%2010V14C4.4922%2017.7712%204.4922%2019.6569%205.6638%2020.8284C6.8353%2022%208.721%2022%2012.4922%2022H12.9922C16.7634%2022%2018.649%2022%2019.8206%2020.8284C20.9922%2019.6569%2020.9922%2017.7712%2020.9922%2014V10C20.9922%206.2288%2020.9922%204.3431%2019.8206%203.1716C18.649%202%2016.7634%202%2012.9922%202ZM10.05%205.45H16.95A1.55%201.55%200%200%201%2016.95%208.55H10.05A1.55%201.55%200%200%201%2010.05%205.45ZM10.05%209.45H13.45A1.55%201.55%200%200%201%2013.45%2012.55H10.05A1.55%201.55%200%200%201%2010.05%209.45Z%22%20fill%3D%22currentColor%22%20stroke%3D%22currentColor%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%0A%3Cpath%20d%3D%22M5.99219%206H2.99219M5.99219%2012H2.99219M5.99219%2018H2.99219%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%0A%3C%2Fsvg%3E%0A",
 	windowMin: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M6%2012h12%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A",
 	windowMax: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Crect%20x%3D%226.5%22%20y%3D%226.5%22%20width%3D%2211%22%20height%3D%2211%22%20rx%3D%221.5%22%20stroke%3D%22currentColor%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E%0A",
 	windowClose: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22m6%206%2012%2012M18%206%206%2018%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E%0A"
@@ -60,17 +63,17 @@ const symbols$1 = {
 	copy: "doc.on.doc",
 	close: "xmark"
 };
-let show = null;
-let open$1 = [];
+let show$1 = null;
+let open$2 = [];
 function bindNativeMenu(next) {
-	show = next;
+	show$1 = next;
 }
 function svgOf(name) {
 	const uri = glyphs[name];
 	return decodeURIComponent(uri.slice(uri.indexOf(",") + 1));
 }
 function popupNativeMenu(items, at) {
-	if (!show) {
+	if (!show$1) {
 		Menu.popup(items.map((item) => item ? {
 			label: item.label,
 			checked: item.checked,
@@ -78,8 +81,8 @@ function popupNativeMenu(items, at) {
 		} : { type: "separator" }), at);
 		return;
 	}
-	open$1 = items;
-	show(items.map((item) => item && {
+	open$2 = items;
+	show$1(items.map((item) => item && {
 		label: item.label,
 		icon: item.icon ? svgOf(item.icon) : null,
 		symbol: item.icon ? symbols$1[item.icon] : null,
@@ -91,8 +94,8 @@ function popupNativeMenu(items, at) {
 	});
 }
 function pickNativeMenuItem(event) {
-	const item = open$1[event.index];
-	open$1 = [];
+	const item = open$2[event.index];
+	open$2 = [];
 	item?.onSelect();
 }
 
@@ -230,6 +233,128 @@ Storage.getItem(key).then((value) => {
 });
 
 //#endregion
+//#region app-shortcuts.ts
+const titles = {
+	sidebar: "Боковая панель — открыть/скрыть",
+	create: "Новая задача",
+	search: "Быстрый поиск",
+	note: "Новая заметка",
+	next: "Следующая вкладка",
+	previous: "Предыдущая вкладка",
+	close: "Закрыть вкладку",
+	reload: "Обновить данные"
+};
+const names = Object.keys(titles);
+const defaults = {
+	sidebar: "mod+shift+b",
+	create: "mod+n",
+	search: "mod+k",
+	note: "mod+t",
+	next: "ctrl+tab",
+	previous: "ctrl+shift+tab",
+	close: "mod+w",
+	reload: "mod+r"
+};
+const storageKey = "mundus.atlas.shortcuts.v1";
+const shortcuts = signal(defaults);
+const recording = signal(null);
+const apple = () => keymap.label("mod+k").includes("⌘");
+function heldKeys(before, held) {
+	const active = [
+		held.control && (apple() ? "ctrl" : "mod"),
+		held.alt && "alt",
+		held.shift && "shift",
+		held.platform && (apple() ? "mod" : "cmd")
+	].filter(Boolean);
+	return [...before.filter((k) => active.includes(k)), ...active.filter((k) => !before.includes(k))];
+}
+const symbols = {
+	left: "←",
+	right: "→",
+	up: "↑",
+	down: "↓",
+	escape: "ESC",
+	backspace: "⌫",
+	enter: "↵"
+};
+function keyLabel(key) {
+	const mod = apple() ? {
+		mod: "⌘",
+		ctrl: "⌃",
+		alt: "⌥",
+		shift: "⇧",
+		cmd: "⌘"
+	} : {
+		mod: "CTRL",
+		ctrl: "CTRL",
+		alt: "ALT",
+		shift: "SHIFT",
+		cmd: "WIN"
+	};
+	return symbols[key] ?? mod[key] ?? key.toUpperCase();
+}
+function baseKey(raw) {
+	const key = raw.toLowerCase().replace(/^arrow/, "");
+	if (key === " ") return "space";
+	const shifted = "~!@#$%^&*()_+{}|:\"<>?".indexOf(key);
+	return shifted >= 0 ? "`1234567890-=[]\\;',./"[shifted] : key;
+}
+function identity(binding) {
+	const parts = binding.split("+");
+	const key = parts.pop();
+	return [...parts.map((m) => m === "mod" ? apple() ? "cmd" : "ctrl" : m).sort(), key].join("+");
+}
+function valid(binding) {
+	const parts = binding.split("+");
+	const key = parts.pop();
+	const fn = /^f([1-9]|1\d|2[0-4])$/.test(key);
+	if (!fn && !/^(?:[a-z0-9]|enter|space|tab|backspace|delete|insert|up|down|left|right|home|end|pageup|pagedown|[-=\[\]\\;\u0027,./`])$/.test(key)) return false;
+	if (!parts.every((m) => [
+		"ctrl",
+		"alt",
+		"shift",
+		"mod",
+		"cmd"
+	].includes(m))) return false;
+	const id = identity(binding);
+	if (new Set(id.split("+")).size !== parts.length + 1) return false;
+	return (fn || parts.some((m) => m !== "shift")) && ![
+		"ctrl+q",
+		"cmd+q",
+		"cmd+h",
+		"cmd+m",
+		"alt+cmd+h",
+		"cmd+ctrl+f",
+		"alt+f4",
+		"f11",
+		"alt+tab",
+		"ctrl+b",
+		"cmd+b"
+	].includes(id);
+}
+function conflict(name, binding) {
+	if (/^shift\+[a-z]$/.test(binding)) return `Shift+${binding.slice(-1).toUpperCase()} вводит букву. Добавьте ${apple() ? "⌘ или ⌥" : "Ctrl или Alt"}`;
+	if (!valid(binding)) return "Попробуйте другое сочетание";
+	const other = names.find((n) => n !== name && identity(shortcuts()[n]) === identity(binding));
+	return other ? "Уже используется: " + titles[other] : null;
+}
+let edited = false;
+Storage.getItem(storageKey).then((value) => {
+	if (!value || edited) return;
+	try {
+		const saved = JSON.parse(value);
+		const loaded = { ...defaults };
+		for (const name of names) if (typeof saved[name] === "string" && valid(saved[name])) loaded[name] = saved[name];
+		if (new Set(names.map((n) => identity(loaded[n]))).size === names.length) shortcuts.set(loaded);
+	} catch {}
+});
+async function saveShortcuts(next = defaults) {
+	edited = true;
+	await Storage.setItem(storageKey, JSON.stringify(next));
+	shortcuts.set(next);
+}
+
+//#endregion
 //#region glyph.tsx
 function Glyph(props) {
 	return (() => {
@@ -287,6 +412,56 @@ function setReadingSize(kind, px) {
 }
 
 //#endregion
+//#region hint.tsx
+const HINT_DELAY_MS = 700;
+function comboLabel(combo) {
+	return combo.split("+").map(keyLabel).join(apple() ? "" : "+");
+}
+function Hint(props) {
+	return component(Tooltip, {
+		get placement() {
+			return props.placement ?? "top";
+		},
+		delay: HINT_DELAY_MS,
+		offset: 6,
+		margin: 8,
+		class: "rounded-md border px-2 py-1 transition-opacity duration-150",
+		startingClass: "opacity-0",
+		endingClass: "opacity-0",
+		get style() {
+			return {
+				backgroundColor: props.colors.card,
+				borderColor: props.colors.border
+			};
+		},
+		get children() {
+			return (() => {
+				const __nsh_hv0 = element("view");
+				prop(__nsh_hv0, "class", "flex-row items-center");
+				prop(__nsh_hv0, "style", { gap: 8 });
+				const __nsh_hv1 = element("text");
+				bindProp(__nsh_hv1, "style", () => ({
+					color: props.colors.foreground,
+					fontSize: interfaceSize() - 1
+				}));
+				insert(__nsh_hv1, () => props.label);
+				append(__nsh_hv0, __nsh_hv1);
+				insert(__nsh_hv0, () => props.combo && (() => {
+					const __nsh_hv2 = element("text");
+					bindProp(__nsh_hv2, "style", () => ({
+						color: props.colors.muted,
+						fontSize: interfaceSize() - 1
+					}));
+					insert(__nsh_hv2, () => comboLabel(props.combo));
+					return __nsh_hv2;
+				})());
+				return __nsh_hv0;
+			})();
+		}
+	});
+}
+
+//#endregion
 //#region chrome.tsx
 const TITLEBAR_HEIGHT = 48;
 const CARD_GAP = 8;
@@ -325,15 +500,6 @@ function animateTabs() {
 		delete: {
 			type: "easeIn",
 			duration: 120
-		}
-	});
-}
-function animateSearchLeave() {
-	LayoutAnimation.configureNext({
-		duration: 120,
-		delete: {
-			type: "easeIn",
-			duration: 100
 		}
 	});
 }
@@ -956,6 +1122,7 @@ function TitlebarOverlay(props) {
 		right: 0
 	};
 	const menuOpen = signal(false);
+	const searchLabel = () => currentLayout() === "palette" ? "Командная палитра" : "Поиск";
 	const os = hostOs();
 	const macos = os === "macos";
 	const drawsMenu = drawsWindowMenu(os);
@@ -1106,6 +1273,18 @@ function TitlebarOverlay(props) {
 						bindProp(__nsh_hv22, "onPress", () => props.onToggleSidebar);
 						prop(__nsh_hv22, "role", "button");
 						prop(__nsh_hv22, "accessibilityLabel", "Боковая панель");
+						bindProp(__nsh_hv22, "tooltip", () => component(Hint, {
+							get label() {
+								return props.sidebarVisible?.() === false ? "Показать боковую панель" : "Скрыть боковую панель";
+							},
+							get combo() {
+								return shortcuts().sidebar;
+							},
+							get colors() {
+								return props.colors;
+							},
+							placement: "bottom"
+						}));
 						prop(__nsh_hv22, "class", "absolute items-center justify-center");
 						prop(__nsh_hv22, "desktop", { windowDrag: false });
 						prop(__nsh_hv22, "hoverStyle", { backgroundColor: wash });
@@ -1126,17 +1305,29 @@ function TitlebarOverlay(props) {
 						}));
 						return __nsh_hv22;
 					})(),
-					() => !tabsShown() && sidebarInset() > 0 && props.sidebarVisible?.() !== false && props.onSearch && (() => {
+					() => !tabsShown() && props.onSearch && (() => {
 						const __nsh_hv23 = element("view");
 						bindProp(__nsh_hv23, "onPress", () => props.onSearch);
 						prop(__nsh_hv23, "role", "button");
-						bindProp(__nsh_hv23, "accessibilityLabel", () => currentLayout() === "palette" ? "Командная палитра" : "Поиск");
+						bindProp(__nsh_hv23, "accessibilityLabel", () => searchLabel());
+						bindProp(__nsh_hv23, "tooltip", () => component(Hint, {
+							get label() {
+								return searchLabel();
+							},
+							get combo() {
+								return shortcuts().search;
+							},
+							get colors() {
+								return props.colors;
+							},
+							placement: "bottom"
+						}));
 						prop(__nsh_hv23, "class", "absolute items-center justify-center");
 						prop(__nsh_hv23, "desktop", { windowDrag: false });
 						prop(__nsh_hv23, "hoverStyle", { backgroundColor: wash });
 						bindProp(__nsh_hv23, "style", () => ({
 							top: titlebarControlTop(TOGGLE_SIZE),
-							left: (props.railOffset ?? 0) + sidebarInset() - TOGGLE_SIZE - 8,
+							left: Math.max(sidebarLeft + menuSlot + TOGGLE_SIZE + CLUSTER_GAP, (props.railOffset ?? 0) + sidebarInset() - TOGGLE_SIZE - 8),
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
 							borderRadius: TOGGLE_SIZE / 2,
@@ -1513,22 +1704,14 @@ function SidebarFootButton(props) {
 		prop(__nsh_hv38, "desktop", { windowDrag: false });
 		prop(__nsh_hv38, "class", "items-center justify-center");
 		bindProp(__nsh_hv38, "hoverStyle", () => ({ backgroundColor: hoverWash(props.dark) }));
-		bindProp(__nsh_hv38, "tooltip", () => (() => {
-			const __nsh_hv39 = element("view");
-			prop(__nsh_hv39, "class", "rounded-md border px-2 py-1");
-			bindProp(__nsh_hv39, "style", () => ({
-				backgroundColor: props.colors.card,
-				borderColor: props.colors.border
-			}));
-			const __nsh_hv40 = element("text");
-			bindProp(__nsh_hv40, "style", () => ({
-				color: props.colors.foreground,
-				fontSize: interfaceSize() - 1
-			}));
-			insert(__nsh_hv40, () => props.label);
-			append(__nsh_hv39, __nsh_hv40);
-			return __nsh_hv39;
-		})());
+		bindProp(__nsh_hv38, "tooltip", () => component(Hint, {
+			get label() {
+				return props.label;
+			},
+			get colors() {
+				return props.colors;
+			}
+		}));
 		bindProp(__nsh_hv38, "style", () => ({
 			width: FOOT_BUTTON_SIZE,
 			height: FOOT_BUTTON_SIZE,
@@ -1548,36 +1731,36 @@ function SidebarFootButton(props) {
 }
 function GhostButton(props) {
 	return (() => {
-		const __nsh_hv41 = element("view");
-		bindProp(__nsh_hv41, "onPress", () => props.onPress);
-		prop(__nsh_hv41, "role", "button");
-		bindProp(__nsh_hv41, "accessibilityLabel", () => props.label);
-		prop(__nsh_hv41, "class", "items-center justify-center");
-		bindProp(__nsh_hv41, "hoverStyle", () => ({ backgroundColor: props.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }));
-		prop(__nsh_hv41, "style", {
+		const __nsh_hv39 = element("view");
+		bindProp(__nsh_hv39, "onPress", () => props.onPress);
+		prop(__nsh_hv39, "role", "button");
+		bindProp(__nsh_hv39, "accessibilityLabel", () => props.label);
+		prop(__nsh_hv39, "class", "items-center justify-center");
+		bindProp(__nsh_hv39, "hoverStyle", () => ({ backgroundColor: props.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" }));
+		prop(__nsh_hv39, "style", {
 			height: 32,
 			paddingLeft: 12,
 			paddingRight: 12,
 			borderRadius: ROW_RADIUS,
 			cursor: "pointer"
 		});
-		const __nsh_hv42 = element("text");
-		bindProp(__nsh_hv42, "class", () => `text-[15px] hover:text-[${props.colors.foreground}]`);
-		bindProp(__nsh_hv42, "style", () => ({ color: props.colors.muted }));
-		insert(__nsh_hv42, () => props.label);
-		append(__nsh_hv41, __nsh_hv42);
-		return __nsh_hv41;
+		const __nsh_hv40 = element("text");
+		bindProp(__nsh_hv40, "class", () => `text-[15px] hover:text-[${props.colors.foreground}]`);
+		bindProp(__nsh_hv40, "style", () => ({ color: props.colors.muted }));
+		insert(__nsh_hv40, () => props.label);
+		append(__nsh_hv39, __nsh_hv40);
+		return __nsh_hv39;
 	})();
 }
 function SolidButton(props) {
 	return (() => {
-		const __nsh_hv43 = element("view");
-		bindProp(__nsh_hv43, "onPress", () => props.onPress);
-		prop(__nsh_hv43, "role", "button");
-		bindProp(__nsh_hv43, "accessibilityLabel", () => props.label);
-		prop(__nsh_hv43, "class", "items-center justify-center");
-		prop(__nsh_hv43, "hoverStyle", { opacity: .9 });
-		bindProp(__nsh_hv43, "style", () => ({
+		const __nsh_hv41 = element("view");
+		bindProp(__nsh_hv41, "onPress", () => props.onPress);
+		prop(__nsh_hv41, "role", "button");
+		bindProp(__nsh_hv41, "accessibilityLabel", () => props.label);
+		prop(__nsh_hv41, "class", "items-center justify-center");
+		prop(__nsh_hv41, "hoverStyle", { opacity: .9 });
+		bindProp(__nsh_hv41, "style", () => ({
 			height: 32,
 			paddingLeft: 12,
 			paddingRight: 12,
@@ -1585,12 +1768,12 @@ function SolidButton(props) {
 			backgroundColor: props.background,
 			cursor: "pointer"
 		}));
-		const __nsh_hv44 = element("text");
-		prop(__nsh_hv44, "class", "text-[15px] font-medium");
-		bindProp(__nsh_hv44, "style", () => ({ color: props.foreground }));
-		insert(__nsh_hv44, () => props.label);
-		append(__nsh_hv43, __nsh_hv44);
-		return __nsh_hv43;
+		const __nsh_hv42 = element("text");
+		prop(__nsh_hv42, "class", "text-[15px] font-medium");
+		bindProp(__nsh_hv42, "style", () => ({ color: props.foreground }));
+		insert(__nsh_hv42, () => props.label);
+		append(__nsh_hv41, __nsh_hv42);
+		return __nsh_hv41;
 	})();
 }
 
@@ -1780,128 +1963,6 @@ function isJournalVoice(value) {
 function isColors(value) {
 	if (typeof value !== "object" || value === null) return false;
 	return "background" in value && typeof value.background === "string" && "foreground" in value && typeof value.foreground === "string" && "muted" in value && typeof value.muted === "string" && "border" in value && typeof value.border === "string" && "accent" in value && typeof value.accent === "string" && "card" in value && typeof value.card === "string" && "sidebar" in value && typeof value.sidebar === "string";
-}
-
-//#endregion
-//#region app-shortcuts.ts
-const titles = {
-	sidebar: "Боковая панель — открыть/скрыть",
-	create: "Новая задача",
-	search: "Быстрый поиск",
-	note: "Новая заметка",
-	next: "Следующая вкладка",
-	previous: "Предыдущая вкладка",
-	close: "Закрыть вкладку",
-	reload: "Обновить данные"
-};
-const names = Object.keys(titles);
-const defaults = {
-	sidebar: "mod+shift+b",
-	create: "mod+n",
-	search: "mod+k",
-	note: "mod+t",
-	next: "ctrl+tab",
-	previous: "ctrl+shift+tab",
-	close: "mod+w",
-	reload: "mod+r"
-};
-const storageKey = "mundus.atlas.shortcuts.v1";
-const shortcuts = signal(defaults);
-const recording = signal(null);
-const apple = () => keymap.label("mod+k").includes("⌘");
-function heldKeys(before, held) {
-	const active = [
-		held.control && (apple() ? "ctrl" : "mod"),
-		held.alt && "alt",
-		held.shift && "shift",
-		held.platform && (apple() ? "mod" : "cmd")
-	].filter(Boolean);
-	return [...before.filter((k) => active.includes(k)), ...active.filter((k) => !before.includes(k))];
-}
-const symbols = {
-	left: "←",
-	right: "→",
-	up: "↑",
-	down: "↓",
-	escape: "ESC",
-	backspace: "⌫",
-	enter: "↵"
-};
-function keyLabel(key) {
-	const mod = apple() ? {
-		mod: "⌘",
-		ctrl: "⌃",
-		alt: "⌥",
-		shift: "⇧",
-		cmd: "⌘"
-	} : {
-		mod: "CTRL",
-		ctrl: "CTRL",
-		alt: "ALT",
-		shift: "SHIFT",
-		cmd: "WIN"
-	};
-	return symbols[key] ?? mod[key] ?? key.toUpperCase();
-}
-function baseKey(raw) {
-	const key = raw.toLowerCase().replace(/^arrow/, "");
-	if (key === " ") return "space";
-	const shifted = "~!@#$%^&*()_+{}|:\"<>?".indexOf(key);
-	return shifted >= 0 ? "`1234567890-=[]\\;',./"[shifted] : key;
-}
-function identity(binding) {
-	const parts = binding.split("+");
-	const key = parts.pop();
-	return [...parts.map((m) => m === "mod" ? apple() ? "cmd" : "ctrl" : m).sort(), key].join("+");
-}
-function valid(binding) {
-	const parts = binding.split("+");
-	const key = parts.pop();
-	const fn = /^f([1-9]|1\d|2[0-4])$/.test(key);
-	if (!fn && !/^(?:[a-z0-9]|enter|space|tab|backspace|delete|insert|up|down|left|right|home|end|pageup|pagedown|[-=\[\]\\;\u0027,./`])$/.test(key)) return false;
-	if (!parts.every((m) => [
-		"ctrl",
-		"alt",
-		"shift",
-		"mod",
-		"cmd"
-	].includes(m))) return false;
-	const id = identity(binding);
-	if (new Set(id.split("+")).size !== parts.length + 1) return false;
-	return (fn || parts.some((m) => m !== "shift")) && ![
-		"ctrl+q",
-		"cmd+q",
-		"cmd+h",
-		"cmd+m",
-		"alt+cmd+h",
-		"cmd+ctrl+f",
-		"alt+f4",
-		"f11",
-		"alt+tab",
-		"ctrl+b",
-		"cmd+b"
-	].includes(id);
-}
-function conflict(name, binding) {
-	if (/^shift\+[a-z]$/.test(binding)) return `Shift+${binding.slice(-1).toUpperCase()} вводит букву. Добавьте ${apple() ? "⌘ или ⌥" : "Ctrl или Alt"}`;
-	if (!valid(binding)) return "Попробуйте другое сочетание";
-	const other = names.find((n) => n !== name && identity(shortcuts()[n]) === identity(binding));
-	return other ? "Уже используется: " + titles[other] : null;
-}
-let edited = false;
-Storage.getItem(storageKey).then((value) => {
-	if (!value || edited) return;
-	try {
-		const saved = JSON.parse(value);
-		const loaded = { ...defaults };
-		for (const name of names) if (typeof saved[name] === "string" && valid(saved[name])) loaded[name] = saved[name];
-		if (new Set(names.map((n) => identity(loaded[n]))).size === names.length) shortcuts.set(loaded);
-	} catch {}
-});
-async function saveShortcuts(next = defaults) {
-	edited = true;
-	await Storage.setItem(storageKey, JSON.stringify(next));
-	shortcuts.set(next);
 }
 
 //#endregion
@@ -3346,6 +3407,262 @@ function JournalPage(props) {
 const MONO = "Geist Mono";
 
 //#endregion
+//#region note-look.ts
+const LINK_LINE = .35;
+const NOTE_CARET_WIDTH = 2.5;
+const noteCaret = (colors) => ({
+	backgroundColor: colors.accent,
+	width: NOTE_CARET_WIDTH,
+	marginLeft: -.5,
+	borderRadius: NOTE_CARET_WIDTH / 2
+});
+function useHiddenScrollbar() {
+	Scrollbar.setTheme({ vertical: {
+		thumbStyle: { opacity: 0 },
+		style: { width: 0 }
+	} });
+	cleanup(() => Scrollbar.setTheme(null));
+}
+
+//#endregion
+//#region note-mention.tsx
+const MENTION = "noteMention";
+const SITE = "siteLink";
+const ADDRESS = "atlas://note/";
+let library;
+let palette;
+let onDark;
+function bindMentionColors(next, dark) {
+	palette = next;
+	onDark = dark;
+}
+function bindMentionLibrary(next) {
+	library = next;
+}
+const mentionLabel = (node) => (node.type === MENTION ? library.title(String(node.attrs?.id)) : null) ?? String(node.attrs?.label ?? "");
+const isSite = (node) => node.type === SITE;
+const isMention = (node) => {
+	const type = node?.type;
+	return type === MENTION || type === "siteLink";
+};
+function wordsOf$1(node) {
+	return isMention(node) ? mentionLabel(node) : node?.text ?? "";
+}
+const linkOf = (node) => node?.marks?.find((mark) => mark.type === "link");
+function mapNodes(node, map) {
+	if (!Array.isArray(node.content)) return map(node);
+	return {
+		...node,
+		content: node.content.map((child, at, all) => Array.isArray(child.content) ? mapNodes(child, map) : map(child, all[at - 1], all[at + 1]))
+	};
+}
+function mentionsFromLinks(doc) {
+	return mapNodes(doc, (leaf, before, after) => {
+		const link = linkOf(leaf);
+		if (!link) return leaf;
+		const href = String(link.attrs?.href);
+		const marks = leaf.marks?.filter((mark) => mark !== link) ?? [];
+		if (/^https?:/i.test(href)) {
+			if ([before, after].some((near) => linkOf(near)?.attrs?.href === href) || !leaf.text?.trim()) return leaf;
+			return {
+				type: SITE,
+				attrs: {
+					href,
+					label: leaf.text
+				},
+				...marks.length ? { marks } : {}
+			};
+		}
+		if (!href.startsWith(ADDRESS)) return leaf;
+		const id = decodeURIComponent(href.slice(13));
+		return {
+			type: MENTION,
+			attrs: {
+				id,
+				label: library.title(id) ?? leaf.text ?? ""
+			},
+			...marks.length ? { marks } : {}
+		};
+	});
+}
+function mentionsToLinks(doc) {
+	return mapNodes(doc, (leaf) => {
+		if (!isMention(leaf)) return leaf;
+		const href = isSite(leaf) ? String(leaf.attrs?.href) : `${ADDRESS}${encodeURIComponent(String(leaf.attrs?.id))}`;
+		return {
+			type: "text",
+			text: mentionLabel(leaf) || "Без названия",
+			marks: [...leaf.marks ?? [], {
+				type: "link",
+				attrs: { href }
+			}]
+		};
+	});
+}
+function mentionsToWords(doc) {
+	return mapNodes(doc, (leaf) => isSite(leaf) ? mentionsToLinks(leaf) : isMention(leaf) ? {
+		type: "text",
+		text: mentionLabel(leaf) || "Без названия",
+		...leaf.marks?.length ? { marks: leaf.marks } : {}
+	} : leaf);
+}
+function hasMention(doc) {
+	const node = doc;
+	return isMention(node) || (node?.content ?? []).some(hasMention);
+}
+const hasMentionAddress = (text) => text.includes(ADDRESS);
+function sizeAround(props) {
+	library.revision();
+	const pos = props.getPos();
+	if (pos != null) {
+		const around = props.editor.resolve(pos);
+		if (around.parent === "heading") {
+			const heading = props.editor.nodeAt(around.start - 1);
+			const level = Number(heading?.attrs?.level ?? 1);
+			return {
+				fontSize: headingFontSize(level),
+				lineHeight: headingLineHeight(level),
+				fontWeight: "700"
+			};
+		}
+	}
+	return {
+		fontSize: textSize(),
+		lineHeight: Math.round(textSize() * 1.5),
+		fontWeight: 450
+	};
+}
+const NAME_MAX$1 = 400;
+function MentionLink(props) {
+	const ink = () => {
+		if (props.lit) return palette().accent;
+		return props.gone ? palette().muted : palette().foreground;
+	};
+	const iconSize = () => Math.round(props.size.fontSize * .875);
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "flex-row items-center");
+		bindProp(__nsh_hv0, "style", () => ({
+			height: props.size.lineHeight,
+			gap: 4,
+			borderRadius: 4,
+			backgroundColor: props.selected ? colorAlpha(palette().accent, .25) : "transparent"
+		}));
+		const __nsh_hv3 = element("text");
+		prop(__nsh_hv3, "class", "truncate");
+		bindProp(__nsh_hv3, "style", () => ({
+			...props.size,
+			maxWidth: NAME_MAX$1,
+			color: ink(),
+			textDecorationLine: props.gone ? "none" : "underline",
+			textDecorationColor: props.lit ? ink() : colorAlpha(ink(), LINK_LINE)
+		}));
+		insert(__nsh_hv3, () => props.label);
+		append(__nsh_hv0, __nsh_hv3);
+		insert(__nsh_hv0, () => props.picture ? (() => {
+			const __nsh_hv1 = element("view");
+			prop(__nsh_hv1, "class", "items-center justify-center");
+			bindProp(__nsh_hv1, "style", () => ({
+				width: iconSize() + 2,
+				height: iconSize() + 2,
+				borderRadius: 4,
+				backgroundColor: props.picture.dark && onDark() ? palette().foreground : "transparent"
+			}));
+			const __nsh_hv2 = element("image");
+			bindProp(__nsh_hv2, "src", () => props.picture.src);
+			bindProp(__nsh_hv2, "style", () => ({
+				width: iconSize(),
+				height: iconSize(),
+				borderRadius: 3
+			}));
+			append(__nsh_hv1, __nsh_hv2);
+			return __nsh_hv1;
+		})() : component(Glyph, {
+			get name() {
+				return props.icon;
+			},
+			get size() {
+				return iconSize();
+			},
+			get color() {
+				return props.lit ? palette().accent : palette().muted;
+			}
+		}), __nsh_hv3);
+		return __nsh_hv0;
+	})();
+}
+function MentionView(props) {
+	const id = () => String(props.node.attrs?.id);
+	const gone = () => library.title(id()) === null;
+	const label = () => mentionLabel(props.node) || "Без названия";
+	const over = signal(false);
+	return (() => {
+		const __nsh_hv4 = element("view");
+		prop(__nsh_hv4, "role", "link");
+		prop(__nsh_hv4, "onMouseEnter", () => over.set(true));
+		prop(__nsh_hv4, "onMouseLeave", () => over.set(false));
+		bindProp(__nsh_hv4, "accessibilityLabel", () => `Заметка «${label()}»`);
+		prop(__nsh_hv4, "onPress", () => {
+			if (!gone()) library.open(id());
+		});
+		bindProp(__nsh_hv4, "style", () => ({ cursor: gone() ? "default" : "pointer" }));
+		insert(__nsh_hv4, component(MentionLink, {
+			icon: "noteSolid",
+			get label() {
+				return label();
+			},
+			get gone() {
+				return gone();
+			},
+			get selected() {
+				return props.selected;
+			},
+			get lit() {
+				return over() && !gone();
+			},
+			get size() {
+				return sizeAround(props);
+			}
+		}));
+		return __nsh_hv4;
+	})();
+}
+const noteMention = defineExtension({
+	name: MENTION,
+	node: {
+		group: "inline",
+		inline: true,
+		atom: true,
+		selectable: true,
+		attrs: {
+			id: {},
+			label: { default: "" }
+		},
+		renderText: "{label}"
+	},
+	addNodeView: () => MentionView
+});
+const ROWS = 50;
+function mentionRows(query) {
+	const wanted = query.trim().toLowerCase();
+	return library.targets().filter((note) => note.title.toLowerCase().includes(wanted)).slice(0, ROWS).map((note) => ({
+		label: note.title,
+		spoken: `Сослаться на «${note.title}»`,
+		icon: "note",
+		make: () => insertContent([{
+			type: MENTION,
+			attrs: {
+				id: note.id,
+				label: note.title
+			}
+		}, {
+			type: "text",
+			text: " "
+		}])
+	}));
+}
+
+//#endregion
 //#region note-blocks.ts
 const BLOCK_BLEED = 8;
 const BLOCK_INDENT = {
@@ -3357,7 +3674,9 @@ const BLOCK_INDENT = {
 const LEAVES = /* @__PURE__ */ new Set([
 	"image",
 	"hardBreak",
-	"horizontalRule"
+	"horizontalRule",
+	"noteMention",
+	"siteLink"
 ]);
 function blockSize(node) {
 	const block = node;
@@ -3443,6 +3762,33 @@ function drawBlockPlates(session, selection, revisions) {
 	if (plated) platedSession.set(session);
 	else if (platedSession() === session) platedSession.set(null);
 }
+function cutOf(doc, from, to) {
+	const cut = (nodes, start) => {
+		const kept = [];
+		let at = start;
+		for (const node of nodes) {
+			const end = at + blockSize(node);
+			if (end > from && at < to) {
+				if (typeof node.text === "string") kept.push({
+					...node,
+					text: node.text.slice(Math.max(0, from - at), to - at)
+				});
+				else if (node.content) kept.push({
+					...node,
+					content: cut(node.content, at + 1)
+				});
+				else kept.push(node);
+			}
+			at = end;
+		}
+		return kept;
+	};
+	const root = doc;
+	return {
+		...root,
+		content: cut(root.content ?? [], 0)
+	};
+}
 function copiesAsWords(doc, from, to) {
 	const blocks = selectedBlocks(doc, from, to);
 	if (blocks.length !== 1 || blocks[0].node.type === "table") return false;
@@ -3450,7 +3796,7 @@ function copiesAsWords(doc, from, to) {
 	if (!whole) return true;
 	return node.type === "paragraph" && !indent && (node.content ?? []).every((child) => typeof child.text === "string" && !child.marks?.length);
 }
-function blockCopy(session) {
+function blockCopy(session, markdownOf) {
 	const plugin = new RichEditorPlugin("note-block-copy");
 	plugin.captureKeys(["Mod-c", "Mod-x"], (key) => {
 		const live = session();
@@ -3459,13 +3805,641 @@ function blockCopy(session) {
 		if (typeof anchor !== "number" || typeof head !== "number") return false;
 		const from = Math.min(anchor, head);
 		const to = Math.max(anchor, head);
-		if (from === to || !copiesAsWords(live.getJSON(), from, to)) return false;
-		Clipboard.writeText(live.textBetween(from, to, "\n"));
+		if (from === to) return false;
+		const doc = live.getJSON();
+		const cut = cutOf(doc, from, to);
+		if (hasMention(cut)) Clipboard.writeText(markdownOf(cut).trim());
+		else if (copiesAsWords(doc, from, to)) Clipboard.writeText(live.textBetween(from, to, "\n"));
+		else return false;
 		if (key === "Mod-x") live.run({ command: "deleteSelection" });
 		return true;
 	});
 	plugin.capturing = true;
 	return plugin;
+}
+
+//#endregion
+//#region note-site.tsx
+let host$1;
+function bindSites(next) {
+	host$1 = next;
+}
+const icons = signal({});
+const asked$1 = /* @__PURE__ */ new Set();
+const unnamed = /* @__PURE__ */ new Set();
+function ask(url) {
+	if (asked$1.has(url)) return;
+	asked$1.add(url);
+	host$1.preview(url);
+}
+function eachNode(doc, visit) {
+	const walk = (parent, start) => {
+		let pos = start;
+		for (const node of parent.content ?? []) {
+			visit(node, pos, parent);
+			walk(node, pos + 1);
+			pos += blockSize(node);
+		}
+	};
+	walk(doc, 0);
+}
+function showSite({ url, title, icon, iconDark }) {
+	if (icon) icons.set({
+		...icons(),
+		[url]: {
+			src: icon,
+			dark: iconDark === true
+		}
+	});
+	if (!unnamed.delete(url) || !title?.trim()) return;
+	const name = title.replace(/\s+/g, " ").trim();
+	for (const session of host$1.sessions()) eachNode(session.getJSON(), (node, pos) => {
+		if (node.type === "siteLink" && node.attrs?.href === url && isAddress(String(node.attrs.label))) session.run(chain([setMeta("appendedTransaction", true), setNodeAttribute(pos, "label", name)]));
+	});
+}
+const isAddress = (words) => /^https?:\/\/\S+$/i.test(words);
+function siteAddress(typed) {
+	const text = typed.trim();
+	if (!text || /\s/.test(text)) return null;
+	const whole = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+	return /^https?:\/\/([^\s/?#:@]+\.[^\s/?#:@.]{2,}|localhost)([:/?#]|$)/i.test(whole) ? whole : null;
+}
+const siteLinks = () => link({ defaultProtocol: "https" });
+function putSite(session, range, href, words) {
+	const label = words.trim() || href;
+	if (isAddress(label)) unnamed.add(href);
+	session.run(insertContentAt(range, {
+		type: SITE,
+		attrs: {
+			href,
+			label
+		}
+	}));
+}
+function settleSites(session) {
+	if (session.redoDepth > 0) return;
+	const found = [];
+	eachNode(session.getJSON(), (node, pos, parent) => {
+		if (typeof node.text !== "string") return;
+		const at = parent.content.indexOf(node);
+		const site = mentionsFromLinks(parent).content[at];
+		if (site.type === "siteLink") found.push({
+			from: pos,
+			to: pos + node.text.length,
+			node: site
+		});
+	});
+	for (const { from, to, node } of found.reverse()) {
+		if (isAddress(String(node.attrs?.label))) unnamed.add(String(node.attrs?.href));
+		session.run(chain([setMeta("appendedTransaction", true), insertContentAt({
+			from,
+			to
+		}, node, { updateSelection: false })]));
+	}
+}
+function SiteView(props) {
+	const href = () => String(props.node.attrs?.href);
+	const label = () => String(props.node.attrs?.label);
+	const over = signal(false);
+	effect(() => ask(href()));
+	const menu = (at) => {
+		const pos = props.getPos();
+		if (pos == null) return;
+		popupNativeMenu([
+			{
+				label: "Изменить ссылку",
+				icon: "edit",
+				onSelect: () => host$1.edit(props.editor, pos)
+			},
+			{
+				label: "Скопировать адрес",
+				icon: "copy",
+				onSelect: () => void Clipboard.writeText(href())
+			},
+			{
+				label: "Убрать ссылку",
+				icon: "close",
+				onSelect: () => props.editor.run(insertContentAt({
+					from: pos,
+					to: pos + 1
+				}, {
+					type: "text",
+					text: label()
+				}))
+			}
+		], at);
+	};
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "role", "link");
+		bindProp(__nsh_hv0, "accessibilityLabel", () => `Ссылка «${label()}»`);
+		prop(__nsh_hv0, "onMouseEnter", () => over.set(true));
+		prop(__nsh_hv0, "onMouseLeave", () => over.set(false));
+		prop(__nsh_hv0, "onPress", () => void openUrl(href()));
+		prop(__nsh_hv0, "onContextMenu", (event) => {
+			const pos = props.getPos();
+			if (pos != null) props.editor.run(setNodeSelection(pos));
+			menu(event.pagePosition);
+		});
+		prop(__nsh_hv0, "style", { cursor: "pointer" });
+		insert(__nsh_hv0, component(MentionLink, {
+			icon: "globe",
+			get picture() {
+				return icons()[href()];
+			},
+			get label() {
+				return label();
+			},
+			gone: false,
+			get selected() {
+				return props.selected;
+			},
+			get lit() {
+				return over();
+			},
+			get size() {
+				return sizeAround(props);
+			}
+		}));
+		return __nsh_hv0;
+	})();
+}
+const siteLink = defineExtension({
+	name: SITE,
+	node: {
+		group: "inline",
+		inline: true,
+		atom: true,
+		selectable: true,
+		attrs: {
+			href: {},
+			label: { default: "" }
+		},
+		renderText: "{label}"
+	},
+	addNodeView: () => SiteView
+});
+
+//#endregion
+//#region note-link-field.tsx
+const LINK_FIELD_WIDTH = 400;
+const target = signal(null);
+const spot$1 = signal(null);
+const wrong = signal(false);
+let page$1;
+function bindLinkField(next) {
+	page$1 = next;
+}
+const linkFieldOpen = () => target() !== null;
+function show(next) {
+	spot$1.set(null);
+	wrong.set(false);
+	target.set(next);
+	page$1.place(next.from, (at) => spot$1.set(at));
+}
+function editLink(session, pos) {
+	const node = session.nodeAt(pos);
+	if (node?.type !== "siteLink") return false;
+	show({
+		session,
+		from: pos,
+		to: pos + 1,
+		href: String(node.attrs?.href),
+		words: String(node.attrs?.label)
+	});
+	return true;
+}
+function linkSelected(session) {
+	if (!session?.isFocused || session.findParentNode("codeBlock")) return false;
+	const { anchor, head } = session.selection;
+	if (typeof anchor !== "number") return false;
+	const from = Math.min(anchor, head ?? anchor);
+	const to = Math.max(anchor, head ?? anchor + 1);
+	if (to === from + 1 && editLink(session, from)) return true;
+	const words = session.textBetween(from, to, "\n");
+	if (!words.trim() || words.includes("\n")) return false;
+	show({
+		session,
+		from,
+		to,
+		href: "",
+		words
+	});
+	return true;
+}
+function closeLinkField() {
+	if (target()) target.set(null);
+}
+function LinkField(props) {
+	const at = target();
+	const href = signal(at.href);
+	const words = signal(at.words);
+	const leave = () => {
+		closeLinkField();
+		page$1.focusCaret();
+	};
+	const apply = () => {
+		const address = siteAddress(href());
+		if (!address) {
+			wrong.set(true);
+			return;
+		}
+		leave();
+		putSite(at.session, at, address, words());
+	};
+	effect(() => keymap.bind("escape", leave, {
+		when: "always",
+		overFocused: true
+	}));
+	let leaving = null;
+	const onFocus = () => {
+		if (leaving) clearTimeout(leaving);
+		leaving = null;
+	};
+	const onBlur = () => {
+		onFocus();
+		leaving = setTimeout(closeLinkField, 50);
+	};
+	cleanup(onFocus);
+	const row = (icon, input) => (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "flex-row items-center");
+		prop(__nsh_hv0, "style", {
+			paddingHorizontal: 14,
+			gap: 10
+		});
+		insert(__nsh_hv0, [component(Glyph, {
+			name: icon,
+			size: 16,
+			get color() {
+				return props.colors.muted;
+			}
+		}), input]);
+		return __nsh_hv0;
+	})();
+	const field = {
+		flex: 1,
+		height: 38,
+		paddingHorizontal: 0,
+		fontSize: 14,
+		backgroundColor: "transparent",
+		borderWidth: 0,
+		color: props.colors.foreground,
+		placeholderColor: props.colors.muted
+	};
+	return (() => {
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "testID", "note-link-field");
+		prop(__nsh_hv1, "class", "absolute flex-col border");
+		prop(__nsh_hv1, "onPress", () => {});
+		bindProp(__nsh_hv1, "style", () => ({
+			...spot$1() ?? {
+				left: 0,
+				top: 0
+			},
+			opacity: spot$1() ? 1 : 0,
+			width: 400,
+			borderRadius: 12,
+			borderColor: props.colors.border,
+			backgroundColor: props.colors.card,
+			boxShadow: "0 8px 24px rgba(0,0,0,0.24)"
+		}));
+		const __nsh_hv3 = element("view");
+		bindProp(__nsh_hv3, "style", () => ({
+			height: 1,
+			marginHorizontal: 14,
+			backgroundColor: props.colors.border
+		}));
+		append(__nsh_hv1, __nsh_hv3);
+		insert(__nsh_hv1, () => row("globe", (() => {
+			const __nsh_hv2 = element("input");
+			prop(__nsh_hv2, "autoFocus", true);
+			bindProp(__nsh_hv2, "value", () => href());
+			prop(__nsh_hv2, "accessibilityLabel", "Адрес ссылки");
+			prop(__nsh_hv2, "placeholder", "Адрес сайта");
+			prop(__nsh_hv2, "onChange", (event) => {
+				wrong.set(false);
+				href.set(event.value);
+			});
+			prop(__nsh_hv2, "submitBehavior", "submit");
+			prop(__nsh_hv2, "onSubmit", apply);
+			prop(__nsh_hv2, "onFocus", onFocus);
+			prop(__nsh_hv2, "onBlur", onBlur);
+			prop(__nsh_hv2, "style", field);
+			return __nsh_hv2;
+		})()), __nsh_hv3);
+		insert(__nsh_hv1, [() => row("edit", (() => {
+			const __nsh_hv4 = element("input");
+			bindProp(__nsh_hv4, "value", () => words());
+			prop(__nsh_hv4, "accessibilityLabel", "Текст ссылки");
+			prop(__nsh_hv4, "placeholder", "Текст ссылки");
+			prop(__nsh_hv4, "onChange", (event) => words.set(event.value));
+			prop(__nsh_hv4, "submitBehavior", "submit");
+			prop(__nsh_hv4, "onSubmit", apply);
+			prop(__nsh_hv4, "onFocus", onFocus);
+			prop(__nsh_hv4, "onBlur", onBlur);
+			prop(__nsh_hv4, "style", field);
+			return __nsh_hv4;
+		})()), () => wrong() && (() => {
+			const __nsh_hv5 = element("text");
+			bindProp(__nsh_hv5, "style", () => ({
+				color: props.colors.muted,
+				fontSize: 13,
+				paddingHorizontal: 14,
+				paddingBottom: 10
+			}));
+			const __nsh_hv6 = text("Это не похоже на адрес сайта");
+			append(__nsh_hv5, __nsh_hv6);
+			return __nsh_hv5;
+		})()]);
+		return __nsh_hv1;
+	})();
+}
+
+//#endregion
+//#region note-picker.tsx
+const WIDTH = 280;
+const FIELD = 38;
+const ROW = 32;
+const PAD = 4;
+const LIST_MAX = 260;
+const PLACEHOLDER = {
+	"/": "Найти блок",
+	"@": "Найти заметку"
+};
+const open$1 = signal(null);
+const query = signal("");
+const index = signal(0);
+const spot = signal(null);
+let page;
+let typed = null;
+let session = null;
+let left = null;
+function bindPicker(next) {
+	page = next;
+}
+const pickerOpen = () => open$1() !== null;
+const placePicker = (next) => spot.set(next);
+function typedAt(live) {
+	if (live.findParentNode("codeBlock")) return null;
+	const selection = live.selection;
+	const at = selection?.anchor;
+	if (selection?.type !== "text" || typeof at !== "number") return null;
+	if ((selection.head ?? at) !== at) return null;
+	const found = /(?:^|\s)([/@])([^\s/@]*)$/.exec(live.textBetween(0, at, "\n"));
+	if (!found) return null;
+	const tail = found[2] ?? "";
+	return {
+		mark: found[1],
+		from: at - tail.length - 1,
+		to: at,
+		tail
+	};
+}
+function syncPicker(live) {
+	if (session && session !== live) return;
+	const next = typedAt(live);
+	if (session) {
+		if (!next || next.from !== typed?.from) {
+			closePicker();
+			return;
+		}
+		const late = next.tail.slice(typed.tail.length);
+		typed = next;
+		if (late) query.set(late + query());
+		return;
+	}
+	if (!next) left = null;
+	if (!next || next.tail) return;
+	if (left?.session === live && left.from === next.from) return;
+	if (!page.rows(next.mark, "").length) return;
+	typed = next;
+	session = live;
+	query.set("");
+	index.set(0);
+	spot.set(null);
+	open$1.set(next.mark);
+	page.place(next.from);
+}
+function closePicker() {
+	if (session && typed) left = {
+		session,
+		from: typed.from
+	};
+	typed = null;
+	session = null;
+	if (pickerOpen()) open$1.set(null);
+}
+function leaveAsText() {
+	const live = session;
+	const words = query().slice(typed?.tail.length ?? 0);
+	closePicker();
+	page.focusCaret();
+	if (live && words) live.run({
+		command: "insertText",
+		text: words
+	});
+}
+function cancel() {
+	const live = session;
+	const range = typed;
+	if (range?.mark === "@") return leaveAsText();
+	closePicker();
+	page.focusCaret();
+	if (live && range) live.run(deleteRange({
+		from: range.from,
+		to: range.to
+	}));
+}
+function pick(row) {
+	const live = session;
+	const range = typed;
+	if (!live || !range) return;
+	if (!row) return leaveAsText();
+	closePicker();
+	page.focusCaret();
+	live.run(chain([deleteRange({
+		from: range.from,
+		to: range.to
+	}), row.make()]));
+	setTimeout(() => page.focusCaret(), 0);
+}
+function NotePicker(props) {
+	const mark = open$1() ?? "/";
+	const rows = () => page.rows(mark, query());
+	const ink = (amount) => mixHex(props.colors.card, props.colors.foreground, amount);
+	let list = null;
+	let scrolled = 0;
+	let held = false;
+	let leaving = null;
+	cleanup(() => {
+		if (leaving) clearTimeout(leaving);
+	});
+	const hold = () => {
+		held = true;
+	};
+	const show = (row) => {
+		index.set(row);
+		const top = row * ROW;
+		if (top < scrolled) scrolled = top;
+		else if (top + ROW > scrolled + LIST_MAX - PAD) scrolled = top + ROW - LIST_MAX + PAD;
+		else return;
+		list?.scrollTo({
+			y: scrolled,
+			animated: false
+		});
+	};
+	const move = (step) => {
+		const count = rows().length;
+		if (count) show((index() + step + count) % count);
+	};
+	effect(() => keymap.bind({
+		up: () => move(-1),
+		down: () => move(1),
+		tab: () => pick(rows()[index()]),
+		escape: cancel
+	}, {
+		when: "always",
+		overFocused: true,
+		repeat: true
+	}));
+	effect(() => {
+		if (query()) return;
+		return keymap.bind("backspace", () => {
+			const live = session;
+			const range = typed;
+			closePicker();
+			page.focusCaret();
+			if (live && range) live.run(deleteRange({
+				from: range.from,
+				to: range.to
+			}));
+		}, {
+			when: "always",
+			overFocused: true
+		});
+	});
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "testID", "note-picker");
+		prop(__nsh_hv0, "class", "absolute flex-col border");
+		prop(__nsh_hv0, "onPressDown", hold);
+		prop(__nsh_hv0, "onPress", () => {});
+		bindProp(__nsh_hv0, "style", () => ({
+			...spot() ?? {
+				left: 0,
+				top: 0
+			},
+			opacity: spot() ? 1 : 0,
+			width: WIDTH,
+			borderRadius: 12,
+			borderColor: props.colors.border,
+			backgroundColor: props.colors.card,
+			boxShadow: "0 8px 24px rgba(0,0,0,0.24)"
+		}));
+		const __nsh_hv1 = element("input");
+		prop(__nsh_hv1, "autoFocus", true);
+		bindProp(__nsh_hv1, "value", () => query());
+		bindProp(__nsh_hv1, "accessibilityLabel", () => PLACEHOLDER[mark]);
+		bindProp(__nsh_hv1, "placeholder", () => PLACEHOLDER[mark]);
+		prop(__nsh_hv1, "onChange", (event) => {
+			if (event.value.startsWith(" ")) {
+				query.set(event.value);
+				leaveAsText();
+				return;
+			}
+			LayoutAnimation.configureNext({
+				duration: 120,
+				update: {
+					type: "easeOut",
+					duration: 120
+				}
+			});
+			query.set(event.value);
+			show(0);
+		});
+		prop(__nsh_hv1, "onSubmit", () => pick(rows()[index()]));
+		prop(__nsh_hv1, "onFocus", () => {
+			held = false;
+		});
+		prop(__nsh_hv1, "onBlur", () => {
+			leaving = setTimeout(() => {
+				if (!held) closePicker();
+			}, 50);
+		});
+		bindProp(__nsh_hv1, "style", () => ({
+			height: FIELD,
+			paddingHorizontal: 14,
+			fontSize: 14,
+			backgroundColor: "transparent",
+			borderWidth: 0,
+			color: props.colors.foreground,
+			placeholderColor: props.colors.muted
+		}));
+		const __nsh_hv2 = element("scroll");
+		prop(__nsh_hv2, "ref", (node) => {
+			list = node;
+		});
+		prop(__nsh_hv2, "onScroll", (event) => {
+			scrolled = event.offset.y;
+		});
+		prop(__nsh_hv2, "style", {
+			maxHeight: LIST_MAX,
+			paddingBottom: PAD
+		});
+		prop(__nsh_hv2, "scrollbar", false);
+		insert(__nsh_hv2, [() => rows().length === 0 && (() => {
+			const __nsh_hv3 = element("text");
+			bindProp(__nsh_hv3, "style", () => ({
+				color: props.colors.muted,
+				fontSize: 13,
+				paddingHorizontal: 14,
+				paddingVertical: 7
+			}));
+			const __nsh_hv4 = text("Ничего не найдено");
+			append(__nsh_hv3, __nsh_hv4);
+			return __nsh_hv3;
+		})(), () => rows().map((row, at) => (() => {
+			const __nsh_hv5 = element("view");
+			prop(__nsh_hv5, "class", "flex-row items-center");
+			prop(__nsh_hv5, "role", "button");
+			bindProp(__nsh_hv5, "accessibilityLabel", () => row.spoken ?? row.label);
+			bindProp(__nsh_hv5, "accessibilityState", () => ({ selected: at === index() }));
+			prop(__nsh_hv5, "onPressDown", hold);
+			prop(__nsh_hv5, "onPress", () => pick(row));
+			bindProp(__nsh_hv5, "hoverStyle", () => at === index() ? void 0 : { backgroundColor: ink(.05) });
+			bindProp(__nsh_hv5, "style", () => ({
+				height: ROW,
+				marginHorizontal: PAD,
+				paddingHorizontal: 10,
+				borderRadius: 8,
+				gap: 8,
+				cursor: "pointer",
+				backgroundColor: at === index() ? ink(.09) : "transparent"
+			}));
+			const __nsh_hv6 = element("text");
+			prop(__nsh_hv6, "class", "min-w-0 flex-1 truncate");
+			bindProp(__nsh_hv6, "style", () => ({
+				color: props.colors.foreground,
+				fontSize: 14
+			}));
+			insert(__nsh_hv6, () => row.label);
+			append(__nsh_hv5, __nsh_hv6);
+			insert(__nsh_hv5, () => row.icon ? component(Glyph, {
+				get name() {
+					return row.icon;
+				},
+				size: 15,
+				get color() {
+					return at === index() ? props.colors.foreground : props.colors.muted;
+				}
+			}) : null, __nsh_hv6);
+			return __nsh_hv5;
+		})())]);
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv2);
+		return __nsh_hv0;
+	})();
 }
 
 //#endregion
@@ -3857,7 +4831,7 @@ function readJson$1(value) {
 const NOTE_BAR_HEIGHT = 40;
 const BUTTON_SIZE = 24;
 const GLYPH_SIZE = 16;
-const NAME_CLEARANCE = 130;
+const NAME_CLEARANCE = 144;
 const NAME_MAX = 420;
 const NAME_PAD = 8;
 const NAME_ROLL_MS = 260;
@@ -4071,23 +5045,6 @@ function NoteTitlebar(props) {
 		})(), __nsh_hv3);
 		return __nsh_hv0;
 	})();
-}
-
-//#endregion
-//#region note-look.ts
-const NOTE_CARET_WIDTH = 2.5;
-const noteCaret = (colors) => ({
-	backgroundColor: colors.accent,
-	width: NOTE_CARET_WIDTH,
-	marginLeft: -.5,
-	borderRadius: NOTE_CARET_WIDTH / 2
-});
-function useHiddenScrollbar() {
-	Scrollbar.setTheme({ vertical: {
-		thumbStyle: { opacity: 0 },
-		style: { width: 0 }
-	} });
-	cleanup(() => Scrollbar.setTheme(null));
 }
 
 //#endregion
@@ -4330,75 +5287,64 @@ const LIBRARY_LIST_PAD = 12;
 const PAGE_MAX = 720;
 const PAGE_PAD = 40;
 const PREVIEW_BLOCKS = 14;
-const SLASH_MENU_HEIGHT = 320;
 const SLASH_ITEMS = [
 	{
 		id: "text",
 		label: "Текст",
-		hint: "обычный абзац",
 		keys: "text paragraph p",
 		make: () => command("setParagraph")
 	},
 	{
 		id: "h1",
 		label: "Заголовок 1",
-		hint: "крупный раздел",
 		keys: "heading h1",
 		make: () => command("setHeading", { level: 1 })
 	},
 	{
 		id: "h2",
 		label: "Заголовок 2",
-		hint: "раздел",
 		keys: "heading h2",
 		make: () => command("setHeading", { level: 2 })
 	},
 	{
 		id: "h3",
 		label: "Заголовок 3",
-		hint: "подраздел",
 		keys: "heading h3",
 		make: () => command("setHeading", { level: 3 })
 	},
 	{
 		id: "bullet",
 		label: "Список",
-		hint: "маркированный",
 		keys: "list bullet ul",
 		make: () => command("toggleBulletList")
 	},
 	{
 		id: "ordered",
 		label: "Нумерация",
-		hint: "нумерованный список",
 		keys: "ordered list ol number",
 		make: () => command("toggleOrderedList")
 	},
 	{
 		id: "task",
 		label: "Чек-лист",
-		hint: "задачи с галочками",
 		keys: "task todo check",
 		make: () => command("toggleTaskList")
 	},
 	{
 		id: "quote",
 		label: "Цитата",
-		hint: "выделить блок",
 		keys: "quote blockquote",
 		make: () => command("toggleBlockquote")
 	},
 	{
 		id: "code",
 		label: "Код",
-		hint: "блок кода",
 		keys: "code",
 		make: () => command("toggleCodeBlock")
 	},
 	{
 		id: "table",
 		label: "Таблица",
-		hint: "3 на 3 с заголовком",
 		keys: "table",
 		make: () => insertTable({
 			rows: 3,
@@ -4409,7 +5355,6 @@ const SLASH_ITEMS = [
 	{
 		id: "rule",
 		label: "Разделитель",
-		hint: "горизонтальная линия",
 		keys: "divider rule hr line",
 		make: () => command("setHorizontalRule")
 	}
@@ -4487,11 +5432,6 @@ let paintedDark = true;
 const selectedId = signal(null);
 const draftTitle = signal("");
 const dirty = signal(false);
-const slashOpen = signal(false);
-const slashQuery = signal("");
-const slashIndex = signal(0);
-const slashTop = signal(0);
-const slashLeft = signal(0);
 const compactGrid = signal(null);
 function compact() {
 	const measured = compactGrid();
@@ -4500,11 +5440,23 @@ function compact() {
 	return room > 0 && room < COMPACT_LIBRARY;
 }
 const loading = signal(true);
+bindMentionLibrary({
+	title(id) {
+		const note = notes().find((item) => text$1(item.id) === id);
+		if (note) return noteLabel(note.title);
+		return null;
+	},
+	open: (id) => openNoteById(id),
+	revision: () => bodyRev(),
+	targets: () => notes().filter((note) => text$1(note.id) !== selectedId() && text$1(note.title).trim()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((note) => ({
+		id: text$1(note.id),
+		title: noteLabel(note.title)
+	}))
+});
 const pageRoom = signal(0);
 const pageTall = signal(0);
 let openingNew = false;
 let editor = null;
-let slashSeg = null;
 let asked = false;
 let segments = [];
 let segSerial = 0;
@@ -4630,22 +5582,27 @@ function schedulePaint() {
 	paintTimer = setTimeout(paintCode, 60);
 }
 function editorExtensions(trailing = true) {
-	return [StarterKit.configure({
-		heading: { levels: [
-			1,
-			2,
-			3,
-			4,
-			5,
-			6
-		] },
-		highlight: false,
-		subscript: false,
-		superscript: false,
-		textStyle: false,
-		textAlign: false,
-		...trailing ? {} : { trailingNode: false }
-	}), TableKit.configure({ table: { resizable: false } })];
+	return [
+		StarterKit.configure({
+			heading: { levels: [
+				1,
+				2,
+				3,
+				4,
+				5,
+				6
+			] },
+			highlight: false,
+			subscript: false,
+			superscript: false,
+			textStyle: false,
+			textAlign: false,
+			...trailing ? {} : { trailingNode: false }
+		}),
+		TableKit.configure({ table: { resizable: false } }),
+		noteMention,
+		siteLink
+	];
 }
 function docOf(nodes) {
 	return {
@@ -4742,13 +5699,20 @@ function bindSeg(session, epochAt) {
 		if (typeof event?.revision === "number" && seg.paintRevs.delete(event.revision)) return;
 		editor = session;
 		scheduleSave();
-		syncSlash();
+		syncPicker(session);
+		scheduleSites(session);
 		scheduleOutline();
 		if (seg.kind === "code" || session.findParentNode("codeBlock")) schedulePaint();
 		bodyRev.set(bodyRev() + 1);
 		if (split && shapeDrifted()) scheduleReshape();
 	});
 }
+function scheduleSites(session) {
+	setTimeout(() => {
+		if (liveSessions().includes(session)) settleSites(session);
+	}, 0);
+}
+const liveSessions = () => split ? segments.map((seg) => seg.session) : editor ? [editor] : [];
 function createSeg(group) {
 	const id = ++segSerial;
 	const paint = group.kind === "code" ? new RichEditorPlugin(`paint-${id}`) : null;
@@ -4756,12 +5720,13 @@ function createSeg(group) {
 	const epochAt = epoch;
 	const make = (body) => {
 		const paste = paint ? null : new RichEditorPlugin("note-markdown-paste");
-		const copy = blockCopy(() => session);
+		const copy = blockCopy(() => session, markdownOf);
 		const session = createRichEditor({
 			extensions: editorExtensions(false),
 			plugins: paste ? [
 				blockPlates(),
 				copy,
+				siteLinks(),
 				markdownPaste(),
 				paste
 			] : paint ? [paint] : [],
@@ -4798,6 +5763,11 @@ function markdownPaste() {
 const MARKDOWN_BLOCK = /^ {0,3}(?:#{1,6}[ \t]+|>[ \t]+|[-*+][ \t]+|\d+[.)][ \t]+|`{3,}|~{3,}|---[ \t]*$)/m;
 function bindMarkdownPaste(plugin, session) {
 	plugin.handlePaste((slice, { text, html }) => {
+		if (hasMentionAddress(text) && !session.findParentNode("codeBlock")) {
+			const doc = mentionsFromLinks(documentFrom(text));
+			session.run(insertContent(doc.content));
+			return true;
+		}
 		if (!html || session.findParentNode("codeBlock")) return false;
 		const blocks = slice.content ?? [];
 		if (!MARKDOWN_BLOCK.test(text) || !blocks.length || html.includes("data-pm-slice") || !blocks.every((block) => (block.type === "paragraph" || block.type === "codeBlock" && !block.attrs?.language) && (block.content ?? []).every((node) => node.type === "hardBreak" || node.type === "text" && !node.marks?.length))) return false;
@@ -4956,12 +5926,12 @@ function teardownEditors() {
 	reshaping = false;
 }
 function open(note) {
+	closePicker();
+	closeLinkField();
 	teardownEditors();
 	resetNoteBar();
-	closeSlash();
-	slashIndex.set(0);
 	if (note) {
-		const doc = documentOf(note.doc);
+		const doc = mentionsFromLinks(documentOf(note.doc));
 		if (hasCodeBlock(doc)) becomeSplit(doc, -1);
 		else mountSingle(doc);
 		buildTitleEditor(text$1(note.title));
@@ -4988,7 +5958,8 @@ function mountSingle(doc) {
 		if (epoch !== epochAt || editor !== made) return;
 		if (typeof event?.revision === "number" && singlePaintRevs.delete(event.revision)) return;
 		scheduleSave();
-		syncSlash();
+		syncPicker(made);
+		scheduleSites(made);
 		scheduleOutline();
 		if (made.findParentNode("codeBlock")) schedulePaint();
 		if (hasCodeBlock(made.getJSON())) {
@@ -5011,18 +5982,21 @@ function makeEditor(doc, paste) {
 		plugins: paste ? [
 			highlight,
 			blockPlates(),
-			blockCopy(() => editor),
+			blockCopy(() => editor, markdownOf),
+			siteLinks(),
 			markdownPaste(),
 			paste
 		] : [],
 		content,
 		format: "json"
 	});
+	let made;
 	try {
-		return createRichEditor(options(doc));
+		made = createRichEditor(options(doc));
 	} catch {
-		return createRichEditor(options(documentOf(null)));
+		made = createRichEditor(options(documentOf(null)));
 	}
+	return made;
 }
 function documentOf(doc) {
 	if (!doc) return {
@@ -5041,11 +6015,23 @@ function documentOf(doc) {
 function markdownOf(doc) {
 	const session = createRichEditor({
 		extensions: editorExtensions(),
-		content: documentOf(doc),
+		content: mentionsToLinks(documentOf(doc)),
 		format: "json"
 	});
 	try {
 		return session.getMarkdown();
+	} finally {
+		session.dispose();
+	}
+}
+function documentFrom(source) {
+	const session = createRichEditor({
+		extensions: editorExtensions(false),
+		content: source,
+		format: "markdown"
+	});
+	try {
+		return session.getJSON();
 	} finally {
 		session.dispose();
 	}
@@ -5058,7 +6044,7 @@ function headingsOf(doc) {
 	for (const node of root.content) {
 		const block = node;
 		if (block.type === "heading" && Array.isArray(block.content)) {
-			const text = block.content.map((child) => child?.text ?? "").join("").trim();
+			const text = block.content.map(wordsOf$1).join("").trim();
 			marks.push({
 				level: Math.min(6, Math.max(1, block.attrs?.level ?? 1)),
 				text,
@@ -5314,144 +6300,53 @@ function headingsEnd(doc) {
 	for (const node of root.content) pos += nodeSize(node);
 	return Math.max(1, pos - 1);
 }
-const US_OF_RU = {
-	й: "q",
-	ц: "w",
-	у: "e",
-	к: "r",
-	е: "t",
-	н: "y",
-	г: "u",
-	ш: "i",
-	щ: "o",
-	з: "p",
-	х: "[",
-	ъ: "]",
-	ф: "a",
-	ы: "s",
-	в: "d",
-	а: "f",
-	п: "g",
-	р: "h",
-	о: "j",
-	л: "k",
-	д: "l",
-	ж: ";",
-	э: "'",
-	я: "z",
-	ч: "x",
-	с: "c",
-	м: "v",
-	и: "b",
-	т: "n",
-	ь: "m",
-	б: ",",
-	ю: ".",
-	ё: "`"
-};
-function usForm(text) {
-	return Array.from(text.toLowerCase()).map((letter) => US_OF_RU[letter] ?? letter).join("");
+function segOf(session) {
+	return segments.find((item) => item.session === session);
 }
-let slashRange = null;
-function slashMatch() {
-	const live = editor;
-	if (!live || live.findParentNode("codeBlock")) return null;
-	const selection = live.selection;
-	const at = selection?.anchor;
-	const head = selection?.head ?? at;
-	if (selection?.type !== "text" || typeof at !== "number" || at !== head) return null;
-	const before = live.textBetween(0, at, "\n");
-	const found = /(?:^|\s)\/([^\s/]*)$/.exec(before);
-	if (!found) return null;
-	const query = found[1] ?? "";
-	return {
-		from: at - (query.length + 1),
-		to: at,
-		query
-	};
-}
-function placeSlash(pos) {
+function placeMenu(pos, put = placePicker, wide = 280) {
 	const live = editor;
 	const anchor = menuAnchor;
 	if (!live || !anchor) return;
-	const seg = slashSeg !== null ? segRefs.get(slashSeg) : null;
-	const segBox = seg ? seg.node.measure() : Promise.resolve(null);
+	const seg = segOf(live);
+	const view = seg ? segRefs.get(seg.id) : null;
 	const page = live.pageCoordsAtPos(pos);
-	if (!page && !seg) return;
+	if (!page && !view) return;
+	const segBox = view ? view.node.measure() : Promise.resolve(null);
 	Promise.all([anchor.measure(), segBox]).then(([box, piece]) => {
 		if (!box) return;
 		const x = piece ? piece.pagePosition.x - box.pagePosition.x : page.x - box.pagePosition.x;
 		const y = piece ? piece.pagePosition.y - box.pagePosition.y + 30 : page.y - box.pagePosition.y;
-		const below = y + 24;
-		const above = y - SLASH_MENU_HEIGHT - 8;
-		slashLeft.set(Math.max(0, x));
-		slashTop.set(below + SLASH_MENU_HEIGHT <= box.bounds.size.height ? below : Math.max(0, above));
+		const { width, height } = box.bounds.size;
+		const left = Math.max(0, Math.min(x, width - wide - 8));
+		const below = y + 26;
+		if (below + 302 <= height || y < 302) put({
+			left,
+			top: below
+		});
+		else put({
+			left,
+			bottom: height - y + 6
+		});
 	});
 }
-function syncSlash() {
-	if (slashOpen() && slashSession && editor !== slashSession) return;
-	const match = slashMatch();
-	if (!match) {
-		if (slashOpen()) closeSlash();
-		return;
-	}
-	slashRange = match;
-	if (!slashOpen()) {
-		slashQuery.set(usForm(match.query));
-		slashIndex.set(0);
-		slashSession = editor;
-		slashSeg = segmentAt(match.from)?.id ?? null;
-		slashOpen.set(true);
-		bindSlashKeys();
-		placeSlash(match.from);
-	}
-	const count = filtered(slashQuery()).length;
-	if (slashIndex() > count - 1) slashIndex.set(0);
-}
-function filtered(query) {
-	if (!query) return SLASH_ITEMS;
-	return SLASH_ITEMS.filter((item) => usForm(item.label).includes(query) || item.keys.includes(query));
-}
-function onSlashKey(key) {
-	if (!slashOpen()) return;
-	if (key === "Escape") {
-		closeSlash(true);
-		return;
-	}
-	if (key === "Enter" || key === "Tab") {
-		pick();
-		return;
-	}
-	const count = filtered(slashQuery()).length;
-	if (count === 0) return;
-	if (key === "ArrowDown") slashIndex.set((slashIndex() + 1) % count);
-	if (key === "ArrowUp") slashIndex.set((slashIndex() + count - 1) % count);
-}
-function pick() {
-	const item = filtered(slashQuery())[slashIndex()];
-	const range = slashRange;
-	closeSlash();
-	if (!item || !editor || !range) return;
-	editor.run(chain([deleteRange({
-		from: range.from,
-		to: range.to
-	}), item.make()]));
-	setTimeout(focusCaret, 0);
-}
-function closeSlash(discard = false) {
-	const range = slashRange;
-	const live = editor;
-	slashRange = null;
-	slashSeg = null;
-	slashSession = null;
-	const wasOpen = slashOpen();
-	if (wasOpen) slashOpen.set(false);
-	unbindSlashKeysNow();
-	if (wasOpen) focusCaret();
-	if (discard && wasOpen && range && live) live.run(deleteRange({
-		from: range.from,
-		to: range.to
-	}));
+bindPicker({
+	rows: (mark, query) => mark === "@" ? mentionRows(query) : blocks(query),
+	place: placeMenu,
+	focusCaret: () => focusCaret()
+});
+bindLinkField({
+	place: (pos, put) => placeMenu(pos, put, 400),
+	focusCaret: () => focusCaret()
+});
+bindSites({
+	preview: (url) => commands.linkPreview?.(url),
+	sessions: liveSessions,
+	edit: editLink
+});
+const linkSelection = () => selectedId() !== null && linkSelected(editor);
+function blocks(query) {
+	const wanted = query.trim().toLowerCase();
+	return SLASH_ITEMS.filter((item) => item.label.toLowerCase().includes(wanted) || item.keys.includes(wanted));
 }
 function focusCaret() {
 	if (split) {
@@ -5460,78 +6355,6 @@ function focusCaret() {
 		return;
 	}
 	editorRef?.focus();
-}
-const SLASH_TYPE_KEYS = [
-	"a",
-	"b",
-	"c",
-	"d",
-	"e",
-	"f",
-	"g",
-	"h",
-	"i",
-	"j",
-	"k",
-	"l",
-	"m",
-	"n",
-	"o",
-	"p",
-	"q",
-	"r",
-	"s",
-	"t",
-	"u",
-	"v",
-	"w",
-	"x",
-	"y",
-	"z",
-	"0",
-	"1",
-	"2",
-	"3",
-	"4",
-	"5",
-	"6",
-	"7",
-	"8",
-	"9",
-	"minus"
-];
-let unbindSlashKeys = null;
-let slashFocus = null;
-let slashSession = null;
-let slashHold = false;
-function bindSlashKeys() {
-	if (unbindSlashKeys) return;
-	slashHold = true;
-	editorRef?.blur();
-	for (const ref of segRefs.values()) ref.blur();
-	slashFocus?.focus();
-	const bindings = {
-		up: () => onSlashKey("ArrowUp"),
-		down: () => onSlashKey("ArrowDown"),
-		enter: () => onSlashKey("Enter"),
-		tab: () => onSlashKey("Tab"),
-		escape: () => onSlashKey("Escape"),
-		backspace: () => {
-			slashQuery.set(slashQuery().slice(0, -1));
-			slashIndex.set(0);
-		}
-	};
-	for (const key of SLASH_TYPE_KEYS) bindings[key] = () => {
-		slashQuery.set(slashQuery() + (key === "minus" ? "-" : key));
-		slashIndex.set(0);
-	};
-	unbindSlashKeys = keymap.bind(bindings);
-}
-function unbindSlashKeysNow() {
-	if (unbindSlashKeys) {
-		unbindSlashKeys();
-		unbindSlashKeys = null;
-	}
 }
 function currentRecentEntry() {
 	const id = selectedId();
@@ -5630,7 +6453,7 @@ function flushSave() {
 		title,
 		text: body
 	};
-	commands.save(text$1(note.id), title, doc);
+	commands.save(text$1(note.id), title, mentionsToLinks(doc));
 }
 function confirmNoteSave(id) {
 	const pending = pendingSave;
@@ -5694,18 +6517,18 @@ function noteForExport(note) {
 	const open = selectedId() === text$1(note.id);
 	return {
 		title: noteLabel(open ? openNoteTitle() : note.title),
-		doc: open ? currentDoc() : documentOf(note.doc)
+		doc: open ? currentDoc() : mentionsFromLinks(documentOf(note.doc))
 	};
 }
 function exportNotePdf(note) {
 	const { title, doc } = noteForExport(note);
-	commands.exportPdf?.(title, doc);
+	commands.exportPdf?.(title, mentionsToWords(doc));
 }
 function exportNoteMarkdown(note) {
 	const { title, doc } = noteForExport(note);
 	let body;
 	try {
-		body = markdownOf(doc);
+		body = markdownOf(mentionsToWords(doc));
 	} catch (error) {
 		confirmNoteExport({ error: String(error) });
 		return;
@@ -6686,15 +7509,6 @@ function ProsePiece(props) {
 		onPasteFiles: (event) => {
 			pastePictures(event.paste, seg.session);
 		},
-		onBlur: () => {
-			if (!slashOpen()) return;
-			if (slashHold) {
-				slashHold = false;
-				return;
-			}
-			if (seg.session !== slashSession) return;
-			closeSlash();
-		},
 		get style() {
 			return {
 				marginLeft: -8,
@@ -6774,71 +7588,10 @@ function SplitNote(props) {
 		return __nsh_hv55;
 	})();
 }
-function slashKeyboard() {
-	return (() => {
-		const __nsh_hv59 = element("view");
-		prop(__nsh_hv59, "ref", (node) => {
-			slashFocus = node;
-		});
-		prop(__nsh_hv59, "focusable", true);
-		prop(__nsh_hv59, "style", {
-			position: "absolute",
-			width: 1,
-			height: 1,
-			opacity: 0
-		});
-		return __nsh_hv59;
-	})();
-}
-function slashMenu(colors, wash) {
-	return (() => {
-		const __nsh_hv60 = element("view");
-		prop(__nsh_hv60, "class", "absolute rounded-lg border");
-		bindProp(__nsh_hv60, "style", () => ({
-			left: slashLeft(),
-			top: slashTop(),
-			width: 264,
-			backgroundColor: colors.card,
-			borderColor: colors.border,
-			paddingTop: 4,
-			paddingBottom: 4
-		}));
-		insert(__nsh_hv60, () => filtered(slashQuery()).map((item, index) => (() => {
-			const __nsh_hv61 = element("view");
-			prop(__nsh_hv61, "onPress", () => {
-				slashIndex.set(index);
-				pick();
-			});
-			prop(__nsh_hv61, "role", "button");
-			bindProp(__nsh_hv61, "accessibilityLabel", () => item.label);
-			prop(__nsh_hv61, "class", "flex-row items-center");
-			prop(__nsh_hv61, "hoverStyle", { backgroundColor: wash });
-			bindProp(__nsh_hv61, "style", () => ({
-				height: 28,
-				paddingLeft: 10,
-				paddingRight: 10,
-				gap: 8,
-				cursor: "pointer",
-				backgroundColor: index === slashIndex() ? wash : "transparent"
-			}));
-			const __nsh_hv62 = element("text");
-			prop(__nsh_hv62, "class", "text-[15px] flex-1");
-			bindProp(__nsh_hv62, "style", () => ({ color: colors.foreground }));
-			insert(__nsh_hv62, () => item.label);
-			const __nsh_hv63 = element("text");
-			prop(__nsh_hv63, "class", "text-[13px]");
-			bindProp(__nsh_hv63, "style", () => ({ color: colors.muted }));
-			insert(__nsh_hv63, () => item.hint);
-			append(__nsh_hv61, __nsh_hv62);
-			append(__nsh_hv61, __nsh_hv63);
-			return __nsh_hv61;
-		})()));
-		return __nsh_hv60;
-	})();
-}
 function onPageSpacePress() {
-	if (slashOpen()) {
-		closeSlash();
+	if (pickerOpen()) {
+		closePicker();
+		focusCaret();
 		return;
 	}
 	if (split) return;
@@ -6847,6 +7600,7 @@ function onPageSpacePress() {
 function NoteView(props) {
 	useHiddenScrollbar();
 	const colors = props.colors;
+	bindMentionColors(() => props.colors, () => props.dark);
 	const wash = surfaceWash(props.dark, .07);
 	const id = selectedId() ?? "";
 	if (id && !editor) {
@@ -6858,29 +7612,29 @@ function NoteView(props) {
 		queueMicrotask(paintCode);
 	}
 	return (() => {
-		const __nsh_hv64 = element("view");
-		prop(__nsh_hv64, "class", "min-h-0 flex-1 flex-col");
-		const __nsh_hv65 = element("view");
-		prop(__nsh_hv65, "class", "relative min-h-0 flex-1");
-		prop(__nsh_hv65, "onLayout", (event) => {
+		const __nsh_hv59 = element("view");
+		prop(__nsh_hv59, "class", "min-h-0 flex-1 flex-col");
+		const __nsh_hv60 = element("view");
+		prop(__nsh_hv60, "class", "relative min-h-0 flex-1");
+		prop(__nsh_hv60, "onLayout", (event) => {
 			pageRoom.set(event.bounds.size.width);
 			pageTall.set(event.bounds.size.height);
 			menuAnchor?.measure().then((box) => {
 				if (box) pageTopY = box.pagePosition.y;
 			});
 		});
-		const __nsh_hv66 = element("view");
-		prop(__nsh_hv66, "class", "min-h-0 flex-col");
-		bindProp(__nsh_hv66, "style", () => ({ height: pageTall() > 0 ? pageTall() : void 0 }));
-		const __nsh_hv67 = element("view");
-		prop(__nsh_hv67, "class", "relative min-h-0 flex-1");
-		prop(__nsh_hv67, "ref", (node) => {
+		const __nsh_hv61 = element("view");
+		prop(__nsh_hv61, "class", "min-h-0 flex-col");
+		bindProp(__nsh_hv61, "style", () => ({ height: pageTall() > 0 ? pageTall() : void 0 }));
+		const __nsh_hv62 = element("view");
+		prop(__nsh_hv62, "class", "relative min-h-0 flex-1");
+		prop(__nsh_hv62, "ref", (node) => {
 			menuAnchor = node;
 		});
-		prop(__nsh_hv67, "onPress", onPageSpacePress);
-		prop(__nsh_hv67, "onWheel", onSingleWheel);
-		prop(__nsh_hv67, "testID", "note-page-space");
-		insert(__nsh_hv67, [
+		prop(__nsh_hv62, "onPress", onPageSpacePress);
+		prop(__nsh_hv62, "onWheel", onSingleWheel);
+		prop(__nsh_hv62, "testID", "note-page-space");
+		insert(__nsh_hv62, [
 			() => codeLayout() ? component(SplitNote, {
 				colors,
 				get dark() {
@@ -6899,17 +7653,17 @@ function NoteView(props) {
 				},
 				get contentLayer() {
 					return (() => {
-						const __nsh_hv68 = element("view");
-						prop(__nsh_hv68, "class", "absolute left-0 right-0");
-						bindProp(__nsh_hv68, "style", () => ({
+						const __nsh_hv63 = element("view");
+						prop(__nsh_hv63, "class", "absolute left-0 right-0");
+						bindProp(__nsh_hv63, "style", () => ({
 							top: noteTopPad(),
 							pointerEvents: "box-none"
 						}));
-						insert(__nsh_hv68, component(NoteTitle, {
+						insert(__nsh_hv63, component(NoteTitle, {
 							colors,
 							pad: true
 						}));
-						return __nsh_hv68;
+						return __nsh_hv63;
 					})();
 				},
 				placeholder: NOTE_PLACEHOLDER,
@@ -6923,25 +7677,16 @@ function NoteView(props) {
 				onPasteFiles: (event) => {
 					pastePictures(event.paste, editor);
 				},
-				onBlur: () => {
-					if (!slashOpen()) return;
-					if (slashHold) {
-						slashHold = false;
-						return;
-					}
-					if (editor !== slashSession) return;
-					closeSlash();
-				},
 				get styles() {
 					return platedStyles(noteStyles(colors, props.dark, pagePad(), false, noteTopPad() + titleHeight() + 20 + NOTE_TOP_PAD, singleBodyEmpty()), editor);
 				}
 			}) : clone(__nsh_ht0$2), ((row) => row.stamp)),
-			() => slashOpen() && slashKeyboard(),
-			() => slashOpen() && slashMenu(colors, wash)
+			() => pickerOpen() && component(NotePicker, { colors }),
+			() => linkFieldOpen() && component(LinkField, { colors })
 		]);
-		append(__nsh_hv66, __nsh_hv67);
-		append(__nsh_hv65, __nsh_hv66);
-		insert(__nsh_hv65, [() => !compact() && component(NoteTitlebar, {
+		append(__nsh_hv61, __nsh_hv62);
+		append(__nsh_hv60, __nsh_hv61);
+		insert(__nsh_hv60, [() => !compact() && component(NoteTitlebar, {
 			title: openNoteTitle,
 			nameTop: noteTopPad,
 			nameHeight: titleHeight,
@@ -6966,8 +7711,8 @@ function NoteView(props) {
 			onHoverOpen: syncOutlineFromViewport,
 			onSelect: jumpToOutline
 		})]);
-		append(__nsh_hv64, __nsh_hv65);
-		return __nsh_hv64;
+		append(__nsh_hv59, __nsh_hv60);
+		return __nsh_hv59;
 	})();
 }
 function NoteTitle(props) {
@@ -6976,16 +7721,16 @@ function NoteTitle(props) {
 		return element("view");
 	})();
 	return (() => {
-		const __nsh_hv70 = element("view");
-		prop(__nsh_hv70, "class", "shrink-0 flex-col justify-end");
-		prop(__nsh_hv70, "onLayout", (event) => titleHeight.set(event.bounds.size.height));
-		bindProp(__nsh_hv70, "style", () => ({
+		const __nsh_hv65 = element("view");
+		prop(__nsh_hv65, "class", "shrink-0 flex-col justify-end");
+		prop(__nsh_hv65, "onLayout", (event) => titleHeight.set(event.bounds.size.height));
+		bindProp(__nsh_hv65, "style", () => ({
 			minHeight: 80,
 			marginLeft: props.pad ? pagePad() : 0,
 			marginRight: props.pad ? pagePad() : 0,
 			marginBottom: 20
 		}));
-		insert(__nsh_hv70, component(RichEditor, {
+		insert(__nsh_hv65, component(RichEditor, {
 			editor,
 			placeholder: NOTE_TITLE_HINT,
 			accessibilityLabel: "Название заметки",
@@ -6994,7 +7739,7 @@ function NoteTitle(props) {
 			},
 			class: "shrink-0"
 		}));
-		return __nsh_hv70;
+		return __nsh_hv65;
 	})();
 }
 let titleSession = null;
@@ -7084,20 +7829,6 @@ const emptyHint = (text) => `\u200B${text}`;
 const NOTE_PLACEHOLDER = emptyHint("Пишите. Слэш открывает блоки: заголовок, список, таблица…");
 const NOTE_TITLE_HINT = emptyHint("Без названия");
 let documentStylesCache = null;
-function segmentAt(markPos) {
-	let pos = 1;
-	for (let index = 0; index < segments.length; index += 1) {
-		const seg = segments[index];
-		const start = pos;
-		const doc = seg.session.getJSON();
-		for (const node of doc.content ?? []) pos += nodeSize(node);
-		if (markPos < pos || index === segments.length - 1) return {
-			id: seg.id,
-			local: markPos - (start - 1)
-		};
-	}
-	return null;
-}
 const TASK_BOX = 16;
 function platedStyles(styles, session) {
 	return hasPlates(session) ? {
@@ -7333,8 +8064,9 @@ function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = fa
 				backgroundColor: surfaceWash(dark, .08)
 			},
 			link: {
-				color: colors.accent,
-				textDecorationLine: "underline"
+				color: colors.foreground,
+				textDecorationLine: "underline",
+				textDecorationColor: colorAlpha(colors.foreground, LINK_LINE)
 			}
 		}
 	};
@@ -14509,7 +15241,10 @@ let routeReady = false;
 const addTaskOpen = signal(false);
 const searchOpen = signal(false);
 effect(() => {
-	if (searchOpen()) return keymap.bind("escape", () => searchOpen.set(false), { overFocused: true });
+	if (searchOpen()) return keymap.bind("escape", () => searchOpen.set(false), {
+		when: "always",
+		overFocused: true
+	});
 });
 const newTaskTitle = signal("");
 const sidebarVisible = signal(true);
@@ -14564,6 +15299,7 @@ const Bridge = nativeComponent("atlas.bridge", {
 		"notesCreated",
 		"noteSaved",
 		"noteExported",
+		"linkPreview",
 		"menuPicked",
 		"storage",
 		"voiceLevel",
@@ -14691,7 +15427,6 @@ function TaskPage() {
 }
 function toggleSidebar() {
 	const open = !sidebarVisible();
-	if (!open) animateSearchLeave();
 	sidebarVisible.set(open);
 	animateSidebar(open);
 	askEngine("toggle-sidebar");
@@ -14839,7 +15574,9 @@ effect(() => {
 			addTaskOpen.set(true);
 		}, { when: "notEditing" }),
 		keymap.bind(active.reload, () => commandRef?.("reload"), { when: "notEditing" }),
-		keymap.bind(active.search, () => searchOpen.set(true), { overFocused: true }),
+		keymap.bind(active.search, () => {
+			if (route() !== "notes" || !linkSelection()) searchOpen.set(true);
+		}, { overFocused: true }),
 		keymap.bind(active.note, () => {
 			route.set("notes");
 			createOpenNote();
@@ -16186,7 +16923,8 @@ function App() {
 					exportMarkdown: (title, text) => node.command("notes.export-markdown", {
 						title,
 						text
-					})
+					}),
+					linkPreview: (url) => node.command("link.preview", { url })
 				});
 			},
 			get route() {
@@ -16241,6 +16979,7 @@ function App() {
 			},
 			onNoteSaved: (event) => confirmNoteSave(event.id),
 			onNoteExported: (event) => confirmNoteExport(event),
+			onLinkPreview: showSite,
 			onMenuPicked: pickNativeMenuItem,
 			onNotes: (next) => {
 				setNotes(next);
@@ -16290,7 +17029,6 @@ function App() {
 			onBenchmarkDock: (event) => {
 				applyDock(event);
 				if (event.ok) {
-					animateSearchLeave();
 					sidebarVisible.set(false);
 					animateSidebar(false);
 				}

@@ -31,7 +31,7 @@ const BUTTON_SIZE = 24;
 const GLYPH_SIZE = 16;
 /// The name keeps clear of the window's controls on both sides, so it stays in
 /// the middle of the sheet whichever side they are on.
-const NAME_CLEARANCE = 130;
+const NAME_CLEARANCE = 144;
 const NAME_MAX = 420;
 const NAME_PAD = 8;
 const NAME_ROLL_MS = 260;

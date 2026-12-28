@@ -1,5 +1,6 @@
 import { Clipboard, signal } from "nsh";
 import { RichEditorPlugin } from "nsh/base";
+import { hasMention } from "./note-mention";
 import type {
   RichDecoration,
   RichEditorSelection,
@@ -40,7 +41,13 @@ export const BLOCK_INDENT = {
   blockquote: 30,
 } as const;
 
-const LEAVES = new Set(["image", "hardBreak", "horizontalRule"]);
+const LEAVES = new Set([
+  "image",
+  "hardBreak",
+  "horizontalRule",
+  "noteMention",
+  "siteLink",
+]);
 
 /// A block's size in the editor's positions: a text is its letters, a leaf is
 /// one, and every other block is its content plus the two positions around it.
@@ -161,6 +168,31 @@ export function drawBlockPlates(
   else if (platedSession() === session) platedSession.set(null);
 }
 
+/// The document with nothing outside `from` and `to` left in it.
+export function cutOf(doc: unknown, from: number, to: number): unknown {
+  const cut = (nodes: DocNode[], start: number): DocNode[] => {
+    const kept: DocNode[] = [];
+    let at = start;
+    for (const node of nodes) {
+      const end = at + blockSize(node);
+      if (end > from && at < to) {
+        if (typeof node.text === "string")
+          kept.push({
+            ...node,
+            text: node.text.slice(Math.max(0, from - at), to - at),
+          });
+        else if (node.content)
+          kept.push({ ...node, content: cut(node.content, at + 1) });
+        else kept.push(node);
+      }
+      at = end;
+    }
+    return kept;
+  };
+  const root = doc as DocNode;
+  return { ...root, content: cut(root.content ?? [], 0) };
+}
+
 /// Whether a copy of the selection is words, not blocks: a part of one block,
 /// or a whole paragraph with nothing to keep but its letters.
 export function copiesAsWords(doc: unknown, from: number, to: number) {
@@ -180,7 +212,10 @@ export function copiesAsWords(doc: unknown, from: number, to: number) {
 /// Blocks are copied as Markdown, which a paste reads back: the window's
 /// clipboard holds text alone. Words are copied as they read, with no marks of
 /// the block they were in.
-export function blockCopy(session: () => RichEditorSession | null) {
+export function blockCopy(
+  session: () => RichEditorSession | null,
+  markdownOf: (doc: unknown) => string,
+) {
   const plugin = new RichEditorPlugin("note-block-copy");
   plugin.captureKeys(["Mod-c", "Mod-x"], (key) => {
     const live = session();
@@ -194,8 +229,14 @@ export function blockCopy(session: () => RichEditorSession | null) {
     if (typeof anchor !== "number" || typeof head !== "number") return false;
     const from = Math.min(anchor, head);
     const to = Math.max(anchor, head);
-    if (from === to || !copiesAsWords(live.getJSON(), from, to)) return false;
-    void Clipboard.writeText(live.textBetween(from, to, "\n"));
+    if (from === to) return false;
+    const doc = live.getJSON();
+    const cut = cutOf(doc, from, to);
+    // The editor's own Markdown drops a node it has no spelling for.
+    if (hasMention(cut)) void Clipboard.writeText(markdownOf(cut).trim());
+    else if (copiesAsWords(doc, from, to))
+      void Clipboard.writeText(live.textBetween(from, to, "\n"));
+    else return false;
     if (key === "Mod-x") live.run({ command: "deleteSelection" });
     return true;
   });

@@ -60,6 +60,9 @@
     "menu": "menu.svg",
     "more": "more.svg",
     "home": "home.svg",
+    "globe": "globe.svg",
+    "command": "command.svg",
+    "noteSolid": "notebook-text-solid.svg",
     "windowMin": "window-min.svg",
     "windowMax": "window-max.svg",
     "windowClose": "window-close.svg"

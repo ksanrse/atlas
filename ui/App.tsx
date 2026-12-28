@@ -59,6 +59,7 @@ import {
   createOpenNote,
   failNoteSave,
   hasOpenNote,
+  linkSelection,
   notes,
   NotesPage,
   openNoteById,
@@ -124,7 +125,6 @@ import {
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
   TitlebarTabs,
-  animateSearchLeave,
   animateSidebar,
   animateTabs,
   pageTopInset,
@@ -142,6 +142,8 @@ import { loadPreview, persistPreview } from "./preview";
 import { gameLibrary } from "./game-library";
 import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
+import { showSite } from "./note-site";
+import type { SitePreview } from "./note-site";
 import { QuickSearch } from "./quick-search";
 import { interfaceSize } from "./reading-size";
 import { tabsShown, currentLayout, layoutGlide } from "./interface-layout";
@@ -368,6 +370,7 @@ const searchOpen = signal(false);
 effect(() => {
   if (searchOpen())
     return keymap.bind("escape", () => searchOpen.set(false), {
+      when: "always",
       overFocused: true,
     });
 });
@@ -446,6 +449,7 @@ const Bridge = nativeComponent<
     notesCreated: Note;
     noteSaved: { id: string };
     noteExported: { error?: string | null };
+    linkPreview: SitePreview;
     menuPicked: { index: number };
     storage: { scope: string; message: string | null };
     voiceLevel: { level: number };
@@ -479,6 +483,7 @@ const Bridge = nativeComponent<
     "notesCreated",
     "noteSaved",
     "noteExported",
+    "linkPreview",
     "menuPicked",
     "storage",
     "voiceLevel",
@@ -638,9 +643,6 @@ function TaskPage() {
 
 function toggleSidebar() {
   const open = !sidebarVisible();
-  // The search mini-button leaves with the bar: a quick fade configured before
-  // the signal flips, so it is gone before the page slides over it.
-  if (!open) animateSearchLeave();
   sidebarVisible.set(open);
   animateSidebar(open);
   askEngine("toggle-sidebar");
@@ -831,9 +833,14 @@ effect(() => {
     keymap.bind(active.reload, () => commandRef?.("reload"), {
       when: "notEditing",
     }),
-    keymap.bind(active.search, () => searchOpen.set(true), {
-      overFocused: true,
-    }),
+    keymap.bind(
+      active.search,
+      () => {
+        // Over selected words of a note the same key gives them a link.
+        if (route() !== "notes" || !linkSelection()) searchOpen.set(true);
+      },
+      { overFocused: true },
+    ),
     keymap.bind(
       active.note,
       () => {
@@ -1727,6 +1734,7 @@ function App() {
               node.command("notes.export-pdf", { title, doc }),
             exportMarkdown: (title, text) =>
               node.command("notes.export-markdown", { title, text }),
+            linkPreview: (url) => node.command("link.preview", { url }),
           });
         }}
         route={route()}
@@ -1789,6 +1797,7 @@ function App() {
         }}
         onNoteSaved={(event) => confirmNoteSave(event.id)}
         onNoteExported={(event) => confirmNoteExport(event)}
+        onLinkPreview={showSite}
         onMenuPicked={pickNativeMenuItem}
         onNotes={(next) => {
           setNotes(next);
@@ -1843,7 +1852,6 @@ function App() {
         onBenchmarkDock={(event) => {
           applyDock(event);
           if (event.ok) {
-            animateSearchLeave();
             sidebarVisible.set(false);
             animateSidebar(false);
           }

@@ -33,6 +33,10 @@ Releases этого репо.
   `projects.rs`, `journal.rs`, `notes.rs`, `live.rs` (события WebSocket),
   `worker.rs` (поток хранилища), `payload_fixtures.rs` (payload'ы для
   `fixtures/engine/`).
+- `src/link_preview.rs`, `src/link_preview/` — название и иконка сайта для
+  ссылки в заметке (команда `link.preview`, ответ `linkPreview`): запрет
+  частных адресов (`address.rs`), пределы запроса (`fetch.rs`), разбор страницы,
+  иконка в PNG и кэш на диске.
 - `src/games.rs` — поиск exe для игр; `src/audio.rs` — запись и воспроизведение
   голоса.
 - `src/brand.rs` — имя продукта и папки данных; `src/update.rs` —

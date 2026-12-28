@@ -1,5 +1,6 @@
-import { mount, Text, View } from "nsh";
-import { bindNoteCommands, NotesPage, setNotes } from "./notes";
+import { keymap, mount, Text, View } from "nsh";
+import { bindNoteCommands, linkSelection, NotesPage, setNotes } from "./notes";
+import { showSite } from "./note-site";
 import { fixtureNotes } from "./notes-fixture-data";
 import { fallback } from "./state";
 import type { Note } from "./state";
@@ -121,6 +122,11 @@ bindNoteCommands({
     log?.push({ id, title, doc });
   },
   remove() {},
+  linkPreview: (url) =>
+    setTimeout(
+      () => showSite({ url, title: "Example Domain", icon: null }),
+      50,
+    ),
   reload() {
     setNotes(library);
   },
@@ -135,3 +141,6 @@ function NotesFixture() {
 }
 
 mount(NotesFixture);
+
+/// The app's search key, as `App` binds it.
+keymap.bind("mod+k", () => void linkSelection(), { overFocused: true });

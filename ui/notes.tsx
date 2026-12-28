@@ -2,7 +2,6 @@ import {
   Clipboard,
   computed,
   effect,
-  keymap,
   List,
   Scroll,
   signal,
@@ -18,7 +17,7 @@ import {
   chain,
   command,
   createRichEditor,
-  deleteRange,
+  insertContent,
   insertTable,
   markdown,
   selectAll,
@@ -34,6 +33,37 @@ import {
   drawBlockPlates,
   hasPlates,
 } from "./note-blocks";
+import {
+  bindMentionColors,
+  bindMentionLibrary,
+  hasMentionAddress,
+  mentionRows,
+  noteMention,
+  mentionsFromLinks,
+  mentionsToLinks,
+  mentionsToWords,
+  wordsOf,
+} from "./note-mention";
+import {
+  bindLinkField,
+  closeLinkField,
+  editLink,
+  LINK_FIELD_WIDTH,
+  LinkField,
+  linkFieldOpen,
+  linkSelected,
+} from "./note-link-field";
+import { bindSites, settleSites, siteLink, siteLinks } from "./note-site";
+import {
+  bindPicker,
+  closePicker,
+  NotePicker,
+  PICKER_HEIGHT,
+  PICKER_WIDTH,
+  pickerOpen,
+  placePicker,
+  syncPicker,
+} from "./note-picker";
 import type {
   RichCommand,
   RichEditorPastedFiles,
@@ -46,6 +76,7 @@ import { windows } from "nsh/desktop";
 import { type NativeMenuItem, popupNativeMenu } from "./native-menu";
 import type { ThemeColors } from "./themes";
 import {
+  colorAlpha,
   hoverWash,
   mixHex,
   pageTopInset,
@@ -70,7 +101,12 @@ import {
   NoteTitlebar,
   resetNoteBar,
 } from "./note-titlebar";
-import { NOTE_WEIGHT, noteCaret, useHiddenScrollbar } from "./note-look";
+import {
+  LINK_LINE,
+  NOTE_WEIGHT,
+  noteCaret,
+  useHiddenScrollbar,
+} from "./note-look";
 import { NotesOutlineRail, activeOutlineIndex } from "./notes-outline";
 import type { OutlineMark } from "./notes-outline";
 import { noteLabel } from "./state";
@@ -100,12 +136,13 @@ type NoteCommands = {
   /// Missing where the host has no files to write to, as on a phone.
   exportPdf?(title: string, doc: unknown): void;
   exportMarkdown?(title: string, text: string): void;
+  /// The page's name and icon; the answer is `showSite`.
+  linkPreview?(url: string): void;
 };
 
 type SlashItem = {
   id: string;
   label: string;
-  hint: string;
   keys: string;
   make: () => RichCommand;
 };
@@ -154,85 +191,71 @@ const PAGE_PAD = 40;
 /// How many of the note's blocks its card shows.
 const PREVIEW_BLOCKS = 14;
 /// What the slash menu offers: the blocks the contract of `core.note` allows.
-/// Enough of the list to stand for it while placing it: a full list of eleven
-/// rows fits, and a longer one scrolls.
-const SLASH_MENU_HEIGHT = 320;
 
 const SLASH_ITEMS: SlashItem[] = [
   {
     id: "text",
     label: "Текст",
-    hint: "обычный абзац",
     keys: "text paragraph p",
     make: () => command("setParagraph"),
   },
   {
     id: "h1",
     label: "Заголовок 1",
-    hint: "крупный раздел",
     keys: "heading h1",
     make: () => command("setHeading", { level: 1 }),
   },
   {
     id: "h2",
     label: "Заголовок 2",
-    hint: "раздел",
     keys: "heading h2",
     make: () => command("setHeading", { level: 2 }),
   },
   {
     id: "h3",
     label: "Заголовок 3",
-    hint: "подраздел",
     keys: "heading h3",
     make: () => command("setHeading", { level: 3 }),
   },
   {
     id: "bullet",
     label: "Список",
-    hint: "маркированный",
     keys: "list bullet ul",
     make: () => command("toggleBulletList"),
   },
   {
     id: "ordered",
     label: "Нумерация",
-    hint: "нумерованный список",
     keys: "ordered list ol number",
     make: () => command("toggleOrderedList"),
   },
   {
     id: "task",
     label: "Чек-лист",
-    hint: "задачи с галочками",
     keys: "task todo check",
     make: () => command("toggleTaskList"),
   },
   {
     id: "quote",
     label: "Цитата",
-    hint: "выделить блок",
     keys: "quote blockquote",
     make: () => command("toggleBlockquote"),
   },
   {
     id: "code",
     label: "Код",
-    hint: "блок кода",
     keys: "code",
     make: () => command("toggleCodeBlock"),
   },
   {
     id: "table",
     label: "Таблица",
-    hint: "3 на 3 с заголовком",
     keys: "table",
     make: () => insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
   },
   {
     id: "rule",
     label: "Разделитель",
-    hint: "горизонтальная линия",
     keys: "divider rule hr line",
     make: () => command("setHorizontalRule"),
   },
@@ -417,11 +440,6 @@ let paintedDark = true;
 const selectedId = signal<string | null>(null);
 const draftTitle = signal("");
 const dirty = signal(false);
-const slashOpen = signal(false);
-const slashQuery = signal("");
-const slashIndex = signal(0);
-const slashTop = signal(0);
-const slashLeft = signal(0);
 /// Whether the library or page is narrow enough for the phone layout: stored
 /// as a discrete flag so width changes within the same band do not remount the
 /// whole notes table during layout transitions or sidebar drags.
@@ -436,15 +454,31 @@ function compact() {
 }
 /// The library shows its skeletons until the host answers with the notes.
 const loading = signal(true);
+bindMentionLibrary({
+  title(id) {
+    const note = notes().find((item) => text(item.id) === id);
+    if (note) return noteLabel(note.title);
+    return null;
+  },
+  open: (id) => openNoteById(id),
+  revision: () => bodyRev(),
+  targets: () =>
+    notes()
+      .filter(
+        (note) => text(note.id) !== selectedId() && text(note.title).trim(),
+      )
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((note) => ({
+        id: text(note.id),
+        title: noteLabel(note.title),
+      })),
+});
 /// The room the note's page has: the column is measured, not stretched.
 const pageRoom = signal(0);
 const pageTall = signal(0);
 /// A note was just asked for: the one that turns up next opens by itself.
 let openingNew = false;
 let editor: RichEditorSession | null = null;
-/// The segment whose editor owns the caret while the list is open, so the
-/// caret comes back to it when the list closes.
-let slashSeg: number | null = null;
 let asked = false;
 /// A note with a code block is drawn as a column of pieces: prose stays in an
 /// editor, and each code block is a card (a flex header, then the code). The
@@ -657,6 +691,8 @@ function editorExtensions(trailing = true) {
       ...(trailing ? {} : { trailingNode: false }),
     }),
     TableKit.configure({ table: { resizable: false } }),
+    noteMention,
+    siteLink,
   ];
 }
 
@@ -779,7 +815,8 @@ function bindSeg(session: RichEditorSession, epochAt: number) {
       return;
     editor = session;
     scheduleSave();
-    syncSlash();
+    syncPicker(session);
+    scheduleSites(session);
     scheduleOutline();
     if (seg.kind === "code" || session.findParentNode("codeBlock"))
       schedulePaint();
@@ -787,6 +824,16 @@ function bindSeg(session: RichEditorSession, epochAt: number) {
     if (split && shapeDrifted()) scheduleReshape();
   });
 }
+
+/// After the transaction that brought the link, never inside it.
+function scheduleSites(session: RichEditorSession) {
+  setTimeout(() => {
+    if (liveSessions().includes(session)) settleSites(session);
+  }, 0);
+}
+
+const liveSessions = () =>
+  split ? segments.map((seg) => seg.session) : editor ? [editor] : [];
 
 function createSeg(group: Group): Seg {
   const id = ++segSerial;
@@ -797,11 +844,11 @@ function createSeg(group: Group): Seg {
   const epochAt = epoch;
   const make = (body: unknown) => {
     const paste = paint ? null : new RichEditorPlugin("note-markdown-paste");
-    const copy = blockCopy(() => session);
+    const copy = blockCopy(() => session, markdownOf);
     const session: RichEditorSession = createRichEditor({
       extensions: editorExtensions(false),
       plugins: paste
-        ? [blockPlates(), copy, markdownPaste(), paste]
+        ? [blockPlates(), copy, siteLinks(), markdownPaste(), paste]
         : paint
           ? [paint]
           : [],
@@ -847,6 +894,14 @@ function bindMarkdownPaste(
   session: RichEditorSession,
 ) {
   plugin.handlePaste((slice, { text, html }) => {
+    // A named note is copied as its address, and pasted as itself.
+    if (hasMentionAddress(text) && !session.findParentNode("codeBlock")) {
+      const doc = mentionsFromLinks(documentFrom(text)) as {
+        content?: unknown[];
+      };
+      session.run(insertContent(doc.content as never));
+      return true;
+    }
     if (!html || session.findParentNode("codeBlock")) return false;
     const blocks = slice.content ?? [];
     if (
@@ -1062,12 +1117,12 @@ function teardownEditors() {
 /// Opens a note: one editor when the note has no code, a column of cards
 /// when it does.
 function open(note: Note | null) {
+  closePicker();
+  closeLinkField();
   teardownEditors();
   resetNoteBar();
-  closeSlash();
-  slashIndex.set(0);
   if (note) {
-    const doc = documentOf(note.doc);
+    const doc = mentionsFromLinks(documentOf(note.doc));
     if (hasCodeBlock(doc)) becomeSplit(doc, -1);
     else mountSingle(doc);
     buildTitleEditor(text(note.title));
@@ -1107,7 +1162,8 @@ function mountSingle(doc: unknown) {
     // The suggestion state lands with the transaction: reading it a second
     // time once the update is applied is what keeps `/` from opening the
     // menu every other try.
-    syncSlash();
+    syncPicker(made);
+    scheduleSites(made);
     scheduleOutline();
     // Colouring a page of ten thousand blocks on every keystroke is what
     // made typing stutter: the code is painted while the caret is in it.
@@ -1145,7 +1201,8 @@ function makeEditor(doc: unknown, paste?: RichEditorPlugin): RichEditorSession {
       ? [
           highlight,
           blockPlates(),
-          blockCopy(() => editor),
+          blockCopy(() => editor, markdownOf),
+          siteLinks(),
           markdownPaste(),
           paste,
         ]
@@ -1153,11 +1210,13 @@ function makeEditor(doc: unknown, paste?: RichEditorPlugin): RichEditorSession {
     content: content as never,
     format: "json" as const,
   });
+  let made: RichEditorSession;
   try {
-    return createRichEditor(options(doc));
+    made = createRichEditor(options(doc));
   } catch {
-    return createRichEditor(options(documentOf(null)));
+    made = createRichEditor(options(documentOf(null)));
   }
+  return made;
 }
 
 /// A document that crossed from the host as a value of its own type goes back
@@ -1180,11 +1239,24 @@ function documentOf(doc: unknown): unknown {
 export function markdownOf(doc: unknown): string {
   const session = createRichEditor({
     extensions: editorExtensions(),
-    content: documentOf(doc) as never,
+    content: mentionsToLinks(documentOf(doc)) as never,
     format: "json",
   });
   try {
     return session.getMarkdown();
+  } finally {
+    session.dispose();
+  }
+}
+
+function documentFrom(source: string): unknown {
+  const session = createRichEditor({
+    extensions: editorExtensions(false),
+    content: source,
+    format: "markdown",
+  });
+  try {
+    return session.getJSON();
   } finally {
     session.dispose();
   }
@@ -1199,13 +1271,10 @@ export function headingsOf(doc: unknown): OutlineMark[] {
     const block = node as {
       type?: string;
       attrs?: { level?: number };
-      content?: { text?: string }[];
+      content?: unknown[];
     };
     if (block.type === "heading" && Array.isArray(block.content)) {
-      const text = block.content
-        .map((child) => child?.text ?? "")
-        .join("")
-        .trim();
+      const text = block.content.map(wordsOf).join("").trim();
       marks.push({
         level: Math.min(6, Math.max(1, block.attrs?.level ?? 1)),
         text,
@@ -1556,95 +1625,29 @@ function headingsEnd(doc: unknown): number {
   return Math.max(1, pos - 1);
 }
 
-/// The letters of the Russian layout, as the US keys that type them: a keymap
-/// names keys by the US layout on every layout, so `/заг` arrives as `pfu`.
-const US_OF_RU: Record<string, string> = {
-  й: "q",
-  ц: "w",
-  у: "e",
-  к: "r",
-  е: "t",
-  н: "y",
-  г: "u",
-  ш: "i",
-  щ: "o",
-  з: "p",
-  х: "[",
-  ъ: "]",
-  ф: "a",
-  ы: "s",
-  в: "d",
-  а: "f",
-  п: "g",
-  р: "h",
-  о: "j",
-  л: "k",
-  д: "l",
-  ж: ";",
-  э: "'",
-  я: "z",
-  ч: "x",
-  с: "c",
-  м: "v",
-  и: "b",
-  т: "n",
-  ь: "m",
-  б: ",",
-  ю: ".",
-  ё: "`",
-};
-
-/// A word as the keys that type it on a Russian keyboard: `Заголовок` and a
-/// typed `pfu…` become one string, so the list filters on either layout.
-function usForm(text: string): string {
-  return Array.from(text.toLowerCase())
-    .map((letter) => US_OF_RU[letter] ?? letter)
-    .join("");
-}
-
-/// The `/query` typed right before the caret: where it starts, where it ends,
-/// and what follows the slash. Read from the text itself, so a transaction the
-/// plugin state has not caught up with cannot hide the list.
-type SlashMatch = { from: number; to: number; query: string };
-
-let slashRange: SlashMatch | null = null;
-
-function slashMatch(): SlashMatch | null {
-  const live = editor;
-  if (!live || live.findParentNode("codeBlock")) return null;
-  const selection = live.selection as {
-    type?: string;
-    anchor?: number;
-    head?: number;
-  } | null;
-  const at = selection?.anchor;
-  const head = selection?.head ?? at;
-  // A cursor, not a selection: the list belongs where the user types.
-  if (selection?.type !== "text" || typeof at !== "number" || at !== head)
-    return null;
-  // The document's text up to the caret, blocks apart: a block's own start is
-  // not always a position the resolver gives back.
-  const before = live.textBetween(0, at, "\n");
-  // A block's own start or a space before the slash: the same place Tiptap
-  // would offer its list, and the only place a slash is not just a character.
-  const found = /(?:^|\s)\/([^\s/]*)$/.exec(before);
-  if (!found) return null;
-  const query = found[1] ?? "";
-  return { from: at - (query.length + 1), to: at, query };
-}
-
 /// Puts the list by the caret: page coordinates, less the page's own corner.
 /// A split page holds one editor per segment, and their own caret
 /// coordinates are read against the page of the whole note, so the segment's
 /// own corner is what places the list when the note is split.
-function placeSlash(pos: number) {
+function segOf(session: RichEditorSession) {
+  return segments.find((item) => item.session === session);
+}
+
+type Spot = { left: number; top?: number; bottom?: number };
+
+function placeMenu(
+  pos: number,
+  put: (spot: Spot) => void = placePicker,
+  wide = PICKER_WIDTH,
+) {
   const live = editor;
   const anchor = menuAnchor;
   if (!live || !anchor) return;
-  const seg = slashSeg !== null ? segRefs.get(slashSeg) : null;
-  const segBox = seg ? seg.node.measure() : Promise.resolve(null);
+  const seg = segOf(live);
+  const view = seg ? segRefs.get(seg.id) : null;
   const page = live.pageCoordsAtPos(pos) as Point | null;
-  if (!page && !seg) return;
+  if (!page && !view) return;
+  const segBox = view ? view.node.measure() : Promise.resolve(null);
   void Promise.all([anchor.measure(), segBox]).then(([box, piece]) => {
     if (!box) return;
     const x = piece
@@ -1653,103 +1656,44 @@ function placeSlash(pos: number) {
     const y = piece
       ? piece.pagePosition.y - box.pagePosition.y + 30
       : (page as Point).y - box.pagePosition.y;
+    const { width, height } = box.bounds.size;
+    const left = Math.max(0, Math.min(x, width - wide - 8));
     // The caret sits at the bottom edge as the editor follows it: below it
     // there is no room for the list, so the list goes above.
-    const below = y + 24;
-    const above = y - SLASH_MENU_HEIGHT - 8;
-    slashLeft.set(Math.max(0, x));
-    slashTop.set(
-      below + SLASH_MENU_HEIGHT <= box.bounds.size.height
-        ? below
-        : Math.max(0, above),
-    );
+    const below = y + 26;
+    if (below + PICKER_HEIGHT <= height || y < PICKER_HEIGHT)
+      put({ left, top: below });
+    else put({ left, bottom: height - y + 6 });
   });
 }
 
-function syncSlash() {
-  // A split page has an editor per segment, and the ones the list is not in
-  // take transactions of their own: they neither move nor close the list.
-  if (slashOpen() && slashSession && editor !== slashSession) return;
-  const match = slashMatch();
-  if (!match) {
-    if (slashOpen()) closeSlash();
-    return;
-  }
-  slashRange = match;
-  // While the list is open its query comes from its own keys: the text holds
-  // the slash and nothing else, and reading it again would empty the query.
-  if (!slashOpen()) {
-    slashQuery.set(usForm(match.query));
-    slashIndex.set(0);
-    slashSession = editor;
-    slashSeg = segmentAt(match.from)?.id ?? null;
-    slashOpen.set(true);
-    bindSlashKeys();
-    // Once, on opening: every later keystroke would measure the page again
-    // for a list that has not moved.
-    placeSlash(match.from);
-  }
-  const count = filtered(slashQuery()).length;
-  if (slashIndex() > count - 1) slashIndex.set(0);
-}
+bindPicker({
+  rows: (mark, query) => (mark === "@" ? mentionRows(query) : blocks(query)),
+  place: placeMenu,
+  focusCaret: () => focusCaret(),
+});
 
-function filtered(query: string): SlashItem[] {
-  if (!query) return SLASH_ITEMS;
+bindLinkField({
+  place: (pos, put) => placeMenu(pos, put, LINK_FIELD_WIDTH),
+  focusCaret: () => focusCaret(),
+});
+
+bindSites({
+  preview: (url) => commands.linkPreview?.(url),
+  sessions: liveSessions,
+  edit: editLink,
+});
+
+/// Takes the search's key when words of the note are selected.
+export const linkSelection = () =>
+  selectedId() !== null && linkSelected(editor);
+
+function blocks(query: string): SlashItem[] {
+  const wanted = query.trim().toLowerCase();
   return SLASH_ITEMS.filter(
-    (item) => usForm(item.label).includes(query) || item.keys.includes(query),
+    (item) =>
+      item.label.toLowerCase().includes(wanted) || item.keys.includes(wanted),
   );
-}
-
-/// The keys the list takes while it is open: the arrows move, Enter and Tab
-/// pick, Escape closes.
-function onSlashKey(key: string) {
-  if (!slashOpen()) return;
-  if (key === "Escape") {
-    closeSlash(true);
-    return;
-  }
-  if (key === "Enter" || key === "Tab") {
-    pick();
-    return;
-  }
-  const count = filtered(slashQuery()).length;
-  if (count === 0) return;
-  if (key === "ArrowDown") slashIndex.set((slashIndex() + 1) % count);
-  if (key === "ArrowUp") slashIndex.set((slashIndex() + count - 1) % count);
-}
-
-/// Drops the typed `/query` and makes the block in one step, so undo takes both
-/// back together.
-function pick() {
-  const item = filtered(slashQuery())[slashIndex()];
-  const range = slashRange;
-  closeSlash();
-  if (!item || !editor || !range) return;
-  editor.run(
-    chain([deleteRange({ from: range.from, to: range.to }), item.make()]),
-  );
-  // The block may have split the page into segments, whose editors mount after
-  // this run: the caret's keyboard is claimed once they are there.
-  setTimeout(focusCaret, 0);
-}
-
-/// Closes the list and gives the keyboard back to the caret. `discard` drops
-/// the `/query` as well: Escape cancels the typing, not just the list.
-function closeSlash(discard = false) {
-  const range = slashRange;
-  const live = editor;
-  slashRange = null;
-  slashSeg = null;
-  slashSession = null;
-  const wasOpen = slashOpen();
-  if (wasOpen) slashOpen.set(false);
-  unbindSlashKeysNow();
-  // Return the keyboard only when the list had taken it: otherwise every
-  // unrelated revision steals focus and scrolls the page to that segment.
-  if (wasOpen) focusCaret();
-  if (discard && wasOpen && range && live) {
-    live.run(deleteRange({ from: range.from, to: range.to }));
-  }
 }
 
 /// The caret's keyboard, whichever editor holds it: the page's own, or the
@@ -1763,100 +1707,6 @@ function focusCaret() {
     return;
   }
   editorRef?.focus();
-}
-
-/// Keys that type into the list's own query while the list has the keyboard.
-/// A keymap names keys by the US layout's characters on every layout, so the
-/// same physical key that types `з` on a Russian keyboard arrives as `p`; the
-/// list reads both through `usForm`.
-const SLASH_TYPE_KEYS = [
-  "a",
-  "b",
-  "c",
-  "d",
-  "e",
-  "f",
-  "g",
-  "h",
-  "i",
-  "j",
-  "k",
-  "l",
-  "m",
-  "n",
-  "o",
-  "p",
-  "q",
-  "r",
-  "s",
-  "t",
-  "u",
-  "v",
-  "w",
-  "x",
-  "y",
-  "z",
-  "0",
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-  "minus",
-];
-
-let unbindSlashKeys: (() => void) | null = null;
-/// The view that holds the keyboard while the list is open: a view, not a text
-/// field, so the keys reach the app's keymap instead of a caret.
-let slashFocus: ViewRef | null = null;
-/// The editor the list was opened from: the other editors of a split page
-/// report revisions of their own, and those must not close the list.
-let slashSession: RichEditorSession | null = null;
-/// Set while the list itself takes the keyboard away: the editor hears a blur
-/// of the app's own making, which must not close the list it just opened.
-let slashHold = false;
-
-/// The list takes the keyboard from the caret's editor. A focused text field
-/// keeps the arrows and Enter for the caret, so the list hears them only after
-/// the editor has let go; the caret comes back when the list closes.
-function bindSlashKeys() {
-  if (unbindSlashKeys) return;
-  // Every editor of the page lets go, not just the caret's: a blur moves the
-  // focus on to the next one, and the list's keys would land in its text.
-  slashHold = true;
-  editorRef?.blur();
-  for (const ref of segRefs.values()) ref.blur();
-  // The keys go to a view of the list's own: a caret would take them back.
-  slashFocus?.focus();
-  const bindings: Record<string, () => void> = {
-    up: () => onSlashKey("ArrowUp"),
-    down: () => onSlashKey("ArrowDown"),
-    enter: () => onSlashKey("Enter"),
-    tab: () => onSlashKey("Tab"),
-    escape: () => onSlashKey("Escape"),
-    backspace: () => {
-      slashQuery.set(slashQuery().slice(0, -1));
-      slashIndex.set(0);
-    },
-  };
-  for (const key of SLASH_TYPE_KEYS) {
-    bindings[key] = () => {
-      slashQuery.set(slashQuery() + (key === "minus" ? "-" : key));
-      slashIndex.set(0);
-    };
-  }
-  unbindSlashKeys = keymap.bind(bindings);
-}
-
-function unbindSlashKeysNow() {
-  if (unbindSlashKeys) {
-    unbindSlashKeys();
-    unbindSlashKeys = null;
-  }
 }
 
 function currentRecentEntry() {
@@ -1992,7 +1842,7 @@ function flushSave() {
     return;
   }
   pendingSave = { id: text(note.id), body: serialized, title, text: body };
-  commands.save(text(note.id), title, doc);
+  commands.save(text(note.id), title, mentionsToLinks(doc));
 }
 
 /// The bridge stored the note: only now is the text what the library holds.
@@ -2080,13 +1930,13 @@ function noteForExport(note: Note) {
   const open = selectedId() === text(note.id);
   return {
     title: noteLabel(open ? openNoteTitle() : note.title),
-    doc: open ? currentDoc() : documentOf(note.doc),
+    doc: open ? currentDoc() : mentionsFromLinks(documentOf(note.doc)),
   };
 }
 
 function exportNotePdf(note: Note) {
   const { title, doc } = noteForExport(note);
-  commands.exportPdf?.(title, doc);
+  commands.exportPdf?.(title, mentionsToWords(doc));
 }
 
 /// The file is the note's text alone: its name is the file's own.
@@ -2094,7 +1944,7 @@ function exportNoteMarkdown(note: Note) {
   const { title, doc } = noteForExport(note);
   let body: string;
   try {
-    body = markdownOf(doc);
+    body = markdownOf(mentionsToWords(doc));
   } catch (error) {
     confirmNoteExport({ error: String(error) });
     return;
@@ -3293,17 +3143,6 @@ function ProsePiece(props: { id: number; colors: ThemeColors; dark: boolean }) {
       onPasteFiles={(event) => {
         pastePictures(event.paste, seg.session);
       }}
-      onBlur={() => {
-        // The blur the list asked for is not a leave: the caret's editor keeps
-        // the keyboard off while the list has it.
-        if (!slashOpen()) return;
-        if (slashHold) {
-          slashHold = false;
-          return;
-        }
-        if (seg.session !== slashSession) return;
-        closeSlash();
-      }}
       style={{
         // Room for a table and for a block's plate, wider than the text.
         marginLeft: -BLOCK_BLEED,
@@ -3405,66 +3244,10 @@ function SplitNote(props: {
 
 /// The keyboard the list keeps while it is open: invisible, takes no presses,
 /// and does not type, so every key reaches the keymap.
-function slashKeyboard() {
-  return (
-    <View
-      ref={(node) => {
-        slashFocus = node;
-      }}
-      focusable
-      style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
-    />
-  );
-}
-
-function slashMenu(colors: ThemeColors, wash: string) {
-  return (
-    <View
-      class="absolute rounded-lg border"
-      style={{
-        left: slashLeft(),
-        top: slashTop(),
-        width: 264,
-        backgroundColor: colors.card,
-        borderColor: colors.border,
-        paddingTop: 4,
-        paddingBottom: 4,
-      }}
-    >
-      {filtered(slashQuery()).map((item, index) => (
-        <View
-          onPress={() => {
-            slashIndex.set(index);
-            pick();
-          }}
-          role="button"
-          accessibilityLabel={item.label}
-          class="flex-row items-center"
-          hoverStyle={{ backgroundColor: wash }}
-          style={{
-            height: 28,
-            paddingLeft: 10,
-            paddingRight: 10,
-            gap: 8,
-            cursor: "pointer",
-            backgroundColor: index === slashIndex() ? wash : "transparent",
-          }}
-        >
-          <Text class="text-[15px] flex-1" style={{ color: colors.foreground }}>
-            {item.label}
-          </Text>
-          <Text class="text-[13px]" style={{ color: colors.muted }}>
-            {item.hint}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function onPageSpacePress() {
-  if (slashOpen()) {
-    closeSlash();
+  if (pickerOpen()) {
+    closePicker();
+    focusCaret();
     return;
   }
   // In a split note, side margins, gaps between cards, and code headers sit
@@ -3481,6 +3264,10 @@ function NoteView(props: {
 }) {
   useHiddenScrollbar();
   const colors = props.colors;
+  bindMentionColors(
+    () => props.colors,
+    () => props.dark,
+  );
   const wash = surfaceWash(props.dark, 0.07);
   const id = selectedId() ?? "";
   // The session is a plain module variable: a reload of the module drops it,
@@ -3581,17 +3368,6 @@ function NoteView(props: {
                       onPasteFiles={(event) => {
                         pastePictures(event.paste, editor as RichEditorSession);
                       }}
-                      onBlur={() => {
-                        // The blur the list asked for is not a leave: the caret's editor
-                        // keeps the keyboard off while the list has it.
-                        if (!slashOpen()) return;
-                        if (slashHold) {
-                          slashHold = false;
-                          return;
-                        }
-                        if (editor !== slashSession) return;
-                        closeSlash();
-                      }}
                       styles={platedStyles(
                         noteStyles(
                           colors,
@@ -3613,8 +3389,8 @@ function NoteView(props: {
                 }
               </Each>
             )}
-            {slashOpen() && slashKeyboard()}
-            {slashOpen() && slashMenu(colors, wash)}
+            {pickerOpen() && <NotePicker colors={colors} />}
+            {linkFieldOpen() && <LinkField colors={colors} />}
           </View>
         </View>
         {!compact() && (
@@ -4101,7 +3877,11 @@ function documentStyles(
         color: colors.foreground,
         backgroundColor: surfaceWash(dark, 0.08),
       },
-      link: { color: colors.accent, textDecorationLine: "underline" },
+      link: {
+        color: colors.foreground,
+        textDecorationLine: "underline",
+        textDecorationColor: colorAlpha(colors.foreground, LINK_LINE),
+      },
     },
   } as const;
 }
