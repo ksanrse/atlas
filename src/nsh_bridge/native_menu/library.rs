@@ -39,7 +39,7 @@ pub(super) fn show(
                     label,
                     icon: Some(svg),
                     ..
-                }) => menu.menu_with_icon(label, Icon::default().data(svg.into_bytes()), pick),
+                }) => menu.menu_with_icon(label, Icon::default().data(svg.as_bytes()), pick),
                 Some(item) => menu.menu_with_check(item.label, item.checked, pick),
             }
         })
