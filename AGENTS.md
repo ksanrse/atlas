@@ -269,8 +269,8 @@ Windows — «More info → Run anyway»; macOS — правый клик → «
   `scripts/release.py manifest` через `nsh update-manifest`. Нужен CLI NSH
   той же версии, что `nsh-base`; в `publish` он скачивается готовым.
 - Каналы: стабильный — `releases/latest/download/latest.json` (github
-  `ksanrse/atlas`), пробный — тег `nightly`, куда ночная сборка кладёт свой
-  манифест. Ночная версия называется `X.Y.Z-nightly.N`: иначе обновление не
+  `ksanrse/atlas`), пробный — тег `nightly`, куда свой манифест кладёт каждый
+  выпуск, ночной и официальный: пробный канал включает и релизы. Ночная версия называется `X.Y.Z-nightly.N`: иначе обновление не
   считается новее. Её ставит `release.py set --bundle`.
 - Установщик Windows ставит в `%LOCALAPPDATA%\Atlas` без прав
   администратора: приложение может заменить себя только в своей папке.
