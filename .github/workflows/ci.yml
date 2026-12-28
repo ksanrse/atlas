@@ -12,10 +12,11 @@ on:
 permissions:
   contents: read
 
-# A new push to the same branch cancels the run it replaced.
+# A new push to a PR cancels the stale run. `main` runs to completion: its run
+# is the one that writes the build cache every PR starts from.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -59,8 +60,11 @@ jobs:
         run: |
           rustup toolchain install --profile minimal --component rustfmt --component clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        # Only a finished run on `main` writes the cache. A cache saved half-built
+        # keeps its key, so later runs take it for complete and never replace it;
+        # one saved by a PR is invisible to other branches and evicts theirs.
         with:
-          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
       - name: Linux dependencies
         run: |
           sudo apt-get update
@@ -124,12 +128,10 @@ jobs:
           - os: macos-latest
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
-    # One hosted macOS request at a time for this account: the arm64 pool is the
-    # contended part, and asking twice at once lowers the odds for both. Windows
-    # takes a group of its own per run, so it never queues behind macOS.
-    concurrency:
-      group: ${{ startsWith(matrix.os, 'macos') && 'macos-hosted' || format('not-macos-{0}', github.run_id) }}
-      cancel-in-progress: false
+    # No concurrency group here, as in Mundus: a macOS group shared by the whole
+    # repository made a release wait for an unrelated check, and a newer run
+    # cancels a pending one there even with cancel-in-progress off. A dry macOS
+    # pool is requeue-stranded-jobs.yml's to handle.
     timeout-minutes: 60
     defaults:
       run:
@@ -148,7 +150,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ matrix.target }}
-          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
       - name: macOS build tools for Opus
         if: runner.os == 'macOS'
         run: brew install autoconf automake libtool

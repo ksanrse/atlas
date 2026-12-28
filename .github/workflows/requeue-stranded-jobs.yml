@@ -17,8 +17,8 @@ name: Requeue stranded jobs
 # Only the first is worth re-running: the second needs a code change, the third
 # is the change under test. So the gate is conclusion `cancelled` + empty
 # runner + zero steps AND that annotation, which a genuine failure can never
-# carry. Attempts are capped, so a pool that stays dry ends red instead of
-# looping.
+# carry. Attempts are capped at GitHub's own re-run limit (MAX_ATTEMPTS), so a
+# release waits out a dry pool for hours instead of ending red.
 
 on:
   workflow_run:
@@ -44,8 +44,7 @@ jobs:
   requeue:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion != 'success' &&
-      github.event.workflow_run.run_attempt < 3)
+      github.event.workflow_run.conclusion != 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -56,6 +55,9 @@ jobs:
           REPO: ${{ github.repository }}
           EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
           INPUT_RUN_ID: ${{ inputs.run_id }}
+          # GitHub allows 50 re-runs of one run. A dry pool holds each attempt
+          # for ~15 minutes, so this keeps asking for about 12 hours.
+          MAX_ATTEMPTS: "50"
         run: |
           set -euo pipefail
 
@@ -69,7 +71,7 @@ jobs:
             gh api "/repos/$REPO/actions/runs/$RUN_ID" \
               --jq '"\(.event) \(.run_attempt) \(.workflow_id) \(.head_branch)"')
 
-          if [ "$ATTEMPT" -ge 3 ]; then
+          if [ "$ATTEMPT" -ge "$MAX_ATTEMPTS" ]; then
             echo "run $RUN_ID is already on attempt $ATTEMPT; leaving it for a human"
             exit 0
           fi
@@ -99,20 +101,19 @@ jobs:
 
           echo "run $RUN_ID (attempt $ATTEMPT, $EVENT): stranded ->$stranded"
 
-          # Atlas cancels a superseded run on purpose for every ref — ci.yml's
-          # concurrency group is `ci-<ref>` with cancel-in-progress on, main
-          # included. Re-running one of those would resurrect what a newer push
-          # deliberately replaced, so compare against the newest run on the
-          # same branch for any event, not just pull requests.
-          newest=$(gh api "/repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?branch=$HEAD_BRANCH&per_page=1" \
-            --jq '.workflow_runs[0].id')
-          if [ "$newest" != "$RUN_ID" ]; then
-            echo "superseded by run $newest; leaving it cancelled"
-            exit 0
+          # Only pull requests cancel their own runs on purpose (a newer push
+          # supersedes the old run). Main never does, so it is always retried.
+          if [ "$EVENT" = "pull_request" ]; then
+            newest=$(gh api "/repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?branch=$HEAD_BRANCH&per_page=1" \
+              --jq '.workflow_runs[0].id')
+            if [ "$newest" != "$RUN_ID" ]; then
+              echo "superseded by run $newest; leaving it cancelled"
+              exit 0
+            fi
           fi
 
           gh api -X POST "/repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" >/dev/null
-          echo "requeued attempt $((ATTEMPT + 1)) of run $RUN_ID (cap: 3)"
+          echo "requeued attempt $((ATTEMPT + 1)) of run $RUN_ID (cap: $MAX_ATTEMPTS)"
 
           {
             echo "### Requeued jobs GitHub never handed a runner"
@@ -123,5 +124,5 @@ jobs:
             echo
             echo "Cancelled with no runner assigned and no step run, carrying"
             echo "GitHub's own \"not acquired by Runner of type hosted\" note —"
-            echo "the change never got to run. Attempt $((ATTEMPT + 1)) of 3."
+            echo "the change never got to run. Attempt $((ATTEMPT + 1)) of $MAX_ATTEMPTS."
           } >> "$GITHUB_STEP_SUMMARY"
