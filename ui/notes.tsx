@@ -25,6 +25,15 @@ import {
   setNodeAttribute,
 } from "nsh/base";
 import { MONO } from "./fonts";
+import {
+  BLOCK_BLEED,
+  BLOCK_INDENT,
+  blockCopy,
+  blockPlates,
+  blockSize,
+  drawBlockPlates,
+  hasPlates,
+} from "./note-blocks";
 import type {
   RichCommand,
   RichEditorPastedFiles,
@@ -33,8 +42,8 @@ import type {
   RichEditorStyles,
 } from "nsh/base";
 import type { ListRef, ViewRef } from "nsh";
-import { Menu, windows } from "nsh/desktop";
-import type { MenuItem } from "nsh/desktop";
+import { windows } from "nsh/desktop";
+import { type NativeMenuItem, popupNativeMenu } from "./native-menu";
 import type { ThemeColors } from "./themes";
 import {
   hoverWash,
@@ -61,7 +70,7 @@ import {
   NoteTitlebar,
   resetNoteBar,
 } from "./note-titlebar";
-import { noteCaret, useHiddenScrollbar } from "./note-look";
+import { NOTE_WEIGHT, noteCaret, useHiddenScrollbar } from "./note-look";
 import { NotesOutlineRail, activeOutlineIndex } from "./notes-outline";
 import type { OutlineMark } from "./notes-outline";
 import { noteLabel } from "./state";
@@ -241,28 +250,6 @@ const editorVersion = signal(0);
 /// first character.
 type CodeBlock = { node: number; pos: number; language: string; text: string };
 
-/// A block's size in the editor's positions: a text is its letters, a leaf is
-/// one, and every other block is its content plus the two positions around it.
-function blockSize(node: unknown): number {
-  const block = node as {
-    type?: string;
-    text?: string;
-    content?: unknown[];
-  } | null;
-  if (!block) return 1;
-  if (typeof block.text === "string") return block.text.length;
-  if (
-    block.type === "image" ||
-    block.type === "hardBreak" ||
-    block.type === "horizontalRule"
-  ) {
-    return 1;
-  }
-  let size = 2;
-  for (const child of block.content ?? []) size += blockSize(child);
-  return size;
-}
-
 /// The fence name as the menu and the scanner share it. A plain fence stays
 /// empty, so the block says «Простой текст» instead of the fence's own word.
 function shownLanguage(named: string): string {
@@ -425,36 +412,6 @@ function copyBlock(text: string, id: number) {
 
 /// The plugin the code block's colours are handed to.
 const highlight = new RichEditorPlugin("highlight");
-const proseGutter = new RichEditorPlugin("note-prose-gutter");
-const TABLE_BLEED = 8;
-const gutterSignature = new WeakMap<RichEditorSession, string>();
-
-// The table's horizontal scroll view fills the editor's content width.
-// Inset the other root blocks so the table can use the wider viewport.
-function applyProseGutter(session: RichEditorSession, revisions: Set<number>) {
-  const doc = session.getJSON() as { content?: { type: string }[] };
-  let from = 0;
-  const decorations = [];
-  for (const block of doc.content ?? []) {
-    const to = from + blockSize(block);
-    if (block.type !== "table") {
-      decorations.push({
-        from,
-        to,
-        kind: "node" as const,
-        attrs: { class: "mx-2" },
-      });
-    }
-    from = to;
-  }
-  const signature = decorations
-    .map(({ from, to }) => `${from}:${to}`)
-    .join(",");
-  if (gutterSignature.get(session) === signature) return;
-  gutterSignature.set(session, signature);
-  session.setDecorations(proseGutter.key, decorations);
-  revisions.add(session.revision);
-}
 /// The theme the code colours were picked for, so a switch repaints them.
 let paintedDark = true;
 const selectedId = signal<string | null>(null);
@@ -840,10 +797,11 @@ function createSeg(group: Group): Seg {
   const epochAt = epoch;
   const make = (body: unknown) => {
     const paste = paint ? null : new RichEditorPlugin("note-markdown-paste");
-    const session = createRichEditor({
+    const copy = blockCopy(() => session);
+    const session: RichEditorSession = createRichEditor({
       extensions: editorExtensions(false),
       plugins: paste
-        ? [proseGutter, markdownPaste(), paste]
+        ? [blockPlates(), copy, markdownPaste(), paste]
         : paint
           ? [paint]
           : [],
@@ -860,7 +818,6 @@ function createSeg(group: Group): Seg {
     session = make(docOf([{ type: "paragraph" }]));
   }
   const paintRevs = new Set<number>();
-  if (group.kind === "prose") applyProseGutter(session, paintRevs);
   bindSeg(session, epochAt);
   return {
     id,
@@ -876,7 +833,7 @@ function markdownPaste() {
   return markdown({
     blockRules: false,
     inlineRules: false,
-    copyAsMarkdown: false,
+    copyAsMarkdown: true,
   });
 }
 
@@ -1139,7 +1096,6 @@ function mountSingle(doc: unknown) {
   const made = makeEditor(doc, paste);
   singleBodyEmpty.set(made.getText().length === 0);
   bindMarkdownPaste(paste, made);
-  applyProseGutter(made, singlePaintRevs);
   made.on("revision", (event) => {
     if (epoch !== epochAt || editor !== made) return;
     if (
@@ -1174,15 +1130,26 @@ function mountSingle(doc: unknown) {
 /// accent fill of a checked task — because NSH follows the item's `checked`
 /// state in classes and has no per-state style for the box. `primary` is the
 /// palette's accent, in both appearances.
-const TASK_CLASSES = {
+const NOTE_CLASSES = {
   taskCheckbox:
-    "w-4 h-4 rounded-[4px] border-[1.5px] border-border checked:border-primary checked:bg-primary",
+    "w-4 h-4 rounded-[4px] border-[1.5px] border-muted-foreground/50 checked:border-primary checked:bg-primary",
+  // A line's room for its plate. A class and not a style: the plate's own
+  // class widens it to the column's edge, and a style would win over it.
+  nodes: { paragraph: "px-2", heading: "px-2" },
 };
 
 function makeEditor(doc: unknown, paste?: RichEditorPlugin): RichEditorSession {
   const options = (content: unknown) => ({
     extensions: editorExtensions(),
-    plugins: paste ? [highlight, proseGutter, markdownPaste(), paste] : [],
+    plugins: paste
+      ? [
+          highlight,
+          blockPlates(),
+          blockCopy(() => editor),
+          markdownPaste(),
+          paste,
+        ]
+      : [],
     content: content as never,
     format: "json" as const,
   });
@@ -1929,7 +1896,6 @@ export const openNoteId = () => selectedId();
 /// Whether a note is open, so the title bar names it instead of the page.
 export const hasOpenNote = () => selectedId() !== null;
 export const closeOpenNote = () => closeNote();
-export const removeOpenNote = () => removeNote();
 /// A new note straight from the keyboard, the way the floating button does it.
 /// On a note that is still blank this is nothing: a held or repeated press must
 /// not leave a stack of empty notes behind, and the blank note already open is
@@ -2108,22 +2074,62 @@ function renameOpenNote(title: string) {
 const exportStatus = signal<string | null>(null);
 let exportStatusTimer: ReturnType<typeof setTimeout> | null = null;
 
-function exportOpenNote() {
-  commands.exportPdf?.(noteLabel(openNoteTitle()), currentDoc());
+/// The open note is read from its editor, which is ahead of the library until
+/// the save comes back; any other one is as the library has it.
+function noteForExport(note: Note) {
+  const open = selectedId() === text(note.id);
+  return {
+    title: noteLabel(open ? openNoteTitle() : note.title),
+    doc: open ? currentDoc() : documentOf(note.doc),
+  };
 }
 
-/// The name goes first as the page's own heading, so the file reads whole
-/// under any file name.
-function exportOpenNoteMarkdown() {
-  const title = noteLabel(openNoteTitle());
+function exportNotePdf(note: Note) {
+  const { title, doc } = noteForExport(note);
+  commands.exportPdf?.(title, doc);
+}
+
+/// The file is the note's text alone: its name is the file's own.
+function exportNoteMarkdown(note: Note) {
+  const { title, doc } = noteForExport(note);
   let body: string;
   try {
-    body = markdownOf(currentDoc());
+    body = markdownOf(doc);
   } catch (error) {
     confirmNoteExport({ error: String(error) });
     return;
   }
-  commands.exportMarkdown?.(title, `# ${title}\n\n${body.trim()}\n`);
+  commands.exportMarkdown?.(title, `${body.trim()}\n`);
+}
+
+/// What can be done with a note wherever it is named: under the three dots, in
+/// the sidebar and in the library. `onDeleted` is for a place that holds more
+/// than the note itself, as its tab.
+export function noteMenu(id: string, onDeleted?: () => void): NativeMenuItem[] {
+  const note = notes().find((item) => text(item.id) === id);
+  if (!note) return [];
+  return [
+    {
+      label: "Экспорт в PDF",
+      icon: "pdf",
+      onSelect: () => exportNotePdf(note),
+    },
+    {
+      label: "Экспорт в Markdown",
+      icon: "code",
+      onSelect: () => exportNoteMarkdown(note),
+    },
+    null,
+    {
+      label: "Удалить заметку",
+      icon: "trash",
+      destructive: true,
+      onSelect: () => {
+        deleteNote(note);
+        onDeleted?.();
+      },
+    },
+  ];
 }
 
 /// The host wrote the file, or says why it could not.
@@ -2169,11 +2175,6 @@ function deleteNote(note: Note) {
   notes.set(notes().filter((item) => text(item.id) !== id));
   forgetRecent("note", id);
   commands.remove(id);
-}
-
-function removeNote() {
-  const note = selected();
-  if (note) deleteNote(note);
 }
 
 /// The notes screen has two faces: the library of cards, and the note itself.
@@ -2294,7 +2295,7 @@ function libraryItems(source: readonly Note[]): Note[] {
 
 function openSortMenu(event: { pagePosition: Point }) {
   const choose = (sort: LibrarySort) => () => librarySort.set(sort);
-  const items: MenuItem[] = [
+  const items: NativeMenuItem[] = [
     {
       label: "Сначала изменённые",
       checked: librarySort() === "updated-desc",
@@ -2305,7 +2306,7 @@ function openSortMenu(event: { pagePosition: Point }) {
       checked: librarySort() === "updated-asc",
       onSelect: choose("updated-asc"),
     },
-    { type: "separator" },
+    null,
     {
       label: "По названию А–Я",
       checked: librarySort() === "title-asc",
@@ -2317,12 +2318,12 @@ function openSortMenu(event: { pagePosition: Point }) {
       onSelect: choose("title-desc"),
     },
   ];
-  void Menu.popup(items, event.pagePosition);
+  popupNativeMenu(items, event.pagePosition);
 }
 
 function openFilterMenu(event: { pagePosition: Point }) {
   const choose = (filter: LibraryFilter) => () => libraryFilter.set(filter);
-  const items: MenuItem[] = [
+  const items: NativeMenuItem[] = [
     {
       label: "Все заметки",
       checked: libraryFilter() === "all",
@@ -2339,7 +2340,7 @@ function openFilterMenu(event: { pagePosition: Point }) {
       onSelect: choose("empty"),
     },
   ];
-  void Menu.popup(items, event.pagePosition);
+  popupNativeMenu(items, event.pagePosition);
 }
 
 /// One small button of the row: the glyph alone, in the accent while its tool
@@ -2620,22 +2621,23 @@ const TABLE_ROW_H = 40;
 const TABLE_GAP = 10;
 const TABLE_PAD_X = LIBRARY_LIST_PAD + 4;
 
-/// The row's own menu: rename or delete the note without opening it first,
-/// the same menu the cards offered on a right click.
+/// The row's own menu: what a note offers anywhere, and its name, without
+/// opening it first.
 function openNoteMenu(
   note: Note,
   event: { pagePosition: { x: number; y: number } },
 ) {
-  void Menu.popup(
+  popupNativeMenu(
     [
       {
         label: "Переименовать",
+        icon: "edit",
         onSelect: () => {
           select(note);
           requestNoteTitleFocus();
         },
       },
-      { label: "Удалить", onSelect: () => deleteNote(note) },
+      ...noteMenu(text(note.id)),
     ],
     event.pagePosition,
   );
@@ -2978,7 +2980,7 @@ function setCodeLanguage(id: number, language: string) {
 }
 
 function codeLanguageMenu(id: number, at: Point) {
-  void Menu.popup(
+  popupNativeMenu(
     codeLanguages.map(([value, label]) => ({
       label,
       onSelect: () => setCodeLanguage(id, value),
@@ -3276,7 +3278,7 @@ function ProsePiece(props: { id: number; colors: ThemeColors; dark: boolean }) {
     <RichEditor
       editor={seg.session}
       ref={(ref) => attachRef(props.id, ref)}
-      classes={TASK_CLASSES}
+      classes={NOTE_CLASSES}
       accessibilityLabel="Текст заметки"
       placeholder={
         segmentList()[0]?.id === props.id ? NOTE_PLACEHOLDER : undefined
@@ -3284,10 +3286,10 @@ function ProsePiece(props: { id: number; colors: ThemeColors; dark: boolean }) {
       onContentSizeChange={({ contentSize }) =>
         updateSegHeight(props.id, contentSize.height)
       }
-      onChange={() => applyProseGutter(seg.session, seg.paintRevs)}
-      onSelectionChange={({ selection }) =>
-        scheduleCaretOutline(props.id, selection.from)
-      }
+      onSelectionChange={({ selection }) => {
+        drawBlockPlates(seg.session, selection, seg.paintRevs);
+        scheduleCaretOutline(props.id, selection.from);
+      }}
       onPasteFiles={(event) => {
         pastePictures(event.paste, seg.session);
       }}
@@ -3303,14 +3305,18 @@ function ProsePiece(props: { id: number; colors: ThemeColors; dark: boolean }) {
         closeSlash();
       }}
       style={{
-        marginLeft: -TABLE_BLEED,
-        marginRight: -TABLE_BLEED,
+        // Room for a table and for a block's plate, wider than the text.
+        marginLeft: -BLOCK_BLEED,
+        marginRight: -BLOCK_BLEED,
         height: measuredSegHeight(
           props.id,
           proseBoxHeight(props.id, pageRoom(), bodyRev()),
         ),
       }}
-      styles={noteStyles(props.colors, props.dark, 0, true)}
+      styles={platedStyles(
+        noteStyles(props.colors, props.dark, 0, true),
+        seg.session,
+      )}
     />
   );
 }
@@ -3546,11 +3552,10 @@ function NoteView(props: {
                         editorRef = ref;
                       }}
                       class="min-h-0 flex-1"
-                      classes={TASK_CLASSES}
+                      classes={NOTE_CLASSES}
                       onChange={() => {
                         if (editor && !split) {
                           singleBodyEmpty.set(editor.getText().length === 0);
-                          applyProseGutter(editor, singlePaintRevs);
                         }
                       }}
                       contentLayer={
@@ -3568,9 +3573,11 @@ function NoteView(props: {
                       accessibilityLabel="Текст заметки"
                       scrollMargin={{ top: NOTE_BAR_HEIGHT }}
                       onScroll={({ offset }) => noteScrollY.set(offset.y)}
-                      onSelectionChange={({ selection }) =>
-                        scheduleCaretOutline(null, selection.from)
-                      }
+                      onSelectionChange={({ selection }) => {
+                        if (editor && !split)
+                          drawBlockPlates(editor, selection, singlePaintRevs);
+                        scheduleCaretOutline(null, selection.from);
+                      }}
                       onPasteFiles={(event) => {
                         pastePictures(event.paste, editor as RichEditorSession);
                       }}
@@ -3585,16 +3592,19 @@ function NoteView(props: {
                         if (editor !== slashSession) return;
                         closeSlash();
                       }}
-                      styles={noteStyles(
-                        colors,
-                        props.dark,
-                        pagePad() - TABLE_BLEED,
-                        false,
-                        noteTopPad() +
-                          titleHeight() +
-                          NOTE_TITLE_GAP +
-                          NOTE_TOP_PAD,
-                        singleBodyEmpty(),
+                      styles={platedStyles(
+                        noteStyles(
+                          colors,
+                          props.dark,
+                          pagePad(),
+                          false,
+                          noteTopPad() +
+                            titleHeight() +
+                            NOTE_TITLE_GAP +
+                            NOTE_TOP_PAD,
+                          singleBodyEmpty(),
+                        ),
+                        editor,
                       )}
                     />
                   ) : (
@@ -3616,9 +3626,7 @@ function NoteView(props: {
             colors={colors}
             dark={props.dark}
             onRename={renameOpenNote}
-            onExportPdf={exportOpenNote}
-            onExportMarkdown={exportOpenNoteMarkdown}
-            onDelete={removeNote}
+            menu={() => noteMenu(selectedId() ?? "")}
             onDrag={props.onDrag}
           />
         )}
@@ -3827,6 +3835,19 @@ function segmentAt(markPos: number): { id: number; local: number } | null {
   return null;
 }
 
+/// The side of a task's checkbox, `w-4` in `NOTE_CLASSES`.
+const TASK_BOX = 16;
+
+/// A selection drawn as plates is not drawn a second time under the text.
+function platedStyles(
+  styles: ReturnType<typeof documentStyles>,
+  session: RichEditorSession | null,
+) {
+  return hasPlates(session)
+    ? { ...styles, selection: { backgroundColor: "transparent" } }
+    : styles;
+}
+
 function noteStyles(
   colors: ThemeColors,
   dark: boolean,
@@ -3914,21 +3935,25 @@ function documentStyles(
       backgroundColor: "transparent",
       paddingTop: piece ? 0 : topPad,
       paddingBottom: piece ? 0 : 120,
-      paddingLeft: piece ? 0 : pad,
-      paddingRight: piece ? 0 : pad,
+      paddingLeft: piece ? 0 : pad - BLOCK_BLEED,
+      paddingRight: piece ? 0 : pad - BLOCK_BLEED,
       minHeight: 0,
     },
     placeholder: { color: colors.muted },
+    // Beside the text, whose own padding is between them, and over the plate
+    // that reaches under it.
+    bulletMarker: { marginRight: -BLOCK_BLEED, marginTop: 2, zIndex: 1 },
+    orderedMarker: { marginRight: -BLOCK_BLEED, marginTop: 2, zIndex: 1 },
     caret: noteCaret(colors),
     // The box a task's checkbox sits in: the editor keeps room for it, and the
     // box itself is the square — a `Checkbox` draws nothing of its own. Its
     // size, border and checked fill come from the `checked:` classes in
-    // `TASK_CLASSES`; only the room around it is a style here.
-    taskCheckbox: { marginRight: 8, marginTop: 3 },
+    // `NOTE_CLASSES`; only the room around it is a style here.
+    taskCheckbox: { marginLeft: BLOCK_BLEED, marginTop: 6, zIndex: 1 },
     nodes: {
       paragraph: {
         fontSize: textSize(),
-        fontWeight: 500,
+        fontWeight: NOTE_WEIGHT,
         lineHeight: Math.round(textSize() * 1.5),
         marginTop: 2,
         marginBottom: 4,
@@ -3976,7 +4001,8 @@ function documentStyles(
         marginBottom: 2,
       },
       blockquote: {
-        paddingLeft: 28,
+        marginLeft: BLOCK_BLEED,
+        paddingLeft: BLOCK_INDENT.blockquote - BLOCK_BLEED - 2,
         marginTop: 6,
         marginBottom: 6,
         borderLeftWidth: 2,
@@ -3986,16 +4012,16 @@ function documentStyles(
       bulletList: {
         marginTop: 2,
         marginBottom: 4,
-        paddingLeft: 24,
+        paddingLeft: BLOCK_INDENT.bulletList,
       },
       orderedList: {
         marginTop: 2,
         marginBottom: 4,
-        paddingLeft: 38,
+        paddingLeft: BLOCK_INDENT.orderedList,
       },
       listItem: {
         fontSize: textSize(),
-        fontWeight: 500,
+        fontWeight: NOTE_WEIGHT,
         lineHeight: Math.round(textSize() * 1.5),
       },
       // A task list is a list with a box instead of a marker, and the box sits
@@ -4005,11 +4031,11 @@ function documentStyles(
       taskList: {
         marginTop: 2,
         marginBottom: 4,
-        paddingLeft: piece ? 24 : 6,
+        paddingLeft: BLOCK_INDENT.taskList - TASK_BOX - BLOCK_BLEED,
       },
       taskItem: {
         fontSize: textSize(),
-        fontWeight: 500,
+        fontWeight: NOTE_WEIGHT,
         lineHeight: Math.round(textSize() * 1.5),
       },
       codeBlock: {
@@ -4021,12 +4047,17 @@ function documentStyles(
         paddingBottom: 12,
         paddingLeft: 14,
         paddingRight: 14,
+        marginLeft: BLOCK_BLEED,
+        marginRight: BLOCK_BLEED,
         marginTop: piece ? 0 : 6,
         marginBottom: piece ? 0 : 6,
         borderRadius: piece ? 0 : 8,
         backgroundColor: piece ? "transparent" : surfaceWash(dark, 0.08),
       },
+      image: { marginLeft: BLOCK_BLEED, marginRight: BLOCK_BLEED },
       horizontalRule: {
+        marginLeft: BLOCK_BLEED,
+        marginRight: BLOCK_BLEED,
         marginTop: 18,
         marginBottom: 18,
         borderColor: colors.border,
@@ -4035,13 +4066,21 @@ function documentStyles(
       tableCell: {
         fontSize: 16,
         lineHeight: 22,
-        padding: 8,
+        // The sides are the padding of the paragraph in it.
+        paddingTop: 8,
+        paddingBottom: 8,
+        paddingLeft: 0,
+        paddingRight: 0,
         borderColor: colors.border,
       },
       tableHeader: {
         fontSize: 16,
         lineHeight: 22,
-        padding: 8,
+        // The sides are the padding of the paragraph in it.
+        paddingTop: 8,
+        paddingBottom: 8,
+        paddingLeft: 0,
+        paddingRight: 0,
         fontWeight: "bold",
         backgroundColor: surfaceWash(dark, 0.05),
       },

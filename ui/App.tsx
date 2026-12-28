@@ -17,6 +17,11 @@ import {
 import { Input } from "nsh/base";
 import type { Point } from "nsh";
 import { Menu, Window, windows } from "nsh/desktop";
+import {
+  bindNativeMenu,
+  pickNativeMenuItem,
+  popupNativeMenu,
+} from "./native-menu";
 import { Button } from "./kit";
 import navigation from "./navigation.json";
 import {
@@ -47,6 +52,7 @@ import {
 import {
   addNote,
   bindNoteCommands,
+  noteMenu,
   closeOpenNote,
   confirmNoteExport,
   confirmNoteSave,
@@ -58,7 +64,6 @@ import {
   openNoteById,
   openNoteId,
   openNoteTitle,
-  removeOpenNote,
   requestNoteTitleFocus,
   setNotes,
 } from "./notes";
@@ -441,6 +446,7 @@ const Bridge = nativeComponent<
     notesCreated: Note;
     noteSaved: { id: string };
     noteExported: { error?: string | null };
+    menuPicked: { index: number };
     storage: { scope: string; message: string | null };
     voiceLevel: { level: number };
     voiceRecorded: JournalVoice & Record<string, unknown>;
@@ -473,6 +479,7 @@ const Bridge = nativeComponent<
     "notesCreated",
     "noteSaved",
     "noteExported",
+    "menuPicked",
     "storage",
     "voiceLevel",
     "voiceRecorded",
@@ -1110,12 +1117,13 @@ function App() {
     const tab = tabs().find((item) => item.key === key);
     if (!tab) return;
     const note = tab.noteId;
-    void Menu.popup(
+    popupNativeMenu(
       [
         ...(note
           ? [
               {
                 label: "Переименовать",
+                icon: "edit" as const,
                 onSelect: () => {
                   activateTab(key);
                   requestNoteTitleFocus();
@@ -1123,7 +1131,11 @@ function App() {
               },
             ]
           : []),
-        { label: "Закрыть", onSelect: () => closeTab(key) },
+        {
+          label: "Закрыть",
+          icon: "close" as const,
+          onSelect: () => closeTab(key),
+        },
         ...(tabs().length > 1
           ? [
               {
@@ -1132,22 +1144,20 @@ function App() {
               },
             ]
           : []),
-        ...(note
-          ? [
-              {
-                label: "Удалить заметку",
-                onSelect: () => {
-                  activateTab(key);
-                  removeOpenNote();
-                  closeTab(key);
-                },
-              },
-            ]
-          : []),
+        ...(note ? [null, ...noteMenu(note, () => closeTab(key))] : []),
       ],
       at,
     );
   };
+  // A note deleted from the sidebar takes its tab with it, if it has one.
+  const recentNoteMenu = (id: string, at: Point) =>
+    popupNativeMenu(
+      noteMenu(id, () => {
+        const tab = tabs().find((item) => item.noteId === id);
+        if (tab) closeTab(tab.key);
+      }),
+      at,
+    );
   const closeOtherTabs = (keep: string) => {
     const rest = tabs().filter((tab) => tab.key !== keep);
     if (rest.length === 0) return;
@@ -1550,7 +1560,7 @@ function App() {
             onPress={() => selectSidebarPage("notes")}
           />
           {recentNotes().length > 0 && (
-            <View style={{ gap: 1, marginTop: 10 }}>
+            <View testID="recent-notes" style={{ gap: 1, marginTop: 10 }}>
               <Text
                 class="mb-1 text-[12px] font-medium"
                 style={{
@@ -1578,6 +1588,7 @@ function App() {
                         title: note.title,
                       })
                     }
+                    onMenu={(at) => recentNoteMenu(id, at)}
                   />
                 );
               })}
@@ -1724,6 +1735,11 @@ function App() {
           // late, and taking the echo would unmount the page it names.
           if (!routeReady) {
             routeReady = true;
+            // A host that answered is there to draw the menu; a headless run
+            // has the bridge and nobody behind it.
+            bindNativeMenu((items, at) =>
+              askEngine("menu.show", { items, ...at }),
+            );
             batch(() => {
               route.set(next.route);
               history.set({ entries: [destination()], index: 0 });
@@ -1773,6 +1789,7 @@ function App() {
         }}
         onNoteSaved={(event) => confirmNoteSave(event.id)}
         onNoteExported={(event) => confirmNoteExport(event)}
+        onMenuPicked={pickNativeMenuItem}
         onNotes={(next) => {
           setNotes(next);
           // A demo run names the note it opens on: the screen cannot take a

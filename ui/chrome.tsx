@@ -60,8 +60,6 @@ const CLUSTER_START = 16;
 /// The same air on the far side: the caption buttons stop a card gap short of
 /// the sheet's right edge.
 const TRAILING_INSET = 16;
-/// The same air for the buttons of a note's own bar, inside the sheet.
-const NOTE_BAR_INSET = 12;
 /// Between the toggle and the trail beside it: one cluster, read at a glance.
 const CLUSTER_GAP = 8;
 /// The caption buttons are the toggle's own square, glyph 14: the plate that
@@ -375,12 +373,13 @@ export function noteBarInWindowBand() {
   return !tabsShown() && currentLayout() !== "rail";
 }
 
-/// The air between that bar's last button and the sheet's right edge: clear of
-/// the window's own buttons where the two share a line.
-export function noteBarTrailing() {
-  return noteBarInWindowBand()
-    ? Math.max(NOTE_BAR_INSET, captionRoom() - CARD_GAP + CLUSTER_GAP)
-    : NOTE_BAR_INSET;
+/// The air between that bar's last button and the sheet's right edge: the same
+/// as `top` above it, so the button sits in its corner the way the traffic
+/// lights sit in theirs, but clear of the window's own buttons where the two
+/// share a line.
+export function noteBarTrailing(top: number) {
+  const caption = noteBarInWindowBand() ? captionRoom() : 0;
+  return caption > TRAILING_INSET ? caption - CARD_GAP + CLUSTER_GAP : top;
 }
 
 /// What a tab stands for: a page, or one note beside the list it came from.
@@ -1575,6 +1574,8 @@ export function SidebarRow(props: {
   dark: boolean;
   colors: ThemeColors;
   onPress: () => void;
+  /// The secondary button: the menu of what the row names.
+  onMenu?: (at: Point) => void;
   /// Sidebar rows match the recent list: shorter rows, same icon.
   compact?: boolean;
   /// Which surface the row sits on: outer shell sidebar or desktop card.
@@ -1590,6 +1591,7 @@ export function SidebarRow(props: {
         props.tabKey || props.sharedKey ? layoutGlide : undefined
       }
       onPress={props.onPress}
+      onContextMenu={(event) => props.onMenu?.(event.pagePosition)}
       role="button"
       accessibilityLabel={props.label}
       accessibilityState={{ selected: props.selected }}

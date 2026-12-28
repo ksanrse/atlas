@@ -1,6 +1,12 @@
-import { computed, signal, Text, View } from "nsh";
+import {
+  computed,
+  LayoutAnimation,
+  reduceMotion,
+  signal,
+  Text,
+  View,
+} from "nsh";
 import { Input } from "nsh/base";
-import { Menu } from "nsh/desktop";
 import {
   colorAlpha,
   hoverWash,
@@ -11,6 +17,7 @@ import {
   titlebarControlTop,
 } from "./chrome";
 import { Glyph } from "./glyph";
+import { type NativeMenuItem, popupNativeMenu } from "./native-menu";
 import { secondarySize } from "./reading-size";
 import { noteLabel } from "./state";
 import type { ThemeColors } from "./themes";
@@ -26,11 +33,24 @@ const GLYPH_SIZE = 16;
 /// the middle of the sheet whichever side they are on.
 const NAME_CLEARANCE = 130;
 const NAME_MAX = 420;
+const NAME_PAD = 8;
+const NAME_ROLL_MS = 260;
+const FIELD_GROW_MS = 200;
 
 /// How far the open note is scrolled, whichever of its two layouts it is in.
 export const noteScrollY = signal(0);
 const renaming = signal(false);
 const draft = signal("");
+
+/// The next change of the name's width is walked, not jumped: a width is
+/// layout, which a style's transition does not move.
+function growField() {
+  if (reduceMotion()) return;
+  LayoutAnimation.configureNext({
+    duration: FIELD_GROW_MS,
+    update: { type: "easeOut", duration: FIELD_GROW_MS },
+  });
+}
 
 /// A note opened anew starts at its top with nobody renaming it.
 export function resetNoteBar() {
@@ -53,9 +73,8 @@ export function NoteTitlebar(props: {
   colors: ThemeColors;
   dark: boolean;
   onRename: (title: string) => void;
-  onExportPdf: () => void;
-  onExportMarkdown: () => void;
-  onDelete: () => void;
+  /// What the three dots offer for the note.
+  menu: () => NativeMenuItem[];
   /// A press on the bar's empty part, where the bar is the window's own band.
   onDrag?: (clicks: number) => void;
 }) {
@@ -70,9 +89,29 @@ export function NoteTitlebar(props: {
     noteBarInWindowBand()
       ? titlebarControlTop(size) - pageTopInset() - 1
       : (NOTE_BAR_HEIGHT - size) / 2;
+  // A name on its way out is still the one that was read: the note opened in
+  // its place has another, and it is not in the bar yet.
+  let lastName = "";
+  const shownName = computed(() => {
+    if (named()) lastName = noteLabel(props.title());
+    return lastName;
+  });
+  const lineWidth = signal(0);
+  const nameWidth = signal(0);
+  const plateInset = () =>
+    renaming() ? 0 : Math.max(0, (lineWidth() - nameWidth()) / 2);
+  const startRename = () => {
+    growField();
+    draft.set(props.title());
+    renaming.set(true);
+  };
+  const endRename = () => {
+    growField();
+    renaming.set(false);
+  };
   const commit = () => {
     if (!renaming()) return;
-    renaming.set(false);
+    endRename();
     const next = draft().trim();
     if (next !== props.title().trim()) props.onRename(next);
   };
@@ -103,84 +142,123 @@ export function NoteTitlebar(props: {
           onPressDown={(event) => props.onDrag?.(event?.clickCount ?? 1)}
         />
       )}
+      {/* The name rolls up into the line as the big one goes under the bar, and
+          back down as it returns: the line is a window it moves through. */}
       <View
-        class="absolute left-0 right-0 flex-row items-center justify-center"
+        class="absolute left-0 right-0 overflow-hidden"
         style={{
           top: top(BUTTON_SIZE),
           height: BUTTON_SIZE,
-          paddingLeft: NAME_CLEARANCE,
-          paddingRight: NAME_CLEARANCE,
-          pointerEvents: "box-none",
+          pointerEvents: named() ? "box-none" : "none",
         }}
       >
-        {renaming() ? (
-          <Input
-            value={draft()}
-            onChange={(event) => draft.set(event.value)}
-            onSubmit={commit}
-            // Escape reaches the field as a key press, just before it gives the
-            // focus up: closing here leaves the blur nothing to save.
-            onKeyPress={(event) => {
-              if (event.key === "Escape") renaming.set(false);
-            }}
-            onBlur={commit}
-            autoFocus
-            selectTextOnFocus
-            accessibilityLabel="Новое название заметки"
+        <View
+          class="h-full flex-row items-center justify-center"
+          style={{
+            paddingLeft: NAME_CLEARANCE,
+            paddingRight: NAME_CLEARANCE,
+            pointerEvents: "box-none",
+            opacity: named() ? 1 : 0,
+            transform: [{ translateY: named() ? 0 : BUTTON_SIZE }],
+            transitionProperty: "transform, opacity",
+            transitionDuration: reduceMotion() ? "0ms" : `${NAME_ROLL_MS}ms`,
+            transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+        >
+          {/* The plate grows to both sides behind the name. The name and its
+              field stand in the same middle, apart from the plate, so the
+              letters do not move while it grows. */}
+          <View
+            class="relative h-full flex-row items-center justify-center"
+            onLayout={(event) => lineWidth.set(event.bounds.size.width)}
             style={{
               flex: 1,
               maxWidth: NAME_MAX,
-              height: BUTTON_SIZE,
-              paddingLeft: 8,
-              paddingRight: 8,
-              borderRadius: 6,
-              borderWidth: 0,
-              backgroundColor: hoverWash(props.dark),
-              color: props.colors.foreground,
-              fontSize: secondarySize(),
-              textAlign: "center",
-            }}
-          />
-        ) : named() ? (
-          <View
-            onPress={() => {
-              draft.set(props.title());
-              renaming.set(true);
-            }}
-            role="button"
-            accessibilityLabel="Переименовать заметку"
-            desktop={{ windowDrag: false }}
-            class="items-center justify-center"
-            hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
-            style={{
-              maxWidth: NAME_MAX,
-              minWidth: 0,
-              flexShrink: 1,
-              height: BUTTON_SIZE,
-              paddingLeft: 8,
-              paddingRight: 8,
-              borderRadius: 6,
-              cursor: "pointer",
+              pointerEvents: "box-none",
             }}
           >
-            <Text
-              class="min-w-0 truncate"
-              style={{
-                color: props.colors.foreground,
-                fontSize: secondarySize(),
-                fontWeight: 500,
+            <View
+              onPress={() => {
+                if (!renaming()) startRename();
               }}
-            >
-              {noteLabel(props.title())}
-            </Text>
+              role={named() && !renaming() ? "button" : undefined}
+              accessibilityLabel={
+                named() && !renaming() ? "Переименовать заметку" : undefined
+              }
+              desktop={{ windowDrag: false }}
+              testID="note-name-plate"
+              class="absolute top-0 bottom-0"
+              hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
+              style={{
+                left: plateInset(),
+                right: plateInset(),
+                borderRadius: 6,
+                backgroundColor: renaming()
+                  ? hoverWash(props.dark)
+                  : colorAlpha(props.colors.foreground, 0),
+                transitionProperty: "background-color",
+                transitionDuration: `${FIELD_GROW_MS}ms`,
+                cursor: renaming() ? "text" : "pointer",
+              }}
+            />
+            {renaming() ? (
+              <Input
+                value={draft()}
+                onChange={(event) => draft.set(event.value)}
+                onSubmit={commit}
+                // Escape reaches the field as a key press, just before it gives
+                // the focus up: closing here leaves the blur nothing to save.
+                onKeyPress={(event) => {
+                  if (event.key === "Escape") endRename();
+                }}
+                onBlur={commit}
+                autoFocus
+                selectTextOnFocus
+                accessibilityLabel="Новое название заметки"
+                style={{
+                  flex: 1,
+                  height: BUTTON_SIZE,
+                  paddingLeft: NAME_PAD,
+                  paddingRight: NAME_PAD,
+                  borderWidth: 0,
+                  backgroundColor: "transparent",
+                  color: props.colors.foreground,
+                  caretColor: props.colors.accent,
+                  fontSize: secondarySize(),
+                  fontWeight: 500,
+                  textAlign: "center",
+                }}
+              />
+            ) : (
+              <View
+                class="min-w-0"
+                onLayout={(event) => nameWidth.set(event.bounds.size.width)}
+                style={{
+                  paddingLeft: NAME_PAD,
+                  paddingRight: NAME_PAD,
+                  pointerEvents: "none",
+                }}
+              >
+                <Text
+                  class="min-w-0 truncate"
+                  style={{
+                    color: props.colors.foreground,
+                    fontSize: secondarySize(),
+                    fontWeight: 500,
+                  }}
+                >
+                  {shownName()}
+                </Text>
+              </View>
+            )}
           </View>
-        ) : null}
+        </View>
       </View>
       <View
         class="absolute flex-row items-center"
         style={{
           top: top(BUTTON_SIZE),
-          right: noteBarTrailing(),
+          right: noteBarTrailing(top(BUTTON_SIZE)),
           height: BUTTON_SIZE,
           gap: 8,
           pointerEvents: "box-none",
@@ -193,18 +271,7 @@ export function NoteTitlebar(props: {
         )}
         <View
           onPress={(event) => {
-            void Menu.popup(
-              [
-                { label: "Экспорт в PDF…", onSelect: props.onExportPdf },
-                {
-                  label: "Экспорт в Markdown…",
-                  onSelect: props.onExportMarkdown,
-                },
-                { type: "separator" },
-                { label: "Удалить заметку", onSelect: props.onDelete },
-              ],
-              event.pagePosition,
-            );
+            popupNativeMenu(props.menu(), event.pagePosition);
           }}
           role="button"
           accessibilityLabel="Действия с заметкой"

@@ -21,7 +21,9 @@ Releases этого репо.
   `report.check` — авто-отчёт о сбое при старте (`report_crash.rs`: маркер
   паники, `kind=crash`, анонимный id установки и тумблер в настройках).
   `notes.export-pdf`, `notes.export-markdown` — экспорт заметки: диалог в `note_export.rs`, вёрстка
-  страниц PDF в `src/note_pdf.rs` и `src/note_pdf/`.
+  страниц PDF в `src/note_pdf.rs` и `src/note_pdf/`; `menu.show` — системное
+  меню (`native_menu.rs`, на macOS своё в `native_menu/macos.rs`; со стороны экранов
+  `ui/native-menu.ts`).
 - `src/nsh_host.rs`, `src/e2e/` — хост NSH и сценарии e2e (только с фичей
   `e2e`).
 - `src/model.rs`, `src/model/` — модель задач и проектов (`Todo`, `Project`),

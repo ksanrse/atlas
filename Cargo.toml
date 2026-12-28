@@ -137,7 +137,8 @@ embed-resource = "3.0"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
 objc2-foundation = "=0.3.2"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSHapticFeedback", "NSImage", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSAttributedString", "NSCell", "NSColor", "NSFont", "NSHapticFeedback", "NSImage", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSView", "NSWindow"] }
+raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 gpui-fast-backend = { package = "gpui-fast", version = "=0.1.23", features = ["profiler"] }

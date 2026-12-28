@@ -46,8 +46,8 @@ test("a note at its top keeps the bar empty but for the menu", async () => {
   await app.wait(200);
   expect(app.count("label:Переименовать заметку")).toEqual(0);
   await app.press("label:Действия с заметкой");
-  expect(app.menu()?.map((item) => item.label)).toContain("Экспорт в PDF…");
-  await app.chooseMenuItem("Экспорт в PDF…");
+  expect(app.menu()?.map((item) => item.label)).toContain("Экспорт в PDF");
+  await app.chooseMenuItem("Экспорт в PDF");
   await app.wait(100);
   expect(app.texts()).toContain("Файл сохранён");
 });
@@ -56,7 +56,7 @@ test("the menu exports the note as Markdown", async () => {
   const app = await open("./notes-focus-fixture.tsx", page);
   await app.press("label:Заметка 2");
   await app.press("label:Действия с заметкой");
-  await app.chooseMenuItem("Экспорт в Markdown…");
+  await app.chooseMenuItem("Экспорт в Markdown");
   await app.wait(100);
   expect(app.texts()).toContain("Файл сохранён");
 });
@@ -69,4 +69,26 @@ test("the menu deletes the open note", async () => {
   await app.wait(200);
   expect(app.texts()).not.toContain("Заметка 2");
   expect(app.texts()).toContain("Заметка 1");
+});
+
+test("the small name rolls in, grows into its field and shrinks back", async () => {
+  const app = await longNote();
+  const name = "label:Переименовать заметку";
+  const small = app.layout(name)!;
+  const middle = small.x + small.width / 2;
+  await app.press(name);
+  const field = "label:Новое название заметки";
+  await app.wait(300);
+  const grown = app.layout("id:note-name-plate")!;
+  expect(grown.width).toBeGreaterThan(small.width);
+  // To both sides, behind a name that stays in the middle.
+  expect(grown.x + grown.width / 2).toBeCloseTo(middle, 0);
+  const typed = app.layout(field)!;
+  expect(typed.x + typed.width / 2).toBeCloseTo(middle, 0);
+  await app.keyboard.press("Escape");
+  await app.wait(300);
+  expect(app.layout(name)!.width).toBeCloseTo(small.width, 0);
+  await app.wheel("label:Текст заметки", { y: -5000 });
+  await app.wait(400);
+  expect(app.count(name)).toEqual(0);
 });

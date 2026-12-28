@@ -13,7 +13,8 @@ import {
   View,
 } from "nsh";
 import { Input } from "nsh/base";
-import { Menu, windows } from "nsh/desktop";
+import { windows } from "nsh/desktop";
+import { popupNativeMenu } from "./native-menu";
 import type { ThemeColors } from "./themes";
 import { GhostButton, SolidButton, colorAlpha } from "./chrome";
 import { EngineBanner } from "./engine-banner";
@@ -575,20 +576,28 @@ function JournalBubble(props: {
   const bubbleInk = () => accentMark(bubbleBg());
   const openEntryMenu = (event: { pagePosition: { x: number; y: number } }) => {
     if (editingJournalId() === props.entry.id) return;
-    void Menu.popup(
+    popupNativeMenu(
       [
         {
           label: "Копировать",
+          icon: "copy",
           onSelect: () => void Clipboard.writeText(props.entry.text),
         },
         {
           label: "Изменить",
+          icon: "edit",
           onSelect: () => {
             editingJournalId.set(props.entry.id);
             editingJournalText.set(props.entry.text);
           },
         },
-        { label: "Удалить", onSelect: () => props.onDelete(props.entry.id) },
+        null,
+        {
+          label: "Удалить",
+          icon: "trash",
+          destructive: true,
+          onSelect: () => props.onDelete(props.entry.id),
+        },
       ],
       event.pagePosition,
     );

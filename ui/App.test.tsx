@@ -245,6 +245,7 @@ test("edits and deletes a journal entry from its context menu", async () => {
     app
       .menu()
       ?.map((item) => item.label)
+      .filter(Boolean)
       .join(","),
   ).toEqual("Копировать,Изменить,Удалить");
   await app.chooseMenuItem("Копировать");

@@ -2,6 +2,7 @@ mod benchmark;
 mod benchmark_session;
 mod demo_notes;
 mod games;
+mod native_menu;
 mod note_export;
 mod report;
 pub(crate) mod toggle;
@@ -1194,6 +1195,7 @@ impl NativeComponent for AtlasBridge {
             "notes.reload" => {
                 let _ = self.notes_commands.send(NotesRequest::Reload);
             }
+            "menu.show" => native_menu::show(args, self.context.clone(), window, cx),
             "notes.export-pdf" => note_export::pdf(args, self.context.clone(), cx),
             "notes.export-markdown" => note_export::markdown(args, self.context.clone(), cx),
             "notes.delete" => {
