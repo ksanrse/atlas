@@ -1,12 +1,14 @@
 import { Popover } from "nsh/base";
 import { Glyph } from "./glyph";
-import { type ViewRef, Text, View, signal, nativeComponent } from "nsh";
+import { type ViewRef, Scroll, Text, View, signal, nativeComponent } from "nsh";
 import { PageScroll, SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
 import { hoverWash } from "./chrome";
 import { interfaceSize } from "./reading-size";
 
 const openSelect = signal<string | null>(null);
+/// How many options a popup shows before it scrolls.
+const VISIBLE_OPTIONS = 12;
 
 /// Imago's own settings switch: geometry, travel, marks and the macOS haptic
 /// tick come from the host, the palette from the props below.
@@ -226,6 +228,16 @@ export function SelectRow(props: {
   const expanded = () => openSelect() === props.id;
   const wash = hoverWash(darkColors(colors));
   const current = props.options.find((option) => option.value === props.value);
+  const optionHeight = () => interfaceSize() + 15;
+  /// Where the list opens: the chosen option in the middle of it.
+  const chosenOffset = () => {
+    const index = props.options.findIndex(
+      (option) => option.value === props.value,
+    );
+    const last = Math.max(0, props.options.length - VISIBLE_OPTIONS);
+    const first = Math.min(last, index - Math.floor(VISIBLE_OPTIONS / 2));
+    return Math.max(0, first) * optionHeight();
+  };
   const row = (
     <View
       role="button"
@@ -295,7 +307,7 @@ export function SelectRow(props: {
       margin={8}
       popupClass="rounded-lg border p-1"
       popupStyle={{
-        width: props.options.some((option) => option.swatches) ? 248 : 164,
+        width: props.options.some((option) => option.swatches) ? 300 : 164,
         backgroundColor: colors.card,
         borderColor: colors.border,
         boxShadow: darkColors(colors)
@@ -303,7 +315,14 @@ export function SelectRow(props: {
           : "0 5px 14px rgba(0,0,0,0.14)",
       }}
     >
-      <View accessibilityLabel="Варианты выбора" class="flex-col">
+      <Scroll
+        accessibilityLabel="Варианты выбора"
+        // A long list (the themes) scrolls inside the popup and opens on the
+        // chosen option instead of running off the window.
+        style={{ maxHeight: optionHeight() * VISIBLE_OPTIONS }}
+        contentOffset={{ y: chosenOffset() }}
+        scrollbar={props.options.length > VISIBLE_OPTIONS}
+      >
         {props.options.map((option) => (
           <View
             onPress={() => {
@@ -317,7 +336,7 @@ export function SelectRow(props: {
             style={{
               backgroundColor:
                 option.value === props.value ? wash : "transparent",
-              height: interfaceSize() + 15,
+              height: optionHeight(),
               cursor: "pointer",
             }}
           >
@@ -330,14 +349,14 @@ export function SelectRow(props: {
               <SwatchStrip swatches={option.swatches} colors={colors} />
             ) : null}
             <Text
-              class="flex-1"
+              class="min-w-0 flex-1 truncate"
               style={{ color: colors.foreground, fontSize: interfaceSize() }}
             >
               {option.label}
             </Text>
           </View>
         ))}
-      </View>
+      </Scroll>
     </Popover>
   );
 }

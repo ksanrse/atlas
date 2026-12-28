@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "atlas"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "audiopus",
  "base64 0.23.1",

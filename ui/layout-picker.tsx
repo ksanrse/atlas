@@ -21,10 +21,13 @@ function LayoutCard(props: {
   label: string;
   colors: ThemeColors;
 }) {
-  const c = props.colors;
+  // Read on every use: a body constant would keep the palette the card was
+  // mounted with, and a new theme would leave the previews behind.
+  const c = () => props.colors;
   const active = () => currentLayout() === props.mode;
-  const ink = (amount: number) => mixHex(c.background, c.foreground, amount);
-  const marker = () => (active() ? colorAlpha(c.accent, 0.44) : ink(0.16));
+  const ink = (amount: number) =>
+    mixHex(c().background, c().foreground, amount);
+  const marker = () => (active() ? colorAlpha(c().accent, 0.44) : ink(0.16));
   return (
     <View
       role="radio"
@@ -32,12 +35,12 @@ function LayoutCard(props: {
       accessibilityState={{ checked: active(), selected: active() }}
       onPress={() => chooseLayout(props.mode)}
       class="relative items-center rounded-lg border"
-      hoverStyle={{ borderColor: c.muted }}
+      hoverStyle={{ borderColor: c().muted }}
       style={{
         width: 128,
         flexShrink: 0,
-        backgroundColor: c.background,
-        borderColor: c.border,
+        backgroundColor: c().background,
+        borderColor: c().border,
         cursor: "pointer",
         paddingBottom: 8,
       }}
@@ -92,7 +95,7 @@ function LayoutCard(props: {
                 <View
                   class="min-h-0 flex-1 flex-row overflow-hidden rounded border"
                   style={{
-                    backgroundColor: c.background,
+                    backgroundColor: c().background,
                     borderColor: ink(0.16),
                   }}
                 >
@@ -248,7 +251,7 @@ function LayoutCard(props: {
                     height: 24,
                     padding: 3,
                     gap: 3,
-                    backgroundColor: c.card,
+                    backgroundColor: c().card,
                     borderColor: marker(),
                   }}
                 >
@@ -282,7 +285,7 @@ function LayoutCard(props: {
           style={{
             top: 28,
             height: 38,
-            backgroundImage: `linear-gradient(180deg, ${colorAlpha(c.background, 0)} 0%, ${c.background} 65%)`,
+            backgroundImage: `linear-gradient(180deg, ${colorAlpha(c().background, 0)} 0%, ${c().background} 65%)`,
           }}
         />
       </View>
@@ -292,7 +295,7 @@ function LayoutCard(props: {
           lineHeight: 16,
           fontWeight: 500,
           textAlign: "center",
-          color: active() ? c.foreground : c.muted,
+          color: active() ? c().foreground : c().muted,
         }}
       >
         {props.label}
@@ -321,13 +324,13 @@ function LayoutCard(props: {
           height: 20,
           borderRadius: 10,
           borderWidth: 2,
-          borderColor: c.background,
-          backgroundColor: c.accent,
+          borderColor: c().background,
+          backgroundColor: c().accent,
           opacity: active() ? 1 : 0,
           pointerEvents: "none",
         }}
       >
-        <Glyph name="check" size={12} color={accentMark(c.accent)} />
+        <Glyph name="check" size={12} color={accentMark(c().accent)} />
       </View>
     </View>
   );

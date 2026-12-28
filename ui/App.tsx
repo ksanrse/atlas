@@ -28,7 +28,6 @@ import {
 } from "./state";
 import type { Appearance } from "./state";
 import { recording, shortcuts } from "./app-shortcuts";
-import { previewThemes } from "./themes";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import type {
@@ -222,7 +221,7 @@ void Storage.getItem(appearanceKey).then((value) => {
   if (hosted) requestAppearanceImport();
   else finishAppearanceImport();
 });
-function localColors(appearance: Appearance) {
+function localColors(appearance: Appearance, themes: Snapshot["themes"]) {
   const settings = appearance.settings;
   return resolveAppearanceColors(
     {
@@ -232,7 +231,7 @@ function localColors(appearance: Appearance) {
         mode: settings.mode === "system" ? colorScheme() : settings.mode,
       },
     },
-    previewThemes,
+    themes,
     fallback.colors,
   );
 }
@@ -243,7 +242,8 @@ effect(() => {
 effect(() => {
   const appearance = localAppearance();
   interfaceSize.set(appearance.settings.font_size);
-  const colors = localColors(appearance);
+  const themes = untracked(() => snapshot().themes);
+  const colors = localColors(appearance, themes);
   untracked(() =>
     snapshot.set({
       ...snapshot(),
@@ -1687,6 +1687,7 @@ function App() {
       }}
     >
       <Bridge
+        testID="atlas-bridge"
         class="absolute left-0 top-0 h-px w-px"
         ref={(node) => {
           commandRef = (name, args) => node.command(name, args);
@@ -1726,10 +1727,9 @@ function App() {
             ...next,
             appearance,
             appearanceEditable: true,
-            themes: previewThemes,
             journalEntries: snapshot().journalEntries,
             sidebarVisible: sidebarVisible(),
-            colors: localColors(appearance),
+            colors: localColors(appearance, next.themes),
           });
         }}
         onJournal={(entries) =>

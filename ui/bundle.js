@@ -7,7 +7,7 @@ import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/up
 
 //#region \0nsh-app
 (0, rt.target)?.("0.11.1");
-setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#96631a\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#e8ddcd\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#96631a\",\n      \"selection\": \"#96631a38\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#222118\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#cc9630\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#8f8a80\",\n      \"accent\": \"#4e4228\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#423b2d\",\n      \"input\": \"#423b2d\",\n      \"ring\": \"#cc9630\",\n      \"selection\": \"#cc963038\",\n      \"sidebar\": \"#1b1a14\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#262519\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"0.0.5\",\"build\":15,\"development\":true}");
+setup(null, "{\n  \"cssVars\": {\n    \"theme\": {\n      \"font-sans\": \"Inter\",\n      \"font-mono\": \"Geist Mono\",\n      \"radius\": \"0.75rem\",\n      \"radius-control\": \"0.5rem\"\n    },\n    \"light\": {\n      \"background\": \"#f7f8fa\",\n      \"foreground\": \"#111820\",\n      \"card\": \"#ffffff\",\n      \"card-foreground\": \"#111820\",\n      \"popover\": \"#ffffff\",\n      \"popover-foreground\": \"#111820\",\n      \"primary\": \"#96631a\",\n      \"primary-foreground\": \"#ffffff\",\n      \"secondary\": \"#eef1f6\",\n      \"secondary-foreground\": \"#111820\",\n      \"muted\": \"#eef1f6\",\n      \"muted-foreground\": \"#5f6a7a\",\n      \"accent\": \"#e8ddcd\",\n      \"accent-foreground\": \"#111820\",\n      \"destructive\": \"#d5373c\",\n      \"border\": \"#dde2ea\",\n      \"input\": \"#dde2ea\",\n      \"ring\": \"#96631a\",\n      \"selection\": \"#96631a38\",\n      \"sidebar\": \"#eff1f5\",\n      \"sidebar-foreground\": \"#111820\",\n      \"sidebar-border\": \"#dde2ea\"\n    },\n    \"dark\": {\n      \"background\": \"#222118\",\n      \"foreground\": \"#ffffff\",\n      \"card\": \"#363226\",\n      \"card-foreground\": \"#ffffff\",\n      \"popover\": \"#3a352c\",\n      \"popover-foreground\": \"#ffffff\",\n      \"primary\": \"#cc9630\",\n      \"primary-foreground\": \"#1c1a14\",\n      \"secondary\": \"#38332a\",\n      \"secondary-foreground\": \"#ffffff\",\n      \"muted\": \"#38332a\",\n      \"muted-foreground\": \"#8f8a80\",\n      \"accent\": \"#4e4228\",\n      \"accent-foreground\": \"#ffffff\",\n      \"destructive\": \"#e67b71\",\n      \"border\": \"#423b2d\",\n      \"input\": \"#423b2d\",\n      \"ring\": \"#cc9630\",\n      \"selection\": \"#cc963038\",\n      \"sidebar\": \"#1b1a14\",\n      \"sidebar-foreground\": \"#ffffff\",\n      \"sidebar-border\": \"#262519\"\n    }\n  }\n}\n", null, null, "{\"id\":\"com.mundus.atlas\",\"name\":\"Atlas\",\"version\":\"0.0.6\",\"build\":16,\"development\":true}");
 
 //#endregion
 //#region theme.json
@@ -6902,10 +6902,10 @@ const fade = {
 	transitionTimingFunction: "ease"
 };
 function LayoutCard(props) {
-	const c = props.colors;
+	const c = () => props.colors;
 	const active = () => currentLayout() === props.mode;
-	const ink = (amount) => mixHex(c.background, c.foreground, amount);
-	const marker = () => active() ? colorAlpha(c.accent, .44) : ink(.16);
+	const ink = (amount) => mixHex(c().background, c().foreground, amount);
+	const marker = () => active() ? colorAlpha(c().accent, .44) : ink(.16);
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "role", "radio");
@@ -6916,12 +6916,12 @@ function LayoutCard(props) {
 		}));
 		prop(__nsh_hv0, "onPress", () => chooseLayout(props.mode));
 		prop(__nsh_hv0, "class", "relative items-center rounded-lg border");
-		bindProp(__nsh_hv0, "hoverStyle", () => ({ borderColor: c.muted }));
+		bindProp(__nsh_hv0, "hoverStyle", () => ({ borderColor: c().muted }));
 		bindProp(__nsh_hv0, "style", () => ({
 			width: 128,
 			flexShrink: 0,
-			backgroundColor: c.background,
-			borderColor: c.border,
+			backgroundColor: c().background,
+			borderColor: c().border,
 			cursor: "pointer",
 			paddingBottom: 8
 		}));
@@ -6979,7 +6979,7 @@ function LayoutCard(props) {
 			const __nsh_hv8 = element("view");
 			prop(__nsh_hv8, "class", "min-h-0 flex-1 flex-row overflow-hidden rounded border");
 			bindProp(__nsh_hv8, "style", () => ({
-				backgroundColor: c.background,
+				backgroundColor: c().background,
 				borderColor: ink(.16)
 			}));
 			const __nsh_hv9 = element("view");
@@ -7145,7 +7145,7 @@ function LayoutCard(props) {
 				height: 24,
 				padding: 3,
 				gap: 3,
-				backgroundColor: c.card,
+				backgroundColor: c().card,
 				borderColor: marker()
 			}));
 			const __nsh_hv28 = element("view");
@@ -7185,7 +7185,7 @@ function LayoutCard(props) {
 		bindProp(__nsh_hv31, "style", () => ({
 			top: 28,
 			height: 38,
-			backgroundImage: `linear-gradient(180deg, ${colorAlpha(c.background, 0)} 0%, ${c.background} 65%)`
+			backgroundImage: `linear-gradient(180deg, ${colorAlpha(c().background, 0)} 0%, ${c().background} 65%)`
 		}));
 		append(__nsh_hv1, __nsh_hv2);
 		append(__nsh_hv1, __nsh_hv31);
@@ -7195,7 +7195,7 @@ function LayoutCard(props) {
 			lineHeight: 16,
 			fontWeight: 500,
 			textAlign: "center",
-			color: active() ? c.foreground : c.muted
+			color: active() ? c().foreground : c().muted
 		}));
 		insert(__nsh_hv32, () => props.label);
 		const __nsh_hv33 = element("view");
@@ -7221,8 +7221,8 @@ function LayoutCard(props) {
 			height: 20,
 			borderRadius: 10,
 			borderWidth: 2,
-			borderColor: c.background,
-			backgroundColor: c.accent,
+			borderColor: c().background,
+			backgroundColor: c().accent,
 			opacity: active() ? 1 : 0,
 			pointerEvents: "none"
 		}));
@@ -7230,7 +7230,7 @@ function LayoutCard(props) {
 			name: "check",
 			size: 12,
 			get color() {
-				return accentMark(c.accent);
+				return accentMark(c().accent);
 			}
 		}));
 		append(__nsh_hv0, __nsh_hv1);
@@ -7290,6 +7290,7 @@ function LayoutPicker(props) {
 //#endregion
 //#region settings.tsx
 const openSelect = signal(null);
+const VISIBLE_OPTIONS = 12;
 const NativeToggle = nativeComponent("atlas.toggle", {
 	props: [
 		"checked",
@@ -7480,6 +7481,13 @@ function SelectRow(props) {
 	const expanded = () => openSelect() === props.id;
 	const wash = hoverWash(darkColors(colors));
 	const current = props.options.find((option) => option.value === props.value);
+	const optionHeight = () => interfaceSize() + 15;
+	const chosenOffset = () => {
+		const index = props.options.findIndex((option) => option.value === props.value);
+		const last = Math.max(0, props.options.length - VISIBLE_OPTIONS);
+		const first = Math.min(last, index - Math.floor(VISIBLE_OPTIONS / 2));
+		return Math.max(0, first) * optionHeight();
+	};
 	const row = (() => {
 		const __nsh_hv12 = element("view");
 		prop(__nsh_hv12, "role", "button");
@@ -7566,7 +7574,7 @@ function SelectRow(props) {
 		popupClass: "rounded-lg border p-1",
 		get popupStyle() {
 			return {
-				width: props.options.some((option) => option.swatches) ? 248 : 164,
+				width: props.options.some((option) => option.swatches) ? 300 : 164,
 				backgroundColor: colors.card,
 				borderColor: colors.border,
 				boxShadow: darkColors(colors) ? "0 5px 14px rgba(0,0,0,0.42)" : "0 5px 14px rgba(0,0,0,0.14)"
@@ -7574,9 +7582,11 @@ function SelectRow(props) {
 		},
 		get children() {
 			return (() => {
-				const __nsh_hv16 = element("view");
+				const __nsh_hv16 = element("scroll");
 				prop(__nsh_hv16, "accessibilityLabel", "Варианты выбора");
-				prop(__nsh_hv16, "class", "flex-col");
+				bindProp(__nsh_hv16, "style", () => ({ maxHeight: optionHeight() * VISIBLE_OPTIONS }));
+				bindProp(__nsh_hv16, "contentOffset", () => ({ y: chosenOffset() }));
+				bindProp(__nsh_hv16, "scrollbar", () => props.options.length > VISIBLE_OPTIONS);
 				insert(__nsh_hv16, () => props.options.map((option) => (() => {
 					const __nsh_hv17 = element("view");
 					prop(__nsh_hv17, "onPress", () => {
@@ -7589,7 +7599,7 @@ function SelectRow(props) {
 					prop(__nsh_hv17, "hoverStyle", { backgroundColor: wash });
 					bindProp(__nsh_hv17, "style", () => ({
 						backgroundColor: option.value === props.value ? wash : "transparent",
-						height: interfaceSize() + 15,
+						height: optionHeight(),
 						cursor: "pointer"
 					}));
 					const __nsh_hv18 = element("view");
@@ -7605,7 +7615,7 @@ function SelectRow(props) {
 						}
 					}) : null);
 					const __nsh_hv19 = element("text");
-					prop(__nsh_hv19, "class", "flex-1");
+					prop(__nsh_hv19, "class", "min-w-0 flex-1 truncate");
 					bindProp(__nsh_hv19, "style", () => ({
 						color: colors.foreground,
 						fontSize: interfaceSize()
@@ -13853,7 +13863,7 @@ Storage.getItem(appearanceKey).then((value) => {
 	if (hosted) requestAppearanceImport();
 	else finishAppearanceImport();
 });
-function localColors(appearance) {
+function localColors(appearance, themes) {
 	const settings = appearance.settings;
 	return resolveAppearanceColors({
 		...appearance,
@@ -13861,7 +13871,7 @@ function localColors(appearance) {
 			...settings,
 			mode: settings.mode === "system" ? colorScheme() : settings.mode
 		}
-	}, previewThemes, fallback.colors);
+	}, themes, fallback.colors);
 }
 effect(() => {
 	const mode = localAppearance().settings.mode;
@@ -13870,7 +13880,7 @@ effect(() => {
 effect(() => {
 	const appearance = localAppearance();
 	interfaceSize.set(appearance.settings.font_size);
-	const colors = localColors(appearance);
+	const colors = localColors(appearance, untracked(() => snapshot().themes));
 	untracked(() => snapshot.set({
 		...snapshot(),
 		appearance,
@@ -15608,6 +15618,7 @@ function App() {
 		})(), __nsh_hv29);
 		append(__nsh_hv23, __nsh_hv24);
 		insert(__nsh_hv23, component(Bridge, {
+			testID: "atlas-bridge",
 			class: "absolute left-0 top-0 h-px w-px",
 			ref: (node) => {
 				commandRef = (name, args) => node.command(name, args);
@@ -15650,10 +15661,9 @@ function App() {
 					...next,
 					appearance,
 					appearanceEditable: true,
-					themes: previewThemes,
 					journalEntries: snapshot().journalEntries,
 					sidebarVisible: sidebarVisible(),
-					colors: localColors(appearance)
+					colors: localColors(appearance, next.themes)
 				});
 			},
 			onJournal: (entries) => snapshot.set({
