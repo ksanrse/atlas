@@ -8,6 +8,7 @@ mod brand;
 #[cfg(feature = "e2e")]
 mod e2e;
 mod games;
+mod leave;
 mod link_preview;
 mod logging;
 #[cfg(target_os = "macos")]
@@ -98,7 +99,7 @@ fn install_window_keys(cx: &mut App) {
         KeyBinding::new("cmd-m", MinimizeWindow, None),
         KeyBinding::new("cmd-h", HideApp, None),
     ]);
-    cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
+    cx.on_action(|_: &Quit, cx: &mut App| leave::quit(cx));
     cx.on_action(|_: &HideApp, cx: &mut App| cx.hide());
     cx.on_action(|_: &MinimizeWindow, cx: &mut App| {
         if let Some(handle) = cx.active_window() {
@@ -336,6 +337,8 @@ fn main() {
     // NSH 0.6 defaults to nsh/base's core part only (for Rust-only apps);
     // JS hosts register the full nsh/base set so RichEditor, Popover, etc. load.
     nsh_platform_gpui::set_ui_sets(vec![nsh_base::registry()]);
+    #[cfg(target_os = "macos")]
+    leave::macos::install();
     let app = gpui::application();
     app.on_reopen(|cx: &mut App| {
         if cx.windows().is_empty() {
@@ -351,6 +354,7 @@ fn main() {
             update::finish_exit();
             std::future::ready(())
         }));
+        leave::install(cx);
         gpui_component::init(cx);
         win_chrome::trace("gpui component init");
         cx.text_system()

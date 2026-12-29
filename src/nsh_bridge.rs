@@ -13,6 +13,7 @@ mod journal_update;
 mod link_preview;
 mod native_menu;
 mod note_export;
+mod note_write;
 mod report;
 mod stress_notes;
 pub(crate) mod toggle;
@@ -574,8 +575,8 @@ fn emit_journal_created(
 
 enum NotesRequest {
     Create(String, Value),
-    Save(String, String, Value),
-    Delete(String),
+    Save(note_write::NoteSave),
+    Delete(note_write::NoteDelete),
     Reload,
     /// Fills the demo store with `count` small notes, for the load tests.
     Stress(usize),
@@ -614,7 +615,7 @@ fn start_notes_bridge(context: ComponentContext, demo: bool, feed: Feed) -> Note
                         fresh = Some(note.clone());
                         notes.insert(0, note);
                     }
-                    NotesRequest::Save(id, title, doc) => {
+                    NotesRequest::Save(note_write::NoteSave { id, title, doc, .. }) => {
                         if let Some(note) = notes.iter_mut().find(|note| note.id == id) {
                             let updated_at = note.updated_at.clone();
                             *note = Note::demo_doc(&id, &title, &doc, &updated_at);
@@ -622,11 +623,11 @@ fn start_notes_bridge(context: ComponentContext, demo: bool, feed: Feed) -> Note
                             feed.forget(&id);
                             feed.publish(&notes);
                         }
-                        demo_context.emit("noteSaved", json!({ "id": id }));
+                        note_write::emit_saved(&demo_context, &id, "");
                         continue;
                     }
-                    NotesRequest::Delete(id) => {
-                        notes.retain(|note| note.id != id);
+                    NotesRequest::Delete(gone) => {
+                        notes.retain(|note| note.id != gone.id);
                         feed.publish(&notes);
                         continue;
                     }
@@ -672,6 +673,7 @@ fn start_notes_bridge(context: ComponentContext, demo: bool, feed: Feed) -> Note
         };
         feed.publish(&notes);
         emit_notes(&context, &notes);
+        let mut edits = crate::store::NoteEdits::default();
         while let Ok(request) = requests.recv() {
             // A save sends back the note it saved, not the library around it: a
             // library of a hundred thousand notes is twenty megabytes, and the
@@ -687,68 +689,20 @@ fn start_notes_bridge(context: ComponentContext, demo: bool, feed: Feed) -> Note
                     Err(error) => {
                         eprintln!("[atlas-notes] create failed: {error}");
                         emit_storage(&context, "notes", Some(&error));
+                        note_write::emit_refused(&context, "", "not-created", None);
                     }
                 },
-                NotesRequest::Save(id, title, doc) => {
-                    match notes.iter().find(|note| note.id == id) {
-                        Some(before) => match engine.notes_save(before, &title, &doc) {
-                            Ok(saved) => {
-                                if let Some(note) =
-                                    notes.iter_mut().find(|note| note.id == saved.id)
-                                {
-                                    *note = saved;
-                                }
-                                feed.publish(&notes);
-                                emit_storage(&context, "notes", None);
-                                // The editor clears its "unsaved" mark on this:
-                                // a failed save keeps the text marked as unsaved.
-                                context.emit("noteSaved", json!({ "id": id }));
-                            }
-                            Err(error) => {
-                                eprintln!("[atlas-notes] save failed: {error}");
-                                emit_storage(&context, "notes", Some(&error));
-                            }
-                        },
-                        None => {
-                            eprintln!("[atlas-notes] save failed: note is no longer visible");
-                            emit_storage(
-                                &context,
-                                "notes",
-                                Some(&crate::store::EngineError::local(
-                                    crate::store::ErrorKind::NotFound,
-                                    "note is no longer visible",
-                                )),
-                            );
-                        }
-                    }
+                NotesRequest::Save(save) => {
+                    note_write::save(&context, &engine, &mut edits, &mut notes, &save);
+                    feed.publish(&notes);
                     continue;
                 }
                 NotesRequest::Stress(_) | NotesRequest::Reset => {
                     eprintln!("[atlas-notes] load tests only run in the demo store")
                 }
-                NotesRequest::Delete(id) => match notes.iter().find(|note| note.id == id) {
-                    Some(before) => match engine.notes_delete(before) {
-                        Ok(()) => {
-                            notes.retain(|note| note.id != id);
-                            emit_storage(&context, "notes", None);
-                        }
-                        Err(error) => {
-                            eprintln!("[atlas-notes] delete failed: {error}");
-                            emit_storage(&context, "notes", Some(&error));
-                        }
-                    },
-                    None => {
-                        eprintln!("[atlas-notes] delete failed: note is no longer visible");
-                        emit_storage(
-                            &context,
-                            "notes",
-                            Some(&crate::store::EngineError::local(
-                                crate::store::ErrorKind::NotFound,
-                                "note is no longer visible",
-                            )),
-                        );
-                    }
-                },
+                NotesRequest::Delete(gone) => {
+                    note_write::delete(&context, &engine, &edits, &mut notes, &gone)
+                }
                 NotesRequest::Reload => {
                     pending.store(false, Ordering::Release);
                     match engine.notes_list() {
@@ -798,7 +752,9 @@ fn note_json(note: &Note) -> Value {
         "doc": note.doc,
         "text": note.text,
         "createdAt": note.created_at,
-        "updatedAt": note.updated_at
+        "updatedAt": note.updated_at,
+        "version": note.version,
+        "unreadable": note.unreadable
     })
 }
 
@@ -1219,17 +1175,8 @@ impl NativeComponent for AtlasBridge {
                 let _ = self.notes_commands.send(NotesRequest::Reset);
             }
             "notes.save" => {
-                if let Some(id) = args.get("id").and_then(Value::as_str) {
-                    let title = args
-                        .get("title")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    let doc = args.get("doc").cloned().unwrap_or(Value::Null);
-                    let _ = self.notes_commands.send(NotesRequest::Save(
-                        id.to_owned(),
-                        title.to_owned(),
-                        doc,
-                    ));
+                if let Some(save) = note_write::NoteSave::parse(args) {
+                    let _ = self.notes_commands.send(NotesRequest::Save(save));
                 }
             }
             "notes.reload" => {
@@ -1242,10 +1189,8 @@ impl NativeComponent for AtlasBridge {
             "notes.export-pdf" => note_export::pdf(args, self.context.clone(), cx),
             "notes.export-markdown" => note_export::markdown(args, self.context.clone(), cx),
             "notes.delete" => {
-                if let Some(id) = args.get("id").and_then(Value::as_str) {
-                    let _ = self
-                        .notes_commands
-                        .send(NotesRequest::Delete(id.to_owned()));
+                if let Some(gone) = note_write::NoteDelete::parse(args) {
+                    let _ = self.notes_commands.send(NotesRequest::Delete(gone));
                 }
             }
             "journal.create" => {
@@ -1385,7 +1330,11 @@ impl NativeComponent for AtlasBridge {
                 if args.get("relaunch").and_then(Value::as_bool) == Some(true) {
                     crate::update::request_relaunch();
                 }
-                cx.quit();
+                crate::leave::quit(cx);
+            }
+            "notes.unsaved" => {
+                let unsaved = args["unsaved"] == true;
+                crate::leave::set_unsaved(unsaved, window, &self.context);
             }
             "window.minimize" => window.minimize_window(),
             "window.zoom" => crate::win_chrome::toggle_zoom(window),

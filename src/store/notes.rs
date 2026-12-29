@@ -8,6 +8,7 @@
 //! the note list shows. A note says `kind = "note"` — that is how the journal
 //! tells itself apart — and carries no props bag: the schema is closed.
 
+use super::object_version::fingerprint;
 use super::{ops, types, Engine, EngineError, ErrorKind};
 use serde_json::{json, Value};
 
@@ -27,6 +28,11 @@ pub struct Note {
     pub text: String,
     pub created_at: String,
     pub updated_at: String,
+    /// What the note was read from; a save or a delete names it.
+    pub version: String,
+    /// The text is there, and the document it should be drawn from is not:
+    /// writing the note back would replace that text with nothing.
+    pub unreadable: bool,
 }
 
 impl Note {
@@ -40,6 +46,8 @@ impl Note {
             doc,
             created_at: updated_at.to_owned(),
             updated_at: updated_at.to_owned(),
+            version: String::new(),
+            unreadable: false,
         }
     }
 }
@@ -87,68 +95,14 @@ impl Engine {
             "deletedAt": null
         });
         self.upsert_note(object, expected)?;
-        let (created, _) = self
-            .stable_note_read(&id)?
-            .ok_or_else(|| EngineError::local(ErrorKind::InvalidRequest, "created note missing"))?;
+        let created = self.rpc(ops::OBJECTS_GET, json!({"id": id}))?;
+        if created.is_null() {
+            return Err(invalid("created note missing"));
+        }
         self.note_from(&created)
     }
 
-    pub fn notes_save(&self, before: &Note, title: &str, doc: &Value) -> Result<Note, EngineError> {
-        let (mut object, expected) = self
-            .stable_note_read(&before.id)?
-            .ok_or_else(|| conflict("note is missing or no longer a note"))?;
-        object["title"] = json!(clean_title(title));
-        object["contentJson"] = body_doc(doc);
-        object["typeId"] = json!(NOTE_TYPE);
-        object["typeVersion"] = json!(NOTE_VERSION);
-        object["updatedAt"] = json!(now());
-        // The bag is closed: only what the schema declares. A clip on a note is
-        // not ours to edit, so it is kept as it is.
-        let voice = object["propsJson"]["voice"].clone();
-        object["propsJson"] = note_props(&plain_text(doc), Some(voice));
-        self.upsert_note(object, expected)?;
-        let (saved, _) = self.stable_note_read(&before.id)?.ok_or_else(|| {
-            EngineError::local(ErrorKind::InvalidRequest, "saved note is missing")
-        })?;
-        self.note_from(&saved)
-    }
-
-    pub fn notes_delete(&self, note: &Note) -> Result<(), EngineError> {
-        let expected = self.snapshot(&note.id)?;
-        let result = self.rpc(
-            ops::OBJECTS_DELETE,
-            json!({"id": note.id, "expectedSnapshot": expected}),
-        )?;
-        if result == true {
-            Ok(())
-        } else {
-            Err(EngineError::local(
-                ErrorKind::Transport,
-                "objects.delete returned non-true data",
-            ))
-        }
-    }
-
-    /// Reads a note twice around the read so a concurrent write cannot pair a
-    /// body with someone else's snapshot. Returns the object with the snapshot
-    /// a write has to expect.
-    fn stable_note_read(&self, id: &str) -> Result<Option<(Value, Value)>, EngineError> {
-        for _ in 0..3 {
-            let before = self.snapshot(id)?;
-            let object = self.rpc(ops::OBJECTS_GET, json!({"id": id}))?;
-            let after = self.snapshot(id)?;
-            if before != after {
-                continue;
-            }
-            if object.is_null() || !is_note(&object) {
-                return Ok(None);
-            }
-            return Ok(Some((object, after)));
-        }
-        Err(conflict("note changed while being read"))
-    }
-
-    fn note_from(&self, object: &Value) -> Result<Note, EngineError> {
+    pub(super) fn note_from(&self, object: &Value) -> Result<Note, EngineError> {
         let id = object["id"]
             .as_str()
             .ok_or_else(|| invalid("note has no id"))?;
@@ -159,10 +113,12 @@ impl Engine {
             text: note_text(object),
             created_at: object["createdAt"].as_str().unwrap_or_default().to_owned(),
             updated_at: object["updatedAt"].as_str().unwrap_or_default().to_owned(),
+            version: fingerprint(object),
+            unreadable: is_unreadable(object),
         })
     }
 
-    fn upsert_note(&self, object: Value, expected: Value) -> Result<(), EngineError> {
+    pub(super) fn upsert_note(&self, object: Value, expected: Value) -> Result<(), EngineError> {
         let result = self.rpc(
             ops::OBJECTS_UPSERT,
             json!({"object": object, "expectedSnapshot": expected}),
@@ -216,6 +172,22 @@ pub(super) fn body_doc(doc: &Value) -> Value {
     }
 }
 
+/// Whether the note says it has a text its document does not carry: the body is
+/// missing, is not a document, or is an empty one.
+pub(super) fn is_unreadable(object: &Value) -> bool {
+    let body = &object["contentJson"];
+    let described = object["propsJson"]["description"]
+        .as_str()
+        .is_some_and(|text| !text.trim().is_empty());
+    if is_document(body) {
+        let blank = body["content"].as_array().is_none_or(Vec::is_empty);
+        return described && blank;
+    }
+    // A body of a shape nobody here knows is not ours to replace, whatever the
+    // description says.
+    described || !(body.is_null() || *body == json!({}))
+}
+
 fn is_document(doc: &Value) -> bool {
     doc.get("type").and_then(Value::as_str) == Some("doc")
 }
@@ -266,7 +238,7 @@ pub(super) fn plain_text(content: &Value) -> String {
     text.trim_end().to_owned()
 }
 
-fn clean_title(title: &str) -> String {
+pub(super) fn clean_title(title: &str) -> String {
     let title = title.trim();
     if title.is_empty() {
         "Без названия".to_owned()
@@ -275,11 +247,11 @@ fn clean_title(title: &str) -> String {
     }
 }
 
-fn now() -> String {
+pub(super) fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
-fn invalid(detail: &str) -> EngineError {
+pub(super) fn invalid(detail: &str) -> EngineError {
     EngineError::local(ErrorKind::InvalidRequest, detail)
 }
 

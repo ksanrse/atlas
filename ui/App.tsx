@@ -63,14 +63,16 @@ import {
   confirmNoteExport,
   confirmNoteSave,
   createOpenNote,
-  failNoteSave,
+  flushNotes,
   hasOpenNote,
   linkSelection,
   notes,
   NotesPage,
+  noteUnsaved,
   openNoteById,
   openNoteId,
   openNoteTitle,
+  refuseNoteWrite,
   requestNoteTitleFocus,
   setNotes,
 } from "./notes";
@@ -464,7 +466,9 @@ const Bridge = nativeComponent<
     journalConflict: { id: string; version: string; message: string };
     notes: Note[];
     notesCreated: Note;
-    noteSaved: { id: string };
+    noteSaved: { id: string; version: string };
+    noteRefused: Parameters<typeof refuseNoteWrite>[0];
+    leaveRequested: Record<string, never>;
     noteExported: { error?: string | null };
     linkPreview: SitePreview;
     menuPicked: { index: number };
@@ -501,6 +505,8 @@ const Bridge = nativeComponent<
     "notes",
     "notesCreated",
     "noteSaved",
+    "noteRefused",
+    "leaveRequested",
     "noteExported",
     "linkPreview",
     "menuPicked",
@@ -922,6 +928,8 @@ function App() {
   // grips and cell selection, a scroll bar, a menu) wears the app's accent
   // instead of the shared theme's violet, and follows it when it changes.
   effect(() => applyShellTheme(snapshot().nshTheme));
+  // The host lets the app go at once when nothing waits to be stored.
+  effect(() => askEngine("notes.unsaved", { unsaved: noteUnsaved() }));
   // NSH 0.7 asks the window for its title bar: an inline root (a host's
   // window) has none of its own, and then the bar keeps the height it draws.
   effect(() =>
@@ -1768,9 +1776,10 @@ function App() {
           bindNoteCommands({
             create: (title, doc) =>
               node.command("notes.create", { title, doc }),
-            save: (id, title, doc) =>
-              node.command("notes.save", { id, title, doc }),
-            remove: (id) => node.command("notes.delete", { id }),
+            save: (id, title, doc, version) =>
+              node.command("notes.save", { id, title, doc, version }),
+            remove: (id, version) =>
+              node.command("notes.delete", { id, version }),
             reload: () => node.command("notes.reload"),
             exportPdf: (title, doc) =>
               node.command("notes.export-pdf", { title, doc }),
@@ -1836,14 +1845,13 @@ function App() {
             if (event.message) failJournalCreate();
           } else if (event.scope === "notes") {
             notesError.set(event.message);
-            // A save that did not reach the Engine must stay unsaved, so the
-            // retry sends it again instead of trusting the old copy.
-            if (event.message) failNoteSave(null);
           } else if (event.scope === "trainings") {
             trainingsError.set(event.message);
           }
         }}
-        onNoteSaved={(event) => confirmNoteSave(event.id)}
+        onNoteSaved={(event) => confirmNoteSave(event.id, event.version)}
+        onNoteRefused={refuseNoteWrite}
+        onLeaveRequested={flushNotes}
         onNoteExported={(event) => confirmNoteExport(event)}
         onLinkPreview={showSite}
         onMenuPicked={pickNativeMenuItem}

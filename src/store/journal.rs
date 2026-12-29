@@ -6,9 +6,9 @@
 //! (`com.mundus.atlas.journal`), a note with `extensions.entry_kind = "journal"`
 //! and the clip in `extensions.voice`. `migrate` rewrites them; until it does,
 //! they open here exactly as before.
+use super::object_version::fingerprint;
 use super::{ops, types, Engine, EngineError, ErrorKind};
 use serde_json::{json, Value};
-use std::hash::{DefaultHasher, Hash, Hasher};
 
 const NOTE_TYPE: &str = types::NOTE_TYPE;
 const NOTE_VERSION: &str = types::NOTE_VERSION;
@@ -164,12 +164,9 @@ impl Engine {
     }
 
     /// The stored object under `id` and the snapshot a write has to expect,
-    /// or a conflict when it is no longer the one `version` was read from. The
-    /// snapshot is taken before the read: a write that lands in between changes
-    /// the fingerprint, a later one fails the Engine's own check.
+    /// or a conflict when it is no longer the one `version` was read from.
     fn journal_guard(&self, id: &str, version: &str) -> Result<(Value, Value), EngineError> {
-        let expected = self.snapshot(id)?;
-        let object = self.rpc(ops::OBJECTS_GET, json!({"id": id}))?;
+        let (object, expected) = self.read_for_write(id)?;
         if object.is_null() || !is_active_journal(&object) {
             return Err(conflict(
                 "journal note is missing or no longer a journal entry",
@@ -209,13 +206,6 @@ fn entry_from(object: &Value) -> Result<JournalEntry, EngineError> {
         voice: voice_of(object),
         version: fingerprint(object),
     })
-}
-
-/// The whole object, not `updatedAt` alone: a writer may leave the stamp as is.
-fn fingerprint(object: &Value) -> String {
-    let mut hasher = DefaultHasher::new();
-    object.hash(&mut hasher);
-    format!("{:016x}", hasher.finish())
 }
 
 /// The type says journal, the note carries `kind = "journal"`, or a legacy note

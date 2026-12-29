@@ -145,9 +145,10 @@ opt-level = 0
 embed-resource = "3.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "=0.6.2"
 objc2 = "=0.6.5"
 objc2-foundation = "=0.3.2"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSAttributedString", "NSCell", "NSColor", "NSFont", "NSHapticFeedback", "NSImage", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSView", "NSWindow"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSAlert", "NSApplication", "NSAttributedString", "NSButton", "NSCell", "NSColor", "NSControl", "NSFont", "NSHapticFeedback", "NSImage", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSView", "NSWindow"] }
 raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "windows")'.dependencies]

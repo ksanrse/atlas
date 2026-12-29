@@ -665,6 +665,7 @@ version = "0.0.6"
 dependencies = [
  "audiopus",
  "base64 0.23.1",
+ "block2 0.6.2",
  "chrono",
  "cosmic-text",
  "cpal",

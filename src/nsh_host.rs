@@ -7,6 +7,7 @@ use std::{
 };
 
 use crate::app::Atlas;
+use crate::leave;
 
 pub(crate) struct AtlasShell {
     pub(crate) recorder: Recorder,
@@ -30,7 +31,8 @@ impl Render for AtlasShell {
                     ));
                     allow
                 });
-                allow
+                // The window goes by itself once the text on it is stored.
+                allow && leave::ask(leave::Way::Window) == leave::Answer::Now
             });
         }
         let recorder = self.recorder.clone();

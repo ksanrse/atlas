@@ -42,6 +42,11 @@ export type Note = {
   text: string;
   createdAt: string;
   updatedAt: string;
+  /// What the note was read from; a save and a delete name it. Missing where
+  /// nobody else can write, as in a demo.
+  version?: string;
+  /// There is a text, and no document to draw it from.
+  unreadable?: boolean;
 };
 /** What a note without a name is called. */
 export const NOTE_UNTITLED = "Без названия";

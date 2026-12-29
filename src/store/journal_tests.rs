@@ -121,6 +121,8 @@ struct State {
     requests: Vec<(String, String)>,
     /// What another writer stores right after the next read of the same id.
     edit_after_get: Option<Value>,
+    /// What another writer stores right after the next write.
+    edit_after_write: Option<Value>,
 }
 
 impl State {
@@ -195,6 +197,11 @@ impl FakeEngine {
     /// whatever the reader writes back.
     pub(super) fn edit_after_get(&self, object: Value) {
         self.state.lock().unwrap().edit_after_get = Some(object);
+    }
+
+    /// Another writer stores `object` before the writer reads its own back.
+    pub(super) fn edit_after_write(&self, object: Value) {
+        self.state.lock().unwrap().edit_after_write = Some(object);
     }
 
     /// A link another writer left behind. The pass rewrites objects only, so a
@@ -277,6 +284,9 @@ fn serve(mut socket: TcpStream, shared: &Arc<Mutex<State>>) -> bool {
                     json!({"ok":false,"error":"object_conflict:stale_snapshot"})
                 } else {
                     state.store(&id, object);
+                    if let Some(object) = state.edit_after_write.take() {
+                        state.store(&id, object);
+                    }
                     json!({"ok":true,"data":true})
                 }
             }

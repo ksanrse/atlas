@@ -10,14 +10,19 @@ mod mapping_tests;
 mod migrate;
 #[cfg(test)]
 mod migrate_tests;
+mod note_edits;
+#[cfg(test)]
+mod note_edits_tests;
 mod notes;
 #[cfg(test)]
 mod notes_tests;
+mod object_version;
 mod ops;
 #[cfg(test)]
 mod payload_fixtures;
 pub use journal::{now_iso, JournalEntry};
 pub use journal_edits::JournalEdits;
+pub use note_edits::{NoteEdits, NoteRefusal};
 pub use notes::Note;
 #[cfg(test)]
 mod journal_guard_tests;
