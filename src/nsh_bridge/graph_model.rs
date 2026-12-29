@@ -183,6 +183,7 @@ impl Model {
     }
 
     /// The share of the graph's box that a view `size` across has in sight.
+    #[cfg(target_os = "macos")]
     pub(crate) fn in_sight(&self, size: (f32, f32)) -> f32 {
         let (low, high) = self.extent;
         let part = |axis: usize, length: f32| {
