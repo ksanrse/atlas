@@ -57,7 +57,9 @@ Releases этого репо.
   записывает, байт в байт.
 - `docs/` — `atlas-requirements.md`, `games.md` (игры) и `screens/` (снимки
   Android).
-- `windows/`, `build.rs` — иконка.
+- `assets/app-icon/*.icon` — исходники иконки (Icon Composer); все картинки из
+  них, включая `windows/`, пишет `scripts/app-icons.py`.
+- `windows/`, `build.rs` — иконка Windows.
 
 ## Границы
 

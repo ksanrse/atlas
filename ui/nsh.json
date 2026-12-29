@@ -3,7 +3,11 @@
   "id": "com.mundus.atlas",
   "version": "0.0.6",
   "build": 16,
-  "icon": "../windows/app-icon.png",
+  "icon": {
+    "macos": "../assets/app-icon/Atlas.icon",
+    "windows": "../windows/app-icon.png",
+    "android": "../windows/app-icon.png"
+  },
   "dependencies": {
     "atlas": {
       "path": ".."

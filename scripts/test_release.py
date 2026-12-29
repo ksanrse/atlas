@@ -27,7 +27,7 @@ def fake_nsh_package(args, **kwargs):
         return subprocess.CompletedProcess(args, 0)
     if command not in ("nsh", "nsh.exe"):
         raise AssertionError(f"unexpected command {args}")
-    assert args[1:4] == ["package", "ui", "--target"], args
+    assert args[1:4] == ["package", str(Path("ui").resolve()), "--target"], args
     target = args[args.index("--target") + 1]
     bundle = json.loads(Path("ui/nsh.json").read_text(encoding="utf-8"))
     version = bundle["version"]
@@ -359,13 +359,13 @@ def test_release():
             # copy expects and builds the disk image.
             commands = {
                 "x86_64-pc-windows-msvc": [
-                    "nsh", "package", "ui", "--target", "windows", "-o", "dist",
+                    "nsh", "package", str(Path("ui").resolve()), "--target", "windows", "-o", "dist",
                 ],
                 "x86_64-unknown-linux-gnu": [
-                    "nsh", "package", "ui", "--target", "linux", "-o", "dist",
+                    "nsh", "package", str(Path("ui").resolve()), "--target", "linux", "-o", "dist",
                 ],
                 "aarch64-apple-darwin": [
-                    "nsh", "package", "ui", "--target", "macos", "--arch", "arm64",
+                    "nsh", "package", str(Path("ui").resolve()), "--target", "macos", "--arch", "arm64",
                     "--sign", "-", "-o", "dist",
                 ],
             }

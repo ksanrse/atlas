@@ -330,7 +330,7 @@ fn dragging_a_node_pins_it_and_release_does_not_select_it() {
         &mut state,
         json!({"type": "move", "x": x + 2.0, "y": y + 1.0}),
     );
-    assert_eq!(state.model.camera.follows, false);
+    assert!(!state.model.camera.follows);
     hear(
         &mut state,
         json!({"type": "up", "x": x + 2.0, "y": y + 1.0}),

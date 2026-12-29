@@ -37,7 +37,7 @@ test("keeps appearance settings and text sizes", async () => {
     expect(nextRow()).toEqual(before);
     expect(app.count("text:13 px") > 0).toBe(i % 2 === 0);
   }
-  expect(app.texts()).not.toContain("Светлая");
+  expect(app.texts()).not.toContain("Система");
   await app.press("Выбрать тему");
   await app.press("Варианты выбора >> Светлая");
   await app.waitUntil(

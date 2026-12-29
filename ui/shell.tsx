@@ -96,6 +96,7 @@ import type { SearchFound } from "./note-search";
 import { EngineBanner } from "./engine-banner";
 import { SettingsHub } from "./settings-hub";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
+import { restoreAppIcon } from "./app-icon-model";
 import { ShortcutSettings } from "./shortcut-settings";
 import { UpdatesSection } from "./update-settings";
 import { nshUpdatePorts } from "./update-nsh";
@@ -2016,6 +2017,7 @@ export function Shell(props: {
         askEngine("appearance.set", localAppearance().settings);
         atlasCrashCheck(askEngine);
         startUpdateChecks(updatePorts);
+        void restoreAppIcon(askEngine);
         gameLibrary.bindCommand((name, args) => atlasCommand(core, name, args));
         askEngine("trainings.load");
         bindPictureFiles({

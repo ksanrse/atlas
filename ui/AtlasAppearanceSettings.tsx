@@ -6,6 +6,8 @@ import { codeSize, textSize, setReadingSize } from "./reading-size";
 import { propertyView, setPropertyView } from "./note-properties-model";
 import type { PropertyView } from "./note-properties-model";
 import { SelectRow, SettingsSection } from "./settings";
+import { AppIconSection } from "./app-icon-picker";
+import { canPickAppIcon } from "./app-icon-model";
 
 const themeModes: { value: Appearance["settings"]["mode"]; label: string }[] = [
   { value: "system", label: "Система" },
@@ -94,6 +96,8 @@ export function AtlasAppearanceSettings(props: {
           onSelect: (key) => patch({ light_theme: key, dark_theme: key }),
         })}
       </SettingsSection>
+
+      {canPickAppIcon() && <AppIconSection colors={colors()} />}
 
       <SettingsSection colors={colors()} title="Размер текста">
         {SelectRow({

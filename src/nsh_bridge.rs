@@ -1,3 +1,4 @@
+mod app_icon;
 mod demo_notes;
 mod demo_store;
 mod games;
@@ -1182,6 +1183,7 @@ impl AtlasBridge {
                         .apply_local_appearance(Value::Object(patch.clone()));
                 }
             }
+            "app-icon.set" => app_icon::set(args["icon"].as_str().unwrap_or_default()),
             // The shell already painted the new width. Notifying here would
             // emit a snapshot and start that motion over.
             "toggle-sidebar" => {

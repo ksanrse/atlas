@@ -37,8 +37,10 @@ pub(crate) struct Feed {
     /// Zero until something has been read once.
     version: Arc<AtomicU64>,
     /// Called after a change: the renderer wakes instead of polling.
-    wake: Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>,
+    wake: Arc<Mutex<Option<WakeFn>>>,
 }
+
+type WakeFn = Arc<dyn Fn() + Send + Sync>;
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)

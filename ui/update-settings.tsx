@@ -1,8 +1,8 @@
 import { Image, Text, View, signal, Storage } from "nsh";
-import { appIcon } from "./app-icon";
+import { currentAppIcon } from "./app-icon-model";
 import { Button } from "./kit";
 import { interfaceSize } from "./reading-size";
-import { SelectRow, SettingsSection } from "./settings";
+import { darkColors, SelectRow, SettingsSection } from "./settings";
 import type { ThemeColors } from "./themes";
 import {
   UPDATE_CHANNEL_KEY,
@@ -142,8 +142,8 @@ export function UpdatesSection(props: {
         }}
       >
         <Image
-          src={appIcon}
-          style={{ width: 40, height: 40, borderRadius: 10 }}
+          src={currentAppIcon(darkColors(colors()))}
+          style={{ width: 40, height: 40 }}
         />
         <View class="min-w-0 flex-1" style={{ gap: 2 }}>
           <Text

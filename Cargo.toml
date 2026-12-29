@@ -42,6 +42,13 @@ sha2 = "0.11"
 wgpu = { version = "=30.0.1", default-features = false, features = ["metal", "std", "wgsl"] }
 bytemuck = { version = "1.25", features = ["derive"] }
 
+# The Dock's icon (`src/nsh_bridge/app_icon.rs`), at the versions NSH uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSImage", "NSResponder"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSString"] }
+
 [lints.clippy]
 # Architectural bans as compile errors with reasons (the tern pattern): the
 # gate runs `cargo clippy --workspace --all-targets --all-features -- -D warnings`,

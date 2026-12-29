@@ -317,17 +317,19 @@ def package(target):
     if not UPDATE_VERSION.fullmatch(archive_version) or numeric_version(archive_version) != version:
         raise ValueError(f"Expected a bundle version of {version}, got {archive_version!r}")
     platform = PLATFORMS[target]
+    # Absolute: `actool` hands the `.icon` to a daemon with a folder of its own.
+    ui = str(Path("ui").resolve())
     if "windows" in target:
-        command = ["nsh", "package", "ui", "--target", "windows", "-o", str(dist)]
+        command = ["nsh", "package", ui, "--target", "windows", "-o", str(dist)]
         extension = ".zip"
     elif "apple" in target:
         command = [
-            "nsh", "package", "ui", "--target", "macos", "--arch", "arm64",
+            "nsh", "package", ui, "--target", "macos", "--arch", "arm64",
             "--sign", "-", "-o", str(dist),
         ]
         extension = ".tar.gz"
     else:
-        command = ["nsh", "package", "ui", "--target", "linux", "-o", str(dist)]
+        command = ["nsh", "package", ui, "--target", "linux", "-o", str(dist)]
         extension = ".tar.gz"
     subprocess.run(command, check=True)
     stem = output_stem(bundle)
