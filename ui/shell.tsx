@@ -384,7 +384,8 @@ const openSearch = (mode: PaletteMode, from?: Point) => {
   searchOpen.set(mode);
 };
 effect(() => {
-  if (searchOpen())
+  // Opened from its button, the palette takes Escape itself to go back there.
+  if (searchOpen() && !searchFrom)
     return keymap.bind("escape", () => searchOpen.set(null), {
       when: "always",
       overFocused: true,

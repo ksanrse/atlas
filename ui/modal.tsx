@@ -1,4 +1,12 @@
-import { createMotion, Text, View, type MotionOptions, type Point } from "nsh";
+import {
+  cleanup,
+  createMotion,
+  effect,
+  keymap,
+  Text,
+  View,
+  type Point,
+} from "nsh";
 import { windows } from "nsh/desktop";
 import { Button } from "./kit";
 import { useOverlay } from "./overlay";
@@ -6,8 +14,11 @@ import type { ThemeColors } from "./themes";
 
 /// Critically damped: it gathers speed and settles without a jump at either
 /// end, where an ease-out spends half the way in its first three frames.
-const GROW = { stiffness: 700, damping: 53 };
-const FADE_MS = 120;
+const GROW = { stiffness: 1575, damping: 80 };
+const FADE_MS = 80;
+/// Longer than the way in, and late: the card is seen going back.
+const LEAVE_MS = 110;
+const SMALL = 0.3;
 /// Opaque all over: on macOS a blur under a mask keeps its own radius, and one
 /// without takes a system material that tints the page grey.
 const WHOLE = "linear-gradient(#000, #000)";
@@ -36,8 +47,9 @@ export function Modal(props: {
   closeIcon?: boolean;
   /// Blur the page instead of hiding it.
   frosted?: boolean;
-  /// The press that opened it, in window points: the card grows out of there.
-  /// Without one (a key) it is simply open. Needs `topInset`.
+  /// The press that opened it, in window points: the card grows out of there
+  /// and goes back on a press outside or Escape, which is then bound here.
+  /// Without one (a key) it simply opens and closes. Needs `topInset`.
   from?: Point;
 }) {
   const closeIcon = props.closeIcon ?? true;
@@ -49,7 +61,26 @@ export function Modal(props: {
     createMotion({ enter: "fadeIn", duration: FADE_MS, easing: "linear" });
   const grown =
     from &&
-    createMotion({ enter: { keyframes: { scale: [0.3, 1] } }, spring: GROW });
+    createMotion({ enter: { keyframes: { scale: [SMALL, 1] } }, spring: GROW });
+  let leaving = false;
+  let gone = false;
+  cleanup(() => (gone = true));
+  const leave = async () => {
+    if (!shown || !grown) return props.onDismiss();
+    if (leaving) return;
+    leaving = true;
+    void grown.play({ keyframes: { scale: [1, SMALL] }, spring: GROW });
+    await shown.play("fadeOut", { duration: LEAVE_MS, easing: "easeIn" });
+    // A row chosen on the way out has closed it already.
+    if (!gone) props.onDismiss();
+  };
+  if (from)
+    effect(() =>
+      keymap.bind("escape", () => void leave(), {
+        when: "always",
+        overFocused: true,
+      }),
+    );
   /// The press in the card's own box: the card stands in the window's middle.
   const origin = from && [
     from.x -
@@ -67,7 +98,7 @@ export function Modal(props: {
       }}
     >
       <View
-        onPress={props.onDismiss}
+        onPress={() => void leave()}
         accessibilityLabel="Закрыть диалог"
         role="button"
         class="absolute inset-0"
@@ -107,7 +138,7 @@ export function Modal(props: {
           >
             {closeIcon && (
               <View
-                onPress={props.onDismiss}
+                onPress={() => void leave()}
                 role="button"
                 accessibilityLabel="Закрыть карточку"
                 class="h-6 w-6 items-center justify-center rounded-md"
