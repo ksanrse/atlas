@@ -2,7 +2,11 @@ import { reduceMotion, signal, Storage, Text, View } from "nsh";
 import { GraphLegend, hiddenKinds, loadHiddenKinds } from "./graph-legend";
 import { GraphPhysics, graphPhysics, loadPhysics } from "./graph-physics";
 import { NoteGraphView } from "./graph-view";
-import type { GraphRecord, GraphSize } from "./graph-view";
+import type {
+  GraphRecord,
+  GraphSize,
+  GraphSurfaceComponent,
+} from "./graph-view";
 import { Toggle } from "./settings";
 import { pageNavRoom } from "./chrome";
 import type { ThemeColors } from "./themes";
@@ -35,6 +39,8 @@ function toggleLinks() {
 export function GraphPage(props: {
   colors: ThemeColors;
   titleOf: (id: string, number: number) => string;
+  graphInput: (event: unknown) => void;
+  surface?: GraphSurfaceComponent;
   onOpen: (record: GraphRecord) => void;
 }) {
   loadHiddenKinds();
@@ -93,6 +99,8 @@ export function GraphPage(props: {
           physics={graphPhysics()}
           hidden={hiddenKinds()}
           titleOf={props.titleOf}
+          graphInput={props.graphInput}
+          surface={props.surface}
           onShown={(next) => {
             size.set(next);
             known.set(true);

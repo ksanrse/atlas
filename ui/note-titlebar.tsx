@@ -76,8 +76,6 @@ export function NoteTitlebar(props: {
   onRename: (title: string) => void;
   /// What the three dots offer for the note.
   menu: () => NativeMenuItem[];
-  /// A press on the bar's empty part, where the bar is the window's own band.
-  onDrag?: (clicks: number) => void;
 }) {
   const named = computed(
     () =>
@@ -139,8 +137,8 @@ export function NoteTitlebar(props: {
       {noteBarInWindowBand() && (
         <View
           class="absolute left-0 right-0 top-0"
+          desktop={{ windowDrag: true }}
           style={{ height: TITLEBAR_HEIGHT - pageTopInset() }}
-          onPressDown={(event) => props.onDrag?.(event?.clickCount ?? 1)}
         />
       )}
       {/* The name rolls up into the line as the big one goes under the bar, and

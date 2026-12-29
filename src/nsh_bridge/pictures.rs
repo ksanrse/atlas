@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use crate::host::Events;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-use nsh_platform_gpui::ComponentContext;
 use serde_json::{json, Value};
 
 use crate::store::{address, describe, Engine, PictureError, MAX_PICTURE_BYTES};
@@ -115,7 +115,7 @@ impl Pictures {
     }
 }
 
-pub(super) fn store(args: &Value, context: ComponentContext, pictures: Pictures) {
+pub(super) fn store(args: &Value, context: Events, pictures: Pictures) {
     let Some(request) = args.get("request").and_then(Value::as_u64) else {
         return;
     };
@@ -154,7 +154,7 @@ fn stored(pictures: &Pictures, request: u64, name: &str, mime: &str, data: &str)
     json!({ "request": request, "error": error })
 }
 
-pub(super) fn read(args: &Value, context: ComponentContext, pictures: Pictures) {
+pub(super) fn read(args: &Value, context: Events, pictures: Pictures) {
     let Some(sha256) = args.get("sha256").and_then(Value::as_str) else {
         return;
     };
@@ -166,7 +166,7 @@ pub(super) fn read(args: &Value, context: ComponentContext, pictures: Pictures) 
 }
 
 /// Tells the screen of a file that has come from another device.
-pub(super) fn arrived(context: ComponentContext) -> impl FnMut(String) + Send + 'static {
+pub(super) fn arrived(context: Events) -> impl FnMut(String) + Send + 'static {
     move |sha256| {
         context.emit("pictureArrived", json!({ "sha256": sha256 }));
     }

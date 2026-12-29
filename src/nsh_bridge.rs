@@ -1,61 +1,27 @@
-mod benchmark;
-mod benchmark_session;
 mod demo_notes;
 mod demo_store;
 mod games;
 pub(crate) mod graph;
-#[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
-mod graph_bench;
-#[cfg(all(test, feature = "graph-profile"))]
-mod graph_bench_build;
-#[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
-mod graph_bench_memory;
-#[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
-mod graph_bench_open;
-#[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
-mod graph_bench_scenes;
-mod graph_cover;
-#[cfg(target_os = "macos")]
 mod graph_cull;
 mod graph_data;
-#[cfg(target_os = "macos")]
 mod graph_density;
 mod graph_fade;
 mod graph_feed;
-#[cfg(target_os = "macos")]
 mod graph_gpu;
 mod graph_hit;
 mod graph_layout;
-#[cfg(target_os = "macos")]
 mod graph_look;
 mod graph_model;
 mod graph_paint;
-#[cfg(not(target_os = "macos"))]
-mod graph_paint_gpui;
-#[cfg(target_os = "macos")]
 mod graph_pipelines;
 mod graph_places;
-#[cfg(feature = "graph-profile")]
-mod graph_profile;
-#[cfg(not(feature = "graph-profile"))]
-#[path = "nsh_bridge/graph_profile_off.rs"]
-mod graph_profile;
 mod graph_sim;
 mod graph_sources;
 mod graph_store;
-#[cfg(target_os = "macos")]
-mod graph_surface;
-#[cfg(target_os = "macos")]
-mod graph_swap;
-#[cfg(feature = "graph-profile")]
-mod graph_synth;
-#[cfg(target_os = "macos")]
-pub(crate) mod graph_warm;
 mod graph_widget;
 mod journal_unsaved;
 mod journal_update;
 mod link_preview;
-mod native_menu;
 mod note_body;
 mod note_export;
 mod note_search;
@@ -65,8 +31,6 @@ mod notes_thread;
 mod pictures;
 mod report;
 mod stress_notes;
-pub(crate) mod toggle;
-mod toggle_widget;
 mod trainings;
 
 pub(crate) use graph_feed::Feed;
@@ -82,14 +46,13 @@ use std::{
     rc::Rc,
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc, Arc,
+        mpsc, Arc, OnceLock,
     },
     thread,
     time::Duration,
 };
 
-use gpui::{App, Entity, Subscription, Window};
-use nsh_platform_gpui::{ComponentContext, NativeComponent};
+use nsh_core::prelude::ModuleCx;
 use serde_json::{json, Value};
 
 use journal_update::JournalDelete;
@@ -98,6 +61,7 @@ use notes_thread::NotesRequest;
 use crate::{
     app::Atlas,
     audio,
+    host::Events,
     model::Todo,
     store::{
         Clock, Engine, EngineError, JournalEntry, JournalShelf, News, Note, NoteReader, NoteRow,
@@ -105,30 +69,40 @@ use crate::{
     },
 };
 
-/// What the panic hook leaves for the next start: the crash the reports send
-/// about by themselves (`report_crash.rs`).
-pub(crate) fn note_crash(message: &str) {
-    report::note_panic(message);
+/// The graph's feed: one for the window. The renderer reads the same one the
+/// bridge writes, so a note reaches the graph without a copy.
+static FEED: OnceLock<Feed> = OnceLock::new();
+
+pub(crate) fn feed() -> &'static Feed {
+    FEED.get_or_init(Feed::default)
+}
+
+/// The hook the runner left in place writes its log; this one leaves the
+/// marker the next start reads as a crash (`report_crash.rs`).
+static PANIC_HOOK: OnceLock<()> = OnceLock::new();
+
+fn install_panic_hook() {
+    PANIC_HOOK.get_or_init(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            report::note_panic(&format!("panic {info}"));
+            previous(info);
+        }));
+    });
 }
 
 pub(crate) struct AtlasBridge {
-    context: ComponentContext,
-    agenda: Entity<Atlas>,
-    feed: Feed,
-    route: Rc<RefCell<String>>,
+    context: Events,
+    agenda: Rc<RefCell<Atlas>>,
     journal_commands: mpsc::Sender<JournalRequest>,
     notes_commands: mpsc::Sender<NotesRequest>,
     note_reader: Arc<Engine>,
     search: note_search::Searcher,
     games: games::Bridge,
-    subscription: Option<Subscription>,
     /// Reads the Engine for the notes and the journal; none in the demo.
     _reading: Option<NoteReader>,
     voice: Voice,
     traced_first_command: std::cell::Cell<bool>,
-    #[cfg(target_os = "windows")]
-    benchmark_baseline: Option<gpui::FrameDurationSnapshot>,
-    benchmark_session: benchmark_session::Session,
 }
 
 /// The microphone and the speaker, one of each at a time.
@@ -158,26 +132,26 @@ impl Voice {
 impl Drop for Voice {
     /// A window that closes mid-recording takes the bridge with it and no
     /// `voice.stop` ever arrives: the drop ends the recording, so the level
-    /// thread stops and the microphone is released.
+    /// thread stops and the microphone is released; playback stops too.
     fn drop(&mut self) {
         let _ = self.take_recorder();
+        self.stop_playback();
     }
 }
 
 impl AtlasBridge {
-    pub(crate) fn new(
-        context: ComponentContext,
-        agenda: Entity<Atlas>,
-        demo: bool,
-        feed: Feed,
-    ) -> Self {
-        crate::win_chrome::trace("bridge mounted");
+    pub(crate) fn new(events: Events) -> Self {
+        install_panic_hook();
+        let agenda = Rc::new(RefCell::new(Atlas::new(events.clone())));
+        agenda.borrow_mut().current_route = start_route();
+        let demo = agenda.borrow().demo;
+        crate::leave::connect(events.clone());
         let (journal_commands, journal) = mpsc::channel();
         let (notes_commands, notes) = mpsc::channel();
-        let search = note_search::Searcher::start(context.clone());
+        let search = note_search::Searcher::start(events.clone());
         let reading = if demo {
-            start_demo_journal(context.clone(), feed.clone(), journal);
-            notes_thread::demo(context.clone(), feed.clone(), search.shown.clone(), notes);
+            start_demo_journal(events.clone(), feed().clone(), journal);
+            notes_thread::demo(events.clone(), feed().clone(), search.shown.clone(), notes);
             None
         } else {
             let clock = Clock::default();
@@ -185,20 +159,20 @@ impl AtlasBridge {
                 &clock,
                 notes_commands.clone(),
                 journal_commands.clone(),
-                pictures::arrived(context.clone()),
+                pictures::arrived(events.clone()),
             );
             let wake = &reader.wake;
             start_journal(
-                context.clone(),
-                feed.clone(),
+                events.clone(),
+                feed().clone(),
                 journal,
                 clock.clone(),
                 wake.clone(),
             );
             let shown = search.shown.clone();
             notes_thread::start(
-                context.clone(),
-                feed.clone(),
+                events.clone(),
+                feed().clone(),
                 shown,
                 notes,
                 clock,
@@ -206,39 +180,44 @@ impl AtlasBridge {
             );
             Some(reader)
         };
-        let games = games::Bridge::new(context.clone(), feed.clone());
-        Self {
-            context,
-            agenda,
-            feed,
-            route: Rc::new(RefCell::new(start_route())),
+        let games = games::Bridge::new(events.clone(), feed().clone());
+        let bridge = Self {
+            context: events,
+            agenda: agenda.clone(),
             traced_first_command: std::cell::Cell::new(false),
             journal_commands,
             notes_commands,
             note_reader: Arc::default(),
             search,
             games,
-            subscription: None,
             _reading: reading,
             voice: Voice::default(),
-            #[cfg(target_os = "windows")]
-            benchmark_baseline: None,
-            benchmark_session: benchmark_session::session(),
-        }
+        };
+        // The workers tell the screen what they hold once, when they start;
+        // a screen that loads after that hears nothing. Ask for the day's
+        // entries again, so a reloaded page is never blank.
+        let _ = bridge.journal_commands.send(JournalRequest::Reload);
+        bridge.publish();
+        Atlas::start(&agenda);
+        bridge
     }
 
-    fn publish(&self, cx: &App) {
-        let agenda = self.agenda.read(cx);
-        feed_agenda(&self.feed, agenda);
-        let route = self.route.borrow().clone();
-        self.context.emit("state", snapshot(agenda, &route));
+    /// The state the first frame is drawn from.
+    pub(crate) fn snapshot(&self) -> Value {
+        let agenda = self.agenda.borrow();
+        state_json(&agenda)
+    }
+
+    fn publish(&self) {
+        let agenda = self.agenda.borrow();
+        publish_state(&agenda);
     }
 }
 
-pub(crate) fn initial_snapshot(agenda: &Atlas) -> Value {
-    let route = start_route();
-    crate::win_chrome::trace(&format!("initial route {route}"));
-    snapshot(agenda, &route)
+/// Sends the whole window state and refreshes the graph's tasks and projects.
+pub(crate) fn publish_state(agenda: &Atlas) {
+    feed_agenda(feed(), agenda);
+    agenda.events.emit("state", state_json(agenda));
 }
 
 /// The note a demo run opens on: `ATLAS_NOTE` names it, so a screenshot can be
@@ -261,6 +240,59 @@ fn start_route_from(route: Option<String>, _dev: bool) -> String {
     match route {
         Some(route) if !route.trim().is_empty() => route,
         _ => "journal".into(),
+    }
+}
+
+/// The page `route` asks for; a missing or empty name goes to the journal, as
+/// it did when the screens set the page as a property.
+fn route_value(args: &Value) -> String {
+    args.get("route")
+        .and_then(Value::as_str)
+        .unwrap_or("journal")
+        .to_owned()
+}
+
+/// Changes the agenda's page. `false` when it already shows that page, so the
+/// caller does not publish the same state again.
+fn set_route(agenda: &mut Atlas, args: &Value) -> bool {
+    let route = route_value(args);
+    if agenda.current_route == route {
+        return false;
+    }
+    agenda.current_route = route;
+    true
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::{publish_state, route_value, set_route, state_json};
+    use crate::app::Atlas;
+    use crate::host::Events;
+    use serde_json::json;
+
+    #[test]
+    fn switching_to_tasks_shows_the_task_list() {
+        let (events, mut heard) = Events::channel();
+        let mut agenda = Atlas::new(events);
+        assert!(!agenda.todos.is_empty());
+        assert_eq!(agenda.current_route, "journal");
+        assert!(set_route(&mut agenda, &json!({"route": "tasks"})));
+        assert_eq!(agenda.current_route, "tasks");
+        publish_state(&agenda);
+        let (event, state) = heard.try_recv().expect("the new page is announced");
+        assert_eq!(event, "state");
+        assert_eq!(state["route"], "tasks");
+        assert_eq!(
+            state["todos"].as_array().map(Vec::len),
+            Some(agenda.todos.len())
+        );
+        // The same page again changes nothing, and another page hides the tasks.
+        assert!(!set_route(&mut agenda, &json!({"route": "tasks"})));
+        assert!(set_route(&mut agenda, &json!({"route": "notes"})));
+        let state = state_json(&agenda);
+        assert_eq!(state["route"], "notes");
+        assert_eq!(state["todos"].as_array().map(Vec::len), Some(0));
+        assert_eq!(route_value(&json!({})), "journal");
     }
 }
 
@@ -298,7 +330,8 @@ fn feed_agenda(feed: &Feed, agenda: &Atlas) {
     feed.set(graph_data::TASK, graph_sources::tasks(&agenda.todos));
 }
 
-fn snapshot(agenda: &Atlas, route: &str) -> Value {
+fn state_json(agenda: &Atlas) -> Value {
+    let route = agenda.current_route.as_str();
     let todos: Vec<&Todo> = if route == "tasks" {
         agenda.todos.iter().collect()
     } else {
@@ -329,7 +362,7 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
     // The palette's accent, and only it: Atlas offers no accent picker, so an
     // accent left in Engine's settings by an older build must not paint.
     let accent = palette.accent;
-    let mut value = json!({
+    json!({
         "route": route,
         "openNote": start_note(),
         "title": title,
@@ -356,11 +389,7 @@ fn snapshot(agenda: &Atlas, route: &str) -> Value {
         "report": report::crash_settings(),
         "chrome": "tsx",
         "demo": agenda.demo
-    });
-    if std::env::var("ATLAS_BENCH_ROLE").as_deref() == Ok("guest") {
-        value["benchRole"] = json!("guest");
-    }
-    value
+    })
 }
 
 /// What a screen draws about the Engine connection. `error` is the Russian text
@@ -382,11 +411,7 @@ fn storage_state(demo: bool, ready: bool, error: Option<&str>) -> Value {
 /// One channel for the failures a screen shows: `scope` names the page that owns
 /// the banner, `message` is the user-facing Russian text. `None` clears the
 /// banner once the same work succeeds.
-fn emit_storage(
-    context: &ComponentContext,
-    scope: &str,
-    error: Option<&crate::store::EngineError>,
-) {
+fn emit_storage(context: &Events, scope: &str, error: Option<&crate::store::EngineError>) {
     context.emit(
         "storage",
         json!({
@@ -418,11 +443,7 @@ enum JournalRequest {
     },
 }
 
-fn start_demo_journal(
-    context: ComponentContext,
-    feed: Feed,
-    requests: mpsc::Receiver<JournalRequest>,
-) {
+fn start_demo_journal(context: Events, feed: Feed, requests: mpsc::Receiver<JournalRequest>) {
     // The demo journal keeps its entries in memory: writing them is enough
     // to show how the page behaves with a few days of notes.
     let mut entries = crate::model::seed_journal();
@@ -473,7 +494,7 @@ fn start_demo_journal(
 }
 
 fn start_journal(
-    context: ComponentContext,
+    context: Events,
     feed: Feed,
     requests: mpsc::Receiver<JournalRequest>,
     clock: Clock,
@@ -586,7 +607,7 @@ fn start_journal(
 
 /// Whether the reading changed the list. One that failed leaves it as it was.
 fn take_journal(
-    context: &ComponentContext,
+    context: &Events,
     entries: &mut JournalShelf,
     wake: &mpsc::Sender<Wake>,
     news: Result<News<JournalEntry>, EngineError>,
@@ -609,12 +630,7 @@ fn take_journal(
 }
 
 /// An entry that cannot be read stays as it was.
-fn read_entry_again(
-    context: &ComponentContext,
-    engine: &Engine,
-    entries: &mut JournalShelf,
-    id: &str,
-) {
+fn read_entry_again(context: &Events, engine: &Engine, entries: &mut JournalShelf, id: &str) {
     match engine.journal_read(id) {
         Ok(entry) => {
             match entry {
@@ -631,7 +647,7 @@ fn read_entry_again(
 }
 
 fn voice_saved(
-    context: &ComponentContext,
+    context: &Events,
     entries: &mut JournalShelf,
     request_id: String,
     result: Result<JournalEntry, crate::store::EngineError>,
@@ -653,7 +669,7 @@ fn now_iso() -> String {
     crate::store::now_iso()
 }
 
-fn emit_usage(context: &ComponentContext, engine: &Engine) {
+fn emit_usage(context: &Events, engine: &Engine) {
     context.emit("usage", json!(engine.program_usage()));
 }
 
@@ -667,7 +683,7 @@ fn journal_entry_json(entry: &JournalEntry) -> Value {
     })
 }
 
-fn emit_journal_entries(context: &ComponentContext, entries: &[JournalEntry]) {
+fn emit_journal_entries(context: &Events, entries: &[JournalEntry]) {
     context.emit(
         "journal",
         json!(entries.iter().map(journal_entry_json).collect::<Vec<_>>()),
@@ -676,11 +692,7 @@ fn emit_journal_entries(context: &ComponentContext, entries: &[JournalEntry]) {
 
 /// The confirmation the composer waits for: until this arrives, the text stays
 /// in the field, so a failed create never eats what the person wrote.
-fn emit_journal_created(
-    context: &ComponentContext,
-    request_id: Option<String>,
-    entry: &JournalEntry,
-) {
+fn emit_journal_created(context: &Events, request_id: Option<String>, entry: &JournalEntry) {
     context.emit(
         "journalCreated",
         json!({ "requestId": request_id, "entry": journal_entry_json(entry) }),
@@ -1018,98 +1030,12 @@ fn long_demo_doc() -> Value {
     json!({"type": "doc", "content": content})
 }
 
-impl NativeComponent for AtlasBridge {
-    fn render(&mut self, _window: &mut Window, cx: &mut App) -> Option<gpui::AnyElement> {
-        if self.subscription.is_none() {
-            // The workers tell the screen what they hold once, when they start;
-            // a screen that loads after that hears nothing. Ask for the day's
-            // entries again, so a reloaded page is never blank.
-            let _ = self.journal_commands.send(JournalRequest::Reload);
-            let context = self.context.clone();
-            let route = self.route.clone();
-            let feed = self.feed.clone();
-            self.subscription = Some(cx.observe(&self.agenda, move |agenda, cx| {
-                let state = agenda.read(cx);
-                feed_agenda(&feed, state);
-                context.emit("state", snapshot(state, &route.borrow()));
-            }));
-            self.publish(cx);
-        }
-        None
-    }
-
-    fn set_prop(&mut self, name: &str, value: Option<&Value>, _window: &mut Window, cx: &mut App) {
-        if name != "route" {
-            return;
-        }
-        let route = value
-            .and_then(Value::as_str)
-            .unwrap_or("journal")
-            .to_owned();
-        if *self.route.borrow() == route {
-            return;
-        }
-        *self.route.borrow_mut() = route;
-        let route = self.route.borrow().clone();
-        self.agenda.update(cx, |agenda, cx| {
-            agenda.current_route = route;
-            cx.notify();
-        });
-        self.publish(cx);
-    }
-
-    fn command(&mut self, name: &str, args: &Value, window: &mut Window, cx: &mut App) {
+impl AtlasBridge {
+    pub(crate) fn command(&mut self, name: &str, args: &Value, cx: &mut ModuleCx) {
         if !self.traced_first_command.replace(true) {
-            crate::win_chrome::trace(&format!("first ui command: {name}"));
+            eprintln!("atlas: first ui command: {name}");
         }
         match name {
-            "benchmark.sample" => {
-                if let Some(run_id) = args["runId"].as_u64() {
-                    // An immediate reply, before the sampler starts: JS learns
-                    // that the command arrived even when the sampler's own
-                    // `ready` never does.
-                    self.context.emit(
-                        "benchmarkReady",
-                        json!({"runId": run_id, "data": {"command": true}}),
-                    );
-                    benchmark::sample(self.context.clone(), run_id);
-                }
-            }
-            "benchmark.begin" => {
-                #[cfg(target_os = "windows")]
-                {
-                    self.benchmark_baseline = Some(window.frame_duration_snapshot());
-                }
-            }
-            "benchmark.dock" => {
-                let reply = self.benchmark_session.command_dock(window, cx);
-                self.context.emit("benchmarkDock", reply);
-            }
-            "benchmark.status" => {
-                let reply = self.benchmark_session.command_status();
-                self.benchmark_session.command_restore(window);
-                self.context.emit("benchmarkStatus", reply);
-            }
-            "benchmark.cancel" => {
-                self.benchmark_session.command_cancel(window);
-                self.context
-                    .emit("benchmarkStatus", self.benchmark_session.command_status());
-            }
-            "benchmark.progress" => self.benchmark_session.command_progress(args),
-            "benchmark.frames" => {
-                let Some(run_id) = args["runId"].as_u64() else {
-                    return;
-                };
-                #[cfg(target_os = "windows")]
-                benchmark::frames(
-                    &self.context,
-                    window,
-                    self.benchmark_baseline.take(),
-                    run_id,
-                );
-                #[cfg(not(target_os = "windows"))]
-                benchmark::frames(&self.context, run_id);
-            }
             "notes.create" => {
                 let title = args
                     .get("title")
@@ -1140,7 +1066,7 @@ impl NativeComponent for AtlasBridge {
             }
             "notes.read" => {
                 if let Some(ask) = note_body::BodyAsk::parse(args) {
-                    if self.agenda.read(cx).demo {
+                    if self.agenda.borrow().demo {
                         let _ = self.notes_commands.send(NotesRequest::Body(ask));
                     } else {
                         note_body::read(self.context.clone(), self.note_reader.clone(), ask);
@@ -1151,18 +1077,22 @@ impl NativeComponent for AtlasBridge {
             "notes.reload" => {
                 let _ = self.notes_commands.send(NotesRequest::Reload);
             }
-            "menu.show" => native_menu::show(args, self.context.clone(), window, cx),
             "link.preview" => {
-                link_preview::ask(args, self.context.clone(), self.agenda.read(cx).demo)
+                let demo = self.agenda.borrow().demo;
+                link_preview::ask(args, self.context.clone(), demo);
             }
             "notes.export-pdf" => {
-                note_export::pdf(args, self.context.clone(), self.pictures(cx), cx)
+                note_export::pdf(args, self.context.clone(), self.pictures());
             }
             "notes.export-markdown" => {
-                note_export::markdown(args, self.context.clone(), self.pictures(cx), cx)
+                note_export::markdown(args, self.context.clone(), self.pictures());
             }
-            "pictures.store" => pictures::store(args, self.context.clone(), self.pictures(cx)),
-            "pictures.read" => pictures::read(args, self.context.clone(), self.pictures(cx)),
+            "pictures.store" => {
+                pictures::store(args, self.context.clone(), self.pictures());
+            }
+            "pictures.read" => {
+                pictures::read(args, self.context.clone(), self.pictures());
+            }
             "notes.delete" => {
                 if let Some(gone) = note_write::NoteDelete::parse(args) {
                     let _ = self.notes_commands.send(NotesRequest::Delete(gone));
@@ -1222,22 +1152,20 @@ impl NativeComponent for AtlasBridge {
             "complete" => {
                 if let Some(id) = args.get("id").and_then(Value::as_str) {
                     let id = id.to_owned();
-                    self.agenda
-                        .update(cx, |agenda, _| agenda.complete_todo(&id));
-                    self.publish(cx);
+                    self.agenda.borrow_mut().complete_todo(&id);
+                    self.publish();
                 }
             }
             "create" => {
                 if let Some(title) = args.get("title").and_then(Value::as_str) {
                     let title = title.to_owned();
-                    self.agenda
-                        .update(cx, |agenda, _| agenda.create_nsh_todo(&title));
-                    self.publish(cx);
+                    self.agenda.borrow_mut().create_nsh_todo(&title);
+                    self.publish();
                 }
             }
             "appearance.import" => {
                 let context = self.context.clone();
-                let demo = self.agenda.read(cx).demo;
+                let demo = self.agenda.borrow().demo;
                 std::thread::spawn(move || {
                     let imported = if demo {
                         None
@@ -1249,23 +1177,21 @@ impl NativeComponent for AtlasBridge {
             }
             "appearance.set" => {
                 if let Some(patch) = args.as_object() {
-                    self.agenda.update(cx, |agenda, cx| {
-                        agenda.apply_local_appearance(Value::Object(patch.clone()), cx);
-                    });
-                    self.publish(cx);
+                    self.agenda
+                        .borrow_mut()
+                        .apply_local_appearance(Value::Object(patch.clone()));
                 }
             }
             // The shell already painted the new width. Notifying here would
             // emit a snapshot and start that motion over.
             "toggle-sidebar" => {
-                self.agenda.update(cx, |agenda, _| agenda.toggle_sidebar());
+                self.agenda.borrow_mut().toggle_sidebar();
             }
             // The trainings screen's read: its own thread, like the games bridge.
-            "trainings.load" => trainings::load(
-                self.context.clone(),
-                self.feed.clone(),
-                self.agenda.read(cx).demo,
-            ),
+            "trainings.load" => {
+                let demo = self.agenda.borrow().demo;
+                trainings::load(self.context.clone(), feed().clone(), demo);
+            }
             "games.pick"
             | "games.browse"
             | "games.browse-folder"
@@ -1282,7 +1208,7 @@ impl NativeComponent for AtlasBridge {
             "reload" => {
                 // The one retry every screen's banner sends: the tasks list, the
                 // journal and the notes each reload from their own Engine client.
-                self.agenda.update(cx, |agenda, _| agenda.reload_storage());
+                self.agenda.borrow_mut().reload_storage();
                 let _ = self.journal_commands.send(JournalRequest::Reload);
                 let _ = self.notes_commands.send(NotesRequest::Reload);
             }
@@ -1296,26 +1222,26 @@ impl NativeComponent for AtlasBridge {
                 report::set_crash_reports(
                     args.get("enabled").and_then(Value::as_bool).unwrap_or(true),
                 );
-                self.publish(cx);
+                self.publish();
             }
-            "window.drag" => crate::win_chrome::drag(window),
-            "window.titlebar-double-click" => crate::win_chrome::titlebar_double_click(window),
-            // A new version is in place and waits for this run to end: the app
-            // quits now and starts again, which `crate::update` does once the
-            // window is gone.
-            "app.quit" => {
-                if args.get("relaunch").and_then(Value::as_bool) == Some(true) {
-                    crate::update::request_relaunch();
+            "route" => {
+                let changed = set_route(&mut self.agenda.borrow_mut(), args);
+                if changed {
+                    self.publish();
                 }
-                crate::leave::quit(cx);
             }
             "notes.unsaved" => {
-                let unsaved = args["unsaved"] == true;
-                crate::leave::set_unsaved(unsaved, window, &self.context);
+                crate::leave::set_unsaved(args["unsaved"] == true);
             }
-            "window.minimize" => window.minimize_window(),
-            "window.zoom" => crate::win_chrome::toggle_zoom(window),
-            "window.close" => crate::win_chrome::request_close(window),
+            // Whether a quit, a closed window or a session end may happen now.
+            "leave.ask" => {
+                if let Some(way) = crate::leave::parse_way(args.get("way").and_then(Value::as_str))
+                {
+                    crate::leave::ask(way);
+                }
+            }
+            "leave.answer" => crate::leave::answered(args["leave"] == true),
+            "leave.dismiss" => crate::leave::dismissed(),
             _ => {}
         }
     }
@@ -1323,8 +1249,9 @@ impl NativeComponent for AtlasBridge {
 
 impl AtlasBridge {
     /// Where this window's pictures are kept.
-    fn pictures(&self, cx: &App) -> pictures::Pictures {
-        pictures::Pictures::new(&self.note_reader, self.agenda.read(cx).demo)
+    fn pictures(&self) -> pictures::Pictures {
+        let demo = self.agenda.borrow().demo;
+        pictures::Pictures::new(&self.note_reader, demo)
     }
 
     /// Opens the microphone and streams its loudness to the composer.

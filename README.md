@@ -112,7 +112,7 @@ Run the Engine from the `mundus` repo, then point Atlas at the same data folder:
 pnpm run dev -- --engine-only --data-dir /tmp/mundus-dev
 
 # in atlas
-MUNDUS_DATA_DIR=/tmp/mundus-dev cargo run
+MUNDUS_DATA_DIR=/tmp/mundus-dev just run
 ```
 
 To run without an Engine, with demo data and UI hot reload:
@@ -120,14 +120,14 @@ To run without an Engine, with demo data and UI hot reload:
 ```sh
 just demo                  # demo data, hot reload, no Engine
 just demo-engine           # a real Engine on a seeded test folder, .dev/engine
-just demo-off              # the window stays off screen and takes no focus
+just package               # the finished app in target/package
 just shot /tmp/a.png       # snapshot of that window
 ```
 
-Hot reload is the demo's alone: `scripts/demo-dev.mjs` builds Atlas with the
-`dev` feature, which brings in nsh's dev-server client. `cargo run`, `just run`
-and a release build leave that feature off and load the screens bundled into the
-binary (`ui/bundle.js`), so a shipped Atlas carries no hot-reload client.
+The app is a plain NSH app: `ui/nsh.json` names this crate as a dependency, and
+`nsh` builds both. `scripts/demo-dev.mjs` runs `nsh dev`, which reloads the
+screens in place and rebuilds the crate when Rust changes. `nsh package` makes
+the finished app, which carries no hot-reload client.
 
 [`just`](https://github.com/casey/just) is needed once: `brew install just`,
 `cargo install just` or `scoop install just`. The recipes only call the scripts

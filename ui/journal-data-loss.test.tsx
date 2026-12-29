@@ -4,7 +4,7 @@ import { fallback } from "./state";
 // The window's own path with a bridge that never answers: whatever the screen
 // does here, it does without the Engine having stored anything.
 function openJournal(texts: string[]) {
-  return open("./App.tsx", {
+  return open("./test-app.tsx", {
     platform: "macos",
     width: 1100,
     height: 800,
@@ -20,6 +20,7 @@ function openJournal(texts: string[]) {
           })),
         },
       },
+      handlers: { command: null },
     },
   });
 }
@@ -47,7 +48,7 @@ test("data loss: search shows the newest journal matches", async () => {
 });
 
 test("data loss: a take that was not saved says so and offers a retry", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1100,
     height: 800,
@@ -67,6 +68,7 @@ test("data loss: a take that was not saved says so and offers a retry", async ()
           ],
         },
       },
+      handlers: { command: null },
     },
   });
   await app.press("Дневник");

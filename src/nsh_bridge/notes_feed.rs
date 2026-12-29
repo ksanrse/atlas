@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
 use serde_json::{json, Value};
 
 use super::row_json;
@@ -24,30 +24,20 @@ impl Sent {
         self.stale.insert(id);
     }
 
-    pub(super) fn send(&mut self, context: &ComponentContext, notes: &[Arc<NoteRow>]) {
+    pub(super) fn send(&mut self, context: &Events, notes: &[Arc<NoteRow>]) {
         self.stale.clear();
         send_list(context, notes);
     }
 
     /// What a reading changed; nothing goes when the screen has it all.
-    pub(super) fn send_news(
-        &mut self,
-        context: &ComponentContext,
-        shelf: &NoteShelf,
-        changed: Vec<String>,
-    ) {
+    pub(super) fn send_news(&mut self, context: &Events, shelf: &NoteShelf, changed: Vec<String>) {
         if !changed.is_empty() || !self.stale.is_empty() {
             self.send_these(context, shelf, changed);
         }
     }
 
     /// `changed` as they are now, however little that is.
-    pub(super) fn send_these(
-        &mut self,
-        context: &ComponentContext,
-        shelf: &NoteShelf,
-        changed: Vec<String>,
-    ) {
+    pub(super) fn send_these(&mut self, context: &Events, shelf: &NoteShelf, changed: Vec<String>) {
         context.emit("notesChanged", self.change(shelf, changed));
     }
 
@@ -62,19 +52,19 @@ impl Sent {
     }
 }
 
-pub(super) fn send_list(context: &ComponentContext, notes: &[Arc<NoteRow>]) {
+pub(super) fn send_list(context: &Events, notes: &[Arc<NoteRow>]) {
     context.emit("notes", list_json(notes));
 }
 
 /// What there is when the library could not be read, under a name of its own:
 /// the screen must not take what is missing here for deleted.
-pub(super) fn send_unread(context: &ComponentContext, notes: &[Arc<NoteRow>]) {
+pub(super) fn send_unread(context: &Events, notes: &[Arc<NoteRow>]) {
     context.emit("notesUnread", list_json(notes));
 }
 
 /// The top of a library still being read, under a name of its own: the screen
 /// must not take it for the library.
-pub(super) fn send_first(context: &ComponentContext, notes: &[Arc<NoteRow>]) {
+pub(super) fn send_first(context: &Events, notes: &[Arc<NoteRow>]) {
     if !notes.is_empty() {
         context.emit("notesFirst", list_json(notes));
     }

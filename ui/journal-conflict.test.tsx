@@ -1,4 +1,5 @@
 import { expect, open, test } from "nsh/test";
+import { emit, commands } from "./test-core";
 import { fallback } from "./state";
 
 const CONFLICT = "Запись изменили в другом месте";
@@ -57,34 +58,35 @@ test("journal conflict: typing on during a save is not a conflict", async () => 
 });
 
 // The window's own path: what the bridge is sent, and what its answers do.
-const bridge = "id:atlas-bridge";
 
 async function openWindow() {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1100,
     height: 800,
-    host: { params: { atlas: { ...fallback, todos: [] } } },
+    host: {
+      params: { atlas: { ...fallback, todos: [] } },
+      handlers: { command: null },
+    },
   });
   // One reading of the list: it always comes with the storage's own answer.
   const list = async (text: string, version: string, more = {}) => {
     const createdAt = "2026-01-01T12:00:00.000Z";
     const entry = { id: "a", text, createdAt, version, ...more };
-    await app.nativeEvent(bridge, "storage", {
+    await emit(app, "storage", {
       scope: "journal",
       message: null,
     });
-    await app.nativeEvent(bridge, "journal", [entry]);
+    await emit(app, "journal", [entry]);
   };
   const sent = (name: string) =>
     JSON.stringify(
-      app
-        .nativeCommands(bridge)
+      commands(app)
         ?.filter((command) => command.name === name)
         .map((command) => command.args),
     );
   const refuse = (version: string) =>
-    app.nativeEvent(bridge, "journalConflict", {
+    emit(app, "journalConflict", {
       id: "a",
       version,
       message: CONFLICT,
@@ -115,7 +117,7 @@ test("journal conflict: the window sends the version the editor opened", async (
   expect(sent("journal.update")).toEqual(JSON.stringify([first, second]));
   // More was typed before the answer: the next save names the stored version.
   await app.type("Текст записи", "!");
-  await app.nativeEvent(bridge, "journalUpdated", {
+  await emit(app, "journalUpdated", {
     id: "a",
     text: "чужой текст?",
     version: "v3",
@@ -144,7 +146,7 @@ test("journal conflict: the message stays while the refused edit is open", async
   await list("чужой текст", "v2");
   expect(app.texts()).toContain(CONFLICT);
   // A storage failure is shown as ever, and its end brings the refusal back.
-  await app.nativeEvent(bridge, "storage", {
+  await emit(app, "storage", {
     scope: "journal",
     message: "Engine временно недоступен",
   });
@@ -160,7 +162,7 @@ test("journal conflict: the message stays while the refused edit is open", async
   expect(app.texts()).not.toContain(CONFLICT);
   await refuse("v2");
   expect(app.texts()).toContain(CONFLICT);
-  await app.nativeEvent(bridge, "journalUpdated", {
+  await emit(app, "journalUpdated", {
     id: "a",
     text: "чужой текст!",
     version: "v3",

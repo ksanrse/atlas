@@ -9,7 +9,6 @@ use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use super::graph_profile::Ticks;
 use super::graph_sim::local::{neighbourhood, Local};
 use super::graph_sim::settle::settle_in;
 use super::graph_sim::solve::{Heat, Schedule, Solver};
@@ -389,7 +388,6 @@ fn cool(
     // The buffer being written; it trades places with the shared one.
     let mut next = vec![[0.0; 2]; count];
     let mut shown = Instant::now();
-    let mut ticks = Ticks::default();
     loop {
         loop {
             match inbox.try_recv() {
@@ -407,7 +405,6 @@ fn cool(
             let mut shared = lock(shared);
             // A drag just begun is still on its way here.
             shared.running = shared.held.is_some();
-            ticks.rest();
             return End::Rest;
         }
         let lap = Instant::now();
@@ -424,7 +421,6 @@ fn cool(
             shared.version += 1;
             shared.running = !done || shared.held.is_some();
         }
-        ticks.add(lap);
         std::thread::sleep(work.pace(count).saturating_sub(lap.elapsed()));
     }
 }

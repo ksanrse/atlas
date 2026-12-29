@@ -1,4 +1,5 @@
 import { expect, open, test } from "nsh/test";
+import { emit } from "./test-core";
 import { heldKeys } from "./app-shortcuts";
 import { fallback, type AtlasTheme } from "./state";
 
@@ -8,7 +9,7 @@ import { fallback, type AtlasTheme } from "./state";
 /// comes from the one the settings keep.
 
 test("keeps appearance settings and text sizes", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -66,7 +67,7 @@ test("keeps appearance settings and text sizes", async () => {
 
 test("records a configurable keyboard shortcut and rejects conflicts", async () => {
   // The headless NSH driver only delivers raw key events in its Linux profile.
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "linux",
     width: 1200,
     height: 800,
@@ -112,7 +113,7 @@ test("modifier preview retains press order and removes released keys", () => {
 });
 
 test("loads a recorded shortcut after reopening Atlas", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     width: 1200,
     height: 800,
     storage: {
@@ -125,7 +126,7 @@ test("loads a recorded shortcut after reopening Atlas", async () => {
 });
 
 test("main pages open no tabs of their own", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     width: 1200,
     height: 800,
     storage: { "mundus.atlas.layout.v1": "spaces" },
@@ -141,7 +142,7 @@ test("main pages open no tabs of their own", async () => {
 });
 
 test("search is one mini icon at the bar's top right", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "windows",
     width: 1200,
     height: 800,
@@ -159,7 +160,7 @@ test("search is one mini icon at the bar's top right", async () => {
 });
 
 test("opens with no strip when the setting is off", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     width: 1200,
     height: 800,
     storage: { "mundus.atlas.tabs-shown.v1": "0" },
@@ -169,7 +170,7 @@ test("opens with no strip when the setting is off", async () => {
 });
 
 test("layout picker fits a narrow page", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     width: 800,
     height: 720,
     storage: { "mundus.atlas.layout.v1": "spaces" },
@@ -185,7 +186,7 @@ test("layout picker fits a narrow page", async () => {
 });
 
 test("settings navigation separates sections and returns to the previous page", async () => {
-  const app = await open("./App.tsx", { width: 1200, height: 800 });
+  const app = await open("./test-app.tsx", { width: 1200, height: 800 });
   const row = (name: string) => app.layout("label:" + name)!;
   await app.press("Дневник");
   await app.press("Настройки");
@@ -220,7 +221,7 @@ test("the palette picker lists the themes and sets both appearances", async () =
       types: fallback.colors.types,
     },
   };
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -232,6 +233,7 @@ test("the palette picker lists the themes and sets both appearances", async () =
           themes: [...fallback.themes, extra],
         },
       },
+      handlers: { command: null },
     },
     storage: {
       "mundus.atlas.appearance.v1": JSON.stringify({
@@ -276,11 +278,11 @@ test("the host's state keeps its whole theme table and paints the chosen one", a
     })),
   ];
   const state = { ...fallback, devPages: false, themes };
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
-    host: { params: { atlas: state } },
+    host: { params: { atlas: state }, handlers: { command: null } },
     storage: {
       "mundus.atlas.appearance.v1": JSON.stringify({
         mode: "dark",
@@ -290,7 +292,7 @@ test("the host's state keeps its whole theme table and paints the chosen one", a
       }),
     },
   });
-  await app.nativeEvent("id:atlas-bridge", "state", state);
+  await emit(app, "state", state);
   await app.press("Настройки");
   await app.press("label:Внешний вид");
   await app.waitUntil(() => app.texts().includes("Extra 29"));
@@ -300,11 +302,14 @@ test("the host's state keeps its whole theme table and paints the chosen one", a
 });
 
 test("the layout previews wear the theme picked while they are open", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
-    host: { params: { atlas: { ...fallback, devPages: false } } },
+    host: {
+      params: { atlas: { ...fallback, devPages: false } },
+      handlers: { command: null },
+    },
     storage: {
       "mundus.atlas.appearance.v1": JSON.stringify({
         mode: "dark",
@@ -324,7 +329,7 @@ test("the layout previews wear the theme picked while they are open", async () =
 });
 
 test("the view of a note's properties is chosen and kept", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,

@@ -2,7 +2,7 @@ import { expect, open, test } from "nsh/test";
 import { SIDEBAR_WIDTH } from "./chrome";
 
 test("the palette button rides in beside the toggle as the sidebar hides", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -32,7 +32,7 @@ test("the palette button rides in beside the toggle as the sidebar hides", async
 });
 
 test("a titlebar button names itself and its key after a pause", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,

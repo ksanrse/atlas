@@ -1,31 +1,14 @@
-import { Popover } from "nsh/base";
+import { Popover, Switch } from "nsh/base";
 import { Glyph } from "./glyph";
-import { type ViewRef, Scroll, Text, View, signal, nativeComponent } from "nsh";
+import { type ViewRef, Scroll, Text, View, signal } from "nsh";
 import { PageScroll, SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
-import { hoverWash } from "./chrome";
+import { hoverWash, mixHex } from "./chrome";
 import { interfaceSize } from "./reading-size";
 
 const openSelect = signal<string | null>(null);
 /// How many options a popup shows before it scrolls.
 const VISIBLE_OPTIONS = 12;
-
-/// Imago's own settings switch: geometry, travel, marks and the macOS haptic
-/// tick come from the host, the palette from the props below.
-const NativeToggle = nativeComponent<
-  {
-    checked: boolean;
-    disabled: boolean;
-    label: string;
-    accent: string;
-    foreground: string;
-    surface: string;
-  },
-  { change: { checked: boolean } }
->("atlas.toggle", {
-  props: ["checked", "disabled", "label", "accent", "foreground", "surface"],
-  events: ["change"],
-});
 
 /// Settings primitives: a page column, a group of rows and a drop-down. They
 /// wear the shared parts' tokens (`SectionTitle`, colors, hover wash) so a
@@ -157,7 +140,14 @@ export function SettingsRow(props: {
   );
 }
 
-/** A switch: the host's `Toggle`, so the press ticks and the look matches. */
+/** The settings switch: the same pill `atlas.toggle` drew, on `nsh/base`'s
+ * `Switch` (presses, keyboard, focus, disabled state and accessibility). */
+const SWITCH_WIDTH = 44.8;
+const SWITCH_HEIGHT = 28.8;
+const SWITCH_TRACK = 20.8;
+const SWITCH_INSET = 1.6;
+const SWITCH_THUMB = 24;
+
 export function Toggle(props: {
   colors: ThemeColors;
   label: string;
@@ -166,26 +156,65 @@ export function Toggle(props: {
   disabled?: boolean;
 }) {
   const colors = props.colors;
-  // The switch is a host view: it draws at 44.8 x 28.8 and does not
-  // report that size to the layout, so the box is reserved here. Without it the
-  // row placed the switch on its edge and half of it hung out of the card.
+  const dark = darkColors(colors);
+  const trackOn = dark
+    ? mixHex(colors.accent, "#000000", 0.14)
+    : mixHex(colors.accent, "#ffffff", 0.1);
+  const trackOff = mixHex(colors.card, colors.foreground, dark ? 0.18 : 0.1);
+  const borderOn = mixHex(trackOn, "#ffffff", 0.12);
+  const borderOff = mixHex(trackOff, colors.foreground, 0.08);
+  const thumb = dark ? mixHex(colors.card, "#ffffff", 0.96) : "#ffffff";
+  const thumbBorder = mixHex(thumb, "#000000", dark ? 0.1 : 0.08);
+  const at = () => (props.on ? 1 : 0);
+  const blend = (from: string, to: string) => mixHex(from, to, at());
   return (
-    <View
-      class="shrink-0 items-center justify-center"
-      style={{ width: 45, height: 29 }}
-    >
-      <NativeToggle
-        style={{ width: 44.8, height: 28.8 }}
-        checked={props.on}
-        disabled={!!props.disabled}
-        testID={`toggle:${props.label}`}
-        label={props.label}
-        accent={colors.accent}
-        foreground={colors.foreground}
-        surface={colors.card}
-        onChange={() => props.onPress()}
-      />
-    </View>
+    <Switch
+      checked={props.on}
+      disabled={!!props.disabled}
+      testID={`toggle:${props.label}`}
+      accessibilityLabel={props.label}
+      style={{
+        width: SWITCH_WIDTH,
+        height: SWITCH_HEIGHT,
+        flexShrink: 0,
+        cursor: props.disabled ? "default" : "pointer",
+        opacity: props.disabled ? 0.5 : 1,
+      }}
+      trackStyle={{
+        position: "absolute",
+        left: 0,
+        top: (SWITCH_HEIGHT - SWITCH_TRACK) / 2,
+        width: SWITCH_WIDTH,
+        height: SWITCH_TRACK,
+        borderRadius: 999,
+        borderWidth: 1,
+        backgroundColor: blend(trackOff, trackOn),
+        borderColor: blend(borderOff, borderOn),
+        transitionProperty: "background-color, border-color",
+        transitionDuration: "220ms",
+        transitionTimingFunction: "cubic-bezier(0.33, 1, 0.68, 1)",
+      }}
+      thumbStyle={{
+        position: "absolute",
+        left: SWITCH_INSET,
+        transform: [
+          {
+            translateX: (SWITCH_WIDTH - SWITCH_THUMB - 2 * SWITCH_INSET) * at(),
+          },
+        ],
+        top: SWITCH_INSET,
+        width: SWITCH_THUMB,
+        height: SWITCH_TRACK - 2 * SWITCH_INSET,
+        borderRadius: 999,
+        borderWidth: 1,
+        backgroundColor: thumb,
+        borderColor: thumbBorder,
+        transitionProperty: "transform",
+        transitionDuration: "220ms",
+        transitionTimingFunction: "cubic-bezier(0.33, 1, 0.68, 1)",
+      }}
+      onChange={() => props.onPress()}
+    />
   );
 }
 

@@ -214,7 +214,7 @@ test("the filter menu hides the rows, and the empty state resets it", async () =
 // buttons look dead. In the side layout the page clears the band with its
 // own top padding, and the tools start on the band's bottom edge.
 test("the tools row clears the bar's band in the side layout", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     width: 1200,
     height: 800,
     platform: "macos",

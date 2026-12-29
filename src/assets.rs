@@ -5,10 +5,10 @@ use std::borrow::Cow;
 /// note's text (`NOTE_WEIGHT` in `ui/note-look.ts`). Without it 450 draws as 400.
 pub fn font_bytes() -> Vec<Cow<'static, [u8]>> {
     vec![
-        Cow::Borrowed(include_bytes!("../assets/fonts/Inter.ttf") as &[u8]),
-        Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Regular.ttf") as &[u8]),
-        Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Medium.ttf") as &[u8]),
-        Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-SemiBold.ttf") as &[u8]),
+        Cow::Borrowed(include_bytes!("../ui/fonts/Inter.ttf") as &[u8]),
+        Cow::Borrowed(include_bytes!("../ui/fonts/GeistMono-Regular.ttf") as &[u8]),
+        Cow::Borrowed(include_bytes!("../ui/fonts/GeistMono-Medium.ttf") as &[u8]),
+        Cow::Borrowed(include_bytes!("../ui/fonts/GeistMono-SemiBold.ttf") as &[u8]),
     ]
 }
 

@@ -87,21 +87,6 @@ impl Worker {
         }
     }
 
-    #[cfg(all(test, feature = "e2e"))]
-    pub(crate) fn test_channel() -> (Self, Receiver<Command>) {
-        let (commands, requests) = mpsc::channel();
-        let (_, replies) = mpsc::channel();
-        (
-            Self {
-                commands,
-                replies,
-                change_pending: Arc::new(AtomicBool::new(false)),
-                _subscription: None,
-            },
-            requests,
-        )
-    }
-
     /// Clear before processing `Changed` so edits during reload queue another pass.
     pub fn acknowledge_change(&self) {
         self.change_pending.store(false, Ordering::Release);

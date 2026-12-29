@@ -16,11 +16,11 @@ function offline() {
 }
 
 test("a window with a failed Engine shows its message, not an empty list", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1100,
     height: 800,
-    host: { params: { atlas: offline() } },
+    host: { params: { atlas: offline() }, handlers: { command: null } },
   });
   await app.press("Задачи");
   await app.waitFor(`text:${MESSAGE}`);
@@ -30,11 +30,11 @@ test("a window with a failed Engine shows its message, not an empty list", async
 });
 
 test("a window with a failed Engine keeps the journal text in the field", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1100,
     height: 800,
-    host: { params: { atlas: offline() } },
+    host: { params: { atlas: offline() }, handlers: { command: null } },
   });
   // The journal is the landing screen now; its composer takes the write.
   await app.press("Дневник");

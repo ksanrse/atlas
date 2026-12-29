@@ -1,8 +1,8 @@
 import { expect, open, test } from "nsh/test";
+import { emit, commands } from "./test-core";
 import { createLinkedText } from "./journal-links";
 import { fallback } from "./state";
 
-const bridge = "id:atlas-bridge";
 const FIELD = "Новая запись в дневник";
 const FIND = "label:Найти заметку";
 
@@ -20,7 +20,7 @@ const library = [note("note:plan", "План"), note("note:list", "Список 
 const chip = (name: string) => `\ufffc\u00a0${name}`;
 
 async function openJournal(texts: string[] = []) {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1100,
     height: 800,
@@ -37,13 +37,13 @@ async function openJournal(texts: string[] = []) {
           })),
         },
       },
+      handlers: { command: null },
     },
   });
-  await app.nativeEvent(bridge, "notes", library);
+  await emit(app, "notes", library);
   await app.press("Дневник");
   const sent = (name: string) =>
-    app
-      .nativeCommands(bridge)
+    commands(app)
       ?.filter((command) => command.name === name)
       .map((command) => (command.args as { text: string }).text)
       .join("|");
@@ -94,13 +94,11 @@ test("journal links: an @ that names nothing stays in the text", async () => {
 
 test("journal links: the feed shows the name the note has now and opens it", async () => {
   const { app } = await openJournal([`Был ${PLAN}.`]);
-  await app.nativeEvent(bridge, "notes", [note("note:plan", "Новый план")]);
+  await emit(app, "notes", [note("note:plan", "Новый план")]);
   expect(app.texts().join("|")).toContain(`Был ${chip("Новый план")}.`);
   expect(app.texts().join("|")).not.toContain("atlas://");
   await app.press("id:journal-feed >> id:journal-chip");
-  expect(app.nativeCommands(bridge)?.map((one) => one.name)).toContain(
-    "notes.read",
-  );
+  expect(commands(app)?.map((one) => one.name)).toContain("notes.read");
   expect(app.layout(`label:${FIELD}`)).toBeFalsy();
 });
 
@@ -144,7 +142,7 @@ test("journal links: an edit around a link keeps it to the letter", async () => 
   await app.press("label:Сослаться на «План»");
   await app.press("Сохранить");
   expect(sent("journal.update")).toEqual(`${stored} И ещё ${PLAN}`.concat(" "));
-  await app.nativeEvent(bridge, "journalUpdated", {
+  await emit(app, "journalUpdated", {
     id: "entry-0",
     text: `${stored} И ещё ${PLAN} `,
     version: "v2",
@@ -161,7 +159,7 @@ test("journal links: an opened and untouched edit gives way to another", async (
 test("journal links: a note says which entries name it, and leads to them", async () => {
   const { app } = await openJournal([`Утро.\nБыл ${PLAN}, и хорошо.`]);
   await app.press("id:journal-feed >> id:journal-chip");
-  await app.nativeEvent(bridge, "noteBody", {
+  await emit(app, "noteBody", {
     id: "note:plan",
     request: 1,
     note: {

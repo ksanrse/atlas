@@ -1,146 +1,154 @@
-//! The graph's input: the pointer, the wheel and the keys. It lands on one
-//! layer, in several pieces when something floats over the graph, and the layer
-//! blocks the mouse for what lies under it, the surface's view included.
+//! The graph's input: what the screen sent is read here, and the pointer, the
+//! wheel, the pinch and the keys change the state as they did over the
+//! element.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use gpui::prelude::*;
-use gpui::{
-    div, point, px, Bounds, CursorStyle, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, PinchEvent, Pixels, ScrollEvent,
-};
+use serde_json::Value;
 
 use super::GraphState;
-use crate::nsh_bridge::graph_cover::Piece;
 
-/// Builds the pieces. The first of them holds the keyboard.
-pub(super) fn layer(
-    state: &Rc<RefCell<GraphState>>,
-    focus: &FocusHandle,
-    under: Rc<[Bounds<Pixels>]>,
-    open: Rc<dyn Fn(usize)>,
-    pressed: Rc<dyn Fn()>,
-) -> Piece {
-    let (state, focus) = (state.clone(), focus.clone());
-    let hovering = state.borrow().hovered.is_some();
-    Rc::new(move |i, size| {
-        let down = (state.clone(), focus.clone(), open.clone());
-        let told = pressed.clone();
-        let holes = under.clone();
-        let moving = state.clone();
-        let left = state.clone();
-        let up = state.clone();
-        let out = state.clone();
-        let wheel = state.clone();
-        let pinch = state.clone();
-        let keys = (state.clone(), open.clone());
-        let mut input = div()
-            .id(("atlas.graph", i))
-            .w(size.width)
-            .h(size.height)
-            .occlude()
-            .cursor(if hovering {
-                CursorStyle::PointingHand
-            } else {
-                CursorStyle::Arrow
-            })
-            .on_mouse_down(
-                MouseButton::Left,
-                move |event: &MouseDownEvent, window, cx| {
-                    let (state, focus, open) = &down;
-                    focus.focus(window, cx);
-                    told();
-                    let pressed = {
-                        let mut state = state.borrow_mut();
-                        state.down(event.position);
-                        state.node_at(event.position)
-                    };
-                    if let Some(i) = pressed.filter(|_| event.click_count == 2) {
-                        state.borrow_mut().drag = None;
-                        open(i);
-                    }
-                    window.refresh();
-                },
-            )
-            .on_mouse_move(move |event: &MouseMoveEvent, window, _| {
-                if moving.borrow_mut().moved(event.position) {
-                    window.refresh();
-                }
-            })
-            .on_hover(move |inside, window, _| {
-                let mut state = left.borrow_mut();
-                // From one piece to the next is not leaving the graph.
-                let (at, corner) = (window.mouse_position(), state.bounds.origin);
-                let still = !holes.is_empty()
-                    && state.bounds.contains(&at)
-                    && !holes.iter().any(|&hole| (hole + corner).contains(&at));
-                if !inside && !still && state.drag.is_none() && state.hovered.take().is_some() {
-                    window.refresh();
-                }
-            })
-            .on_mouse_up(MouseButton::Left, move |event, window, _| {
-                up.borrow_mut().up(event.position);
-                window.refresh();
-            })
-            .on_mouse_up_out(MouseButton::Left, move |event, window, _| {
-                out.borrow_mut().up(event.position);
-                window.refresh();
-            })
-            .on_scroll(move |event: &ScrollEvent, window, cx| {
-                let dy = f32::from(event.delta.pixel_delta(px(20.0)).y);
-                wheel
-                    .borrow_mut()
-                    .zoom_at((dy * 0.006).exp(), event.position);
-                cx.stop_propagation();
-                window.refresh();
-            })
-            .on_pinch(move |event: &PinchEvent, window, _| {
-                pinch
-                    .borrow_mut()
-                    .zoom_at((1.0 + event.delta).max(0.1), event.position);
-                window.refresh();
-            });
-        if i == 0 {
-            input =
-                input
-                    .track_focus(&focus)
-                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                        let (state, open) = &keys;
-                        let key = event.keystroke.key.as_str();
-                        if event.keystroke.modifiers.platform || event.keystroke.modifiers.control {
-                            return;
-                        }
-                        let selected = state.borrow().selected;
-                        if key == "enter" {
-                            if let Some(i) = selected {
-                                cx.stop_propagation();
-                                open(i);
-                            }
-                            return;
-                        }
-                        let mut state = state.borrow_mut();
-                        let centre = state.bounds.center();
-                        let pan = point(px(40.0), px(40.0));
-                        match key {
-                            "=" | "+" => state.zoom_at(1.3, centre),
-                            "-" | "_" => state.zoom_at(1.0 / 1.3, centre),
-                            "0" => state.model.camera.follows = true,
-                            "escape" => state.selected = None,
-                            "left" | "right" | "up" | "down" => {
-                                let camera = &mut state.model.camera;
-                                camera.pan.0 += f32::from(pan.x)
-                                    * f32::from(i8::from(key == "left") - i8::from(key == "right"));
-                                camera.pan.1 += f32::from(pan.y)
-                                    * f32::from(i8::from(key == "up") - i8::from(key == "down"));
-                                camera.follows = false;
-                            }
-                            _ => return,
-                        }
-                        cx.stop_propagation();
-                        window.refresh();
-                    });
+/// One event from the screen, in points from the graph's top left corner.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Input {
+    Down { x: f32, y: f32, clicks: u32 },
+    Move { x: f32, y: f32 },
+    Up { x: f32, y: f32 },
+    Leave,
+    Wheel { x: f32, y: f32, dy: f32 },
+    Pinch { x: f32, y: f32, scale: f32 },
+    Key { key: String, meta: bool },
+}
+
+/// What the screen has to hear after an event.
+#[derive(Default, Debug, PartialEq)]
+pub(crate) struct Heard {
+    /// A primary press landed on the graph.
+    pub(crate) pressed: bool,
+    /// The node to open.
+    pub(crate) open: Option<usize>,
+}
+
+/// The key names of `KeyEvent.key` (and of the old element) as the graph
+/// reads them.
+fn named(key: &str) -> String {
+    match key {
+        "Enter" | "enter" => "enter".into(),
+        "Escape" | "escape" => "escape".into(),
+        "ArrowLeft" | "left" => "left".into(),
+        "ArrowRight" | "right" => "right".into(),
+        "ArrowUp" | "up" => "up".into(),
+        "ArrowDown" | "down" => "down".into(),
+        other => other.to_owned(),
+    }
+}
+
+fn flag(value: &Value, name: &str) -> bool {
+    value.get(name).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// Reads one event of `Atlas.graphInput`.
+pub(crate) fn parse(value: &Value) -> Option<Input> {
+    let kind = value.get("type")?.as_str()?;
+    let at = || {
+        Some((
+            value.get("x")?.as_f64()? as f32,
+            value.get("y")?.as_f64()? as f32,
+        ))
+    };
+    let primary = || {
+        value
+            .get("button")
+            .and_then(Value::as_str)
+            .is_none_or(|button| button == "left")
+    };
+    Some(match kind {
+        "down" if primary() => {
+            let (x, y) = at()?;
+            let clicks = value.get("clicks").and_then(Value::as_u64).unwrap_or(1) as u32;
+            Input::Down { x, y, clicks }
         }
-        input.into_any_element()
+        "move" => {
+            let (x, y) = at()?;
+            Input::Move { x, y }
+        }
+        "up" if primary() => {
+            let (x, y) = at()?;
+            Input::Up { x, y }
+        }
+        "leave" => Input::Leave,
+        "wheel" => {
+            let (x, y) = at()?;
+            let dy = value.get("dy").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            Input::Wheel { x, y, dy }
+        }
+        "pinch" => {
+            let (x, y) = at()?;
+            let scale = value.get("scale").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+            Input::Pinch { x, y, scale }
+        }
+        "key" => {
+            let key = value.get("key")?.as_str()?;
+            let meta = flag(value, "meta") || flag(value, "control") || flag(value, "platform");
+            Input::Key {
+                key: named(key),
+                meta,
+            }
+        }
+        _ => return None,
     })
+}
+
+impl GraphState {
+    pub(crate) fn hear(&mut self, input: Input) -> Heard {
+        let mut heard = Heard::default();
+        match input {
+            Input::Down { x, y, clicks } => {
+                heard.pressed = true;
+                self.down((x, y));
+                if clicks == 2 {
+                    if let Some(i) = self.node_at((x, y)) {
+                        self.drag = None;
+                        heard.open = Some(i);
+                    }
+                }
+            }
+            Input::Move { x, y } => {
+                self.moved((x, y));
+            }
+            Input::Up { x, y } => self.up((x, y)),
+            Input::Leave => self.leave(),
+            Input::Wheel { x, y, dy } => self.zoom_at((dy * 0.006).exp(), (x, y)),
+            Input::Pinch { x, y, scale } => {
+                self.zoom_at((1.0 + scale).max(0.1), (x, y));
+            }
+            Input::Key { key, meta } => {
+                if meta {
+                    return heard;
+                }
+                if key == "enter" {
+                    if let Some(i) = self.selected {
+                        heard.open = Some(i);
+                    }
+                    return heard;
+                }
+                let centre = (self.size.0 / 2.0, self.size.1 / 2.0);
+                let pan = 40.0;
+                match key.as_str() {
+                    "=" | "+" => self.zoom_at(1.3, centre),
+                    "-" | "_" => self.zoom_at(1.0 / 1.3, centre),
+                    "0" => self.model.camera.follows = true,
+                    "escape" => self.selected = None,
+                    "left" | "right" | "up" | "down" => {
+                        let camera = &mut self.model.camera;
+                        camera.pan.0 +=
+                            pan * f32::from(i8::from(key == "left") - i8::from(key == "right"));
+                        camera.pan.1 +=
+                            pan * f32::from(i8::from(key == "up") - i8::from(key == "down"));
+                        camera.follows = false;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        heard
+    }
 }

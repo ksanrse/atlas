@@ -74,7 +74,7 @@ import type {
   RichEditorSession,
   RichEditorStyles,
 } from "nsh/base";
-import type { ListRef, ViewRef, WheelEvent } from "nsh";
+import type { ViewRef, WheelEvent } from "nsh";
 import { swipeWheel } from "./page-swipe";
 import { windows } from "nsh/desktop";
 import { type NativeMenuItem, popupNativeMenu } from "./native-menu";
@@ -2576,12 +2576,9 @@ export function NotesPage(props: {
   dark: boolean;
   titlebarInset: number;
   onBack?: () => void;
-  benchmarkNotes?: NoteRow[] | null;
   /// The Engine's own Russian text while notes cannot be read or written.
   error?: () => string | null;
   onRetry?: () => void;
-  /// A press on the open note's bar where that bar is the window's own band.
-  onDrag?: (clicks: number) => void;
 }) {
   askForNotes();
   const engineError = () => props.error?.() ?? null;
@@ -2626,20 +2623,13 @@ export function NotesPage(props: {
           of={[{ id: selectedId() ?? "" }]}
           key={((row: { id: string }) => row.id) as any}
         >
-          {(row) => (
-            <NoteView
-              colors={props.colors}
-              dark={props.dark}
-              onDrag={props.onDrag}
-            />
-          )}
+          {(row) => <NoteView colors={props.colors} dark={props.dark} />}
         </Each>
       ) : (
         <LibraryView
           colors={props.colors}
           dark={props.dark}
           onBack={props.onBack}
-          benchmarkNotes={props.benchmarkNotes}
           engineError={props.error}
         />
       )}
@@ -2785,16 +2775,14 @@ function LibraryView(props: {
   colors: ThemeColors;
   dark: boolean;
   onBack?: () => void;
-  benchmarkNotes?: NoteRow[] | null;
   engineError?: () => string | null;
 }) {
   const colors = props.colors;
-  const waits = () => loading() && !props.benchmarkNotes;
+  const waits = () => loading();
   /// Only the usual order can be told from the top of the library.
   const early = () =>
     librarySort() === "updated-desc" && firstOnes().length > 0;
-  const items = () =>
-    props.benchmarkNotes ?? (loading() ? firstOnes() : library.rows());
+  const items = () => (loading() ? firstOnes() : library.rows());
   /// What the page is, as a value of its own: the rows change under a list that
   /// stays, and with it the place it was scrolled to.
   const face = computed(() => {
@@ -2935,7 +2923,7 @@ function LibraryView(props: {
       ) : null}
       <View
         class="min-h-0 flex-1"
-        style={{ pointerEvents: props.benchmarkNotes ? "none" : "auto" }}
+        style={{ pointerEvents: "auto" }}
         onLayout={(event) => {
           const w = event.bounds.size.width;
           const next = w > 0 ? w < COMPACT_LIBRARY : null;
@@ -2966,9 +2954,9 @@ function LibraryView(props: {
             <EmptyLibrary colors={colors} />
           )
         ) : compact() ? (
-          libraryList(items, colors, props.dark, Boolean(props.benchmarkNotes))
+          libraryList(items, colors, props.dark)
         ) : (
-          libraryTable(items, colors, props.dark, Boolean(props.benchmarkNotes))
+          libraryTable(items, colors, props.dark)
         )}
       </View>
       {/* Out of the header and over the page: the one thing the library always
@@ -2976,9 +2964,7 @@ function LibraryView(props: {
         the accent rather than glassy: a floating button that lets the rows
         show through reads as disabled. */}
       <View
-        onPress={() => {
-          if (!props.benchmarkNotes) createNote();
-        }}
+        onPress={() => createNote()}
         role="button"
         accessibilityLabel="Новая заметка"
         class="absolute flex-row items-center justify-center"
@@ -3033,21 +3019,6 @@ function openNoteMenu(
   );
 }
 
-/// The cards in rows, as many to a row as their smallest width allows. The rows
-/// go through a virtualized list: a library of ten thousand notes makes the
-/// cards that are in view and no others.
-let benchmarkList: { ref: ListRef; count: number } | null = null;
-
-export function jumpBenchmarkLibrary(fraction: number) {
-  if (!benchmarkList) return false;
-  const { ref, count } = benchmarkList;
-  ref.scrollToIndex({
-    index: Math.floor((count - 1) * fraction),
-    animated: false,
-  });
-  return true;
-}
-
 /// A row the pointer rests on, or goes down on, is read before it is opened.
 /// The open note and one with text of the person's own have nothing to read.
 const readsAhead = (note: () => NoteRow) => {
@@ -3071,7 +3042,6 @@ function libraryTable(
   items: () => readonly NoteRow[],
   colors: ThemeColors,
   dark: boolean,
-  benchmark = false,
 ) {
   const wash = surfaceWash(dark, 0.07);
   /// No icons anywhere in the table: the header's labels and the rows' texts
@@ -3092,13 +3062,6 @@ function libraryTable(
     <View class="min-h-0 flex-1 flex-col">
       <TableHead colors={colors} />
       <List
-        ref={
-          benchmark
-            ? (ref) => {
-                benchmarkList = ref ? { ref, count: items().length } : null;
-              }
-            : undefined
-        }
         each={items()}
         keyExtractor={(note: NoteRow) => "note:" + text(note.id)}
         estimatedItemSize={TABLE_ROW_H}
@@ -3157,18 +3120,10 @@ function libraryList(
   items: () => readonly NoteRow[],
   colors: ThemeColors,
   dark: boolean,
-  benchmark = false,
 ) {
   const wash = surfaceWash(dark, 0.07);
   return (
     <List
-      ref={
-        benchmark
-          ? (ref) => {
-              benchmarkList = ref ? { ref, count: items().length } : null;
-            }
-          : undefined
-      }
       each={items()}
       keyExtractor={(note: NoteRow) => "note:" + text(note.id)}
       estimatedItemSize={LIST_ROW_H}
@@ -3753,11 +3708,7 @@ function onPageSpacePress() {
   caretToEnd();
 }
 
-function NoteView(props: {
-  colors: ThemeColors;
-  dark: boolean;
-  onDrag?: (clicks: number) => void;
-}) {
+function NoteView(props: { colors: ThemeColors; dark: boolean }) {
   useHiddenScrollbar();
   bindMentionColors(
     () => props.colors,
@@ -3956,7 +3907,6 @@ function NoteView(props: {
             dark={props.dark}
             onRename={renameOpenNote}
             menu={() => noteMenu(selectedId() ?? "")}
-            onDrag={props.onDrag}
           />
         )}
         <NotesOutlineRail

@@ -51,10 +51,6 @@ pub(crate) struct Leave {
 }
 
 impl Leave {
-    pub(crate) fn idle(&self) -> bool {
-        self.held.is_none()
-    }
-
     /// A second quit joins the wait under way: it neither starts another nor
     /// gets past it.
     pub(crate) fn ask(&mut self, way: Way) -> (Answer, Option<Turn>) {

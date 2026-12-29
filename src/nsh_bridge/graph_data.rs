@@ -88,11 +88,6 @@ impl Names {
         self.text.shrink_to_fit();
         self.ends.shrink_to_fit();
     }
-
-    #[cfg(feature = "graph-profile")]
-    pub(crate) fn bytes(&self) -> usize {
-        self.text.capacity() + self.ends.capacity() * 4
-    }
 }
 
 /// Every record and every link between two of them.

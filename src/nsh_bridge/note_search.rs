@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
 use serde_json::{json, Value};
 
 use crate::store::{Found, NoteRow, Search};
@@ -74,8 +74,19 @@ pub(super) struct Searcher {
     asks: Sender<Ask>,
 }
 
+impl Drop for Searcher {
+    /// Hot reload drops the searcher while its thread may still walk a large
+    /// library: mark every ask past so it stops at the next stretch and exits
+    /// when the channel closes.
+    fn drop(&mut self) {
+        for latest in self.latest.0.iter() {
+            latest.store(u64::MAX, Ordering::Release);
+        }
+    }
+}
+
 impl Searcher {
-    pub(super) fn start(context: ComponentContext) -> Self {
+    pub(super) fn start(context: Events) -> Self {
         Self::answering(move |found| context.emit("notesFound", found))
     }
 

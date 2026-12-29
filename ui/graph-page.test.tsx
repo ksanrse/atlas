@@ -68,11 +68,10 @@ test("graph page: the switch is as far from the right edge as from the top", asy
 test("graph page: links are drawn until switched off", async () => {
   const app = await open("./graph-page-fixture.tsx", page);
   expect(graphProps(app).links.on).toBe(true);
-  const press = (checked: boolean) =>
-    app.nativeEvent("id:toggle:Показывать связи", "change", { checked });
-  await press(false);
+  const press = () => app.press("id:toggle:Показывать связи");
+  await press();
   expect(graphProps(app).links).toEqual({ on: false, fade: true });
-  await press(true);
+  await press();
   expect(graphProps(app).links).toEqual({ on: true, fade: true });
 });
 

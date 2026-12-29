@@ -70,7 +70,7 @@ test("the crash reports are offered on by default, beside the manual ones", asyn
 });
 
 test("the settings page offers the one report and opens the dialog", async () => {
-  const app = await open("./App.tsx", { width: 1200, height: 900 });
+  const app = await open("./test-app.tsx", { width: 1200, height: 900 });
   await app.press("Настройки");
   await app.press("label:Обратная связь");
   const shown = app.texts().join("\n");
@@ -98,7 +98,7 @@ test("the settings page offers the one report and opens the dialog", async () =>
 // The bar's bug icon is the second way into the same dialog: the settings row is
 // for a person already there, the icon for one who is working.
 test("the bar's bug icon opens the same dialog", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     width: 1200,
     height: 900,
     // The foot of the bar holds the tracker's door: the layout with tabs along

@@ -1,6 +1,7 @@
 import { rowsOf, bodyOf } from "./note-row";
 import { mount, Text, View } from "nsh";
 import { GraphPage } from "./graph-page";
+import { TestGraphSurface } from "./test-graph-surface";
 import { addNote, noteName, setNotes } from "./notes";
 import { fallback } from "./state";
 import type { Note } from "./state";
@@ -30,6 +31,12 @@ mount(() => (
     >
       <Text>Оставить одну</Text>
     </View>
-    <GraphPage colors={fallback.colors} titleOf={noteName} onOpen={() => {}} />
+    <GraphPage
+      colors={fallback.colors}
+      titleOf={noteName}
+      graphInput={() => {}}
+      surface={TestGraphSurface}
+      onOpen={() => {}}
+    />
   </View>
 ));

@@ -4,7 +4,10 @@ use serde_json::json;
 
 use super::super::graph_data::{GAME, JOURNAL, NOTE, PROJECT, TASK, TRAINING};
 use super::super::graph_feed::{Feed, Item};
-use super::super::graph_paint::captioned;
+use super::super::graph_look::floor_radius;
+use super::super::graph_model::Camera;
+use super::super::graph_paint::{captioned, on_screen};
+use super::super::graph_widget::input::{parse, Heard, Input};
 use super::super::graph_widget::GraphState;
 use super::*;
 use crate::store::Note;
@@ -37,6 +40,38 @@ fn kinds(data: &GraphData) -> Vec<u8> {
     let mut kinds: Vec<u8> = data.records().iter().map(|r| r.kind()).collect();
     kinds.sort_unstable();
     kinds
+}
+
+/// The graph on a 400 by 400 view, its nodes a line 60 points apart with
+/// node 0 at (50, 200), and the camera not following the layout.
+fn scene() -> GraphState {
+    let data = GraphData::view(feed().library(), 0);
+    let mut state = GraphState::default();
+    let n = data.len();
+    state.model.data = data;
+    state.model.positions = (0..n).map(|i| [(i as f32 - 2.5) * 60.0, 0.0]).collect();
+    state.model.radius = vec![6 * 256; n];
+    state.model.extent = ([-150.0, 0.0], [150.0, 0.0]);
+    state.model.camera = Camera {
+        zoom: 1.0,
+        pan: (0.0, 0.0),
+        follows: false,
+    };
+    state.size = (400.0, 400.0);
+    state.floor = floor_radius(state.size, n);
+    state
+}
+
+fn at_node(state: &GraphState, i: usize) -> (f32, f32) {
+    on_screen(&state.model, state.size, state.model.positions[i])
+}
+
+fn hear(state: &mut GraphState, event: serde_json::Value) -> Heard {
+    state.hear(parse(&event).expect("the event is read"))
+}
+
+fn close(a: (f32, f32), b: (f32, f32)) -> bool {
+    (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3
 }
 
 #[test]
@@ -122,4 +157,295 @@ fn every_kind_takes_its_colour_from_the_theme() {
     let colors = json!({"types": {"note": "#000001", "game": "#000002"}});
     let kinds = kind_colors(&colors, 9);
     assert_eq!(kinds, [1, 9, 9, 9, 2, 9]);
+}
+
+#[test]
+fn moving_over_a_node_aims_the_caption_and_leaving_forgets_it() {
+    let mut state = scene();
+    let i = (0..state.model.data.len())
+        .find(|&i| state.model.data.records()[i].kind() != NOTE)
+        .unwrap();
+    let (x, y) = at_node(&state, i);
+    let heard = hear(&mut state, json!({"type": "move", "x": x, "y": y}));
+    assert_eq!(heard, Heard::default());
+    assert_eq!(state.focus(), Some(i));
+    let (shown, title) = state.caption().unwrap();
+    assert_eq!(shown, i);
+    assert_eq!(
+        captioned(title, state.model.data.records()[i].kind()),
+        format!(
+            "{} · {}",
+            title,
+            super::super::graph_data::KIND_NAMES[state.model.data.records()[i].kind() as usize]
+        )
+    );
+    // A note is named by the screen once it hears `pointed`.
+    let note = (0..state.model.data.len())
+        .find(|&i| state.model.data.records()[i].kind() == NOTE)
+        .unwrap();
+    let (x, y) = at_node(&state, note);
+    hear(&mut state, json!({"type": "move", "x": x, "y": y}));
+    assert_eq!(state.focus_note(), Some(("x", 0)));
+    assert_eq!(state.caption(), None);
+    state.named = Some(("x".into(), "Идея".into()));
+    assert_eq!(state.caption(), Some((note, "Идея")));
+    // Another note's name is not this one's.
+    state.named = Some(("другая".into(), "Чужое".into()));
+    assert_eq!(state.caption(), None);
+    hear(&mut state, json!({"type": "leave"}));
+    assert_eq!(state.focus(), None);
+    assert_eq!(state.caption(), None);
+}
+
+#[test]
+fn a_wheel_zooms_around_the_pointer() {
+    let mut state = scene();
+    let cursor = (120.0, 210.0);
+    let before = state.place(cursor);
+    let heard = hear(
+        &mut state,
+        json!({"type": "wheel", "x": cursor.0, "y": cursor.1, "dy": 100.0}),
+    );
+    assert_eq!(heard, Heard::default());
+    assert!(state.model.camera.zoom > 1.0);
+    assert!(!state.model.camera.follows);
+    assert!(close(state.place(cursor), before));
+    // Scrolling back takes the zoom back.
+    hear(
+        &mut state,
+        json!({"type": "wheel", "x": cursor.0, "y": cursor.1, "dy": -100.0}),
+    );
+    assert!((state.model.camera.zoom - 1.0).abs() < 1e-4);
+}
+
+#[test]
+fn a_pinch_zooms_around_its_middle_and_stops_at_the_limits() {
+    let mut state = scene();
+    let cursor = (220.0, 180.0);
+    let before = state.place(cursor);
+    hear(
+        &mut state,
+        json!({"type": "pinch", "x": cursor.0, "y": cursor.1, "scale": 0.5}),
+    );
+    assert!((state.model.camera.zoom - 1.5).abs() < 1e-4);
+    assert!(close(state.place(cursor), before));
+    for _ in 0..10 {
+        hear(
+            &mut state,
+            json!({"type": "pinch", "x": cursor.0, "y": cursor.1, "scale": 10.0}),
+        );
+    }
+    assert_eq!(state.model.camera.zoom, 6.0);
+    // A pinch that only starts moves nothing.
+    let zoom = state.model.camera.zoom;
+    hear(
+        &mut state,
+        json!({"type": "pinch", "x": cursor.0, "y": cursor.1, "scale": 0.0}),
+    );
+    assert_eq!(state.model.camera.zoom, zoom);
+}
+
+#[test]
+fn a_double_click_opens_the_node_and_keeps_no_drag() {
+    let mut state = scene();
+    let i = 2;
+    let (x, y) = at_node(&state, i);
+    let heard = hear(
+        &mut state,
+        json!({"type": "down", "x": x, "y": y, "button": "left", "clicks": 2}),
+    );
+    assert!(heard.pressed);
+    assert_eq!(heard.open, Some(i));
+    assert!(!state.dragging());
+    // Empty space opens nothing.
+    let heard = hear(
+        &mut state,
+        json!({"type": "down", "x": 20.0, "y": 20.0, "button": "left", "clicks": 2}),
+    );
+    assert!(heard.pressed);
+    assert_eq!(heard.open, None);
+}
+
+#[test]
+fn a_click_selects_and_enter_opens_the_selected_node() {
+    let mut state = scene();
+    let i = 3;
+    let (x, y) = at_node(&state, i);
+    let heard = hear(&mut state, json!({"type": "down", "x": x, "y": y}));
+    assert!(heard.pressed);
+    assert_eq!(heard.open, None);
+    let heard = hear(&mut state, json!({"type": "up", "x": x, "y": y}));
+    assert_eq!(heard.open, None);
+    assert_eq!(state.selected, Some(i));
+    let heard = hear(&mut state, json!({"type": "key", "key": "Enter"}));
+    assert_eq!(heard.open, Some(i));
+    assert!(!heard.pressed);
+    // With a modifier the screen keeps the key.
+    let heard = hear(
+        &mut state,
+        json!({"type": "key", "key": "Enter", "meta": true}),
+    );
+    assert_eq!(heard.open, None);
+    let heard = hear(
+        &mut state,
+        json!({"type": "key", "key": "Enter", "control": true}),
+    );
+    assert_eq!(heard.open, None);
+    // Escape lets go of the selection.
+    hear(&mut state, json!({"type": "key", "key": "Escape"}));
+    assert_eq!(state.selected, None);
+    let heard = hear(&mut state, json!({"type": "key", "key": "enter"}));
+    assert_eq!(heard.open, None);
+}
+
+#[test]
+fn dragging_the_view_moves_the_camera_and_a_click_clears_the_choice() {
+    let mut state = scene();
+    let i = 1;
+    let (x, y) = at_node(&state, i);
+    hear(&mut state, json!({"type": "down", "x": x, "y": y}));
+    hear(&mut state, json!({"type": "up", "x": x, "y": y}));
+    assert_eq!(state.selected, Some(i));
+    // A press on empty space, moved, drags the view.
+    hear(&mut state, json!({"type": "down", "x": 20.0, "y": 20.0}));
+    hear(&mut state, json!({"type": "move", "x": 50.0, "y": 70.0}));
+    assert_eq!(state.model.camera.pan, (30.0, 50.0));
+    assert!(!state.model.camera.follows);
+    hear(&mut state, json!({"type": "up", "x": 50.0, "y": 70.0}));
+    assert_eq!(state.selected, Some(i));
+    // A press and release in the same place clears the choice.
+    hear(&mut state, json!({"type": "down", "x": 20.0, "y": 20.0}));
+    hear(&mut state, json!({"type": "up", "x": 20.0, "y": 20.0}));
+    assert_eq!(state.selected, None);
+}
+
+#[test]
+fn dragging_a_node_pins_it_and_release_does_not_select_it() {
+    let mut state = scene();
+    let i = 4;
+    let (x, y) = at_node(&state, i);
+    hear(&mut state, json!({"type": "down", "x": x, "y": y}));
+    // A small shake stays a click.
+    hear(
+        &mut state,
+        json!({"type": "move", "x": x + 2.0, "y": y + 1.0}),
+    );
+    assert_eq!(state.model.camera.follows, false);
+    hear(
+        &mut state,
+        json!({"type": "up", "x": x + 2.0, "y": y + 1.0}),
+    );
+    assert_eq!(state.selected, Some(i));
+    // A real drag keeps the view still and does not select.
+    let mut state = scene();
+    state.model.camera.follows = true;
+    hear(&mut state, json!({"type": "down", "x": x, "y": y}));
+    hear(
+        &mut state,
+        json!({"type": "move", "x": x + 30.0, "y": y + 10.0}),
+    );
+    assert!(!state.model.camera.follows);
+    assert!(state.dragging());
+    hear(
+        &mut state,
+        json!({"type": "up", "x": x + 30.0, "y": y + 10.0}),
+    );
+    assert!(!state.dragging());
+    assert_eq!(state.selected, None);
+}
+
+#[test]
+fn keys_zoom_pan_and_send_the_view_back_to_the_whole_graph() {
+    let mut state = scene();
+    // The camera starts not following; the keys keep it where they put it.
+    state.model.camera.zoom = 1.0;
+    state.model.camera.pan = (0.0, 0.0);
+    hear(&mut state, json!({"type": "key", "key": "="}));
+    assert!((state.model.camera.zoom - 1.3).abs() < 1e-4);
+    assert_eq!(state.model.camera.pan, (0.0, 0.0));
+    hear(&mut state, json!({"type": "key", "key": "-"}));
+    assert!((state.model.camera.zoom - 1.0).abs() < 1e-4);
+    for (key, pan) in [
+        ("ArrowLeft", (40.0, 0.0)),
+        ("ArrowRight", (0.0, 0.0)),
+        ("ArrowUp", (0.0, 40.0)),
+        ("ArrowDown", (0.0, 0.0)),
+    ] {
+        hear(&mut state, json!({"type": "key", "key": key}));
+        assert_eq!(state.model.camera.pan, pan);
+        assert!(!state.model.camera.follows);
+    }
+    hear(&mut state, json!({"type": "key", "key": "0"}));
+    assert!(state.model.camera.follows);
+    // A modified key is the screen's.
+    let zoom = state.model.camera.zoom;
+    let pan = state.model.camera.pan;
+    hear(&mut state, json!({"type": "key", "key": "=", "meta": true}));
+    assert_eq!(
+        (state.model.camera.zoom, state.model.camera.pan),
+        (zoom, pan)
+    );
+}
+
+#[test]
+fn input_reads_what_the_screen_sends_and_ignores_the_rest() {
+    assert_eq!(
+        parse(&json!({"type": "down", "x": 1.0, "y": 2.0, "clicks": 2})),
+        Some(Input::Down {
+            x: 1.0,
+            y: 2.0,
+            clicks: 2
+        })
+    );
+    assert_eq!(
+        parse(&json!({"type": "down", "x": 1.0, "y": 2.0, "button": "right"})),
+        None
+    );
+    assert_eq!(
+        parse(&json!({"type": "up", "x": 1.0, "y": 2.0, "button": "middle"})),
+        None
+    );
+    assert_eq!(
+        parse(&json!({"type": "up", "x": 1.0, "y": 2.0})),
+        Some(Input::Up { x: 1.0, y: 2.0 })
+    );
+    assert_eq!(
+        parse(&json!({"type": "move", "x": 3.0, "y": 4.0})),
+        Some(Input::Move { x: 3.0, y: 4.0 })
+    );
+    assert_eq!(parse(&json!({"type": "move", "x": 3.0})), None);
+    assert_eq!(parse(&json!({"type": "leave"})), Some(Input::Leave));
+    assert_eq!(
+        parse(&json!({"type": "wheel", "x": 1.0, "y": 2.0, "dy": 16.0, "precise": false})),
+        Some(Input::Wheel {
+            x: 1.0,
+            y: 2.0,
+            dy: 16.0
+        })
+    );
+    assert_eq!(
+        parse(&json!({"type": "pinch", "x": 1.0, "y": 2.0, "scale": 0.25})),
+        Some(Input::Pinch {
+            x: 1.0,
+            y: 2.0,
+            scale: 0.25
+        })
+    );
+    assert_eq!(
+        parse(&json!({"type": "key", "key": "ArrowLeft", "shift": true})),
+        Some(Input::Key {
+            key: "left".into(),
+            meta: false
+        })
+    );
+    assert_eq!(
+        parse(&json!({"type": "key", "key": "+", "meta": true})),
+        Some(Input::Key {
+            key: "+".into(),
+            meta: true
+        })
+    );
+    assert_eq!(parse(&json!({"type": "key"})), None);
+    assert_eq!(parse(&json!({"type": "tap", "x": 1.0, "y": 2.0})), None);
+    assert_eq!(parse(&json!({"x": 1.0, "y": 2.0})), None);
 }

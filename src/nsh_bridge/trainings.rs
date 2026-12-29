@@ -3,7 +3,7 @@
 //! `trainings.load` on the `trainings` event. Read-only — the Hevy connector
 //! writes these objects, Atlas never does.
 
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
 use serde_json::json;
 use std::thread;
 
@@ -16,7 +16,7 @@ use crate::store::Engine;
 /// Answers `trainings.load` on the `trainings` event. A demo run shows the
 /// seed below: eight weeks of strength and cardio training, the shape the
 /// Hevy connector writes into a real Engine.
-pub(super) fn load(context: ComponentContext, feed: Feed, demo: bool) {
+pub(super) fn load(context: Events, feed: Feed, demo: bool) {
     thread::spawn(move || {
         let workouts = if demo {
             demo_workouts()

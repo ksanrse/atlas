@@ -26,17 +26,18 @@ import {
   formatJournalStamp,
 } from "./journal-model";
 import { fallback, resolveAppearanceColors } from "./state";
+import { commands, emit } from "./test-core";
 
 /// The window opens on the journal now, so a test that drives the journal's
 /// composer is already where it needs to be.
 async function openJournal(options?: OpenOptions | null) {
-  const app = await open("./App.tsx", options);
+  const app = await open("./test-app.tsx", options);
   await app.press("Дневник");
   return app;
 }
 
 test("shows the shared Atlas navigation and the journal's own screen", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     clock: { time: new Date(2026, 11, 11, 9) },
   });
   // Rail holds the top-level spaces and utility buttons; the sidebar lists
@@ -66,14 +67,17 @@ test("shows the shared Atlas navigation and the journal's own screen", async () 
 });
 
 test("a shipped app keeps the screens it is not ready to ship out of the sidebar", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1100,
     height: 800,
     // The Rust side answers `devPages: false` for a release build without
     // ATLAS_DEV_PAGES=1: tasks, games and the developers' page are not
     // shipped, and the window lands on the journal.
-    host: { params: { atlas: { ...fallback, devPages: false } } },
+    host: {
+      params: { atlas: { ...fallback, devPages: false } },
+      handlers: { command: null },
+    },
   });
   expect(app.count("label:Дневник")).toBeGreaterThanOrEqual(1);
   expect(app.count("label:Заметки")).toBeGreaterThanOrEqual(1);
@@ -115,7 +119,7 @@ test("draws caption buttons on Windows and Linux only when the system reserves n
 });
 
 test("shows the journal without a calendar pane", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     width: 1100,
     clock: { time: new Date(2026, 9, 26) },
   });
@@ -151,7 +155,7 @@ test("shows the journal date to the left after a hover", async () => {
   });
   await app.type("Новая запись в дневник", "первая");
   await app.press("Отправить запись");
-  await app.clock.fastForward(60_000);
+  await app.clock!.fastForward(60_000);
   await app.type("Новая запись в дневник", "вторая");
   await app.press("Отправить запись");
   expect(app.texts()).toContain("среда, 28 октября");
@@ -283,7 +287,7 @@ test("keeps preview journal entries without the engine", async () => {
 test("adds a task in preview without the engine", async () => {
   // The dialog's footer needs a window the app itself would have: at the
   // harness's tiny default the card is cut and its buttons leave the tree.
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     width: 1200,
     height: 800,
   });
@@ -302,7 +306,7 @@ test("adds a task in preview without the engine", async () => {
   );
 });
 test("routes to the all-tasks screen", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./test-app.tsx");
   await app.press("Задачи");
   expect(app.texts()).toContain("Задач пока нет");
 });
@@ -407,7 +411,7 @@ test("opens the sidebar 1.5 times faster than it hides", () => {
 });
 
 test("toggles the sidebar from the keyboard without the engine", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -430,7 +434,7 @@ test("toggles the sidebar from the keyboard without the engine", async () => {
 });
 
 test("keeps appearance controls usable in a narrow window", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 760,
     height: 700,
@@ -446,8 +450,32 @@ test("keeps appearance controls usable in a narrow window", async () => {
 
 // `mod+t` is the keyboard's way to a new note, from any page.
 test("mod+t opens the notes page", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./test-app.tsx");
   await app.keyboard.press("mod+t");
   expect(app.accessibility("label:Заметки")?.selected).toBe(true);
   expect(app.texts()).toContain("Новая заметка");
+});
+
+// The core builds its task list from the page the window shows.
+test("tells the core the page on every move", async () => {
+  const app = await open("./test-app.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+    host: { params: { atlas: fallback }, handlers: { command: null } },
+  });
+  expect(commands(app)).toContainEqual({
+    name: "route",
+    args: { route: "journal" },
+  });
+  await app.press("Задачи");
+  expect(commands(app)).toContainEqual({
+    name: "route",
+    args: { route: "tasks" },
+  });
+  await app.press("Заметки");
+  expect(commands(app)).toContainEqual({
+    name: "route",
+    args: { route: "notes" },
+  });
 });

@@ -104,7 +104,7 @@ test("window history walks across pages and truncates forward after a new visit"
 // The burger's menu is the app's own dropdown: the edit commands sit one
 // level down, under «Правка», not in the same list.
 test("the burger's menu keeps edit commands under Правка", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "windows",
     width: 1200,
     height: 800,
@@ -137,7 +137,7 @@ test("the burger stands only where the platform has no menu bar", () => {
 /// files under the size gate.
 
 test("keeps macOS traffic lights and names the open page on its button", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -151,7 +151,7 @@ test("keeps macOS traffic lights and names the open page on its button", async (
 });
 
 test("a main page opens no tab of its own", async () => {
-  const app = await open("./App.tsx", { width: 1200, height: 800 });
+  const app = await open("./test-app.tsx", { width: 1200, height: 800 });
   // The window opens on the journal with the bar empty: the page buttons are
   // enough, and no tab exists until content inside a page earns one.
   expect(app.texts()).toContain("Записей пока нет");
@@ -168,7 +168,7 @@ test("a main page opens no tab of its own", async () => {
 });
 
 test("frames the sheet's corner with one margin", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "windows",
     width: 1440,
     height: 900,

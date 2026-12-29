@@ -1,23 +1,21 @@
 # AGENTS.md — Atlas
 
-Atlas desktop app на GPUI и NSH (задачи и календарь) для Mundus. История репозитория — `atlas-unified`, один бинарный
-крейт `atlas`. Главная платформа — Windows; macOS собирается и проверяется в CI
+Atlas desktop app на NSH (задачи и календарь) для Mundus. История репозитория — `atlas-unified`, один крейт
+`atlas` (библиотека), который приложение NSH из `ui/` берёт как зависимость. Главная платформа — Windows; macOS собирается и проверяется в CI
 вместе с ней, на Linux идёт только гейт. Приложение ставится Engine из GitHub
 Releases этого репо.
 
 ## Карта
 
-- `src/main.rs` — окно и его окружение: размер и место из `ATLAS_WINDOW` или
-  `ATLAS_OFFSCREEN`, горячие клавиши, меню macOS (`src/macos_menu.rs`), рамка
-  окна на Windows (`src/win_chrome.rs`).
-- `src/background.rs` — запуск в фоне (`ATLAS_OFFSCREEN` или сценарий e2e): на
-  macOS такой процесс не попадает в Dock и не может стать активным.
+- `src/lib.rs`, `src/host.rs` — вход: модуль NSH `atlas` (`start` отдаёт снимок,
+  `nextEvents` — пачки событий, `command` — команды экранов, `graphInput` —
+  ввод графа) и отрисовка `atlas.graph`. Окно, меню и выход держат экраны
+  (`ui/shell.tsx`) средствами NSH.
 - `src/app.rs`, `src/app/` — состояние приложения и связь с хранилищем:
   `engine.rs` (загрузка, ошибки, подписка на события), `actions.rs`,
-  `appearance.rs` (тема), `engine_tests.rs` (единственные тесты
-  `#[gpui::test]`).
+  `appearance.rs` (тема), `engine_tests.rs`.
 - `src/nsh_bridge.rs`, `src/nsh_bridge/` — команды от экранов к Rust и события
-  обратно: `games*` — игры, `benchmark*` — замеры, `toggle*` — переключатель,
+  обратно: `games*` — игры,
   `report.submit` — отчёт об ошибке или идее (`report.rs`, `report_logs.rs`:
   окно журнала приложения и вырезание путей и адресов перед отправкой),
   `report.check` — авто-отчёт о сбое при старте (`report_crash.rs`: маркер
@@ -26,8 +24,6 @@ Releases этого репо.
   страниц PDF в `src/note_pdf.rs` и `src/note_pdf/`; `menu.show` — системное
   меню (`native_menu.rs`, на macOS своё в `native_menu/macos.rs`; со стороны экранов
   `ui/native-menu.ts`).
-- `src/nsh_host.rs`, `src/e2e/` — хост NSH и сценарии e2e (только с фичей
-  `e2e`).
 - `src/model.rs`, `src/model/` — модель задач и проектов (`Todo`, `Project`),
   демо-данные и разбор вставленного текста.
 - `src/store.rs`, `src/store/` — всё общение с Engine: `transport.rs` (читает
@@ -41,16 +37,13 @@ Releases этого репо.
   иконка в PNG и кэш на диске.
 - `src/games.rs` — поиск exe для игр; `src/audio.rs` — запись и воспроизведение
   голоса.
-- `src/brand.rs` — имя продукта и папки данных; `src/update.rs` —
-  автообновление; `src/assets.rs` — шрифты; `src/bench_cli.rs` — CLI замеров.
-- `src/logging.rs` — файловый лог nsh (`app.log` и `app.1.log`… в папке
-  приложения): его путь экраны читают как `process.logFile`, а отчёты
-  прикладывают (`src/nsh_bridge/report_logs.rs`). Ставит его только хост:
-  десктопные раннеры nsh делают это сами, Atlas — здесь.
+- `src/brand.rs` — имя продукта и папки данных; `src/assets.rs` —
+  шрифты для PDF (файлы общие с экранами: `ui/fonts/`).
 - `src/palettes.rs`, `src/palettes/shared.rs`, `src/appearance.rs` — палитры и
   тема приложения; экраны берут те же значения из `ui/themes.ts` и
   `ui/shell-theme.ts`.
-- `ui/*.tsx` — экраны: `App.tsx` (оболочка), `JournalPage.tsx`, `notes.tsx`,
+- `ui/*.tsx` — экраны: `App.tsx` (вход), `shell.tsx` (оболочка), `core.ts` и
+  `native.ts` (стык с Rust), `JournalPage.tsx`, `notes.tsx`,
   `games.tsx` с `games-add.tsx`, `game-confirm.tsx`, `game-details.tsx`,
   `settings.tsx` с разделами (`developer-page.tsx`, `dev-settings.tsx`,
   `AtlasAppearanceSettings.tsx`, `update-settings.tsx`, `report-issue.tsx` с
@@ -58,14 +51,13 @@ Releases этого репо.
   `chrome.tsx`, `kit.tsx`, `modal.tsx`, `glyph.tsx`, `quick-search.tsx`,
   `Mobile.tsx`. Тесты экранов — `ui/*.test.tsx` (`nsh test`).
 - `scripts/` — `check-source-size.mjs` (гейт размера), `demo-dev.mjs`,
-  `demo-watch.mjs`, `shot.mjs`, `test.sh`, `test-all.sh` (цикл разработки),
+  `shot.mjs`, `test.sh`, `test-all.sh` (цикл разработки),
   `release.py` (сборка и выпуск).
 - `fixtures/engine/` — стенд контракта Engine: payload'ы, которые Atlas
   записывает, байт в байт.
 - `docs/` — `atlas-requirements.md`, `games.md` (игры) и `screens/` (снимки
   Android).
-- `windows/`, `build.rs` — иконка. Манифест в exe кладёт `gpui-pre`: свой второй
-  RT_MANIFEST роняет линковку MSVC с CVT1100 «duplicate resource».
+- `windows/`, `build.rs` — иконка.
 
 ## Границы
 
@@ -81,20 +73,15 @@ Releases этого репо.
   - `ATLAS_DEMO=1` — демо без Engine, ничего не сохраняется; `ATLAS_DEVTASKS=N`
     включает демо (`N` не влияет на набор задач);
   - `ATLAS_ROUTE=<экран>`, `ATLAS_NOTE=<id>` — на чём открыть окно;
-  - `ATLAS_OFFSCREEN=1` — окно вне экрана и без фокуса;
-    `ATLAS_WINDOW=x,y,ширина,высота` — место и размер в логических пикселях;
+  - `ATLAS_WINDOW=x,y,ширина,высота` — место и размер в логических пикселях;
   - `ATLAS_FPS=1` снимает фоновое ограничение кадров;
   - `ATLAS_ALLOW_MULTIPLE=1` разрешает второй экземпляр (по умолчанию второй
     запуск только поднимает уже открытое окно).
 
   Замеры и служебные ключи:
 
-  - `ATLAS_BENCH_ROLE`, `ATLAS_BENCH_CLI`, `ATLAS_BENCH_EXIT`,
-    `ATLAS_BENCH_PROGRESS`, `ATLAS_BENCH_NO_FOCUS` — замеры;
   - `ATLAS_EMIT_FIXTURES=1` перегенерирует `fixtures/engine/*.json`,
     `ATLAS_THEME_WRITE=1` — `ui/theme.json`;
-  - `ATLAS_NSH_DEV_SERVER` действует только в сборке с фичей `dev` (её включает
-    демо-скрипт); `ATLAS_E2E`, `ATLAS_E2E_OUT` — сценарии e2e (фича `e2e`);
   - `ATLAS_TEST_CLIENT` читают только тесты переживания перезапуска.
 - Без Engine и без `ATLAS_DEMO` приложение открывается с баннером отказа
   хранилища (`ui/engine-banner.tsx`, текст и вид — из `src/store/engine_error.rs`):
@@ -105,37 +92,23 @@ Releases этого репо.
 ## Запуск
 
 ```text
-cargo run                                   # против живого Engine
-MUNDUS_DATA_DIR=<dir> cargo run             # другая папка данных
-ATLAS_DEMO=1 cargo run                     # без Engine
-just demo                                  # демо + hot reload UI (nsh dev)
+just run                       # против живого Engine
+MUNDUS_DATA_DIR=<dir> just run # другая папка данных
+just demo                      # демо без Engine, hot reload (nsh dev)
+just package                   # готовое приложение в target/package
 mise run demo:engine                       # то же на настоящем Engine с тестовой базой
 ```
 
 `just demo` — короткая запись для `node scripts/demo-dev.mjs` (`justfile`;
 `just` ставится один раз: `brew install just`, `cargo install just` или
-`scoop install just`). Скрипт поднимает
-`nsh dev --server-only` в `ui/` на порту 8790, если порт свободен, и запускает
-Atlas с `ATLAS_DEMO=1` и `ATLAS_NSH_DEV_SERVER`; выход из Atlas гасит сервер,
-поднятый скриптом. Клиент dev-сервера живёт за фичей `dev`: скрипт передаёт
-`--features dev`, а `cargo run`, `just run` и релизная сборка идут без неё и
-берут экраны из вшитого `ui/bundle.js`.
-Флаги: `--restart` (перезапустить dev-сервер), `--no-server` (сервер уже
-поднят вручную), `--port N`, `--release`, `--watch`.
-`--engine` (`mise run demo:engine`) вместо демо в памяти поднимает настоящий
-Engine на папке `.dev/engine` и наполняет её из `scripts/demo-seed.mjs`; `--reset`
-наполняет заново. Движок не собирается: берётся `MUNDUS_ENGINE_BIN`, затем
-`../mundus/target/debug`, затем установленный Mundus. Он гаснет вместе с демо.
-`--watch` следит за тем, что вшивается в бинарник (`src/`, `assets/`,
-`windows/`, `build.rs`, `Cargo.toml`): правка пересобирает и перезапускает
-окно. `ui/` под слежением не нуждается — его пересобирает dev-сервер
-(`scripts/demo-watch.mjs`). Окно, упавшее само (например, hot reload не
-пережил правку на уровне модуля и хост умер с кодом 1), поднимается обратно
-без вмешательства; три падения подряд за минуту — и скрипт останавливается.
-Логи: `.dev-logs/atlas-nsh-server.log`.
+`scoop install just`). Скрипт запускает
+`nsh dev --auto-reload` в `ui/` с `ATLAS_DEMO=1`: правка экранов обновляет окно
+на месте, правка Rust пересобирает крейт и перезапускает окно. `--engine`
+берёт настоящий Engine на папке `.dev/engine`, остальные флаги уходят в
+`nsh dev`.
 
-CLI `nsh` должен совпадать по версии с `nsh-base`, который линкует хост
-(сейчас 0.10.0): старый CLI не знает компонентов вроде `RichEditor` и падает
+CLI `nsh` должен совпадать по версии с `nsh-core` из `Cargo.toml`
+(сейчас 0.11.1): старый CLI не знает компонентов вроде `RichEditor` и падает
 на «`nsh/base` has no export». Скрипт берёт `~/.nsh/bin/nsh`, если он
 есть, иначе `nsh` из `PATH`; путь можно задать через `NSH_BIN`. Версия одна
 на всю сборку: `scripts/nsh_version.py` читает её из `Cargo.lock`, по ней
@@ -161,17 +134,13 @@ Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PAT
 Рабочий стол, фокус, клавиатура и мышь принадлежат человеку. Агент их не
 забирает: не активирует окна, не двигает курсор, не переключает Space.
 
-- Демо для проверки: `just demo-off` (это `node scripts/demo-dev.mjs
-  --offscreen`). Окно уходит за край экрана (`ATLAS_OFFSCREEN=1`) и не берёт
-  фокус, поэтому человек продолжает работу.
+- `just demo` открывает окно на экране: только по слову человека. Окна вне
+  экрана у NSH нет, macOS возвращает его обратно.
 - Снимок окна: `just shot /tmp/снимок.png` (или `node scripts/shot.mjs`).
   Скрипт находит окно по имени процесса и снимает его через
-  `screencapture -l`: снимок настоящий, даже если окно за другим окном или
-  вне экрана.
+  `screencapture -l`: снимок настоящий, даже если окно за другим окном.
 - UI-тесты — headless (`nsh test`). `nsh test --target macos` поднимает окно
   на экране: без прямой просьбы человека его не запускать.
-- Показать приложение человеку — только по его слову: `just demo` без
-  `--offscreen`.
 
 Виртуальный дисплей штатными средствами macOS не создать: приватный
 `CGVirtualDisplay` без нужных прав создаёт объект, но WindowServer его не
@@ -181,14 +150,11 @@ Windows требует `fxc.exe` из Windows SDK в `PATH` или `GPUI_FXC_PAT
 
 ## Мост и экраны
 
-- `ui/bundle.js` — собранный файл, руками не править: его пишет
-  `nsh build` (`cd ui && nsh build -o . .`), а хост вшивает эту копию в
-  бинарник. После сборки удали `ui/assets/` и верни `ui/capabilities.json`
-  в его компактный вид, если бандл их переписал.
-- `nsh dev` перезагружает только экраны. Команды моста — Rust в
-  `src/nsh_bridge.rs` и `src/nsh_bridge/*.rs`: их правка требует
-  `cargo build --bin atlas` и перезапуска окна. Пока exe запущен, линкер не
-  может его заменить (`error: failed to remove file`).
+- Готовое приложение собирает `nsh package`: экраны вшиваются в него сами,
+  отдельного бандла в репозитории нет. Правка только экранов не пересобирает
+  Rust.
+- Изменилось состояние — `publish_state`, не изменилось — ничего: экраны шлют
+  `appearance.set` после каждого состояния, и лишний ответ замыкает круг.
 - Новая команда бесполезна, пока её имя не добавлено в `match`-диспетчер в
   `src/nsh_bridge.rs`. Ветка `_ => {}` глотает вызов молча: ни ошибки, ни
   строки в логе. Так уже терялись `games.browse-folder` и `games.launch`.
@@ -235,8 +201,7 @@ vX.Y.Z»). Молчание, «выглядит готовым», зелёный
 ли тег, не менял ли версию. Если запускал без команды — сказать об этом сразу
 и предложить откат.
 
-Для проверки работы агент поднимает демо: `just demo` (или `cargo run` с
-`ATLAS_DEMO=1`). Это единственный запуск, который разрешён без спроса.
+Для проверки работы агент поднимает демо: `just demo`. Это единственный запуск, который разрешён без спроса.
 
 Платного сертификата нет, нотаризации нет, SignPath не подключаем. macOS-бандл
 подписывается ad-hoc (`codesign --force --deep --sign -` в
@@ -253,14 +218,8 @@ Windows — «More info → Run anyway»; macOS — правый клик → «
 подписи и замена приложения. Своего протокола нет. Сеть даёт движок NSH
 (`nsh_engine::net`), ключ и адрес манифеста — файл `nsh-updater.json`.
 
-- `src/update.rs` отдаёт этот файл движку (`Bundle::updater_config`). Он же
-  ждёт прежний процесс после перезапуска. При выходе он зовёт
-  `nsh_core::restart::run_at_exit`, затем `spawn_after_exit`, если человек
-  выбрал перезапуск. Команда выхода — `app.quit` у `atlas.bridge`.
-- Работа выхода висит на `app.on_app_quit`. Код после `app.run` её не
-  получит: на macOS приложение завершается внутри AppKit, и `app.run` не
-  возвращается. Код после него остаётся запасным путём для других платформ.
-  Повторный вызов отсекает флаг в `src/update.rs`.
+- Файл в приложение кладёт `nsh package`, замену и перезапуск делает сам NSH.
+  Своего кода на Rust для этого нет.
 - Экран — `ui/update-settings.tsx` в настройках. Чистые решения —
   `ui/update-model.ts`, мост к `nsh/updater` — `ui/update-nsh.ts`. Канал
   «Пробные версии» лежит в `Storage` под ключом
@@ -314,22 +273,14 @@ hk run pre-push                             # или hk check --all
 Гейт: `cargo nextest run --workspace --all-features`, `cargo shear`,
 `cargo clippy --workspace --all-targets --all-features -- -D warnings`,
 `cargo deny check advisories bans sources`, `cargo fmt --check`,
-Гейт: `cargo nextest run --workspace --all-features`, `cargo shear`,
-`cargo clippy --workspace --all-targets --all-features -- -D warnings`,
-`cargo deny check advisories bans sources`, `cargo fmt --check`,
 `bun fmt --check` (встроенный форматтер Bun, нужен 1.4.5 или новее),
 `bun scripts/check-source-size.mjs`, `scripts/test-all.sh` (тесты экранов через
-`nsh test`) и `node scripts/check-bundle.mjs` (свежесть `ui/bundle.js`).
+`nsh test`).
 `cargo-nextest`, `cargo-shear`, `cargo-deny` ставь через `cargo install`.
 Не обходи хуки через `--no-verify`.
 
-Правка любого файла в `ui/` требует пересобрать `ui/bundle.js` и закоммитить
-его в том же изменении: `cd ui && nsh build -o . .`. В бинарник вшивается
-именно этот файл, а шаг `bundle` сравнивает его байты с исходниками экранов.
-Устаревший файл роняет гейт, а не выпуск.
-
 Rust-тесты — обычные `#[test]` в `src/**/*_tests.rs` и в `#[cfg(test)] mod tests`
-рядом с кодом; `#[gpui::test]` есть только в `src/app/engine_tests.rs`.
+рядом с кодом.
 Экраны проверяют `ui/*.test.tsx` через `nsh test`, без окна на экране.
 
 ### Cargo
@@ -359,21 +310,12 @@ Rust-тесты — обычные `#[test]` в `src/**/*_tests.rs` и в `#[cfg
   `#[allow(dead_code)]` и не добавляй `-A …` в clippy (`hk.pkl`, `ci.yml`).
 - Размер файла: с 300 строк — предупреждение, с 500 — гейт падает
   (`scripts/check-source-size.mjs`). Исключения (`GRANDFATHERED` там же) —
-  `ui/JournalPage.tsx`, `ui/App.tsx`, `ui/Mobile.tsx`, `ui/notes.tsx`,
+  `ui/JournalPage.tsx`, `ui/shell.tsx`, `ui/Mobile.tsx`, `ui/notes.tsx`,
   `ui/chrome.tsx`, `src/audio.rs`, `src/nsh_bridge.rs`, `src/store/notes.rs`.
   Список только сокращается: новый код клади в подмодули, а файл из списка
   дели, когда его трогаешь.
-- `gpui` (псевдоним `gpui-kit`) и `gpui-component` закреплены точными
-  версиями (`=1.0.0`, вместе с транзитивным `gpui-base`). Их диктует nsh:
-  0.10.0 требует `gpui-fast 0.1.23`, а тот приходит только с gpui-kit 1.0 —
-  две версии gpui в одной сборке и есть ошибка типов. Поднимать пины надо
-  вместе с остальными приложениями на gpui: `dictation` и соседние
-  репозитории. У них свои пины. Сборка одного приложения от расхождения не
-  ломается. `[patch.crates-io]` в `Cargo.toml` патчит один крейт:
-  `gpui-fast-windows` из `vendor/` — фикс vsync-воркера 0.1.23 (окно
-  оставалось чёрным, пока его не перетащишь; тот же фикс в Mundus, коммит
-  78d197035). Когда выйдет опубликованный релиз с фиксом, патч и `vendor/`
-  удалить.
+- `nsh-core` и `nsh-gpu` закреплены точной версией, той же, что у CLI `nsh`.
+  `wgpu` держи той версии, что у `nsh-gpu`: в сборке он должен быть один.
 - `gpu-allocator 0.28` принимает `windows` от 0.53 до 0.62, а `wgpu-hal 30/31`
   собраны против 0.62. Cargo может выбрать другой диапазон, и тогда Windows
   падает в `wgpu-hal` с «multiple different versions of crate `windows`».
@@ -399,7 +341,7 @@ Rust-тесты — обычные `#[test]` в `src/**/*_tests.rs` и в `#[cfg
 правки.
 
 - Один точечный прогон: `scripts/test.sh "<часть имени теста>"` (около 10 с).
-- Полный набор: `scripts/test-all.sh`, только перед коммитом, с пределом 180 с.
+- Полный набор: `scripts/test-all.sh`, только перед коммитом, с пределом 15 минут (первый прогон собирает раннер).
 - Прямой `nsh test` и `cargo test` блокирует расширение
   `~/.pi/agent/extensions/test-budget`. Оно же блокирует `sleep` дольше 60 с и
   полный набор чаще раза в 20 минут.

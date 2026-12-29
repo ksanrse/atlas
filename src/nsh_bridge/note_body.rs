@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::thread;
 
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
 use serde_json::{json, Value};
 
 use super::note_json;
@@ -35,16 +35,12 @@ impl BodyAsk {
         })
     }
 
-    pub(super) fn emit(
-        &self,
-        context: &ComponentContext,
-        read: &Result<Option<Note>, EngineError>,
-    ) {
+    pub(super) fn emit(&self, context: &Events, read: &Result<Option<Note>, EngineError>) {
         context.emit("noteBody", self.answer(read));
     }
 }
 
-pub(super) fn read(context: ComponentContext, engine: Arc<Engine>, ask: BodyAsk) {
+pub(super) fn read(context: Events, engine: Arc<Engine>, ask: BodyAsk) {
     thread::spawn(move || {
         let read = engine.note_get(&ask.id);
         if let Err(error) = &read {

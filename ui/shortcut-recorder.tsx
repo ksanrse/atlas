@@ -1,4 +1,4 @@
-import { View, Text, signal, effect, nativeComponent, type ViewRef } from "nsh";
+import { View, Text, signal, effect, type ViewRef, type KeyEvent } from "nsh";
 import { Popover } from "nsh/base";
 import { mixHex } from "./chrome";
 import { Glyph } from "./glyph";
@@ -17,11 +17,7 @@ import {
   type Held,
 } from "./app-shortcuts";
 
-type Stroke = { key: string; modifiers: Held; repeat?: boolean };
-const Listener = nativeComponent<{}, { held: Held; stroke: Stroke }>(
-  "atlas.shortcut",
-  { props: [], events: ["held", "stroke"] },
-);
+type Stroke = Pick<KeyEvent, "key" | "modifiers" | "repeat">;
 
 export function Keycaps(props: {
   keys: string[];
@@ -109,6 +105,10 @@ export function ShortcutRow(props: {
     )
       error.set("");
     keys.set(next);
+  }
+  function release(e: Stroke) {
+    if (!active() || pending() || saved()) return;
+    held(e.modifiers);
   }
   async function stroke(e: Stroke) {
     if (!active() || e.repeat) return;
@@ -213,16 +213,13 @@ export function ShortcutRow(props: {
             focus = node;
           }}
           onKeyDown={stroke}
+          onKeyUp={release}
+          onBlur={() => {
+            if (active() && !pending() && !saved()) keys.set([]);
+          }}
           class="items-center"
           style={{ paddingTop: 30 }}
         >
-          {active() && (
-            <Listener
-              style={{ position: "absolute", width: 1, height: 1 }}
-              onHeld={held}
-              onStroke={stroke}
-            />
-          )}
           <View
             class="absolute"
             style={{

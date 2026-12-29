@@ -93,18 +93,6 @@ impl Model {
         f32::from(self.radius[i]) / 256.0
     }
 
-    /// Shows a graph whose places are already given.
-    #[cfg(feature = "graph-profile")]
-    pub(crate) fn put(&mut self, data: GraphData, places: Vec<[f32; 2]>) {
-        *left() = Some(Left {
-            data: data.clone(),
-            places,
-            camera: self.camera,
-        });
-        self.data = GraphData::default();
-        self.set_data(data);
-    }
-
     /// Takes the person's forces. `warm`: they have just changed, so the
     /// graph moves to them; otherwise the places already answer to them.
     pub(crate) fn tune(&mut self, params: Params, warm: bool) {

@@ -4,27 +4,27 @@
 
 use std::path::PathBuf;
 
-use gpui::App;
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
+use nsh_core::prelude::{blocking, file_dialog, spawn};
 use serde_json::{json, Value};
 
 use super::pictures::Pictures;
 
-pub(super) fn pdf(args: &Value, context: ComponentContext, pictures: Pictures, cx: &mut App) {
+pub(super) fn pdf(args: &Value, context: Events, pictures: Pictures) {
     let title = text_of(args, "title");
     let mut doc = args.get("doc").cloned().unwrap_or(Value::Null);
     let name = file_name(&title, "pdf");
-    ask(name, context, cx, move || {
+    ask(name, context, move || {
         pictures.inline_doc(&mut doc);
         crate::note_pdf::render(&title, &doc)
     });
 }
 
 /// The screen spells the Markdown: the editor that holds the note writes it.
-pub(super) fn markdown(args: &Value, context: ComponentContext, pictures: Pictures, cx: &mut App) {
+pub(super) fn markdown(args: &Value, context: Events, pictures: Pictures) {
     let text = text_of(args, "text");
     let name = file_name(&text_of(args, "title"), "md");
-    ask(name, context, cx, move || {
+    ask(name, context, move || {
         Ok(pictures.inline_markdown(&text).into_bytes())
     });
 }
@@ -38,30 +38,30 @@ fn text_of(args: &Value, key: &str) -> String {
 
 fn ask(
     name: String,
-    context: ComponentContext,
-    cx: &mut App,
+    context: Events,
     bytes: impl FnOnce() -> Result<Vec<u8>, String> + Send + 'static,
 ) {
-    let receiver = cx.prompt_for_new_path(&start_folder(), Some(&name));
-    cx.spawn(async move |cx| {
-        let written = match receiver.await {
-            Ok(Ok(Some(path))) => {
-                cx.background_executor()
-                    .spawn(async move {
-                        std::fs::write(path, bytes()?).map_err(|error| error.to_string())
-                    })
-                    .await
-            }
-            Ok(Ok(None)) => return,
-            Ok(Err(error)) => Err(error.to_string()),
-            Err(error) => Err(error.to_string()),
+    let dialog = file_dialog()
+        .title("Экспорт заметки")
+        .button_label("Сохранить")
+        .directory(start_folder())
+        .file_name(name);
+    spawn(async move {
+        let written: Result<(), String> = match dialog.save_file().await {
+            Ok(Some(path)) => blocking(move || {
+                bytes()
+                    .and_then(|data| std::fs::write(&path, data).map_err(|error| error.to_string()))
+            })
+            .await
+            .unwrap_or_else(|error| Err(error.to_string())),
+            Ok(None) => return,
+            Err(error) => Err(error),
         };
         if let Err(error) = &written {
             eprintln!("atlas: note export failed: {error}");
         }
         context.emit("noteExported", json!({ "error": written.err() }));
-    })
-    .detach();
+    });
 }
 
 /// Where the dialog opens: the user's documents, or their home without one.

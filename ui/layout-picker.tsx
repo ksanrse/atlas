@@ -14,7 +14,7 @@ const fade = {
   transitionProperty: "opacity",
   transitionDuration: "120ms",
   transitionTimingFunction: "ease",
-};
+} as const;
 
 function LayoutCard(props: {
   mode: Layout;

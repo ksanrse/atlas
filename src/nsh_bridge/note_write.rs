@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
 use serde_json::{json, Value};
 
 use super::note_search::Shown;
@@ -67,7 +67,7 @@ impl Kept {
 
 /// `row` is the note as the library has it now; the screen has all of it but
 /// what is made here.
-pub(super) fn emit_saved(context: &ComponentContext, id: &str, row: Option<&NoteRow>) {
+pub(super) fn emit_saved(context: &Events, id: &str, row: Option<&NoteRow>) {
     context.emit(
         "noteSaved",
         json!({
@@ -82,7 +82,7 @@ pub(super) fn emit_saved(context: &ComponentContext, id: &str, row: Option<&Note
 
 /// Stores the note and keeps the bridge's own copy of the library in step.
 pub(super) fn save(
-    context: &ComponentContext,
+    context: &Events,
     engine: &Engine,
     edits: &mut NoteEdits,
     notes: &mut Kept,
@@ -113,7 +113,7 @@ pub(super) fn save(
 }
 
 pub(super) fn delete(
-    context: &ComponentContext,
+    context: &Events,
     engine: &Engine,
     edits: &NoteEdits,
     notes: &mut Kept,
@@ -135,12 +135,7 @@ pub(super) fn delete(
     }
 }
 
-pub(super) fn emit_refused(
-    context: &ComponentContext,
-    id: &str,
-    reason: &str,
-    theirs: Option<&NoteRow>,
-) {
+pub(super) fn emit_refused(context: &Events, id: &str, reason: &str, theirs: Option<&NoteRow>) {
     context.emit(
         "noteRefused",
         json!({ "id": id, "reason": reason, "note": theirs.map(row_json) }),

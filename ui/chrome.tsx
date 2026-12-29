@@ -975,8 +975,6 @@ export function TitlebarOverlay(props: {
   /// at the sheet's edge, or it would take the presses meant for that bar.
   noteBar?: boolean;
   showAddGame?: boolean;
-  /// Benchmark checklist: no burger, no tabs.
-  bare?: boolean;
   pageInset?: number;
   /// The page's own width: the row of tabs fits itself into it.
   pageWidth?: number;
@@ -1066,7 +1064,7 @@ export function TitlebarOverlay(props: {
           before the sheet, and the sheet is what moves over it as layouts
           switch. A tab travelling between the bar and the list beside the page
           therefore goes behind the sheet, never across it. */}
-      {!props.bare && props.pages && props.pages.length > 0 && (
+      {props.pages && props.pages.length > 0 && (
         <TitlebarTabs
           colors={props.colors}
           dark={props.dark}
@@ -1084,183 +1082,175 @@ export function TitlebarOverlay(props: {
           onTabMenu={props.onTabMenu}
         />
       )}
-      {!props.bare && (
+      <View
+        style={{
+          // The bar's own band, lifted over the sheet: its controls answer
+          // presses where the sheet runs to the window's top, and the drag
+          // area stays the strip it always was, not the whole window.
+          position: "fixed",
+          zIndex: 25,
+          left: 0,
+          right: 0,
+          top: 0,
+          height: barHeight,
+          pointerEvents: "box-none",
+        }}
+      >
         <View
+          desktop={{ windowDrag: true }}
+          class="absolute top-0 bottom-0"
+          // Clear of the row of tabs and of the foot at the window's right
+          // end: a drag area over either would take the presses meant for
+          // them. What is left is the empty middle of the bar.
           style={{
-            // The bar's own band, lifted over the sheet: its controls answer
-            // presses where the sheet runs to the window's top, and the drag
-            // area stays the strip it always was, not the whole window.
-            position: "fixed",
-            zIndex: 25,
-            left: 0,
-            right: 0,
-            top: 0,
-            height: barHeight,
-            pointerEvents: "box-none",
+            left: stripRoom() ? stripRoom()!.end + TAB_GAP : dragLeft,
+            right: stripRoom() ? stripRoom()!.inset : 0,
+            ...(props.noteBar && noteBarInWindowBand()
+              ? {
+                  right: undefined,
+                  width: Math.max(0, (props.pageInset ?? 0) - dragLeft),
+                }
+              : {}),
           }}
-        >
-          <View
-            onPressDown={(event) =>
-              props.onChrome(
-                (event?.clickCount ?? 1) >= 2
-                  ? "window.titlebar-double-click"
-                  : "window.drag",
-              )
-            }
-            class="absolute top-0 bottom-0"
-            // Clear of the row of tabs and of the foot at the window's right
-            // end: a drag area over either would take the presses meant for
-            // them. What is left is the empty middle of the bar.
-            style={{
-              left: stripRoom() ? stripRoom()!.end + TAB_GAP : dragLeft,
-              right: stripRoom() ? stripRoom()!.inset : 0,
-              ...(props.noteBar && noteBarInWindowBand()
-                ? {
-                    right: undefined,
-                    width: Math.max(0, (props.pageInset ?? 0) - dragLeft),
-                  }
-                : {}),
-            }}
-          />
-          {drawsMenu && (
-            <Popover
-              trigger={
-                <View
-                  role="button"
-                  accessibilityLabel="Меню"
-                  class="absolute items-center justify-center"
-                  desktop={{ windowDrag: false }}
-                  hoverStyle={{ backgroundColor: wash }}
-                  style={{
-                    top: titlebarControlTop(TOGGLE_SIZE),
-                    left: sidebarLeft,
-                    width: TOGGLE_SIZE,
-                    height: TOGGLE_SIZE,
-                    borderRadius: TOGGLE_SIZE / 2,
-                    cursor: "pointer",
-                  }}
-                >
-                  <Glyph name="menu" size={16} color={props.colors.muted} />
-                </View>
-              }
-              open={menuOpen()}
-              onOpenChange={({ open }) => menuOpen.set(open)}
-              placement="bottom"
-              align="start"
-              offset={4}
-              margin={8}
-              popupClass="rounded-lg border p-1"
-              popupStyle={{
-                width: 248,
-                backgroundColor: props.colors.card,
-                borderColor: props.colors.border,
-                boxShadow: props.dark
-                  ? "0 5px 14px rgba(0,0,0,0.42)"
-                  : "0 5px 14px rgba(0,0,0,0.14)",
-              }}
-            >
-              <CoversPage />
-              <WindowMenuRows
-                items={props.windowMenu ?? []}
-                colors={props.colors}
-                dark={props.dark}
-                onAction={(action) => {
-                  menuOpen.set(false);
-                  props.onWindowMenuAction?.(action);
+        />
+        {drawsMenu && (
+          <Popover
+            trigger={
+              <View
+                role="button"
+                accessibilityLabel="Меню"
+                class="absolute items-center justify-center"
+                desktop={{ windowDrag: false }}
+                hoverStyle={{ backgroundColor: wash }}
+                style={{
+                  top: titlebarControlTop(TOGGLE_SIZE),
+                  left: sidebarLeft,
+                  width: TOGGLE_SIZE,
+                  height: TOGGLE_SIZE,
+                  borderRadius: TOGGLE_SIZE / 2,
+                  cursor: "pointer",
                 }}
-                onCloseAll={() => menuOpen.set(false)}
+              >
+                <Glyph name="menu" size={16} color={props.colors.muted} />
+              </View>
+            }
+            open={menuOpen()}
+            onOpenChange={({ open }) => menuOpen.set(open)}
+            placement="bottom"
+            align="start"
+            offset={4}
+            margin={8}
+            popupClass="rounded-lg border p-1"
+            popupStyle={{
+              width: 248,
+              backgroundColor: props.colors.card,
+              borderColor: props.colors.border,
+              boxShadow: props.dark
+                ? "0 5px 14px rgba(0,0,0,0.42)"
+                : "0 5px 14px rgba(0,0,0,0.14)",
+            }}
+          >
+            <CoversPage />
+            <WindowMenuRows
+              items={props.windowMenu ?? []}
+              colors={props.colors}
+              dark={props.dark}
+              onAction={(action) => {
+                menuOpen.set(false);
+                props.onWindowMenuAction?.(action);
+              }}
+              onCloseAll={() => menuOpen.set(false)}
+            />
+          </Popover>
+        )}
+        {!tabsShown() && (
+          <View
+            onPress={props.onToggleSidebar}
+            role="button"
+            accessibilityLabel="Боковая панель"
+            tooltip={
+              <Hint
+                label={
+                  props.sidebarVisible?.() === false
+                    ? "Показать боковую панель"
+                    : "Скрыть боковую панель"
+                }
+                combo={shortcuts().sidebar}
+                colors={props.colors}
+                placement="bottom"
               />
-            </Popover>
-          )}
-          {!tabsShown() && (
-            <View
-              onPress={props.onToggleSidebar}
-              role="button"
-              accessibilityLabel="Боковая панель"
-              tooltip={
-                <Hint
-                  label={
-                    props.sidebarVisible?.() === false
-                      ? "Показать боковую панель"
-                      : "Скрыть боковую панель"
-                  }
-                  combo={shortcuts().sidebar}
-                  colors={props.colors}
-                  placement="bottom"
-                />
-              }
-              class="absolute items-center justify-center"
-              desktop={{ windowDrag: false }}
-              hoverStyle={{ backgroundColor: wash }}
-              style={{
-                top: titlebarControlTop(TOGGLE_SIZE),
-                left: sidebarLeft + menuSlot,
-                width: TOGGLE_SIZE,
-                height: TOGGLE_SIZE,
-                borderRadius: TOGGLE_SIZE / 2,
-                cursor: "pointer",
-              }}
-            >
-              <Glyph name="sidebar" size={16} color={props.colors.muted} />
-            </View>
-          )}
-          {!tabsShown() && props.onSearch && (
-            <View
-              onPress={props.onSearch}
-              role="button"
-              accessibilityLabel={searchLabel()}
-              tooltip={
-                <Hint
-                  label={searchLabel()}
-                  combo={shortcuts().search}
-                  colors={props.colors}
-                  placement="bottom"
-                />
-              }
-              class="absolute items-center justify-center"
-              desktop={{ windowDrag: false }}
-              hoverStyle={{ backgroundColor: wash }}
-              style={{
-                top: titlebarControlTop(TOGGLE_SIZE),
-                // The bar's top right corner, tracking its edge: as the bar
-                // closes the button rides that edge in and stops beside the
-                // toggle, where it stays while the bar is hidden.
-                left: searchLeft(props.railOffset ?? 0),
-                width: TOGGLE_SIZE,
-                height: TOGGLE_SIZE,
-                borderRadius: TOGGLE_SIZE / 2,
-                cursor: "pointer",
-              }}
-            >
-              <Glyph
-                name={currentLayout() === "palette" ? "command" : "search"}
-                size={16}
-                color={props.colors.muted}
+            }
+            class="absolute items-center justify-center"
+            desktop={{ windowDrag: false }}
+            hoverStyle={{ backgroundColor: wash }}
+            style={{
+              top: titlebarControlTop(TOGGLE_SIZE),
+              left: sidebarLeft + menuSlot,
+              width: TOGGLE_SIZE,
+              height: TOGGLE_SIZE,
+              borderRadius: TOGGLE_SIZE / 2,
+              cursor: "pointer",
+            }}
+          >
+            <Glyph name="sidebar" size={16} color={props.colors.muted} />
+          </View>
+        )}
+        {!tabsShown() && props.onSearch && (
+          <View
+            onPress={props.onSearch}
+            role="button"
+            accessibilityLabel={searchLabel()}
+            tooltip={
+              <Hint
+                label={searchLabel()}
+                combo={shortcuts().search}
+                colors={props.colors}
+                placement="bottom"
               />
-            </View>
-          )}
-          {props.showAddGame && (
-            <View
-              onPress={() => props.onAddGame?.()}
-              role="button"
-              accessibilityLabel="Добавить игру"
-              class="absolute items-center justify-center"
-              desktop={{ windowDrag: false }}
-              hoverStyle={{ backgroundColor: wash }}
-              style={{
-                top: titlebarControlTop(28),
-                right: addGameRight,
-                width: 28,
-                height: 28,
-                borderRadius: CONTROL_RADIUS,
-                cursor: "pointer",
-              }}
-            >
-              <Glyph name="plus" size={16} color={props.colors.muted} />
-            </View>
-          )}
-        </View>
-      )}
+            }
+            class="absolute items-center justify-center"
+            desktop={{ windowDrag: false }}
+            hoverStyle={{ backgroundColor: wash }}
+            style={{
+              top: titlebarControlTop(TOGGLE_SIZE),
+              // The bar's top right corner, tracking its edge: as the bar
+              // closes the button rides that edge in and stops beside the
+              // toggle, where it stays while the bar is hidden.
+              left: searchLeft(props.railOffset ?? 0),
+              width: TOGGLE_SIZE,
+              height: TOGGLE_SIZE,
+              borderRadius: TOGGLE_SIZE / 2,
+              cursor: "pointer",
+            }}
+          >
+            <Glyph
+              name={currentLayout() === "palette" ? "command" : "search"}
+              size={16}
+              color={props.colors.muted}
+            />
+          </View>
+        )}
+        {props.showAddGame && (
+          <View
+            onPress={() => props.onAddGame?.()}
+            role="button"
+            accessibilityLabel="Добавить игру"
+            class="absolute items-center justify-center"
+            desktop={{ windowDrag: false }}
+            hoverStyle={{ backgroundColor: wash }}
+            style={{
+              top: titlebarControlTop(28),
+              right: addGameRight,
+              width: 28,
+              height: 28,
+              borderRadius: CONTROL_RADIUS,
+              cursor: "pointer",
+            }}
+          >
+            <Glyph name="plus" size={16} color={props.colors.muted} />
+          </View>
+        )}
+      </View>
       {drawCaptions && (
         <View
           class="right-0 flex-row"

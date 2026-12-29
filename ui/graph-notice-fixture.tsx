@@ -1,5 +1,6 @@
 import { mount, View } from "nsh";
 import { GraphPage } from "./graph-page";
+import { TestGraphSurface } from "./test-graph-surface";
 import { fallback } from "./state";
 import { UpdateNotice } from "./update-notice";
 import type { UpdatePorts } from "./update-settings";
@@ -25,7 +26,13 @@ startUpdateChecks(ports);
 
 mount(() => (
   <View class="h-full w-full">
-    <GraphPage colors={fallback.colors} titleOf={() => ""} onOpen={() => {}} />
+    <GraphPage
+      colors={fallback.colors}
+      titleOf={() => ""}
+      graphInput={() => {}}
+      surface={TestGraphSurface}
+      onOpen={() => {}}
+    />
     {updateNoticeVisible() && (
       <UpdateNotice colors={fallback.colors} ports={ports} />
     )}

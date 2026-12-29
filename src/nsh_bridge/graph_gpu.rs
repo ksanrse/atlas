@@ -28,11 +28,12 @@ struct Held {
 pub(crate) struct Painter {
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
-    pipelines: Pipelines,
-    uniform: wgpu::Buffer,
+    format: Option<wgpu::TextureFormat>,
+    pipelines: Option<Pipelines>,
+    uniform: Option<wgpu::Buffer>,
     sum: Option<Sum>,
     held: Option<Held>,
-    cull: Cull,
+    cull: Option<Cull>,
     drawn: Option<(View, u64, u64)>,
 }
 
@@ -43,34 +44,42 @@ pub(crate) fn pixels(view: &View) -> (u32, u32) {
 }
 
 impl Painter {
-    pub(crate) fn new(
-        adapter: &wgpu::Adapter,
-        format: wgpu::TextureFormat,
-    ) -> Result<Self, String> {
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            required_limits: adapter.limits(),
-            memory_hints: wgpu::MemoryHints::MemoryUsage,
-            ..Default::default()
-        }))
-        .map_err(|error| error.to_string())?;
-        let pipelines = Pipelines::new(&device, format);
-        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+    /// A painter on the device and queue the host draws with; the target's
+    /// format is known at the first frame.
+    pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        Self {
+            device: device.clone(),
+            queue: queue.clone(),
+            format: None,
+            pipelines: None,
+            uniform: None,
+            sum: None,
+            held: None,
+            cull: None,
+            drawn: None,
+        }
+    }
+
+    /// Takes the target's format, remaking what depends on it when it changes.
+    fn adopt(&mut self, format: wgpu::TextureFormat) {
+        if self.format == Some(format) {
+            return;
+        }
+        self.format = Some(format);
+        let pipelines = Pipelines::new(&self.device, format);
+        let uniform = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
             size: size_of::<View>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let cull = Cull::new(&device, &pipelines, BUDGET);
-        Ok(Self {
-            device,
-            queue,
-            pipelines,
-            uniform,
-            sum: None,
-            held: None,
-            cull,
-            drawn: None,
-        })
+        self.cull = Some(Cull::new(&self.device, &pipelines, BUDGET));
+        self.pipelines = Some(pipelines);
+        self.uniform = Some(uniform);
+        // The old buffers go before the new ones are made.
+        self.held = None;
+        self.sum = None;
+        self.drawn = None;
     }
 
     /// True when the last picture is not what this one would be: something
@@ -83,24 +92,6 @@ impl Painter {
             && height > 0
             && (self.drawn != Some(key)
                 || view.links > 0.0 && (gathered as usize) < model.data.links().len())
-    }
-
-    /// The nodes drawn as dots and the edges gathered into the last picture.
-    #[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
-    pub(crate) fn drawn_of(&self, view: &View) -> (u32, u32) {
-        let dots = self.held.as_ref().map_or(0, |held| {
-            if view.dense < 1.0 {
-                held.count.0
-            } else {
-                held.hubs.count
-            }
-        });
-        (dots, self.sum.as_ref().map_or(0, |sum| sum.edges))
-    }
-
-    /// Forgets the last picture: the next one is drawn whatever it holds.
-    pub(crate) fn forget(&mut self) {
-        self.drawn = None;
     }
 
     fn style(model: &Model, i: usize) -> u32 {
@@ -126,21 +117,23 @@ impl Painter {
         if !same {
             // The old buffers go before the new ones are made.
             self.held = None;
+            let (Some(pipelines), Some(uniform)) = (&self.pipelines, &self.uniform) else {
+                return;
+            };
             let place = self.storage(bytemuck::cast_slice(&model.positions));
             let styles: Vec<u32> = (0..model.positions.len())
                 .map(|i| Self::style(model, i))
                 .collect();
             let style = self.storage(bytemuck::cast_slice(&styles));
             let edges = self.storage(bytemuck::cast_slice(model.data.links()));
-            let all = self
-                .pipelines
-                .scene(&self.device, &self.uniform, [&place, &edges, &style]);
+            let all = pipelines.scene(&self.device, uniform, [&place, &edges, &style]);
+            let hubs = Hubs::new(&self.device, pipelines, &model.radius, &styles);
             self.held = Some(Held {
                 data: model.data_version,
                 places: model.places_version,
                 place,
                 all,
-                hubs: Hubs::new(&self.device, &self.pipelines, &model.radius, &styles),
+                hubs,
                 count: (
                     model.positions.len() as u32,
                     model.data.links().len() as u32,
@@ -157,15 +150,19 @@ impl Painter {
         }
     }
 
-    /// Draws the model into `target`, which is as large as the view. Returns
-    /// whether edges are left to add to the picture.
+    /// Draws the model into `target` through the host's encoder, which is as
+    /// large as the view and submitted by the host afterwards. Returns whether
+    /// edges are left to add to the picture.
     pub(crate) fn paint(
         &mut self,
         model: &Model,
         mut view: View,
         view_seen: f32,
         target: &wgpu::TextureView,
+        format: wgpu::TextureFormat,
+        encoder: &mut wgpu::CommandEncoder,
     ) -> bool {
+        self.adopt(format);
         let key = (view, model.data_version, model.places_version);
         let (width, height) = pixels(&view);
         self.hold(model);
@@ -174,10 +171,19 @@ impl Painter {
         if self.sum.as_ref().map(|sum| sum.size) != Some(size) {
             // The old textures go before the new ones are made.
             self.sum = None;
+            let Some(pipelines) = &self.pipelines else {
+                return false;
+            };
             let cells = (view.size[0] as u32 / 2, view.size[1] as u32 / 2);
-            self.sum = Some(Sum::new(&self.device, &self.pipelines, size, cells));
+            self.sum = Some(Sum::new(&self.device, pipelines, size, cells));
         }
-        let (Some(held), Some(sum)) = (&self.held, &mut self.sum) else {
+        let (Some(pipelines), Some(uniform), Some(held), Some(sum), Some(cull)) = (
+            &self.pipelines,
+            &self.uniform,
+            &self.held,
+            &mut self.sum,
+            &self.cull,
+        ) else {
             return false;
         };
         view.hub = held.hubs.radius;
@@ -205,73 +211,69 @@ impl Painter {
         (view.first, view.last) = (from, sum.edges);
         view.share = held.count.1.max(1) as f32 / sum.edges.max(1) as f32;
         self.queue
-            .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&view));
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+            .write_buffer(uniform, 0, bytemuck::bytes_of(&view));
         if fresh || sum.edges > from {
             if linked {
                 if culled {
-                    self.cull
-                        .find(&self.queue, &mut encoder, &held.all, sum.edges - from);
+                    cull.find(&self.queue, encoder, &held.all, sum.edges - from);
                 }
                 let load = if from == 0 {
                     wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
                 } else {
                     wgpu::LoadOp::Load
                 };
-                let mut pass = begin(&mut encoder, &sum.edge_target, load);
+                let mut pass = begin(encoder, &sum.edge_target, load);
                 pass.set_bind_group(0, &held.all, &[]);
                 if culled {
-                    self.cull.draw(&mut pass);
+                    cull.draw(&mut pass);
                 } else {
-                    pass.set_pipeline(&self.pipelines.edges_count);
+                    pass.set_pipeline(&pipelines.edges_count);
                     pass.draw(0..4, from..sum.edges);
                 }
             }
             if view.dense > 0.0 && fresh {
                 let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-                let mut pass = begin(&mut encoder, &sum.node_target, clear);
+                let mut pass = begin(encoder, &sum.node_target, clear);
                 pass.set_bind_group(0, &held.all, &[]);
-                pass.set_pipeline(&self.pipelines.nodes_count);
+                pass.set_pipeline(&pipelines.nodes_count);
                 pass.draw(0..held.count.0, 0..1);
             }
-            sum.measure(&self.pipelines, &mut encoder, &held.all);
+            sum.measure(pipelines, encoder, &held.all);
         }
         let pointed = view.focused != 0;
         let lit = pointed && linked;
         if lit {
-            self.cull
-                .light(&self.queue, &mut encoder, &held.all, held.count.1);
+            cull.light(&self.queue, encoder, &held.all, held.count.1);
         }
         {
             let [r, g, b] = [0, 1, 2].map(|i| f64::from(view.background()[i]));
             let background = wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a: 1.0 });
-            let mut pass = begin(&mut encoder, target, background);
-            pass.set_pipeline(&self.pipelines.resolve);
+            let mut pass = begin(encoder, target, background);
+            pass.set_pipeline(&pipelines.resolve);
             pass.set_bind_group(0, &held.all, &[]);
             pass.set_bind_group(1, &sum.shading, &[]);
             pass.draw(0..3, 0..1);
             if lit {
-                self.cull.draw_lit(&mut pass);
+                cull.draw_lit(&mut pass);
             }
             if view.dense < 1.0 {
-                pass.set_pipeline(&self.pipelines.dots);
+                pass.set_pipeline(&pipelines.dots);
                 pass.draw(0..4, 0..held.count.0);
             }
             if view.dense > 0.0 {
-                pass.set_pipeline(&self.pipelines.hubs);
+                pass.set_pipeline(&pipelines.hubs);
                 pass.set_bind_group(1, &held.hubs.group, &[]);
                 pass.draw(0..4, 0..held.hubs.count);
             }
             if lit {
-                self.cull.draw_ends(&mut pass);
+                cull.draw_ends(&mut pass);
             }
             if pointed {
-                pass.set_pipeline(&self.pipelines.one);
+                pass.set_pipeline(&pipelines.one);
                 pass.draw(0..4, 0..1);
             }
         }
         let more = linked && sum.edges < held.count.1;
-        self.queue.submit([encoder.finish()]);
         self.drawn = Some(key);
         more
     }

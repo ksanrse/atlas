@@ -10,7 +10,7 @@ import { expect, open, test } from "nsh/test";
 /// block begins, and keeps what the drag left as the app's own setting.
 
 test("drags the bar's edge to a width of its own", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -41,7 +41,7 @@ test("drags the bar's edge to a width of its own", async () => {
 // The page's own left border stands `CARD_GAP` past the bar, and it is the part
 // a hand reaches for: the seam runs past it, over the page drawn there.
 test("the seam reaches past the page's own left border", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -58,7 +58,7 @@ test("the seam reaches past the page's own left border", async () => {
 // the bar, and hides it for a hand that keeps pulling: the same end the toggle
 // reaches, and the width it opens at next is the one before the pull.
 test("pulling the seam past the narrowest hides the bar", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,

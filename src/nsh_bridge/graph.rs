@@ -1,156 +1,188 @@
 //! `atlas.graph`: the records and their links, drawn natively from what the
-//! host holds (`graph_feed`). The screen hands over the theme's `colors`,
-//! whether `links` are drawn, the `physics` of the layout, the `hidden` kinds, whether something `covered` it and the
-//! boxes of what it lies `under` (the legend, a card); it hears `shown` (how
-//! much is drawn, and of which kinds), `open`, `pressed` (a press on the graph)
-//! and `pointed` (the note to name), and answers
-//! the last with `named`: the notes' titles stay where the screen already has
-//! them.
+//! host holds (`graph_feed`) into the view's texture. The screen hands over
+//! the theme's `colors`, whether `links` are drawn, the `physics` of the
+//! layout, the `hidden` kinds, whether something `covered` it, the boxes of
+//! what it lies `under` and the title of the note it `named`; it hears `shown`
+//! (how much is drawn, and of which kinds), `open`, `pressed` (a press on the
+//! graph), `pointed` (the note to name), `caption` (what to write under the
+//! note pointed at) and sends its pointer and keys with `graph::input`.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::collections::VecDeque;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
-use gpui::{point, px, size, AnyElement, App, Bounds, FocusHandle, Pixels, Task, Window};
-use nsh_platform_gpui::{ComponentContext, NativeComponent};
+use nsh_gpu::{GpuContext, GpuFrame, GpuRenderer};
 use serde_json::{json, Value};
 
-use super::graph_cover::Cover;
-use super::graph_data::{record_id, GraphData, KINDS, KIND_KEYS};
+use super::graph_data::{record_id, GraphData, KINDS, KIND_KEYS, NOTE};
 use super::graph_feed::Feed;
+use super::graph_gpu::Painter;
+use super::graph_look::{floor_radius, Sight, View};
+use super::graph_paint::{caption_place, captioned, fit};
 use super::graph_sim::Params;
-use super::graph_widget::{element, GraphState};
+use super::graph_widget::input::{self, Input};
+use super::graph_widget::GraphState;
 
-/// How often an open graph looks for notes changed elsewhere.
-const LOOK: Duration = Duration::from_millis(100);
+/// The input not yet taken by a frame: under the mutex, with the waker of the
+/// renderer that will take it.
+struct Queue {
+    events: VecDeque<Input>,
+    waker: Option<nsh_gpu::GpuWaker>,
+}
+
+static QUEUE: Mutex<Queue> = Mutex::new(Queue {
+    events: VecDeque::new(),
+    waker: None,
+});
+
+fn queue() -> MutexGuard<'static, Queue> {
+    QUEUE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Takes one event from `Atlas.graphInput`: points from the graph's top left
+/// corner. It is kept in order; a move that follows a move replaces it, as
+/// only where the pointer ended up matters.
+pub(crate) fn input(event: &Value) {
+    let Some(event) = input::parse(event) else {
+        return;
+    };
+    let waker = {
+        let mut queue = queue();
+        if matches!(event, Input::Move { .. })
+            && matches!(queue.events.back(), Some(Input::Move { .. }))
+        {
+            queue.events.pop_back();
+        }
+        queue.events.push_back(event);
+        queue.waker.clone()
+    };
+    if let Some(waker) = waker {
+        waker.wake();
+    }
+}
+
+fn take_events() -> Vec<Input> {
+    let mut queue = queue();
+    queue.events.drain(..).collect::<Vec<_>>()
+}
+
+/// The caption last sent to the screen, its position in tenths of a point.
+#[derive(PartialEq)]
+struct Sent {
+    text: String,
+    x: i32,
+    y: i32,
+}
 
 pub(crate) struct NoteGraph {
-    context: ComponentContext,
     feed: Feed,
-    state: Rc<RefCell<GraphState>>,
-    focus: Option<FocusHandle>,
-    cover: Cover,
-    /// What floats over the graph, from the graph's corner.
-    under: Vec<Bounds<Pixels>>,
+    state: GraphState,
+    painter: Option<Painter>,
     /// The kinds left out, a bit each.
     hidden: u8,
     /// The library version and the filter the graph on screen was built from.
     built: Option<(u64, u8)>,
     /// The note the screen was last asked to name, and its number.
     pointed: Option<(String, u32)>,
-    /// Dropped with the component, and the watching stops.
-    watch: Option<Task<()>>,
+    caption: Option<Sent>,
+    /// The view the last frame drew, as it was before it was gathered.
+    view: Option<View>,
+    /// The layout still moves on its own.
+    running: bool,
 }
 
-impl NoteGraph {
-    pub(crate) fn new(context: ComponentContext, feed: Feed) -> Self {
+impl Default for NoteGraph {
+    fn default() -> Self {
         Self {
-            context,
-            feed,
-            state: Rc::default(),
-            focus: None,
-            cover: Cover::default(),
-            under: Vec::new(),
+            feed: crate::nsh_bridge::feed().clone(),
+            state: GraphState::default(),
+            painter: None,
             hidden: 0,
             built: None,
             pointed: None,
-            watch: None,
+            caption: None,
+            view: None,
+            running: false,
         }
     }
+}
 
-    fn rebuild(&mut self) {
+impl NoteGraph {
+    fn rebuild(&mut self, frame: &mut GpuFrame<'_>) {
         let wanted = (self.feed.version(), self.hidden);
         if wanted.0 == 0 || self.built == Some(wanted) {
-            return;
-        }
-        #[cfg(feature = "graph-profile")]
-        if let Some(synth) = super::graph_synth::synth() {
-            let mut state = self.state.borrow_mut();
-            if state.model.data.len() == 0 {
-                state.model.put(synth.data.clone(), synth.places.clone());
-            }
-            self.built = Some(wanted);
             return;
         }
         let library = self.feed.library();
         let counts = library.counts();
         let data = GraphData::view(library, self.hidden);
-        self.context.emit("shown", shown(&data, &counts));
-        self.state.borrow_mut().set_data(data);
+        frame.emit("shown", shown(&data, &counts));
+        self.state.set_data(data);
         self.built = Some(wanted);
     }
 
-    fn ask_name(&mut self) {
-        let state = self.state.borrow();
-        let now = state.focus_note();
+    fn ask_name(&mut self, frame: &mut GpuFrame<'_>) {
+        let now = self.state.focus_note();
         if now != self.pointed.as_ref().map(|(id, at)| (id.as_str(), *at)) {
             let note = now.map(|(id, number)| json!({ "id": id, "number": number }));
-            self.context.emit("pointed", json!({ "note": note }));
+            frame.emit("pointed", json!({ "note": note }));
             self.pointed = now.map(|(id, number)| (id.to_owned(), number));
         }
     }
 
-    fn watch(&self, window: &mut Window, cx: &mut App) -> Task<()> {
-        let feed = self.feed.clone();
-        let mut seen = feed.version();
-        window.spawn(cx, async move |cx| loop {
-            cx.background_executor().timer(LOOK).await;
-            let version = feed.version();
-            if version != seen {
-                seen = version;
-                if cx.update(|window, _| window.refresh()).is_err() {
-                    break;
-                }
-            }
-        })
-    }
-}
-
-/// One box of the `under` prop, from the graph's corner.
-fn floating_box(value: &Value) -> Option<Bounds<Pixels>> {
-    let number = |name| Some(px(value.get(name)?.as_f64()? as f32));
-    Some(Bounds::new(
-        point(number("x")?, number("y")?),
-        size(number("width")?, number("height")?),
-    ))
-}
-
-impl NativeComponent for NoteGraph {
-    fn render(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
-        if self.watch.is_none() {
-            self.watch = Some(self.watch(window, cx));
-        }
-        self.rebuild();
-        self.ask_name();
-        #[cfg(target_os = "macos")]
-        self.state.borrow_mut().open_surface(window, cx);
-        let focus = self.focus.get_or_insert_with(|| cx.focus_handle()).clone();
-        self.cover.rendered(&focus, window, cx);
-        let context = self.context.clone();
-        let heard = context.clone();
-        let state = self.state.clone();
-        let open = Rc::new(move |i: usize| {
-            if let Some(record) = opened(&state.borrow().model.data, i) {
-                context.emit("open", record);
+    /// Tells the screen what to write under the note pointed at, only when it
+    /// changed.
+    fn give_caption(&mut self, frame: &mut GpuFrame<'_>) {
+        let want = self.state.caption().map(|(i, title)| {
+            let kind = self
+                .state
+                .model
+                .data
+                .records()
+                .get(i)
+                .map_or(NOTE, |record| record.kind());
+            let text = captioned(title, kind);
+            let (x, y) = caption_place(
+                &self.state.model,
+                i,
+                &text,
+                self.state.floor,
+                self.state.size,
+            );
+            Sent {
+                text,
+                x: (x * 10.0).round() as i32,
+                y: (y * 10.0).round() as i32,
             }
         });
-        let pressed = Rc::new(move || heard.emit("pressed", json!({})));
-        Some(element(
-            &self.state,
-            &focus,
-            self.cover.covered,
-            &self.under,
-            open,
-            pressed,
-        ))
+        if want == self.caption {
+            return;
+        }
+        let event = match &want {
+            Some(sent) => json!({
+                "text": sent.text,
+                "x": sent.x as f32 / 10.0,
+                "y": sent.y as f32 / 10.0,
+            }),
+            None => json!({ "text": null }),
+        };
+        frame.emit("caption", event);
+        self.caption = want;
+    }
+}
+
+impl GpuRenderer for NoteGraph {
+    fn prepare(&mut self, cx: &GpuContext<'_>) {
+        self.painter = Some(Painter::new(cx.device(), cx.queue()));
+        let waker = cx.waker();
+        queue().waker = Some(waker.clone());
+        self.feed.watch(move || waker.wake());
     }
 
-    fn set_prop(&mut self, name: &str, value: Option<&Value>, window: &mut Window, _cx: &mut App) {
-        // Gone with what floated: an absent value counts.
+    fn set_prop(&mut self, name: &str, value: Option<&Value>) {
+        // What floats over the graph is the screen's business: it takes the
+        // pointer there and tells the graph it is `covered`.
         if name == "under" {
-            let boxes = value.and_then(Value::as_array).into_iter().flatten();
-            self.under = boxes.filter_map(floating_box).collect();
-            window.refresh();
             return;
         }
         let Some(value) = value else {
@@ -159,11 +191,10 @@ impl NativeComponent for NoteGraph {
         match name {
             "links" => {
                 let flag = |key: &str| value[key].as_bool();
-                let mut state = self.state.borrow_mut();
                 // Nothing to move from before the first picture.
-                let gradual = flag("fade") == Some(true) && state.bounds != Bounds::default();
+                let gradual = flag("fade") == Some(true) && self.state.size != (0.0, 0.0);
                 let on = flag("on").unwrap_or(true);
-                state.links.turn(on, gradual, Instant::now());
+                self.state.links.turn(on, gradual, Instant::now());
             }
             "physics" => {
                 let number = |key: &str| value[key].as_f64().map(|n| n as f32);
@@ -174,21 +205,20 @@ impl NativeComponent for NoteGraph {
                     number("gap"),
                 );
                 let warm = value["warm"].as_bool() == Some(true);
-                self.state.borrow_mut().model.tune(params, warm);
+                self.state.model.tune(params, warm);
             }
             "hidden" => self.hidden = hidden_bits(value),
             "covered" => {
-                self.cover.covered = value.as_bool().unwrap_or(false);
-                if self.cover.covered {
-                    self.state.borrow_mut().let_go();
+                self.state.covered = value.as_bool().unwrap_or(false);
+                if self.state.covered {
+                    self.state.let_go();
                 }
             }
             "named" => {
                 let part = |key: &str| value[key].as_str().map(str::to_owned);
-                self.state.borrow_mut().named = part("id").zip(part("title"));
+                self.state.named = part("id").zip(part("title"));
             }
             "colors" => {
-                let mut state = self.state.borrow_mut();
                 let color = |key: &str, old: u32| {
                     value
                         .get(key)
@@ -196,24 +226,84 @@ impl NativeComponent for NoteGraph {
                         .and_then(|text| u32::from_str_radix(text.trim_start_matches('#'), 16).ok())
                         .unwrap_or(old)
                 };
-                let old = state.colors;
-                state.colors.background = color("background", old.background);
-                state.colors.foreground = color("foreground", old.foreground);
-                state.colors.muted = color("muted", old.muted);
-                state.colors.accent = color("accent", old.accent);
-                state.colors.kinds = kind_colors(value, state.colors.muted);
+                let colors = &mut self.state.colors;
+                let old = *colors;
+                colors.background = color("background", old.background);
+                colors.foreground = color("foreground", old.foreground);
+                colors.muted = color("muted", old.muted);
+                colors.accent = color("accent", old.accent);
+                colors.kinds = kind_colors(value, colors.muted);
             }
-            _ => return,
+            _ => {}
         }
-        window.refresh();
     }
 
-    fn takes_pointer(&self) -> bool {
-        !self.cover.covered && self.under.is_empty()
+    fn animating(&self) -> bool {
+        self.running
+            || self.state.links.at(Instant::now()).1
+            || matches!(
+                (&self.painter, &self.view),
+                (Some(painter), Some(view)) if painter.pending(&self.state.model, view)
+            )
     }
 
-    fn focus_handle(&self) -> Option<FocusHandle> {
-        self.focus.clone()
+    fn render(&mut self, frame: &mut GpuFrame<'_>) {
+        let scale = frame.scale().max(f32::MIN_POSITIVE);
+        let size = (frame.width() as f32 / scale, frame.height() as f32 / scale);
+        self.state.size = size;
+        self.rebuild(frame);
+        for event in take_events() {
+            if self.state.covered {
+                continue;
+            }
+            let heard = self.state.hear(event);
+            if heard.pressed {
+                frame.emit("pressed", json!({}));
+            }
+            if let Some(i) = heard.open {
+                if let Some(record) = opened(&self.state.model.data, i) {
+                    frame.emit("open", record);
+                }
+            }
+        }
+        let running = self.state.model.sync();
+        if !self.state.dragging() {
+            fit(&mut self.state.model, size);
+        }
+        self.state.floor = floor_radius(size, self.state.model.positions.len());
+        self.running = running;
+        let now = Instant::now();
+        let (links, _) = self.state.links.at(now);
+        self.ask_name(frame);
+        self.give_caption(frame);
+        let seen = self.state.model.in_sight(size);
+        let view = (size.0 > 0.0 && size.1 > 0.0).then(|| {
+            View::new(&Sight {
+                camera: self.state.model.camera,
+                colors: self.state.colors,
+                size,
+                scale,
+                focus: self.state.focus(),
+                nodes: self.state.model.positions.len(),
+                edges: self.state.model.data.links().len(),
+                seen,
+                spacing: self.state.model.spacing,
+                links,
+            })
+        });
+        self.view = view;
+        if let (Some(painter), Some(view)) = (&mut self.painter, view) {
+            let target = frame.target().clone();
+            let format = frame.format();
+            painter.paint(
+                &self.state.model,
+                view,
+                seen,
+                &target,
+                format,
+                frame.encoder(),
+            );
+        }
     }
 }
 

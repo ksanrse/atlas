@@ -50,7 +50,6 @@ mount(() => {
         dark={true}
         demo={false}
         size={0}
-        run={() => {}}
         stress={() => {}}
         reset={() => {}}
         updatePorts={ports}

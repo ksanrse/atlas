@@ -14,6 +14,5 @@
 ## Чеклист гейта
 
 - [ ] Тесты экранов: точечно `scripts/test.sh "<часть имени>"`, перед коммитом `scripts/test-all.sh`
-- [ ] При правках `ui/`: `ui/bundle.js` пересобран (`cd ui && nsh build -o . .`) и закоммичен в том же изменении
 - [ ] При правках команд моста (UI или `src/nsh_bridge*`): `node scripts/check-bridge-commands.mjs` зелёный
 - [ ] `hk run pre-push` зелёный (или `hk check --all`)

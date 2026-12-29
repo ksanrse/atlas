@@ -9,7 +9,7 @@ const field = "label:Поиск команды";
 const storageKey = "mundus.atlas.shortcuts.v1";
 
 test("command palette: lists commands and opens the graph", async () => {
-  const app = await open("./App.tsx", page);
+  const app = await open("./test-app.tsx", page);
   await app.keyboard.press("mod+p");
   await app.waitFor(field);
   for (const name of [
@@ -49,9 +49,12 @@ test("command palette: works over a note's caret and lists no notes", async () =
 });
 
 test("command palette: offers only the sections of this build", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     ...page,
-    host: { params: { atlas: { ...fallback, devPages: false } } },
+    host: {
+      params: { atlas: { ...fallback, devPages: false } },
+      handlers: { command: null },
+    },
   });
   await app.keyboard.press("mod+p");
   await app.waitFor(field);
@@ -63,7 +66,7 @@ test("command palette: its key keeps clear of the saved ones", async () => {
   expect(withSaved({ create: "mod+p" })?.commands).toEqual("mod+shift+p");
   expect(withSaved({ commands: "mod+alt+j" })?.commands).toEqual("mod+alt+j");
   expect(withSaved({ create: "mod+j", note: "mod+j" })).toEqual(null);
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     ...page,
     storage: { [storageKey]: JSON.stringify({ search: "mod+p" }) },
   });
