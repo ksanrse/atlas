@@ -1,64 +1,61 @@
 //! What the graph page draws, taken straight from the notes the store thread
 //! holds: the library never has to pass through the screens' script for it.
 //! A note's links are read once, and again only when that note changes.
+//! The result is one flat `Library` (`graph_data`).
 //!
 //! The rules: a link is an `atlas://note/<id>` address; a note linking to
 //! itself or to a note that is not there draws nothing.
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
 
-use super::graph_model::GraphData;
+use super::graph_data::{Library, Names, Record, NOTE};
 use crate::store::Note;
 
 const ADDRESS: &str = "atlas://note/";
 
-/// Every note, and every link between two of them.
-#[derive(Default)]
-pub(crate) struct Library {
-    all: GraphData,
-    linked: Vec<bool>,
+/// What is remembered of a note: hashes, so that the memory of a hundred
+/// thousand of them holds no text. Two ids sharing 64 bits is not a chance
+/// worth storing strings for.
+struct Read {
+    id: u64,
+    stamp: u64,
+    /// Where its links' targets start in the list of all, and how many.
+    start: u32,
+    count: u32,
 }
 
-impl Library {
-    /// The graph to draw: linked notes alone, or every note.
-    pub(crate) fn graph(&self, with_unlinked: bool) -> GraphData {
-        if with_unlinked {
-            return self.all.clone();
-        }
-        let mut data = GraphData::default();
-        let mut renumbered = vec![0u32; self.all.ids.len()];
-        for (i, _) in self
-            .linked
-            .iter()
-            .enumerate()
-            .filter(|(_, linked)| **linked)
-        {
-            renumbered[i] = data.ids.len() as u32;
-            data.ids.push(self.all.ids[i].clone());
-            data.numbers.push(self.all.numbers[i]);
-        }
-        data.links = self
-            .all
-            .links
-            .iter()
-            .map(|&(a, b)| (renumbered[a as usize], renumbered[b as usize]))
-            .collect();
-        data
+/// What was read of every note, in two flat lists: sorted by id, and no
+/// allocation of a note's own.
+#[derive(Default)]
+struct Memory {
+    notes: Vec<Read>,
+    targets: Vec<u64>,
+}
+
+impl Memory {
+    fn find(&self, id: u64) -> Option<usize> {
+        self.notes.binary_search_by_key(&id, |read| read.id).ok()
+    }
+
+    fn targets_of(&self, read: &Read) -> &[u64] {
+        &self.targets[read.start as usize..(read.start + read.count) as usize]
     }
 }
 
-struct Read {
-    stamp: String,
-    targets: Vec<String>,
+fn hash(text: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    text.hash(&mut hasher);
+    hasher.finish()
 }
 
 #[derive(Default)]
 struct Shared {
-    read: HashMap<String, Read>,
+    read: Memory,
     library: Arc<Library>,
 }
 
@@ -77,44 +74,51 @@ impl Feed {
 
     /// Drops what was read from a note whose stamp does not tell of a change.
     pub(crate) fn forget(&self, id: &str) {
-        self.lock().read.remove(id);
+        let read = &mut self.lock().read;
+        if let Some(at) = read.find(hash(id)) {
+            read.notes[at].stamp = !read.notes[at].stamp;
+        }
     }
 
     pub(crate) fn publish(&self, notes: &[Note]) {
         let mut shared = self.lock();
-        let index: HashMap<&str, u32> = notes
-            .iter()
-            .enumerate()
-            .map(|(i, note)| (note.id.as_str(), i as u32))
-            .collect();
-        let mut library = Library {
-            linked: vec![false; notes.len()],
-            ..Library::default()
+        let index: HashMap<u64, u32> = notes.iter().map(|note| hash(&note.id)).zip(0..).collect();
+        let mut read = Memory {
+            notes: Vec::with_capacity(notes.len()),
+            targets: Vec::with_capacity(shared.read.targets.len()),
         };
+        let mut links = Vec::new();
+        let mut linked = vec![false; notes.len()];
         for (from, note) in notes.iter().enumerate() {
-            library.all.ids.push(note.id.clone());
-            library.all.numbers.push(from as u32);
-            let read = shared
-                .read
-                .entry(note.id.clone())
-                .and_modify(|read| {
-                    if read.stamp != note.updated_at {
-                        *read = read_note(note);
-                    }
-                })
-                .or_insert_with(|| read_note(note));
-            for target in &read.targets {
-                if let Some(&to) = index.get(target.as_str()) {
+            let (id, stamp) = (hash(&note.id), hash(&note.updated_at));
+            let start = read.targets.len();
+            let kept = shared.read.find(id).map(|at| &shared.read.notes[at]);
+            match kept.filter(|kept| kept.stamp == stamp) {
+                Some(kept) => read.targets.extend_from_slice(shared.read.targets_of(kept)),
+                None => read_note(note, &mut read.targets),
+            }
+            for target in &read.targets[start..] {
+                if let Some(&to) = index.get(target) {
                     if to as usize != from {
-                        library.all.links.push((from as u32, to));
-                        library.linked[from] = true;
-                        library.linked[to as usize] = true;
+                        links.push([from as u32, to]);
+                        linked[from] = true;
+                        linked[to as usize] = true;
                     }
                 }
             }
+            read.notes.push(Read {
+                id,
+                stamp,
+                start: start as u32,
+                count: (read.targets.len() - start) as u32,
+            });
         }
-        shared.read.retain(|id, _| index.contains_key(id.as_str()));
-        shared.library = Arc::new(library);
+        read.notes.sort_unstable_by_key(|read| read.id);
+        read.targets.shrink_to_fit();
+        shared.read = read;
+        // The old links go before the new ones are laid down.
+        shared.library = Arc::default();
+        shared.library = Arc::new(library(notes, &linked, links));
         self.version.fetch_add(1, Ordering::Release);
     }
 
@@ -127,13 +131,49 @@ impl Feed {
     }
 }
 
-fn read_note(note: &Note) -> Read {
+/// Numbers the nodes, the linked ones first, and renames the links to match.
+fn library(notes: &[Note], linked: &[bool], mut links: Vec<[u32; 2]>) -> Library {
+    let mut node = vec![0u32; notes.len()];
+    let mut ids = Names::default();
+    let mut records = Vec::with_capacity(notes.len());
+    for wanted in [true, false] {
+        for (number, note) in notes.iter().enumerate() {
+            if linked[number] == wanted {
+                node[number] = records.len() as u32;
+                records.push(Record::new(number as u32, NOTE));
+                ids.push(&note.id);
+            }
+        }
+    }
+    ids.shrink();
+    for link in &mut links {
+        *link = link.map(|end| node[end as usize]);
+    }
+    shuffle(&mut links);
+    Library {
+        ids,
+        records,
+        links: links.into(),
+        linked: linked.iter().filter(|linked| **linked).count(),
+    }
+}
+
+/// The same shuffle every time, so a picture does not change on its own.
+pub(super) fn shuffle<T>(list: &mut [T]) {
+    let mut state = 0x9e37_79b9_7f4a_7c15u64;
+    for i in (1..list.len()).rev() {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        list.swap(i, (state % (i as u64 + 1)) as usize);
+    }
+}
+
+/// Appends the hashes of the ids a note links to.
+fn read_note(note: &Note, out: &mut Vec<u64>) {
     let mut targets = Vec::new();
     walk(&note.doc, &mut HashSet::new(), &mut targets);
-    Read {
-        stamp: note.updated_at.clone(),
-        targets,
-    }
+    out.extend(targets.iter().map(|target| hash(target)));
 }
 
 /// The ids `node` and what is under it link to, each once.
@@ -178,6 +218,7 @@ fn decoded(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::graph_data::GraphData;
     use super::*;
     use serde_json::json;
 
@@ -203,12 +244,16 @@ mod tests {
             note("a:1", &["b", "b", "gone", "a%3A1"], "1"),
             note("b", &[], "1"),
         ]);
-        let linked = feed.library().graph(false);
-        assert_eq!(linked.ids, ["a:1", "b"]);
-        assert_eq!(linked.links, [(0, 1)]);
+        let linked = GraphData::new(feed.library(), false);
+        let ids: Vec<_> = (0..linked.len()).filter_map(|i| linked.id(i)).collect();
+        assert_eq!(ids, ["a:1", "b"]);
+        assert_eq!(**linked.links(), [[0, 1]]);
         // Their numbers are those of the whole list, unlinked notes included.
-        assert_eq!(linked.numbers, [1, 2]);
-        assert_eq!(feed.library().graph(true).ids.len(), 3);
+        assert_eq!(
+            linked.records(),
+            [Record::new(1, NOTE), Record::new(2, NOTE)]
+        );
+        assert_eq!(GraphData::new(feed.library(), true).len(), 3);
     }
 
     #[test]
@@ -218,11 +263,11 @@ mod tests {
         feed.publish(&[note("a", &["b"], "1"), b.clone()]);
         // Same stamp: what was read before still stands.
         feed.publish(&[note("a", &[], "1"), b.clone()]);
-        assert_eq!(feed.library().graph(false).links.len(), 1);
+        assert_eq!(feed.library().links.len(), 1);
         feed.forget("a");
         feed.publish(&[note("a", &[], "1"), b.clone()]);
-        assert!(feed.library().graph(false).links.is_empty());
+        assert!(feed.library().links.is_empty());
         feed.publish(&[note("a", &["b"], "2"), b]);
-        assert_eq!(feed.library().graph(false).links.len(), 1);
+        assert_eq!(feed.library().links.len(), 1);
     }
 }

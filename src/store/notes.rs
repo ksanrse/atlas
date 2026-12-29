@@ -54,18 +54,13 @@ impl Note {
 
 impl Engine {
     pub fn notes_list(&self) -> Result<Vec<Note>, EngineError> {
-        let objects = self.rpc(ops::OBJECTS_LIST, json!({"typeId": NOTE_TYPE}))?;
-        let objects = objects
-            .as_array()
-            .ok_or_else(|| invalid("objects.list did not return an array"))?;
         let mut notes = Vec::new();
-        for object in objects {
-            if !is_note(object) {
-                continue;
+        self.list(NOTE_TYPE, |object| {
+            if is_note(&object) {
+                notes.push(self.note_from(&object)?);
             }
-            let note = self.note_from(object)?;
-            notes.push(note);
-        }
+            Ok(())
+        })?;
         notes.sort_by(|left, right| {
             right
                 .updated_at

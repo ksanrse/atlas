@@ -184,3 +184,26 @@ fn a_deleted_entry_does_not_come_back() {
     assert_eq!(fake.object("j1"), deleted);
     fake.stop();
 }
+
+/// Somebody writes between our write and the read that follows it. The screen
+/// gets our own words back, so what it is told is not the version of theirs:
+/// the next save and a delete meet the change.
+#[test]
+fn an_entry_changed_right_after_our_write_is_the_next_conflict() {
+    // The next save names the version the answer brought, or the opened one
+    // when it left before that answer.
+    for early in [false, true] {
+        let (fake, engine, opened) = opened();
+        let mut edits = JournalEdits::default();
+        let theirs = entry("j1", "Чужая", Value::Null);
+        fake.edit_after_write(theirs.clone());
+        let saved = edits.save(&engine, "j1", &opened.version, "Моя").unwrap();
+        assert_eq!(fake.object("j1"), theirs);
+        let version = if early { &opened } else { &saved }.version.clone();
+        assert_conflict(edits.save(&engine, "j1", &version, "Моя правка"));
+        assert_conflict(engine.journal_delete("j1", &saved.version));
+        assert_eq!(fake.object("j1"), theirs);
+        assert_eq!(saved.text, "Моя");
+        fake.stop();
+    }
+}

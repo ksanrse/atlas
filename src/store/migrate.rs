@@ -127,15 +127,14 @@ fn ids_where(
     type_id: &str,
     wanted: impl Fn(&Value) -> bool,
 ) -> Result<Vec<String>, EngineError> {
-    let objects = engine.rpc(ops::OBJECTS_LIST, json!({"typeId": type_id}))?;
-    let objects = objects
-        .as_array()
-        .ok_or_else(|| EngineError::local(ErrorKind::Malformed, "list not an array"))?;
-    Ok(objects
-        .iter()
-        .filter(|object| wanted(object))
-        .filter_map(|object| Some(object["id"].as_str()?.to_owned()))
-        .collect())
+    let mut ids = Vec::new();
+    engine.list(type_id, |object| {
+        if let Some(id) = object["id"].as_str().filter(|_| wanted(&object)) {
+            ids.push(id.to_owned());
+        }
+        Ok(())
+    })?;
+    Ok(ids)
 }
 
 /// Writes one object under `type_id`/`version`, with the props `props` derives

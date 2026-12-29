@@ -3,10 +3,46 @@ mod benchmark_session;
 mod demo_notes;
 mod games;
 pub(crate) mod graph;
+#[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
+mod graph_bench;
+#[cfg(all(test, feature = "graph-profile"))]
+mod graph_bench_build;
+#[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
+mod graph_bench_memory;
+#[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
+mod graph_bench_scenes;
+#[cfg(target_os = "macos")]
+mod graph_cull;
+mod graph_data;
+#[cfg(target_os = "macos")]
+mod graph_density;
 mod graph_feed;
+#[cfg(target_os = "macos")]
+mod graph_gpu;
+mod graph_hit;
 mod graph_layout;
+#[cfg(target_os = "macos")]
+mod graph_look;
 mod graph_model;
 mod graph_paint;
+#[cfg(not(target_os = "macos"))]
+mod graph_paint_gpui;
+#[cfg(target_os = "macos")]
+mod graph_pipelines;
+mod graph_places;
+#[cfg(feature = "graph-profile")]
+mod graph_profile;
+#[cfg(not(feature = "graph-profile"))]
+#[path = "nsh_bridge/graph_profile_off.rs"]
+mod graph_profile;
+mod graph_sim;
+mod graph_store;
+#[cfg(target_os = "macos")]
+mod graph_surface;
+#[cfg(target_os = "macos")]
+mod graph_swap;
+#[cfg(feature = "graph-profile")]
+mod graph_synth;
 mod graph_widget;
 mod journal_unsaved;
 mod journal_update;
@@ -597,6 +633,7 @@ fn start_notes_bridge(context: ComponentContext, demo: bool, feed: Feed) -> Note
         // No Engine in the demo: the command thread keeps the notes in memory so
         // the screen reacts to its own writes.
         let mut notes = demo_notes();
+        graph_profile::stress(&mut notes);
         feed.publish(&notes);
         emit_notes(&context, &notes);
         let demo_context = context.clone();

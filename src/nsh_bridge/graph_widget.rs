@@ -1,17 +1,27 @@
-//! The graph's element: painting through `graph_paint`, and the pointer, wheel
+//! The graph's element: painting on its surface or
+//! through `graph_paint_gpui`, and the pointer, wheel
 //! and keys that drag a note, move the view, zoom and open a note.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::prelude::*;
+#[cfg(target_os = "macos")]
+use gpui::rgb;
 use gpui::{
     canvas, div, point, px, AnyElement, App, Bounds, CursorStyle, FocusHandle, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, PinchEvent, Pixels, Point, ScrollEvent, Window,
 };
 
-use super::graph_model::{GraphData, Model};
-use super::graph_paint::{fit, on_screen, paint, screen_radius, Colors};
+use super::graph_data::GraphData;
+use super::graph_hit::hit;
+use super::graph_model::Model;
+use super::graph_paint::{caption_at, fit, Colors};
+#[cfg(not(target_os = "macos"))]
+use super::graph_paint_gpui::paint;
+use super::graph_profile as profile;
+#[cfg(target_os = "macos")]
+use super::{graph_surface::Surface, graph_swap::Drawn};
 
 enum Drag {
     Node {
@@ -25,16 +35,52 @@ enum Drag {
     },
 }
 
-#[derive(Default)]
 pub(crate) struct GraphState {
     pub(crate) model: Model,
     pub(crate) colors: Colors,
-    bounds: Bounds<Pixels>,
+    pub(crate) bounds: Bounds<Pixels>,
     drag: Option<Drag>,
     hovered: Option<usize>,
     selected: Option<usize>,
     /// The id and the title the screen gave for the note last pointed at.
     pub(crate) named: Option<(String, String)>,
+    /// The smallest radius nodes are drawn with on the surface; zero where
+    /// GPUI paints them.
+    floor: f32,
+    #[cfg(target_os = "macos")]
+    pub(crate) surface: Backend,
+    /// A picture the surface could not give is asked for again.
+    #[cfg(target_os = "macos")]
+    retry: Option<gpui::Task<()>>,
+}
+
+/// Whether the graph has its own surface.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+pub(crate) enum Backend {
+    #[default]
+    Untried,
+    Surface(Box<Surface>),
+    Unavailable,
+}
+
+impl Default for GraphState {
+    fn default() -> Self {
+        Self {
+            model: Model::new(),
+            colors: Colors::default(),
+            bounds: Bounds::default(),
+            drag: None,
+            hovered: None,
+            selected: None,
+            named: None,
+            floor: 0.0,
+            #[cfg(target_os = "macos")]
+            surface: Backend::default(),
+            #[cfg(target_os = "macos")]
+            retry: None,
+        }
+    }
 }
 
 impl GraphState {
@@ -46,38 +92,27 @@ impl GraphState {
     /// The id of the note to name, and its number in the screen's list.
     pub(crate) fn focus_note(&self) -> Option<(&str, u32)> {
         let (i, data) = (self.focus()?, &self.model.data);
-        Some((data.ids.get(i)?, *data.numbers.get(i)?))
+        Some((data.id(i)?, data.records().get(i)?.number()))
     }
 
     /// Takes a new graph; the notes pointed at and selected stay the same
     /// notes, whatever their numbers in it are.
     pub(crate) fn set_data(&mut self, data: GraphData) {
-        let ids = &self.model.data.ids;
+        let old = &self.model.data;
         let moved = |i: Option<usize>| {
-            let id = ids.get(i?)?;
-            data.ids.iter().position(|new| new == id)
+            let id = old.id(i?)?;
+            (0..data.len()).find(|&new| data.id(new) == Some(id))
         };
         (self.hovered, self.selected) = (moved(self.hovered), moved(self.selected));
         self.model.set_data(data);
     }
 
-    fn node_at(&self, at: Point<Pixels>) -> Option<usize> {
-        let model = &self.model;
-        model
-            .positions
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &place)| {
-                let p = on_screen(model, self.bounds, place);
-                let distance = f32::from(p.x - at.x).hypot(f32::from(p.y - at.y));
-                (distance <= screen_radius(model, i) + 3.0).then_some((i, distance))
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(i, _)| i)
+    pub(crate) fn node_at(&self, at: Point<Pixels>) -> Option<usize> {
+        hit(&self.model, self.place(at), self.floor)
     }
 
     /// Where a window point falls in the graph.
-    fn place(&self, at: Point<Pixels>) -> (f32, f32) {
+    pub(crate) fn place(&self, at: Point<Pixels>) -> (f32, f32) {
         let camera = self.model.camera;
         let centre = self.bounds.center();
         (
@@ -124,7 +159,7 @@ impl GraphState {
                     // The view holds still while a note is dragged.
                     self.model.camera.follows = false;
                     if let Some(layout) = &self.model.layout {
-                        layout.pin(*i, place);
+                        layout.pin(*i, [place.0, place.1]);
                     }
                 }
                 *moved
@@ -157,9 +192,96 @@ impl GraphState {
         }
     }
 
-    fn frame(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+    /// Opens the graph's own surface, once, where the platform has one.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn open_surface(&mut self, window: &mut Window, cx: &mut App) {
+        if matches!(self.surface, Backend::Untried) {
+            self.surface = Surface::open(window, cx).map_or(Backend::Unavailable, |surface| {
+                Backend::Surface(Box::new(surface))
+            });
+        }
+    }
+
+    /// The element showing the surface, when the graph has one.
+    fn surface_element(&self) -> Option<AnyElement> {
+        #[cfg(target_os = "macos")]
+        {
+            let cover = div().absolute().size_full();
+            match &self.surface {
+                Backend::Surface(surface) => {
+                    return Some(cover.child(surface.element()).into_any_element());
+                }
+                Backend::Unavailable => {
+                    return Some(
+                        cover
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_color(rgb(self.colors.muted))
+                            .child("Не удалось нарисовать граф")
+                            .into_any_element(),
+                    );
+                }
+                Backend::Untried => {}
+            }
+        }
+        None
+    }
+
+    /// Draws the surface; false when there is none.
+    #[cfg(target_os = "macos")]
+    fn draw_surface(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+        again: &Rc<RefCell<GraphState>>,
+    ) -> bool {
+        let focus = self.focus();
+        let Backend::Surface(surface) = &mut self.surface else {
+            return false;
+        };
+        let (floor, drawn) = surface.draw(&self.model, focus, self.colors, bounds, window, cx);
+        self.floor = floor;
+        match drawn {
+            Drawn::Done => self.retry = None,
+            Drawn::More => {
+                self.retry = None;
+                window.request_animation_frame();
+            }
+            Drawn::Later => {
+                let state = Rc::downgrade(again);
+                self.retry = Some(window.spawn(cx, async move |cx| {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(100))
+                        .await;
+                    if state.upgrade().is_some() {
+                        // The state is gone with the page: nothing to repaint.
+                        let _ = cx.update(|window, _| window.refresh());
+                    }
+                }));
+            }
+            Drawn::Failed(why) => {
+                eprintln!("[atlas-graph] drawing stopped: {why}");
+                self.surface = Backend::Unavailable;
+                self.floor = 0.0;
+                window.refresh();
+            }
+        }
+        true
+    }
+
+    fn frame(
+        &mut self,
+        again: &Rc<RefCell<GraphState>>,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         self.bounds = bounds;
+        profile::begin();
         let running = self.model.sync();
+        profile::mark("sync");
         if self.drag.is_none() {
             fit(&mut self.model, bounds);
         }
@@ -170,9 +292,37 @@ impl GraphState {
             .as_ref()
             .filter(|(id, _)| self.focus_note().is_some_and(|(focus, _)| focus == id))
             .map(|(_, title)| title.as_str());
+        let title = title.map(str::to_owned);
+        profile::mark("fit");
+        #[cfg(target_os = "macos")]
+        let on_surface = self.draw_surface(bounds, window, cx, again);
+        #[cfg(not(target_os = "macos"))]
+        let on_surface = {
+            let _ = again;
+            false
+        };
+        if on_surface {
+            profile::mark("surface");
+        }
         let (model, colors) = (&self.model, self.colors);
-        paint(model, self.focus(), title, colors, bounds, window, cx);
-        if running {
+        if on_surface {
+            if let (Some(i), Some(title)) = (self.focus(), &title) {
+                caption_at(model, i, title, colors, self.floor, bounds, window, cx);
+            }
+            profile::mark("captions");
+        }
+        // Without a surface of its own the graph is painted by GPUI.
+        #[cfg(not(target_os = "macos"))]
+        paint(
+            model,
+            self.focus(),
+            title.as_deref(),
+            colors,
+            bounds,
+            window,
+            cx,
+        );
+        if !profile::end(self, running, window) && running {
             window.request_animation_frame();
         }
     }
@@ -187,11 +337,12 @@ pub(crate) fn element(
 ) -> AnyElement {
     let painted = state.clone();
     let hovering = state.borrow().hovered.is_some();
+    let surface = state.borrow().surface_element();
     let background = canvas(
         |_, _, _| {},
         move |bounds, _, window, cx| {
             window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-                painted.borrow_mut().frame(bounds, window, cx);
+                painted.borrow_mut().frame(&painted, bounds, window, cx);
             });
         },
     )
@@ -205,9 +356,13 @@ pub(crate) fn element(
     let wheel = state.clone();
     let pinch = state.clone();
     let keys = (state.clone(), open);
-    div()
+    // All input lands on this layer. It blocks the mouse for what lies under
+    // it, so the surface's view does not take moves and the wheel for itself.
+    let input = div()
         .id("atlas.graph")
+        .absolute()
         .size_full()
+        .occlude()
         .track_focus(focus)
         .cursor(if hovering {
             CursorStyle::PointingHand
@@ -299,6 +454,11 @@ pub(crate) fn element(
             cx.stop_propagation();
             window.refresh();
         })
-        .child(background)
+        .child(background);
+    div()
+        .relative()
+        .size_full()
+        .children(surface)
+        .child(input)
         .into_any_element()
 }

@@ -3,6 +3,9 @@
 mod engine_e2e_tests;
 mod journal;
 mod journal_edits;
+mod list_stream;
+#[cfg(test)]
+mod list_stream_tests;
 pub(crate) mod live;
 pub mod mapping;
 #[cfg(test)]

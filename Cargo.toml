@@ -13,8 +13,8 @@ gpui = { package = "gpui-kit", version = "=1.0.0", features = ["gpui-fast"] }
 gpui-component = { version = "=1.0.0", features = ["gpui-fast"] }
 # The full `nsh/base` UI set the screens expect (`nsh_base::registry()`).
 nsh-base = "=0.11.1"
-# The graph page: the crate's force layout (`nsh_graph::sim`), not its screens.
-nsh-graph = "=0.8.0"
+# The graph page's force layout (`src/nsh_bridge/graph_sim`) runs on its own pool.
+rayon = "=1.12.0"
 # NSH screens run in the same GPUI Fast renderer as the host app.
 # The list is nsh-platform-gpui's own `dev` feature without its two dev-only
 # dependencies: `dev` there is this UI set plus the dev-server client
@@ -83,6 +83,9 @@ e2e = ["gpui/test-support"]
 # The screens' hot reload from `nsh dev` (`scripts/demo-dev.mjs` passes it).
 # Never part of a release build: it drags in nsh's dev-server client.
 dev = ["nsh-platform-gpui/dev"]
+# The note graph's profiler (`scripts/graph-profile.py`): a scripted tour,
+# stage timers and `ATLAS_STRESS`. Never part of release builds.
+graph-profile = []
 
 [lints.rust]
 # objc 0.2's `msg_send!` (src/native_menu.rs) expands
@@ -150,6 +153,11 @@ objc2 = "=0.6.5"
 objc2-foundation = "=0.3.2"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSAlert", "NSApplication", "NSAttributedString", "NSButton", "NSCell", "NSColor", "NSControl", "NSFont", "NSHapticFeedback", "NSImage", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSView", "NSWindow"] }
 raw-window-handle = "0.6"
+# The graph's own surface (`src/nsh_bridge/graph_gpu.rs`); the versions are
+# the ones already in the tree under nsh.
+wgpu = { version = "=30.0.1", default-features = false, features = ["metal", "std", "wgsl"] }
+bytemuck = { version = "1.25", features = ["derive"] }
+pollster = "0.4"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 gpui-fast-backend = { package = "gpui-fast", version = "=0.1.23", features = ["profiler"] }

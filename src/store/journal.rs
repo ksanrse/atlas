@@ -54,16 +54,12 @@ impl Engine {
     pub fn journal_list(&self) -> Result<Vec<JournalEntry>, EngineError> {
         let mut entries = Vec::new();
         for type_id in NOTE_TYPES {
-            let objects = self.rpc(ops::OBJECTS_LIST, json!({"typeId":type_id}))?;
-            let objects = objects
-                .as_array()
-                .ok_or_else(|| invalid("objects.list did not return an array"))?;
-            for object in objects {
-                if object["typeId"] != *type_id || !is_active_journal(object) {
-                    continue;
+            self.list(type_id, |object| {
+                if object["typeId"] == *type_id && is_active_journal(&object) {
+                    entries.push(entry_from(&object)?);
                 }
-                entries.push(entry_from(object)?);
-            }
+                Ok(())
+            })?;
         }
         entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
         Ok(entries)
@@ -130,9 +126,19 @@ impl Engine {
         // The clip is not part of this edit: keep the one the entry has, under
         // either the current or the older shape.
         object["propsJson"] = journal_props(text, voice_of(&object));
-        self.upsert_journal(object, expected)?;
-        self.journal_read(id)?
-            .ok_or_else(|| EngineError::local(ErrorKind::Malformed, "updated journal note missing"))
+        self.upsert_journal(object.clone(), expected)?;
+        let stored = self.rpc(ops::OBJECTS_GET, json!({"id": id}))?;
+        if stored.is_null() || !is_active_journal(&stored) {
+            let detail = "updated journal note missing";
+            return Err(EngineError::local(ErrorKind::Malformed, detail));
+        }
+        // Changed again between the write and this read: the version handed out
+        // is the one of our own text, and the next save meets the change.
+        entry_from(if stored["contentJson"] == object["contentJson"] {
+            &stored
+        } else {
+            &object
+        })
     }
 
     pub fn journal_delete(&self, id: &str, version: &str) -> Result<(), EngineError> {

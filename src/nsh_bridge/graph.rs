@@ -12,6 +12,7 @@ use gpui::{AnyElement, App, FocusHandle, Task, Window};
 use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::{json, Value};
 
+use super::graph_data::GraphData;
 use super::graph_feed::Feed;
 use super::graph_widget::{element, GraphState};
 
@@ -51,10 +52,19 @@ impl NoteGraph {
         if wanted.0 == 0 || self.built == Some(wanted) {
             return;
         }
-        let data = self.feed.library().graph(self.with_unlinked);
+        #[cfg(feature = "graph-profile")]
+        if let Some(synth) = super::graph_synth::synth() {
+            let mut state = self.state.borrow_mut();
+            if state.model.data.len() == 0 {
+                state.model.put(synth.data.clone(), synth.places.clone());
+            }
+            self.built = Some(wanted);
+            return;
+        }
+        let data = GraphData::new(self.feed.library(), self.with_unlinked);
         self.context.emit(
             "shown",
-            json!({ "nodes": data.ids.len(), "edges": data.links.len() }),
+            json!({ "nodes": data.len(), "edges": data.links().len() }),
         );
         self.state.borrow_mut().set_data(data);
         self.built = Some(wanted);
@@ -93,11 +103,13 @@ impl NativeComponent for NoteGraph {
         }
         self.rebuild();
         self.ask_name();
+        #[cfg(target_os = "macos")]
+        self.state.borrow_mut().open_surface(window, cx);
         let focus = self.focus.get_or_insert_with(|| cx.focus_handle()).clone();
         let context = self.context.clone();
         let state = self.state.clone();
         let open = Rc::new(move |i: usize| {
-            if let Some(id) = state.borrow().model.data.ids.get(i) {
+            if let Some(id) = state.borrow().model.data.id(i) {
                 context.emit("open", json!({ "id": id }));
             }
         });

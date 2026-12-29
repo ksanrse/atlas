@@ -45,7 +45,7 @@ fn alone(index: usize) -> bool {
     index % 5 == 3
 }
 
-fn links_of(index: usize) -> Vec<usize> {
+pub(super) fn links_of(index: usize) -> Vec<usize> {
     if alone(index) {
         return Vec::new();
     }
