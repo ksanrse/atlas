@@ -20,7 +20,14 @@ const openNote = async (app: App) => {
 };
 const places: [string, (app: App) => Promise<unknown>][] = [
   ["with no focus", async () => {}],
-  ["on the graph's page", (app) => app.press("label:Граф")],
+  [
+    "on the graph's page",
+    async (app) => {
+      await app.keyboard.press("mod+p");
+      await app.press("text:Открыть граф");
+      await app.waitFor("text:Показывать без связей");
+    },
+  ],
   [
     "in the note's text",
     async (app) => {

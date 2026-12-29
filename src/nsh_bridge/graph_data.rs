@@ -1,7 +1,6 @@
 //! The graph's records and links as they are kept: once, flat, and shared by
 //! the feed, the model and the GPU buffers. Nodes are numbered with the linked
-//! ones first, then those that stand without links, and last the notes and
-//! journal entries without any: the view without these is the beginning of the
+//! ones first: the view without the unlinked records is the beginning of the
 //! same lists.
 
 use std::sync::Arc;
@@ -27,12 +26,6 @@ pub(crate) const KIND_NAMES: [&str; KINDS] = [
     "Игра",
     "Тренировка",
 ];
-
-/// True for the kinds «Показывать без связей» is about: the others are seen
-/// with or without links.
-pub(crate) fn needs_links(kind: u8) -> bool {
-    kind == NOTE || kind == JOURNAL
-}
 
 /// What tells a node apart from every other: a note's own id, and for the
 /// other kinds the id behind a mark no note's id starts with.
@@ -113,8 +106,8 @@ pub(crate) struct Library {
     /// Node numbers, source and target, in no order of record or place, so
     /// that any stretch of the list is a fair sample of it.
     pub(crate) links: Arc<[[u32; 2]]>,
-    /// How many nodes, from the first, are seen without «без связей»: those
-    /// with a link, then those of the other kinds.
+    /// How many nodes, from the first, have a link: the ones seen while
+    /// «Показывать без связей» is off.
     pub(crate) standing: usize,
     /// Titles of the records that are not notes, by the record's number: the
     /// screen names notes itself.
@@ -134,24 +127,21 @@ impl Library {
         for &end in links.iter().flatten() {
             linked[end as usize] = true;
         }
-        let rank = |i: usize| match (linked[i], needs_links(records[i].kind())) {
-            (true, _) => 0,
-            (false, false) => 1,
-            (false, true) => 2,
-        };
         let mut node = vec![0u32; records.len()];
         let mut ids = Names::default();
         let mut ordered = Vec::with_capacity(records.len());
-        let mut ends = [0; 3];
-        for (wanted, end) in ends.iter_mut().enumerate() {
+        let mut standing = 0;
+        for wanted in [true, false] {
             for (i, &record) in records.iter().enumerate() {
-                if rank(i) == wanted {
+                if linked[i] == wanted {
                     node[i] = ordered.len() as u32;
                     ordered.push(record);
                     ids.push(key(i));
                 }
             }
-            *end = ordered.len();
+            if wanted {
+                standing = ordered.len();
+            }
         }
         ids.shrink();
         for link in &mut links {
@@ -161,7 +151,7 @@ impl Library {
             ids,
             records: ordered,
             links: links.into(),
-            standing: ends[1],
+            standing,
             titles,
         }
     }
@@ -191,18 +181,24 @@ impl Library {
     }
 
     /// Of each kind: how many records there are, and how many of them are
-    /// drawn while the kind is on.
-    pub(crate) fn counts(&self, with_unlinked: bool) -> [(u32, u32); KINDS] {
-        let drawn = if with_unlinked {
-            self.records.len()
-        } else {
-            self.standing
-        };
+    /// drawn while the kind is on, with the other kinds left as `hidden` has
+    /// them.
+    pub(crate) fn counts(&self, with_unlinked: bool, hidden: u8) -> [(u32, u32); KINDS] {
+        let kind = |i: usize| usize::from(self.records[i].kind()) % KINDS;
+        let mut drawn = vec![with_unlinked; self.records.len()];
+        if !with_unlinked {
+            for &[a, b] in self.links.iter() {
+                let (a, b) = (a as usize, b as usize);
+                for (node, other) in [(a, b), (b, a)] {
+                    drawn[node] |= kind(other) == kind(node) || hidden & (1 << kind(other)) == 0;
+                }
+            }
+        }
         let mut counts = [(0, 0); KINDS];
-        for (i, record) in self.records.iter().enumerate() {
-            let kind = &mut counts[usize::from(record.kind()) % KINDS];
-            kind.0 += 1;
-            kind.1 += u32::from(i < drawn);
+        for (i, drawn) in drawn.into_iter().enumerate() {
+            let count = &mut counts[kind(i)];
+            count.0 += 1;
+            count.1 += u32::from(drawn);
         }
         counts
     }

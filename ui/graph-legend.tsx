@@ -1,4 +1,4 @@
-import { signal, Storage, Text, View } from "nsh";
+import { nativeComponent, signal, Storage } from "nsh";
 import type { ThemeColors, TypeColors } from "./themes";
 
 export type GraphKind = keyof TypeColors;
@@ -45,64 +45,58 @@ function toggleKind(key: GraphKind) {
     void Storage.setItem(STORE, next.join(","));
 }
 
-/// The kinds there are, each with its colour and number; a press hides one and
-/// shows it again.
+type LegendRow = {
+  kind: GraphKind;
+  label: string;
+  count: number;
+  shown: boolean;
+  color: string;
+};
+
+/// The button and its list are drawn by the host (`graph_legend.rs`): nsh's
+/// popovers get no mouse input above the graph's native view.
+const NativeLegend = nativeComponent<
+  { colors: ThemeColors; rows: LegendRow[]; open: boolean },
+  { toggle: { kind: GraphKind }; open: { open: boolean } }
+>("atlas.graph.legend", {
+  props: ["colors", "rows", "open"],
+  events: ["toggle", "open"],
+});
+
+/// The «Легенда» button in the graph's lower left corner; it opens upwards the
+/// kinds there are, each with its colour and number.
 export function GraphLegend(props: {
   colors: ThemeColors;
   counts: KindCounts;
 }) {
-  const present = () =>
-    KINDS.filter((kind) => props.counts[kind.key] !== undefined);
+  const open = signal(false);
+  const rows = () =>
+    KINDS.filter((kind) => props.counts[kind.key] !== undefined).map(
+      ({ key, label }) => ({
+        kind: key,
+        label,
+        count: props.counts[key] ?? 0,
+        shown: !hiddenKinds().includes(key),
+        color: props.colors.types[key],
+      }),
+    );
+  // The box is the button, or the button and the list: a native component
+  // takes every press in its box, so it is no bigger than what it shows.
   return (
-    <View class="flex-row flex-wrap px-5 pb-2" style={{ gap: 4 }}>
-      <Each of={present()} key={(kind: (typeof KINDS)[number]) => kind.key}>
-        {(item) => {
-          const key = item().key;
-          const label = item().label;
-          const off = () => hiddenKinds().includes(key);
-          const count = () => props.counts[key] ?? 0;
-          return (
-            <View
-              role="button"
-              focusable
-              accessibilityLabel={`${label}: ${count()}, ${off() ? "скрыты" : "показаны"}`}
-              accessibilityState={{ selected: !off() }}
-              onPress={() => toggleKind(key)}
-              class="h-7 flex-row items-center rounded-[8px] border px-2"
-              hoverStyle={{ backgroundColor: props.colors.card }}
-              focusVisibleStyle={{ borderColor: props.colors.accent }}
-              style={{
-                gap: 6,
-                cursor: "pointer",
-                borderColor: props.colors.background,
-              }}
-            >
-              <View
-                class="rounded-full border"
-                style={{
-                  width: 9,
-                  height: 9,
-                  borderColor: props.colors.types[key],
-                  backgroundColor: off()
-                    ? props.colors.background
-                    : props.colors.types[key],
-                }}
-              />
-              <Text
-                class="text-[13px]"
-                style={{
-                  color: off() ? props.colors.muted : props.colors.foreground,
-                }}
-              >
-                {label}
-              </Text>
-              <Text class="text-[13px]" style={{ color: props.colors.muted }}>
-                {String(count())}
-              </Text>
-            </View>
-          );
-        }}
-      </Each>
-    </View>
+    <NativeLegend
+      testID="graph-legend"
+      style={{
+        position: "absolute",
+        left: 12,
+        bottom: 12,
+        width: open() ? 208 : 96,
+        height: open() ? 32 + 4 + 10 + 28 * rows().length : 32,
+      }}
+      colors={props.colors}
+      rows={rows()}
+      open={open()}
+      onToggle={(event) => toggleKind(event.kind)}
+      onOpen={(event) => open.set(event.open)}
+    />
   );
 }

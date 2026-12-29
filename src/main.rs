@@ -219,6 +219,12 @@ fn open_atlas_window(
                 }),
             );
             view.register_component(
+                "atlas.graph.legend",
+                std::rc::Rc::new(|context| {
+                    Box::new(nsh_bridge::graph_legend::GraphLegend::new(context))
+                }),
+            );
+            view.register_component(
                 "atlas.shortcut",
                 std::rc::Rc::new({
                     let recorder = recorder.clone();

@@ -22,6 +22,7 @@ mod graph_feed;
 mod graph_gpu;
 mod graph_hit;
 mod graph_layout;
+pub(crate) mod graph_legend;
 #[cfg(target_os = "macos")]
 mod graph_look;
 mod graph_model;

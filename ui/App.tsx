@@ -1622,16 +1622,6 @@ function App() {
             dark={dark()}
             onPress={() => selectSidebarPage("notes")}
           />
-          <SidebarRow
-            compact
-            surface={sidebarSurface()}
-            label="Граф"
-            icon="command"
-            selected={route() === "graph"}
-            colors={snapshot().colors}
-            dark={dark()}
-            onPress={() => selectSidebarPage("graph")}
-          />
           {recentNotes().length > 0 && (
             <View testID="recent-notes" style={{ gap: 1, marginTop: 10 }}>
               <Text

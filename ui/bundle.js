@@ -238,11 +238,11 @@ const layoutGlide = {
 };
 const key = "mundus.atlas.layout.v1";
 const layout = signal("rail");
-let chosen$1 = false;
+let chosen$2 = false;
 const currentLayout = () => layout();
 const tabsShown = () => false;
 function chooseLayout(next) {
-	chosen$1 = true;
+	chosen$2 = true;
 	if (layout() !== next) {
 		LayoutAnimation.configureNext({
 			duration: layoutGlide.duration,
@@ -255,7 +255,7 @@ function chooseLayout(next) {
 }
 Storage.getItem(key).then((value) => {
 	const saved = value === "rail" || value === "spaces" || value === "palette" ? value : "rail";
-	if (!chosen$1) layout.set(saved);
+	if (!chosen$2) layout.set(saved);
 });
 
 //#endregion
@@ -4129,11 +4129,11 @@ function bindSites(next) {
 	host$1 = next;
 }
 const icons = signal({});
-const asked$2 = /* @__PURE__ */ new Set();
+const asked$3 = /* @__PURE__ */ new Set();
 const unnamed = /* @__PURE__ */ new Set();
 function ask(url) {
-	if (asked$2.has(url)) return;
-	asked$2.add(url);
+	if (asked$3.has(url)) return;
+	asked$3.add(url);
 	host$1.preview(url);
 }
 function eachNode(doc, visit) {
@@ -6709,7 +6709,7 @@ const pageRoom = signal(0);
 const pageTall = signal(0);
 let openingNew = false;
 let editor = null;
-let asked$1 = false;
+let asked$2 = false;
 let segments = [];
 let segSerial = 0;
 let singlePainted = "";
@@ -6732,7 +6732,7 @@ let reshapeTimer = null;
 let reshapeRuns = 0;
 function bindNoteCommands(next) {
 	commands = next;
-	if (asked$1) commands.reload();
+	if (asked$2) commands.reload();
 }
 bindBodyReader((id, request) => commands.read(id, request));
 bindNoteSearcher((ask) => commands.search(ask));
@@ -7836,8 +7836,8 @@ function leaveOpenNote() {
 	if (current) commitRecent(current);
 }
 function askForNotes() {
-	if (asked$1) return;
-	asked$1 = true;
+	if (asked$2) return;
+	asked$2 = true;
 	loading.set(true);
 	commands.reload();
 }
@@ -16408,76 +16408,66 @@ const KINDS = [
 		label: "Тренировки"
 	}
 ];
-const STORE = "mundus.atlas.graph.hidden.v1";
+const STORE$1 = "mundus.atlas.graph.hidden.v1";
 const hiddenKinds = signal([]);
-let asked = false;
-let chosen = false;
+let asked$1 = false;
+let chosen$1 = false;
 function loadHiddenKinds() {
-	if (asked || typeof Storage === "undefined") return;
-	asked = true;
-	Storage.getItem(STORE).then((raw) => {
-		if (!raw || chosen) return;
+	if (asked$1 || typeof Storage === "undefined") return;
+	asked$1 = true;
+	Storage.getItem(STORE$1).then((raw) => {
+		if (!raw || chosen$1) return;
 		const kept = raw.split(",");
 		hiddenKinds.set(KINDS.map((kind) => kind.key).filter((key) => kept.includes(key)));
 	});
 }
 function toggleKind(key) {
-	chosen = true;
+	chosen$1 = true;
 	const hidden = hiddenKinds();
 	const next = hidden.includes(key) ? hidden.filter((other) => other !== key) : [...hidden, key];
 	hiddenKinds.set(next);
-	if (typeof Storage !== "undefined") Storage.setItem(STORE, next.join(","));
+	if (typeof Storage !== "undefined") Storage.setItem(STORE$1, next.join(","));
 }
+const NativeLegend = nativeComponent("atlas.graph.legend", {
+	props: [
+		"colors",
+		"rows",
+		"open"
+	],
+	events: ["toggle", "open"]
+});
 function GraphLegend(props) {
-	const present = () => KINDS.filter((kind) => props.counts[kind.key] !== void 0);
-	return (() => {
-		const __nsh_hv0 = element("view");
-		prop(__nsh_hv0, "class", "flex-row flex-wrap px-5 pb-2");
-		prop(__nsh_hv0, "style", { gap: 4 });
-		insert(__nsh_hv0, each(() => present(), (item) => {
-			const key = item().key;
-			const label = item().label;
-			const off = () => hiddenKinds().includes(key);
-			const count = () => props.counts[key] ?? 0;
-			return (() => {
-				const __nsh_hv1 = element("view");
-				prop(__nsh_hv1, "role", "button");
-				prop(__nsh_hv1, "focusable", true);
-				bindProp(__nsh_hv1, "accessibilityLabel", () => `${label}: ${count()}, ${off() ? "скрыты" : "показаны"}`);
-				bindProp(__nsh_hv1, "accessibilityState", () => ({ selected: !off() }));
-				prop(__nsh_hv1, "onPress", () => toggleKind(key));
-				prop(__nsh_hv1, "class", "h-7 flex-row items-center rounded-[8px] border px-2");
-				bindProp(__nsh_hv1, "hoverStyle", () => ({ backgroundColor: props.colors.card }));
-				bindProp(__nsh_hv1, "focusVisibleStyle", () => ({ borderColor: props.colors.accent }));
-				bindProp(__nsh_hv1, "style", () => ({
-					gap: 6,
-					cursor: "pointer",
-					borderColor: props.colors.background
-				}));
-				const __nsh_hv2 = element("view");
-				prop(__nsh_hv2, "class", "rounded-full border");
-				bindProp(__nsh_hv2, "style", () => ({
-					width: 9,
-					height: 9,
-					borderColor: props.colors.types[key],
-					backgroundColor: off() ? props.colors.background : props.colors.types[key]
-				}));
-				const __nsh_hv3 = element("text");
-				prop(__nsh_hv3, "class", "text-[13px]");
-				bindProp(__nsh_hv3, "style", () => ({ color: off() ? props.colors.muted : props.colors.foreground }));
-				insert(__nsh_hv3, label);
-				const __nsh_hv4 = element("text");
-				prop(__nsh_hv4, "class", "text-[13px]");
-				bindProp(__nsh_hv4, "style", () => ({ color: props.colors.muted }));
-				insert(__nsh_hv4, () => String(count()));
-				append(__nsh_hv1, __nsh_hv2);
-				append(__nsh_hv1, __nsh_hv3);
-				append(__nsh_hv1, __nsh_hv4);
-				return __nsh_hv1;
-			})();
-		}, (kind) => kind.key));
-		return __nsh_hv0;
-	})();
+	const open = signal(false);
+	const rows = () => KINDS.filter((kind) => props.counts[kind.key] !== void 0).map(({ key, label }) => ({
+		kind: key,
+		label,
+		count: props.counts[key] ?? 0,
+		shown: !hiddenKinds().includes(key),
+		color: props.colors.types[key]
+	}));
+	return component(NativeLegend, {
+		testID: "graph-legend",
+		get style() {
+			return {
+				position: "absolute",
+				left: 12,
+				bottom: 12,
+				width: open() ? 208 : 96,
+				height: open() ? 46 + 28 * rows().length : 32
+			};
+		},
+		get colors() {
+			return props.colors;
+		},
+		get rows() {
+			return rows();
+		},
+		get open() {
+			return open();
+		},
+		onToggle: (event) => toggleKind(event.kind),
+		onOpen: (event) => open.set(event.open)
+	});
 }
 
 //#endregion
@@ -16530,10 +16520,28 @@ function NoteGraphView(props) {
 
 //#endregion
 //#region graph-page.tsx
-const withUnlinked = signal(false);
+const STORE = "mundus.atlas.graph.unlinked.v1";
+const withUnlinked = signal(true);
+let asked = false;
+let chosen = false;
+function loadWithUnlinked() {
+	if (asked || typeof Storage === "undefined") return;
+	asked = true;
+	Storage.getItem(STORE).then((raw) => {
+		if (raw && !chosen) withUnlinked.set(raw !== "false");
+	});
+}
+function toggleUnlinked() {
+	chosen = true;
+	const next = !withUnlinked();
+	withUnlinked.set(next);
+	if (typeof Storage !== "undefined") Storage.setItem(STORE, String(next));
+}
 function GraphPage(props) {
 	loadHiddenKinds();
+	loadWithUnlinked();
 	const size = signal(null);
+	const known = signal(false);
 	const summary = () => {
 		const now = size();
 		return now ? `Граф: узлов ${now.nodes}, связей ${now.edges}` : "Граф";
@@ -16542,9 +16550,10 @@ function GraphPage(props) {
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "class", "min-h-0 flex-1");
+		prop(__nsh_hv0, "testID", "graph-page");
 		bindProp(__nsh_hv0, "style", () => ({ backgroundColor: props.colors.background }));
 		const __nsh_hv1 = element("view");
-		prop(__nsh_hv1, "class", "flex-row items-center justify-between px-6 py-3");
+		prop(__nsh_hv1, "class", "flex-row items-center justify-between py-3 pl-6 pr-3");
 		prop(__nsh_hv1, "style", { gap: 12 });
 		const __nsh_hv2 = element("text");
 		prop(__nsh_hv2, "class", "text-[15px] font-semibold");
@@ -16568,7 +16577,7 @@ function GraphPage(props) {
 			get on() {
 				return withUnlinked();
 			},
-			onPress: () => withUnlinked.set(!withUnlinked())
+			onPress: toggleUnlinked
 		}));
 		append(__nsh_hv1, __nsh_hv2);
 		append(__nsh_hv1, __nsh_hv4);
@@ -16576,49 +16585,55 @@ function GraphPage(props) {
 		prop(__nsh_hv7, "class", "min-h-0 flex-1");
 		prop(__nsh_hv7, "testID", "note-graph-area");
 		bindProp(__nsh_hv7, "accessibilityLabel", () => summary());
-		insert(__nsh_hv7, [component(NoteGraphView, {
-			get colors() {
-				return props.colors;
-			},
-			get withUnlinked() {
-				return withUnlinked();
-			},
-			get hidden() {
-				return hiddenKinds();
-			},
-			get titleOf() {
-				return props.titleOf;
-			},
-			onShown: (next) => size.set(next),
-			get onOpen() {
-				return props.onOpen;
-			}
-		}), () => size()?.nodes === 0 && (() => {
-			const __nsh_hv8 = element("view");
-			prop(__nsh_hv8, "class", "absolute inset-0 items-center justify-center px-6");
-			prop(__nsh_hv8, "style", { gap: 6 });
-			const __nsh_hv9 = element("text");
-			prop(__nsh_hv9, "class", "text-[15px] font-medium");
-			bindProp(__nsh_hv9, "style", () => ({ color: props.colors.foreground }));
-			insert(__nsh_hv9, () => allHidden() ? "Все типы скрыты" : "Пока нет ссылок между заметками");
-			const __nsh_hv10 = element("text");
-			prop(__nsh_hv10, "class", "text-[13px]");
-			bindProp(__nsh_hv10, "style", () => ({ color: props.colors.muted }));
-			insert(__nsh_hv10, () => allHidden() ? "Нажмите на тип в легенде, чтобы показать его." : "Наберите @ в заметке, чтобы сослаться на другую.");
-			append(__nsh_hv8, __nsh_hv9);
-			append(__nsh_hv8, __nsh_hv10);
-			return __nsh_hv8;
-		})()]);
+		insert(__nsh_hv7, [
+			component(NoteGraphView, {
+				get colors() {
+					return props.colors;
+				},
+				get withUnlinked() {
+					return withUnlinked();
+				},
+				get hidden() {
+					return hiddenKinds();
+				},
+				get titleOf() {
+					return props.titleOf;
+				},
+				onShown: (next) => {
+					size.set(next);
+					known.set(true);
+				},
+				get onOpen() {
+					return props.onOpen;
+				}
+			}),
+			() => size()?.nodes === 0 && (() => {
+				const __nsh_hv8 = element("view");
+				prop(__nsh_hv8, "class", "absolute inset-0 items-center justify-center px-6");
+				prop(__nsh_hv8, "style", { gap: 6 });
+				const __nsh_hv9 = element("text");
+				prop(__nsh_hv9, "class", "text-[15px] font-medium");
+				bindProp(__nsh_hv9, "style", () => ({ color: props.colors.foreground }));
+				insert(__nsh_hv9, () => allHidden() ? "Все типы скрыты" : "Пока нет связей");
+				const __nsh_hv10 = element("text");
+				prop(__nsh_hv10, "class", "text-[13px]");
+				bindProp(__nsh_hv10, "style", () => ({ color: props.colors.muted }));
+				insert(__nsh_hv10, () => allHidden() ? "Откройте «Легенду» и включите тип." : withUnlinked() ? "Наберите @ в заметке, чтобы сослаться на другую." : "Включите «Показывать без связей», чтобы увидеть все записи.");
+				append(__nsh_hv8, __nsh_hv9);
+				append(__nsh_hv8, __nsh_hv10);
+				return __nsh_hv8;
+			})(),
+			() => known() && component(GraphLegend, {
+				get colors() {
+					return props.colors;
+				},
+				get counts() {
+					return size()?.kinds ?? {};
+				}
+			})
+		]);
 		append(__nsh_hv0, __nsh_hv1);
 		append(__nsh_hv0, __nsh_hv7);
-		insert(__nsh_hv0, component(GraphLegend, {
-			get colors() {
-				return props.colors;
-			},
-			get counts() {
-				return size()?.kinds ?? {};
-			}
-		}), __nsh_hv7);
 		return __nsh_hv0;
 	})();
 }
@@ -18100,24 +18115,6 @@ function App() {
 						return dark();
 					},
 					onPress: () => selectSidebarPage("notes")
-				}),
-				component(SidebarRow, {
-					compact: true,
-					get surface() {
-						return sidebarSurface();
-					},
-					label: "Граф",
-					icon: "command",
-					get selected() {
-						return route() === "graph";
-					},
-					get colors() {
-						return snapshot().colors;
-					},
-					get dark() {
-						return dark();
-					},
-					onPress: () => selectSidebarPage("graph")
 				}),
 				() => recentNotes().length > 0 && (() => {
 					const __nsh_hv17 = element("view");

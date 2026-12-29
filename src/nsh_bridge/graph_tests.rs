@@ -66,25 +66,21 @@ fn the_same_id_in_different_kinds_stays_apart_and_opens_as_itself() {
 }
 
 #[test]
-fn without_unlinked_only_notes_and_the_journal_drop_out() {
-    let feed = Feed::default();
-    let doc = json!({"type": "doc", "content": []});
-    feed.publish(&[Arc::new(Note::demo_doc("n", "n", &doc, "1").into())]);
-    feed.set(JOURNAL, vec![item("j", "день", &[])]);
-    feed.set(TASK, vec![item("t", "дело", &[])]);
-    feed.set(GAME, vec![item("g", "игра", &[])]);
-    feed.set(TRAINING, vec![item("w", "зал", &[])]);
-    let library = feed.library();
-    let data = GraphData::view(library.clone(), 0, false);
-    assert_eq!(kinds(&data), [TASK, GAME, TRAINING]);
-    let counts = library.counts(false);
-    assert_eq!(counts[usize::from(NOTE)], (1, 0));
-    assert_eq!(counts[usize::from(GAME)], (1, 1));
+fn without_unlinked_every_kind_keeps_only_what_is_linked() {
+    let data = GraphData::view(feed().library(), 0, false);
+    assert_eq!(kinds(&data), [NOTE, JOURNAL, TASK, PROJECT]);
+    let library = feed().library();
+    let counts = library.counts(false, 0);
+    assert_eq!(counts[usize::from(GAME)], (1, 0));
+    assert_eq!(counts[usize::from(TRAINING)], (1, 0));
     let told = shown(&data, &counts);
     assert_eq!(
         told["kinds"],
-        json!({"note": 0, "journal": 0, "task": 1, "game": 1, "training": 1})
+        json!({"note": 1, "journal": 1, "task": 1, "project": 1, "game": 0, "training": 0})
     );
+    let all = GraphData::view(library.clone(), 0, true);
+    assert_eq!(all.len(), 6);
+    assert_eq!(library.counts(true, 0), [(1, 1); KINDS]);
 }
 
 #[test]
@@ -93,13 +89,17 @@ fn a_hidden_kind_takes_its_links_and_the_order_is_made_anew() {
     let hidden = hidden_bits(&json!(["journal", "game"]));
     // The note's one link was from the journal: now it stands without one.
     let data = GraphData::view(library.clone(), hidden, false);
-    assert_eq!(kinds(&data), [TASK, PROJECT, TRAINING]);
+    assert_eq!(kinds(&data), [TASK, PROJECT]);
     assert_eq!(data.links().len(), 1);
     assert_eq!(data.links()[0].map(|end| end < 2), [true, true]);
-    assert_eq!(data.records()[2].kind(), TRAINING);
-    assert_eq!(data.title(2), Some("зал"));
+    // The numbers are what each kind would draw once it is on.
+    let counts = library.counts(false, hidden);
+    assert_eq!(counts[usize::from(NOTE)], (1, 0));
+    assert_eq!(counts[usize::from(JOURNAL)], (1, 1));
     let all = GraphData::view(library, hidden, true);
     assert_eq!(kinds(&all), [NOTE, TASK, PROJECT, TRAINING]);
+    assert_eq!(all.records()[3].kind(), TRAINING);
+    assert_eq!(all.title(3), Some("зал"));
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn what_is_said_again_changes_nothing() {
     assert_eq!(feed.version(), version);
     feed.set(GAME, Vec::new());
     assert_eq!(feed.version(), version + 1);
-    assert_eq!(feed.library().counts(true)[usize::from(GAME)], (0, 0));
+    assert_eq!(feed.library().counts(true, 0)[usize::from(GAME)], (0, 0));
 }
 
 #[test]

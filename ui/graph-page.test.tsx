@@ -3,7 +3,7 @@ import type { GraphKind } from "./graph-legend";
 import { openGraphRecord } from "./graph-open";
 
 const page = { width: 900, height: 700, platform: "macos" as const };
-const empty = "Пока нет ссылок между заметками";
+const empty = "Пока нет связей";
 const graph = "id:note-graph";
 
 test("graph page: says when nothing is linked, and what is drawn", async () => {
@@ -42,33 +42,82 @@ test("graph page: names the right note after the list has changed", async () => 
   expect(named(app)).toEqual({ id: "8", title: "Заметка 8" });
 });
 
-test("graph page: the sidebar leads to it", async () => {
-  const app = await open("./App.tsx", {
-    width: 1200,
-    height: 800,
-    platform: "macos",
-  });
-  await app.press("Граф");
-  expect(app.texts()).toContain("Показывать без связей");
+const legend = "id:graph-legend";
+type Legend = {
+  open: boolean;
+  rows: { kind: GraphKind; label: string; count: number; shown: boolean }[];
+};
+const listed = (app: Awaited<ReturnType<typeof open>>) =>
+  app.nativeProps(legend)?.props as Legend;
+const graphProps = (app: Awaited<ReturnType<typeof open>>) =>
+  app.nativeProps(graph)?.props as {
+    hidden: GraphKind[];
+    withUnlinked: boolean;
+  };
+
+test("graph page: the switch is as far from the right edge as from the top", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  const toggle = app.layout("id:toggle:Показывать без связей")!;
+  const whole = app.layout("id:graph-page")!;
+  const right = whole.x + whole.width - (toggle.x + toggle.width);
+  expect(Math.abs(right - (toggle.y - whole.y)) < 0.5).toBe(true);
 });
 
-test("graph page: the legend names the kinds there are and hides them", async () => {
+test("graph page: records without links are shown until switched off", async () => {
   const app = await open("./graph-page-fixture.tsx", page);
-  const hidden = () =>
-    (app.nativeProps(graph)?.props as { hidden?: unknown }).hidden;
+  expect(graphProps(app).withUnlinked).toBe(true);
+  await app.nativeEvent("id:toggle:Показывать без связей", "change", {
+    checked: false,
+  });
+  expect(graphProps(app).withUnlinked).toBe(false);
+  await app.nativeEvent(graph, "shown", {
+    nodes: 0,
+    edges: 0,
+    kinds: { game: 0 },
+  });
+  expect(app.texts()).toContain("Пока нет связей");
+  expect(app.texts()).not.toContain("Все типы скрыты");
+  expect(listed(app).rows.map((row) => [row.label, row.count])).toEqual([
+    ["Игры", 0],
+  ]);
+});
+
+test("graph page: the legend lists the kinds there are and hides them", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
   await app.nativeEvent(graph, "shown", {
     nodes: 5,
     edges: 0,
     kinds: { note: 2, game: 3 },
   });
-  expect(app.count("label:Заметки: 2, показаны")).toEqual(1);
-  expect(app.count("label:Игры: 3, показаны")).toEqual(1);
-  expect(app.texts()).not.toContain("Тренировки");
-  await app.press("Игры: 3, показаны");
-  expect(hidden()).toEqual(["game"]);
-  expect(app.count("label:Игры: 3, скрыты")).toEqual(1);
-  await app.press("Игры: 3, скрыты");
-  expect(hidden()).toEqual([]);
+  const rows = () =>
+    listed(app).rows.map((row) => [row.label, row.count, row.shown]);
+  expect(rows()).toEqual([
+    ["Заметки", 2, true],
+    ["Игры", 3, true],
+  ]);
+  expect(listed(app).open).toBe(false);
+  await app.nativeEvent(legend, "open", { open: true });
+  await app.nativeEvent(legend, "toggle", { kind: "game" });
+  expect(graphProps(app).hidden).toEqual(["game"]);
+  expect(rows()[1]).toEqual(["Игры", 3, false]);
+  expect(listed(app).open).toBe(true);
+  await app.nativeEvent(legend, "toggle", { kind: "game" });
+  expect(graphProps(app).hidden).toEqual([]);
+  await app.nativeEvent(legend, "open", { open: false });
+  expect(listed(app).open).toBe(false);
+});
+
+test("graph page: the legend's button is as far from the left as from the bottom", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  await app.nativeEvent(graph, "shown", {
+    nodes: 1,
+    edges: 0,
+    kinds: { note: 1 },
+  });
+  const area = app.layout("id:note-graph-area")!;
+  const box = app.layout(legend)!;
+  expect(box.x - area.x).toBe(12);
+  expect(area.y + area.height - (box.y + box.height)).toBe(12);
 });
 
 test("graph page: says when every kind is hidden", async () => {
@@ -78,7 +127,7 @@ test("graph page: says when every kind is hidden", async () => {
     edges: 0,
     kinds: { training: 1 },
   });
-  await app.press("Тренировки: 1, показаны");
+  await app.nativeEvent(legend, "toggle", { kind: "training" });
   await app.nativeEvent(graph, "shown", {
     nodes: 0,
     edges: 0,

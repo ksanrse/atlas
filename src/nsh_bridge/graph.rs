@@ -43,7 +43,7 @@ impl NoteGraph {
             feed,
             state: Rc::default(),
             focus: None,
-            with_unlinked: false,
+            with_unlinked: true,
             hidden: 0,
             built: None,
             pointed: None,
@@ -66,7 +66,7 @@ impl NoteGraph {
             return;
         }
         let library = self.feed.library();
-        let counts = library.counts(self.with_unlinked);
+        let counts = library.counts(self.with_unlinked, self.hidden);
         let data = GraphData::view(library, self.hidden, self.with_unlinked);
         self.context.emit("shown", shown(&data, &counts));
         self.state.borrow_mut().set_data(data);
@@ -124,7 +124,7 @@ impl NativeComponent for NoteGraph {
             return;
         };
         match name {
-            "withUnlinked" => self.with_unlinked = value.as_bool().unwrap_or(false),
+            "withUnlinked" => self.with_unlinked = value.as_bool().unwrap_or(true),
             "hidden" => self.hidden = hidden_bits(value),
             "named" => {
                 let part = |key: &str| value[key].as_str().map(str::to_owned);
