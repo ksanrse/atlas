@@ -679,6 +679,7 @@ dependencies = [
  "nsh-base",
  "nsh-core",
  "nsh-engine",
+ "nsh-graph",
  "nsh-platform-gpui",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -5725,6 +5726,15 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "wgpu 30.0.1",
+]
+
+[[package]]
+name = "nsh-graph"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "904d2202b278d91659df829e2b0809ae5167b6f4e6e7f2a7078a9774f2cab934"
+dependencies = [
+ "nsh-core",
 ]
 
 [[package]]

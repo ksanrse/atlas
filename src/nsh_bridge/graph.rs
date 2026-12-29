@@ -1,0 +1,140 @@
+//! `atlas.graph`: the notes and their links, drawn natively from the library
+//! the store thread holds (`graph_feed`). The screen hands over the theme's
+//! `colors` and `withUnlinked`; it hears `shown` (how much is drawn), `open`
+//! and `pointed` (the note to name), and answers the last with `named`: the
+//! titles stay where the screen already has them.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::{AnyElement, App, FocusHandle, Task, Window};
+use nsh_platform_gpui::{ComponentContext, NativeComponent};
+use serde_json::{json, Value};
+
+use super::graph_feed::Feed;
+use super::graph_widget::{element, GraphState};
+
+/// How often an open graph looks for notes changed elsewhere.
+const LOOK: Duration = Duration::from_millis(100);
+
+pub(crate) struct NoteGraph {
+    context: ComponentContext,
+    feed: Feed,
+    state: Rc<RefCell<GraphState>>,
+    focus: Option<FocusHandle>,
+    with_unlinked: bool,
+    /// The library version and the filter the graph on screen was built from.
+    built: Option<(u64, bool)>,
+    /// The note the screen was last asked to name, and its number.
+    pointed: Option<(String, u32)>,
+    /// Dropped with the component, and the watching stops.
+    watch: Option<Task<()>>,
+}
+
+impl NoteGraph {
+    pub(crate) fn new(context: ComponentContext, feed: Feed) -> Self {
+        Self {
+            context,
+            feed,
+            state: Rc::default(),
+            focus: None,
+            with_unlinked: false,
+            built: None,
+            pointed: None,
+            watch: None,
+        }
+    }
+
+    fn rebuild(&mut self) {
+        let wanted = (self.feed.version(), self.with_unlinked);
+        if wanted.0 == 0 || self.built == Some(wanted) {
+            return;
+        }
+        let data = self.feed.library().graph(self.with_unlinked);
+        self.context.emit(
+            "shown",
+            json!({ "nodes": data.ids.len(), "edges": data.links.len() }),
+        );
+        self.state.borrow_mut().set_data(data);
+        self.built = Some(wanted);
+    }
+
+    fn ask_name(&mut self) {
+        let state = self.state.borrow();
+        let now = state.focus_note();
+        if now != self.pointed.as_ref().map(|(id, at)| (id.as_str(), *at)) {
+            let note = now.map(|(id, number)| json!({ "id": id, "number": number }));
+            self.context.emit("pointed", json!({ "note": note }));
+            self.pointed = now.map(|(id, number)| (id.to_owned(), number));
+        }
+    }
+
+    fn watch(&self, window: &mut Window, cx: &mut App) -> Task<()> {
+        let feed = self.feed.clone();
+        let mut seen = feed.version();
+        window.spawn(cx, async move |cx| loop {
+            cx.background_executor().timer(LOOK).await;
+            let version = feed.version();
+            if version != seen {
+                seen = version;
+                if cx.update(|window, _| window.refresh()).is_err() {
+                    break;
+                }
+            }
+        })
+    }
+}
+
+impl NativeComponent for NoteGraph {
+    fn render(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        if self.watch.is_none() {
+            self.watch = Some(self.watch(window, cx));
+        }
+        self.rebuild();
+        self.ask_name();
+        let focus = self.focus.get_or_insert_with(|| cx.focus_handle()).clone();
+        let context = self.context.clone();
+        let state = self.state.clone();
+        let open = Rc::new(move |i: usize| {
+            if let Some(id) = state.borrow().model.data.ids.get(i) {
+                context.emit("open", json!({ "id": id }));
+            }
+        });
+        Some(element(&self.state, &focus, open))
+    }
+
+    fn set_prop(&mut self, name: &str, value: Option<&Value>, window: &mut Window, _cx: &mut App) {
+        let Some(value) = value else {
+            return;
+        };
+        match name {
+            "withUnlinked" => self.with_unlinked = value.as_bool().unwrap_or(false),
+            "named" => {
+                let part = |key: &str| value[key].as_str().map(str::to_owned);
+                self.state.borrow_mut().named = part("id").zip(part("title"));
+            }
+            "colors" => {
+                let mut state = self.state.borrow_mut();
+                let color = |key: &str, old: u32| {
+                    value
+                        .get(key)
+                        .and_then(Value::as_str)
+                        .and_then(|text| u32::from_str_radix(text.trim_start_matches('#'), 16).ok())
+                        .unwrap_or(old)
+                };
+                let old = state.colors;
+                state.colors.background = color("background", old.background);
+                state.colors.foreground = color("foreground", old.foreground);
+                state.colors.muted = color("muted", old.muted);
+                state.colors.accent = color("accent", old.accent);
+            }
+            _ => return,
+        }
+        window.refresh();
+    }
+
+    fn focus_handle(&self) -> Option<FocusHandle> {
+        self.focus.clone()
+    }
+}

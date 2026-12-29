@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod engine_e2e_tests;
 mod journal;
+mod journal_edits;
 pub(crate) mod live;
 pub mod mapping;
 #[cfg(test)]
@@ -16,7 +17,10 @@ mod ops;
 #[cfg(test)]
 mod payload_fixtures;
 pub use journal::{now_iso, JournalEntry};
+pub use journal_edits::JournalEdits;
 pub use notes::Note;
+#[cfg(test)]
+mod journal_guard_tests;
 #[cfg(test)]
 mod journal_tests;
 mod projects;

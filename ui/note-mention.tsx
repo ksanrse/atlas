@@ -92,9 +92,32 @@ function mapNodes(node: DocNode, map: LeafMap): DocNode {
   };
 }
 
+const noteAddress = (node: DocNode | undefined) => {
+  const href = String(linkOf(node)?.attrs?.href);
+  return href.startsWith(ADDRESS) ? href : null;
+};
+
+/// A note's name of mixed looks is stored as several pieces under one address:
+/// read apart, each would become the whole name again.
+function joinNames(node: DocNode): DocNode {
+  if (!Array.isArray(node.content)) return node;
+  const content: DocNode[] = [];
+  for (const child of node.content) {
+    const last = content[content.length - 1];
+    const address = noteAddress(child);
+    if (address && address === noteAddress(last)) {
+      content[content.length - 1] = {
+        ...last!,
+        text: `${last!.text}${child.text}`,
+      };
+    } else content.push(joinNames(child));
+  }
+  return { ...node, content };
+}
+
 /// The stored document as the editor takes it.
 export function mentionsFromLinks(doc: unknown): unknown {
-  return mapNodes(doc as DocNode, (leaf, before, after) => {
+  return mapNodes(joinNames(doc as DocNode), (leaf, before, after) => {
     const link = linkOf(leaf);
     if (!link) return leaf;
     const href = String(link.attrs?.href);

@@ -8,6 +8,7 @@
 //! they open here exactly as before.
 use super::{ops, types, Engine, EngineError, ErrorKind};
 use serde_json::{json, Value};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 const NOTE_TYPE: &str = types::NOTE_TYPE;
 const NOTE_VERSION: &str = types::NOTE_VERSION;
@@ -23,7 +24,10 @@ pub struct JournalEntry {
     pub updated_at: String,
     /// A voice note: `{durationMs, peaks, data}` with Opus in base64.
     pub voice: Option<Value>,
-    snapshot: Value,
+    /// Fingerprint of the stored object this entry was read from. A write goes
+    /// through only while the object is still that one. Opaque to the screen,
+    /// which sends back the version it opened for an edit.
+    pub version: String,
 }
 
 impl JournalEntry {
@@ -35,7 +39,7 @@ impl JournalEntry {
             created_at: created_at.to_owned(),
             updated_at: created_at.to_owned(),
             voice: None,
-            snapshot: Value::Null,
+            version: String::new(),
         }
     }
 }
@@ -58,12 +62,7 @@ impl Engine {
                 if object["typeId"] != *type_id || !is_active_journal(object) {
                     continue;
                 }
-                let id = object["id"]
-                    .as_str()
-                    .ok_or_else(|| invalid("note has no id"))?;
-                if let Some(entry) = self.stable_journal_read(id)? {
-                    entries.push(entry);
-                }
+                entries.push(entry_from(object)?);
             }
         }
         entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
@@ -109,25 +108,20 @@ impl Engine {
             "deletedAt": null
         });
         self.upsert_journal(object, expected)?;
-        self.stable_journal_read(&id)?
+        self.journal_read(&id)?
             .ok_or_else(|| EngineError::local(ErrorKind::Malformed, "created journal note missing"))
     }
 
     pub fn journal_update(
         &self,
-        before: &JournalEntry,
+        id: &str,
+        version: &str,
         text: &str,
     ) -> Result<JournalEntry, EngineError> {
         if text.trim().is_empty() {
             return Err(invalid("journal entry is empty"));
         }
-        let current = self.rpc(ops::OBJECTS_GET, json!({"id": before.id}))?;
-        if current.is_null() || !is_active_journal(&current) {
-            return Err(conflict(
-                "journal note is missing or no longer a journal entry",
-            ));
-        }
-        let mut object = current;
+        let (mut object, expected) = self.journal_guard(id, version)?;
         object["contentJson"] = document(text);
         object["typeId"] = json!(NOTE_TYPE);
         object["typeVersion"] = json!(NOTE_VERSION);
@@ -136,15 +130,16 @@ impl Engine {
         // The clip is not part of this edit: keep the one the entry has, under
         // either the current or the older shape.
         object["propsJson"] = journal_props(text, voice_of(&object));
-        self.upsert_journal(object, before.snapshot.clone())?;
-        self.stable_journal_read(&before.id)?
+        self.upsert_journal(object, expected)?;
+        self.journal_read(id)?
             .ok_or_else(|| EngineError::local(ErrorKind::Malformed, "updated journal note missing"))
     }
 
-    pub fn journal_delete(&self, entry: &JournalEntry) -> Result<(), EngineError> {
+    pub fn journal_delete(&self, id: &str, version: &str) -> Result<(), EngineError> {
+        let (_, expected) = self.journal_guard(id, version)?;
         let result = self.rpc(
             ops::OBJECTS_DELETE,
-            json!({"id": entry.id, "expectedSnapshot": entry.snapshot}),
+            json!({"id": id, "expectedSnapshot": expected}),
         )?;
         if result == true {
             Ok(())
@@ -160,27 +155,30 @@ impl Engine {
         self.rpc(ops::OBJECTS_SNAPSHOT, json!({"id": id}))
     }
 
-    fn stable_journal_read(&self, id: &str) -> Result<Option<JournalEntry>, EngineError> {
-        for _ in 0..3 {
-            let before = self.snapshot(id)?;
-            let object = self.rpc(ops::OBJECTS_GET, json!({"id": id}))?;
-            let after = self.snapshot(id)?;
-            if before != after {
-                continue;
-            }
-            if object.is_null() || !is_active_journal(&object) {
-                return Ok(None);
-            }
-            return Ok(Some(JournalEntry {
-                id: id.to_owned(),
-                text: content_text(&object["contentJson"]),
-                created_at: object["createdAt"].as_str().unwrap_or_default().to_owned(),
-                updated_at: object["updatedAt"].as_str().unwrap_or_default().to_owned(),
-                voice: voice_of(&object),
-                snapshot: after,
-            }));
+    fn journal_read(&self, id: &str) -> Result<Option<JournalEntry>, EngineError> {
+        let object = self.rpc(ops::OBJECTS_GET, json!({"id": id}))?;
+        if object.is_null() || !is_active_journal(&object) {
+            return Ok(None);
         }
-        Err(conflict("journal note changed while being read"))
+        entry_from(&object).map(Some)
+    }
+
+    /// The stored object under `id` and the snapshot a write has to expect,
+    /// or a conflict when it is no longer the one `version` was read from. The
+    /// snapshot is taken before the read: a write that lands in between changes
+    /// the fingerprint, a later one fails the Engine's own check.
+    fn journal_guard(&self, id: &str, version: &str) -> Result<(Value, Value), EngineError> {
+        let expected = self.snapshot(id)?;
+        let object = self.rpc(ops::OBJECTS_GET, json!({"id": id}))?;
+        if object.is_null() || !is_active_journal(&object) {
+            return Err(conflict(
+                "journal note is missing or no longer a journal entry",
+            ));
+        }
+        if fingerprint(&object) != version {
+            return Err(conflict("journal note changed since it was read"));
+        }
+        Ok((object, expected))
     }
 
     fn upsert_journal(&self, object: Value, expected: Value) -> Result<(), EngineError> {
@@ -197,6 +195,27 @@ impl Engine {
             ))
         }
     }
+}
+
+fn entry_from(object: &Value) -> Result<JournalEntry, EngineError> {
+    Ok(JournalEntry {
+        id: object["id"]
+            .as_str()
+            .ok_or_else(|| invalid("note has no id"))?
+            .to_owned(),
+        text: content_text(&object["contentJson"]),
+        created_at: object["createdAt"].as_str().unwrap_or_default().to_owned(),
+        updated_at: object["updatedAt"].as_str().unwrap_or_default().to_owned(),
+        voice: voice_of(object),
+        version: fingerprint(object),
+    })
+}
+
+/// The whole object, not `updatedAt` alone: a writer may leave the stamp as is.
+fn fingerprint(object: &Value) -> String {
+    let mut hasher = DefaultHasher::new();
+    object.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
 }
 
 /// The type says journal, the note carries `kind = "journal"`, or a legacy note

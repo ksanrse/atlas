@@ -50,9 +50,15 @@ import {
   markJournalArriving,
 } from "./JournalPage";
 import {
+  confirmJournalUpdate,
+  journalEditConflict,
+  refuseJournalUpdate,
+} from "./journal-edit";
+import {
   addNote,
   bindNoteCommands,
   noteMenu,
+  noteName,
   closeOpenNote,
   confirmNoteExport,
   confirmNoteSave,
@@ -144,7 +150,8 @@ import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
 import { showSite } from "./note-site";
 import type { SitePreview } from "./note-site";
-import { QuickSearch } from "./quick-search";
+import { GraphPage } from "./graph-page";
+import { QuickSearch, type PaletteMode } from "./quick-search";
 import { interfaceSize } from "./reading-size";
 import { tabsShown, currentLayout, layoutGlide } from "./interface-layout";
 
@@ -281,7 +288,7 @@ const route = signal<Route>(initial.route);
 /// spaces of their own (settings, developers). The journal lives inside
 /// the Notes space.
 function spaceForRoute(r: string): string | null {
-  const section = r === "journal" ? "notes" : r;
+  const section = r === "journal" || r === "graph" ? "notes" : r;
   return section === "notes" ||
     section === "tasks" ||
     section === "trainings" ||
@@ -304,6 +311,11 @@ const railItems: RailItem[] = [
   { id: "trainings", icon: "dumbbell", label: "Тренировки" },
   { id: "games", icon: "gamepad", label: "Игры" },
 ];
+const journalItem: RailItem = {
+  id: "journal",
+  icon: "journal",
+  label: "Дневник",
+};
 /// The rail's foot: the page only a dev build has on top, the door to the
 /// tracker in the middle, and settings always at the very bottom. `report` is
 /// not a route: it opens the dialog over whatever page is shown.
@@ -356,6 +368,8 @@ effect(() => {
 /// can name a dev screen, and a snapshot that says `devPages: false` hides it
 /// from the sidebar. The journal is what such a build does offer.
 const offersRoute = (target: string) => {
+  // The graph is a page of the notes, not an entry of the navigation.
+  if (target === "graph") return true;
   const page = navigation.find((item) => item.id === target);
   return page !== undefined && (snapshot().devPages !== false || !page.devOnly);
 };
@@ -366,10 +380,11 @@ let startNoteOpened = false;
 /// the page is the UI's, and an echoed route would only undo a click.
 let routeReady = false;
 const addTaskOpen = signal(false);
-const searchOpen = signal(false);
+/// The palette over the window, and which of its two lists it shows.
+const searchOpen = signal<PaletteMode | null>(null);
 effect(() => {
   if (searchOpen())
-    return keymap.bind("escape", () => searchOpen.set(false), {
+    return keymap.bind("escape", () => searchOpen.set(null), {
       when: "always",
       overFocused: true,
     });
@@ -445,6 +460,8 @@ const Bridge = nativeComponent<
     navigate: { route: Route };
     journal: JournalEntry[];
     journalCreated: { requestId: string | null; entry: JournalEntry };
+    journalUpdated: { id: string; text: string; version: string };
+    journalConflict: { id: string; version: string; message: string };
     notes: Note[];
     notesCreated: Note;
     noteSaved: { id: string };
@@ -479,6 +496,8 @@ const Bridge = nativeComponent<
     "navigate",
     "journal",
     "journalCreated",
+    "journalConflict",
+    "journalUpdated",
     "notes",
     "notesCreated",
     "noteSaved",
@@ -658,7 +677,7 @@ function collapseSidebar() {
 /// the page's own border, so under a dim it would take a drag meant for nothing.
 function dialogOpen() {
   return (
-    searchOpen() ||
+    searchOpen() !== null ||
     addTaskOpen() ||
     gameLibrary.addOpen() ||
     pickedExes().length > 1 ||
@@ -720,7 +739,7 @@ function createJournal(text: string, id: string) {
 
 function createVoiceJournal(voice: JournalVoice, id: string) {
   markJournalArriving(id);
-  askEngine("journal.createVoice", { text: "", voice });
+  askEngine("journal.createVoice", { text: "", voice, requestId: id });
   snapshot.set({
     ...snapshot(),
     journalEntries: [
@@ -767,19 +786,29 @@ function playVoice(entry: JournalEntry) {
   askEngine("voice.play", { data: entry.voice.data });
 }
 
-function updateJournal(id: string, text: string) {
-  askEngine("journal.update", { id, text });
+function updateJournal(id: string, text: string, version?: string) {
+  // In the window the bridge answers `journalUpdated`, and until then the
+  // editor keeps the text: a failed write must not eat it.
+  if (hosted) {
+    askEngine("journal.update", { id, text, version });
+    return;
+  }
   snapshot.set({
     ...snapshot(),
     journalEntries: snapshot().journalEntries.map((entry) =>
       entry.id === id ? { ...entry, text } : entry,
     ),
   });
+  confirmJournalUpdate(id, text);
   persistPreviewSnapshot();
 }
 
-function deleteJournal(id: string) {
-  askEngine("journal.delete", { id });
+function retryJournal(id: string) {
+  askEngine("journal.retry", { id });
+}
+
+function deleteJournal(id: string, version?: string) {
+  askEngine("journal.delete", { id, version });
   snapshot.set({
     ...snapshot(),
     journalEntries: snapshot().journalEntries.filter(
@@ -837,10 +866,13 @@ effect(() => {
       active.search,
       () => {
         // Over selected words of a note the same key gives them a link.
-        if (route() !== "notes" || !linkSelection()) searchOpen.set(true);
+        if (route() !== "notes" || !linkSelection()) searchOpen.set("search");
       },
       { overFocused: true },
     ),
+    keymap.bind(active.commands, () => searchOpen.set("commands"), {
+      overFocused: true,
+    }),
     keymap.bind(
       active.note,
       () => {
@@ -1312,7 +1344,7 @@ function App() {
   const stripIcon = (id: string): GlyphName =>
     id === "search" ? "search" : iconForNavigation(id);
   const openStripPage = (id: string) => {
-    if (id === "search") searchOpen.set(true);
+    if (id === "search") searchOpen.set("search");
     else selectSidebarPage(id);
   };
   /// The doors the bar keeps along its bottom edge, in the bar's own order: a
@@ -1566,6 +1598,16 @@ function App() {
             dark={dark()}
             onPress={() => selectSidebarPage("notes")}
           />
+          <SidebarRow
+            compact
+            surface={sidebarSurface()}
+            label="Граф"
+            icon="command"
+            selected={route() === "graph"}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("graph")}
+          />
           {recentNotes().length > 0 && (
             <View testID="recent-notes" style={{ gap: 1, marginTop: 10 }}>
               <Text
@@ -1782,6 +1824,12 @@ function App() {
             journalEntries: [...entries, event.entry],
           });
         }}
+        onJournalUpdated={(event) =>
+          confirmJournalUpdate(event.id, event.text, event.version)
+        }
+        onJournalConflict={(event) =>
+          refuseJournalUpdate(event.id, event.version, event.message)
+        }
         onStorage={(event) => {
           if (event.scope === "journal") {
             journalError.set(event.message);
@@ -1934,7 +1982,7 @@ function App() {
               onWindowMenuAction={runWindowMenuAction}
               onToggleSidebar={toggleSidebar}
               sidebarVisible={sidebarVisible}
-              onSearch={() => searchOpen.set(true)}
+              onSearch={() => searchOpen.set("search")}
               onAddGame={gameLibrary.openAddDialog}
               onChrome={(command) => askEngine(command)}
               bare={benchPanel()}
@@ -2063,11 +2111,12 @@ function App() {
               <JournalPage
                 entries={() => snapshot().journalEntries}
                 colors={snapshot().colors}
-                error={journalError}
+                error={() => journalError() ?? journalEditConflict()}
                 onRetry={retryEngine}
                 onCreate={createJournal}
                 onUpdate={updateJournal}
                 onDelete={deleteJournal}
+                onRetrySave={retryJournal}
                 recording={voiceRecording}
                 level={voiceLevel}
                 elapsed={voiceElapsed}
@@ -2078,6 +2127,15 @@ function App() {
                 onPlayVoice={playVoice}
                 titlebarInset={0}
                 dark={dark()}
+              />
+            )}
+            {!benchPanel() && route() === "graph" && (
+              <GraphPage
+                colors={snapshot().colors}
+                titleOf={noteName}
+                onOpen={(id) =>
+                  openRecentEntry({ kind: "note", id, title: "" })
+                }
               />
             )}
             {!benchPanel() && route() === "notes" && (
@@ -2221,27 +2279,39 @@ function App() {
           </View>
           {searchOpen() && (
             <QuickSearch
+              mode={searchOpen() ?? "search"}
               colors={snapshot().colors}
               notes={notes()}
               journal={snapshot().journalEntries}
-              spaces={railItems
-                .filter((item) => offersRoute(item.id))
-                .map((item) => ({
-                  id: item.id,
-                  label: item.label,
-                  icon: item.icon,
-                  select: () => {
-                    searchOpen.set(false);
-                    selectRailSection(item.id);
-                  },
-                }))}
+              spaces={[
+                // The journal is a page of the notes, so the rail has no
+                // button for it; the list of commands names it too.
+                ...(searchOpen() === "commands" ? [journalItem] : []),
+                ...railItems.filter((item) => offersRoute(item.id)),
+              ].map((item) => ({
+                id: item.id,
+                label: item.label,
+                icon: item.icon,
+                select: () => {
+                  searchOpen.set(null);
+                  selectRailSection(item.id);
+                },
+              }))}
               commands={[
+                {
+                  label: "Открыть граф",
+                  icon: "command",
+                  select: () => {
+                    searchOpen.set(null);
+                    selectSidebarPage("graph");
+                  },
+                },
                 {
                   label: "Новая заметка",
                   icon: "note",
                   shortcut: shortcuts().note,
                   select: () => {
-                    searchOpen.set(false);
+                    searchOpen.set(null);
                     route.set("notes");
                     createOpenNote();
                   },
@@ -2251,7 +2321,7 @@ function App() {
                   icon: "check",
                   shortcut: shortcuts().create,
                   select: () => {
-                    searchOpen.set(false);
+                    searchOpen.set(null);
                     openNewTask();
                   },
                 },
@@ -2259,18 +2329,18 @@ function App() {
                   label: "Настройки",
                   icon: "settings",
                   select: () => {
-                    searchOpen.set(false);
+                    searchOpen.set(null);
                     changeRoute("settings");
                   },
                 },
               ]}
-              onDismiss={() => searchOpen.set(false)}
+              onDismiss={() => searchOpen.set(null)}
               onNote={(id) => {
-                searchOpen.set(false);
+                searchOpen.set(null);
                 openRecentEntry({ kind: "note", id, title: "" });
               }}
               onJournal={(entryId) => {
-                searchOpen.set(false);
+                searchOpen.set(null);
                 focusJournalEntry(entryId);
                 changeRoute("journal");
               }}

@@ -49,3 +49,21 @@ test("a copied piece keeps the note it names", () => {
     "# . [Новое имя](atlas://note/note-4)",
   );
 });
+
+test("a name cut into pieces by its looks is named once", () => {
+  library("Ремонт кухни");
+  const link = { type: "link", attrs: { href: "atlas://note/note-4" } };
+  const doc = mentionsFromLinks({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Ремонт ", marks: [{ type: "bold" }, link] },
+          { type: "text", text: "кухни", marks: [link] },
+        ],
+      },
+    ],
+  });
+  expect(markdownOf(doc).match(/Ремонт кухни/g)).toHaveLength(1);
+});

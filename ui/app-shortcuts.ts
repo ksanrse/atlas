@@ -4,6 +4,7 @@ export const titles = {
   sidebar: "Боковая панель — открыть/скрыть",
   create: "Новая задача",
   search: "Быстрый поиск",
+  commands: "Команды",
   note: "Новая заметка",
   next: "Следующая вкладка",
   previous: "Предыдущая вкладка",
@@ -17,6 +18,7 @@ const defaults: Shortcuts = {
   sidebar: "mod+shift+b",
   create: "mod+n",
   search: "mod+k",
+  commands: "mod+p",
   note: "mod+t",
   next: "ctrl+tab",
   previous: "ctrl+shift+tab",
@@ -113,18 +115,41 @@ export function conflict(name: ShortcutName, binding: string) {
   );
   return other ? "Уже используется: " + titles[other] : null;
 }
+/// Where an action goes whose own default the person already gave to another.
+const spare = ["mod+shift+p", "mod+alt+p", "mod+alt+shift+p"];
+/// Saved bindings over the defaults. An action the save does not know (it came
+/// with a later version) steps aside for the saved ones: a clash would throw
+/// the person's whole set away. `null` when the saved ones clash themselves.
+export function withSaved(saved: Record<string, unknown>): Shortcuts | null {
+  const loaded = { ...defaults };
+  const taken = new Set<string>();
+  const missing: ShortcutName[] = [];
+  for (const name of names) {
+    const binding = saved[name];
+    if (typeof binding !== "string" || !valid(binding)) {
+      missing.push(name);
+      continue;
+    }
+    if (taken.has(identity(binding))) return null;
+    loaded[name] = binding;
+    taken.add(identity(binding));
+  }
+  for (const name of missing) {
+    const free = [defaults[name], ...spare].find(
+      (binding) => !taken.has(identity(binding)),
+    );
+    if (!free) return null;
+    loaded[name] = free;
+    taken.add(identity(free));
+  }
+  return loaded;
+}
 let edited = false;
 void Storage.getItem(storageKey).then((value) => {
   if (!value || edited) return;
   try {
-    const saved = JSON.parse(value);
-    const loaded = { ...defaults };
-    for (const name of names) {
-      if (typeof saved[name] === "string" && valid(saved[name]))
-        loaded[name] = saved[name];
-    }
-    if (new Set(names.map((n) => identity(loaded[n]))).size === names.length)
-      shortcuts.set(loaded);
+    const loaded = withSaved(JSON.parse(value));
+    if (loaded) shortcuts.set(loaded);
   } catch {
     /* Keep defaults for damaged preferences. */
   }

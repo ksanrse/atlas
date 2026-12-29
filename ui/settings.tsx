@@ -178,6 +178,7 @@ export function Toggle(props: {
         style={{ width: 44.8, height: 28.8 }}
         checked={props.on}
         disabled={!!props.disabled}
+        testID={`toggle:${props.label}`}
         label={props.label}
         accent={colors.accent}
         foreground={colors.foreground}

@@ -27,6 +27,12 @@ use gpui::{
 use gpui_fast_backend as _;
 use nsh_platform_gpui::{App as NshApp, Bundle};
 
+/// How much the screens' script may hold. NSH allows 256 MB unless told
+/// otherwise, and a library of 100 000 linked notes, handed over as one value,
+/// needs about 370. The rest of NSH's limits stay: a script that holds the
+/// thread for two seconds is still stopped.
+const SCRIPT_MEMORY: usize = 1 << 30;
+
 /// `ATLAS_OFFSCREEN=1` parks the window far outside the desktop so automated
 /// soak runs (FPS/scroll benchmarks) don't pop a window on the user's screen.
 /// DWM still composes it, so frame pacing stays representative. The window
@@ -178,16 +184,28 @@ fn open_atlas_window(
             // window stays empty.
             let options = nsh_platform_gpui::AppOptions {
                 inline_root: true,
+                limits: nsh_engine::Limits {
+                    memory_bytes: SCRIPT_MEMORY,
+                    ..Default::default()
+                },
                 ..Default::default()
             };
             let view = nsh_platform_gpui::AppView::new(options, window, cx);
             win_chrome::trace("appview new");
+            // The store thread fills it, the graph page draws from it.
+            let graph_feed = nsh_bridge::Feed::default();
             view.register_component(
                 "atlas.bridge",
                 std::rc::Rc::new({
                     let agenda = agenda.clone();
+                    let feed = graph_feed.clone();
                     move |context| {
-                        Box::new(nsh_bridge::AtlasBridge::new(context, agenda.clone(), demo))
+                        Box::new(nsh_bridge::AtlasBridge::new(
+                            context,
+                            agenda.clone(),
+                            demo,
+                            feed.clone(),
+                        ))
                     }
                 }),
             );
@@ -195,6 +213,15 @@ fn open_atlas_window(
                 "atlas.toggle",
                 std::rc::Rc::new(|context| {
                     Box::new(nsh_bridge::toggle::ToggleSwitch::new(context))
+                }),
+            );
+            view.register_component(
+                "atlas.graph",
+                std::rc::Rc::new(move |context| {
+                    Box::new(nsh_bridge::graph::NoteGraph::new(
+                        context,
+                        graph_feed.clone(),
+                    ))
                 }),
             );
             view.register_component(

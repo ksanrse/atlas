@@ -44,6 +44,8 @@ import {
   mentionsToWords,
   wordsOf,
 } from "./note-mention";
+import { createBacklinks } from "./note-backlinks";
+import { backlinksHeight, NoteBacklinks } from "./note-backlinks-view";
 import {
   bindLinkField,
   closeLinkField,
@@ -110,6 +112,8 @@ import {
 import { NotesOutlineRail, activeOutlineIndex } from "./notes-outline";
 import type { OutlineMark } from "./notes-outline";
 import { noteLabel } from "./state";
+import { NoteProperties, propertiesHeight } from "./note-properties";
+import { noteSaved } from "./note-properties-model";
 import type { Note } from "./state";
 import {
   textSize,
@@ -473,6 +477,45 @@ bindMentionLibrary({
         title: noteLabel(note.title),
       })),
 });
+const backlinks = createBacklinks();
+/// The notes that name the open one.
+const mentionedIn = computed(() => {
+  const id = selectedId();
+  if (!id) return [];
+  backlinks.sync(notes());
+  return backlinks.of(id);
+});
+/// `number` is where the note stood in the list when it was last seen: looked
+/// at first, so that a large library is not searched for one name.
+export const noteName = (id: string, number = -1) => {
+  const all = notes();
+  const there = all[number];
+  const note =
+    there && text(there.id) === id
+      ? there
+      : all.find((item) => text(item.id) === id);
+  return noteLabel(note?.title);
+};
+/// The room the list takes under the open note's text; none without mentions.
+const mentionsRoom = () =>
+  mentionedIn().length > 0 ? backlinksHeight(mentionedIn().length) : 0;
+/// Where the text of a one-piece note starts, and how tall it is laid out.
+const textTop = () =>
+  noteTopPad() + titleHeight() + NOTE_TITLE_GAP + NOTE_TOP_PAD;
+const textTall = signal(0);
+function Mentions(props: { colors: ThemeColors; dark: boolean; pad: number }) {
+  return (
+    <NoteBacklinks
+      colors={props.colors}
+      items={mentionedIn()}
+      name={noteLabel(openNoteTitle())}
+      title={noteName}
+      hover={surfaceWash(props.dark, 0.05)}
+      pad={props.pad}
+      onOpen={openNoteById}
+    />
+  );
+}
 /// The room the note's page has: the column is measured, not stretched.
 const pageRoom = signal(0);
 const pageTall = signal(0);
@@ -1778,6 +1821,14 @@ export function leaveOpenNote() {
   if (current) commitRecent(current);
 }
 
+/// The first page to show notes owns the read: the host answers with them.
+export function askForNotes() {
+  if (asked) return;
+  asked = true;
+  loading.set(true);
+  commands.reload();
+}
+
 /// Opens a note from elsewhere in the app, the sidebar's recent list first.
 export function openNoteById(id: string) {
   const note = notes().find((item) => text(item.id) === id);
@@ -1808,7 +1859,13 @@ function scheduleSave() {
 }
 
 /// A saved note's library copy, applied when the page is left.
-let pendingPreview: { id: string; title: string; text: string } | null = null;
+let pendingPreview: {
+  id: string;
+  title: string;
+  text: string;
+  doc: unknown;
+  updatedAt: string;
+} | null = null;
 
 /// The document and title as they were last written: a revision fires on a
 /// caret move too, and saving then would refresh the whole library.
@@ -1823,6 +1880,7 @@ let pendingSave: {
   body: string;
   title: string;
   text: string;
+  doc: unknown;
 } | null = null;
 
 function flushSave() {
@@ -1841,8 +1899,15 @@ function flushSave() {
     dirty.set(false);
     return;
   }
-  pendingSave = { id: text(note.id), body: serialized, title, text: body };
-  commands.save(text(note.id), title, mentionsToLinks(doc));
+  const stored = mentionsToLinks(doc);
+  pendingSave = {
+    id: text(note.id),
+    body: serialized,
+    title,
+    text: body,
+    doc: stored,
+  };
+  commands.save(text(note.id), title, stored);
 }
 
 /// The bridge stored the note: only now is the text what the library holds.
@@ -1852,10 +1917,19 @@ export function confirmNoteSave(id: string) {
   pendingSave = null;
   savedBody = pending.body;
   savedTitle = pending.title;
+  noteSaved(pending.id);
   // The library's copy waits: writing it here re-renders the page under the
   // editor, and the editor loses the caret (the slash menu never opens after a
   // save). It lands when the page is left.
-  pendingPreview = { id: pending.id, title: pending.title, text: pending.text };
+  pendingPreview = {
+    id: pending.id,
+    title: pending.title,
+    text: pending.text,
+    doc: pending.doc,
+    updatedAt: new Date().toISOString(),
+  };
+  // The page was left before the answer came: nothing to wait for.
+  if (pending.id !== selectedId()) applyPreview();
   const note = selected();
   const unchanged =
     note !== null &&
@@ -1882,11 +1956,11 @@ export function retryNoteSave() {
 
 function applyPreview() {
   if (!pendingPreview) return;
-  const { id, title, text: body } = pendingPreview;
+  const { id, ...saved } = pendingPreview;
   pendingPreview = null;
   notes.set(
     notes().map((item) =>
-      text(item.id) === id ? { ...item, title, text: body } : item,
+      text(item.id) === id ? { ...item, ...saved } : item,
     ),
   );
 }
@@ -2041,12 +2115,7 @@ export function NotesPage(props: {
   /// A press on the open note's bar where that bar is the window's own band.
   onDrag?: (clicks: number) => void;
 }) {
-  if (!asked) {
-    // The page owns the read: the host answers with the current notes.
-    asked = true;
-    loading.set(true);
-    commands.reload();
-  }
+  askForNotes();
   const engineError = () => props.error?.() ?? null;
   const retry = () => {
     // The failed save goes first: the retry reloads the library, and the reload
@@ -2579,16 +2648,17 @@ function libraryTable(
         contentStyle={{ paddingBottom: LIBRARY_BOTTOM }}
       >
         {(note: () => Note) => {
-          const item = note();
-          const title = noteLabel(item.title);
+          // The list reuses a row for another note as it scrolls, so the note
+          // is read where it is drawn, never once for the row.
+          const title = () => noteLabel(note().title);
           return (
             <View
-              onPress={() => select(item)}
+              onPress={() => select(note())}
               onContextMenu={(event: {
                 pagePosition: { x: number; y: number };
-              }) => openNoteMenu(item, event)}
+              }) => openNoteMenu(note(), event)}
               role="button"
-              accessibilityLabel={title}
+              accessibilityLabel={title()}
               hoverStyle={{ backgroundColor: wash }}
               class="flex-row items-center"
               style={{
@@ -2609,10 +2679,10 @@ function libraryTable(
                   fontSize: contentSize(),
                 }}
               >
-                {title}
+                {title()}
               </Text>
-              {dateCell(item.updatedAt)}
-              {dateCell(item.createdAt)}
+              {dateCell(note().updatedAt)}
+              {dateCell(note().createdAt)}
             </View>
           );
         }}
@@ -2693,13 +2763,12 @@ function libraryList(
       }}
     >
       {(note: () => Note) => {
-        const item = note();
-        const title = noteLabel(item.title);
+        const title = () => noteLabel(note().title);
         return (
           <View
-            onPress={() => select(item)}
+            onPress={() => select(note())}
             role="button"
-            accessibilityLabel={title}
+            accessibilityLabel={title()}
             hoverStyle={{ backgroundColor: wash }}
             style={{
               paddingLeft: 12,
@@ -2715,13 +2784,13 @@ function libraryList(
               class="text-[16px] font-semibold"
               style={{ color: colors.foreground }}
             >
-              {title}
+              {title()}
             </Text>
             <Text class="text-[15px]" style={{ color: colors.muted }}>
-              {listLine(item)}
+              {listLine(note())}
             </Text>
             <Text class="text-[13px]" style={{ color: colors.muted }}>
-              {stamp(item.updatedAt)}
+              {stamp(note().updatedAt)}
             </Text>
           </View>
         );
@@ -3232,6 +3301,9 @@ function SplitNote(props: {
             );
           }}
         </Each>
+        {mentionsRoom() > 0 && (
+          <Mentions colors={props.colors} dark={props.dark} pad={0} />
+        )}
         <View
           onPress={caretToEnd}
           testID="split-note-tail"
@@ -3263,7 +3335,6 @@ function NoteView(props: {
   onDrag?: (clicks: number) => void;
 }) {
   useHiddenScrollbar();
-  const colors = props.colors;
   bindMentionColors(
     () => props.colors,
     () => props.dark,
@@ -3277,10 +3348,11 @@ function NoteView(props: {
     if (note) open(note);
   }
   // A theme switch repaints the code: the colours are picked for the surface.
-  if (paintedDark !== props.dark) {
+  effect(() => {
+    if (paintedDark === props.dark) return;
     paintedDark = props.dark;
     queueMicrotask(paintCode);
-  }
+  });
   // No entrance motion on the page: the note's name and its text are native
   // editors, and a translate or an opacity over them is composited once, at
   // the frame the motion starts — the text stays drawn those few pixels up,
@@ -3325,7 +3397,7 @@ function NoteView(props: {
             testID="note-page-space"
           >
             {codeLayout() ? (
-              <SplitNote colors={colors} dark={props.dark} wash={wash} />
+              <SplitNote colors={props.colors} dark={props.dark} wash={wash} />
             ) : (
               <Each
                 of={[{ stamp: editorVersion() }]}
@@ -3345,16 +3417,38 @@ function NoteView(props: {
                           singleBodyEmpty.set(editor.getText().length === 0);
                         }
                       }}
+                      // One box of no height: the layer takes one child, and a
+                      // box over the text would take the text's presses.
                       contentLayer={
                         <View
-                          class="absolute left-0 right-0"
-                          style={{
-                            top: noteTopPad(),
-                            pointerEvents: "box-none",
-                          }}
+                          class="absolute left-0 right-0 top-0"
+                          style={{ height: 0 }}
                         >
-                          <NoteTitle colors={colors} pad />
+                          <View
+                            class="absolute left-0 right-0"
+                            style={{
+                              top: noteTopPad(),
+                              pointerEvents: "box-none",
+                            }}
+                          >
+                            <NoteTitle colors={props.colors} pad />
+                          </View>
+                          {mentionsRoom() > 0 && (
+                            <View
+                              class="absolute left-0 right-0"
+                              style={{ top: textTop() + textTall() }}
+                            >
+                              <Mentions
+                                colors={props.colors}
+                                dark={props.dark}
+                                pad={pagePad()}
+                              />
+                            </View>
+                          )}
                         </View>
+                      }
+                      onContentSizeChange={({ contentSize }) =>
+                        textTall.set(contentSize.height)
                       }
                       placeholder={NOTE_PLACEHOLDER}
                       accessibilityLabel="Текст заметки"
@@ -3370,15 +3464,13 @@ function NoteView(props: {
                       }}
                       styles={platedStyles(
                         noteStyles(
-                          colors,
+                          props.colors,
                           props.dark,
                           pagePad(),
                           false,
-                          noteTopPad() +
-                            titleHeight() +
-                            NOTE_TITLE_GAP +
-                            NOTE_TOP_PAD,
+                          textTop(),
                           singleBodyEmpty(),
+                          mentionsRoom(),
                         ),
                         editor,
                       )}
@@ -3389,17 +3481,17 @@ function NoteView(props: {
                 }
               </Each>
             )}
-            {pickerOpen() && <NotePicker colors={colors} />}
-            {linkFieldOpen() && <LinkField colors={colors} />}
+            {pickerOpen() && <NotePicker colors={props.colors} />}
+            {linkFieldOpen() && <LinkField colors={props.colors} />}
           </View>
         </View>
         {!compact() && (
           <NoteTitlebar
             title={openNoteTitle}
             nameTop={noteTopPad}
-            nameHeight={titleHeight}
+            nameHeight={() => titleHeight() - propertiesHeight()}
             status={exportStatus}
-            colors={colors}
+            colors={props.colors}
             dark={props.dark}
             onRename={renameOpenNote}
             menu={() => noteMenu(selectedId() ?? "")}
@@ -3409,7 +3501,7 @@ function NoteView(props: {
         <NotesOutlineRail
           marks={outline}
           activePos={activeOutlinePos}
-          colors={colors}
+          colors={props.colors}
           dark={props.dark}
           maxHeight={() => pageTall()}
           onHoverOpen={syncOutlineFromViewport}
@@ -3430,7 +3522,7 @@ function NoteTitle(props: { colors: ThemeColors; pad?: boolean }) {
       class="shrink-0 flex-col justify-end"
       onLayout={(event) => titleHeight.set(event.bounds.size.height)}
       style={{
-        minHeight: NOTE_TITLE_BLOCK,
+        minHeight: NOTE_TITLE_BLOCK + propertiesHeight(),
         marginLeft: props.pad ? pagePad() : 0,
         marginRight: props.pad ? pagePad() : 0,
         marginBottom: NOTE_TITLE_GAP,
@@ -3442,6 +3534,11 @@ function NoteTitle(props: { colors: ThemeColors; pad?: boolean }) {
         accessibilityLabel="Название заметки"
         styles={titleStyles(props.colors, draftTitle().length === 0)}
         class="shrink-0"
+      />
+      <NoteProperties
+        note={selected}
+        colors={props.colors}
+        dates={{ ru: stamp }}
       />
     </View>
   );
@@ -3631,12 +3728,13 @@ function noteStyles(
   piece = false,
   topPad = 2,
   empty = false,
+  tail = 0,
 ) {
-  const key = `${piece}|${dark}|${pad}|${topPad}|${empty}|${textSize()}|${codeSize()}|${colors.background}|${colors.foreground}|${colors.muted}|${colors.border}`;
+  const key = `${tail}|${piece}|${dark}|${pad}|${topPad}|${empty}|${textSize()}|${codeSize()}|${colors.background}|${colors.foreground}|${colors.muted}|${colors.border}`;
   if (documentStylesCache?.key !== key) {
     documentStylesCache = {
       key,
-      styles: documentStyles(colors, dark, pad, piece, topPad, empty),
+      styles: documentStyles(colors, dark, pad, piece, topPad, empty, tail),
     };
   }
   return documentStylesCache.styles as ReturnType<typeof documentStyles>;
@@ -3698,6 +3796,7 @@ function documentStyles(
   piece = false,
   topPad = 2,
   empty = false,
+  tail = 0,
 ) {
   return {
     // The text is as tall as the note and no taller: the page's own box takes
@@ -3710,7 +3809,9 @@ function documentStyles(
       color: empty ? colors.muted : colors.foreground,
       backgroundColor: "transparent",
       paddingTop: piece ? 0 : topPad,
-      paddingBottom: piece ? 0 : 120,
+      // What follows the text (the mentions) stands in this room, and the page
+      // ends below it.
+      paddingBottom: piece ? 0 : tail + 120,
       paddingLeft: piece ? 0 : pad - BLOCK_BLEED,
       paddingRight: piece ? 0 : pad - BLOCK_BLEED,
       minHeight: 0,

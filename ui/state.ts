@@ -25,7 +25,8 @@ export type Route =
   | "games"
   | "trainings"
   | "settings"
-  | "developers";
+  | "developers"
+  | "graph";
 export type Todo = {
   id: string;
   title: string;
@@ -64,6 +65,10 @@ export type JournalEntry = {
   text: string;
   createdAt: string;
   voice?: JournalVoice;
+  /** Opaque: which stored object this is. An edit sends back the one it opened. */
+  version?: string;
+  /** Kept in memory only: the Engine refused the write. */
+  unsaved?: boolean;
 };
 export type AtlasTheme = {
   key: string;
@@ -198,6 +203,7 @@ export function isSnapshot(value: unknown): value is Snapshot {
 
 export function isRoute(value: unknown): value is Route {
   return (
+    value === "graph" ||
     value === "journal" ||
     value === "notes" ||
     value === "tasks" ||

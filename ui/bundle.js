@@ -238,6 +238,7 @@ const titles = {
 	sidebar: "Боковая панель — открыть/скрыть",
 	create: "Новая задача",
 	search: "Быстрый поиск",
+	commands: "Команды",
 	note: "Новая заметка",
 	next: "Следующая вкладка",
 	previous: "Предыдущая вкладка",
@@ -249,6 +250,7 @@ const defaults = {
 	sidebar: "mod+shift+b",
 	create: "mod+n",
 	search: "mod+k",
+	commands: "mod+p",
 	note: "mod+t",
 	next: "ctrl+tab",
 	previous: "ctrl+shift+tab",
@@ -332,20 +334,45 @@ function valid(binding) {
 		"cmd+b"
 	].includes(id);
 }
-function conflict(name, binding) {
+function conflict$1(name, binding) {
 	if (/^shift\+[a-z]$/.test(binding)) return `Shift+${binding.slice(-1).toUpperCase()} вводит букву. Добавьте ${apple() ? "⌘ или ⌥" : "Ctrl или Alt"}`;
 	if (!valid(binding)) return "Попробуйте другое сочетание";
 	const other = names.find((n) => n !== name && identity(shortcuts()[n]) === identity(binding));
 	return other ? "Уже используется: " + titles[other] : null;
 }
+const spare = [
+	"mod+shift+p",
+	"mod+alt+p",
+	"mod+alt+shift+p"
+];
+function withSaved(saved) {
+	const loaded = { ...defaults };
+	const taken = /* @__PURE__ */ new Set();
+	const missing = [];
+	for (const name of names) {
+		const binding = saved[name];
+		if (typeof binding !== "string" || !valid(binding)) {
+			missing.push(name);
+			continue;
+		}
+		if (taken.has(identity(binding))) return null;
+		loaded[name] = binding;
+		taken.add(identity(binding));
+	}
+	for (const name of missing) {
+		const free = [defaults[name], ...spare].find((binding) => !taken.has(identity(binding)));
+		if (!free) return null;
+		loaded[name] = free;
+		taken.add(identity(free));
+	}
+	return loaded;
+}
 let edited = false;
 Storage.getItem(storageKey).then((value) => {
 	if (!value || edited) return;
 	try {
-		const saved = JSON.parse(value);
-		const loaded = { ...defaults };
-		for (const name of names) if (typeof saved[name] === "string" && valid(saved[name])) loaded[name] = saved[name];
-		if (new Set(names.map((n) => identity(loaded[n]))).size === names.length) shortcuts.set(loaded);
+		const loaded = withSaved(JSON.parse(value));
+		if (loaded) shortcuts.set(loaded);
 	} catch {}
 });
 async function saveShortcuts(next = defaults) {
@@ -1949,7 +1976,7 @@ function isSnapshot(value) {
 	return "version" in value && typeof value.version === "string" && "appearanceEditable" in value && typeof value.appearanceEditable === "boolean" && "themes" in value && Array.isArray(value.themes) && "colors" in value && isColors(value.colors) && "sidebarVisible" in value && typeof value.sidebarVisible === "boolean" && "chrome" in value && (value.chrome === "native" || value.chrome === "tsx");
 }
 function isRoute(value) {
-	return value === "journal" || value === "notes" || value === "tasks" || value === "games" || value === "trainings" || value === "settings" || value === "developers";
+	return value === "graph" || value === "journal" || value === "notes" || value === "tasks" || value === "games" || value === "trainings" || value === "settings" || value === "developers";
 }
 function isTodo$1(value) {
 	return typeof value === "object" && value !== null && "id" in value && typeof value.id === "string" && "title" in value && typeof value.title === "string" && "is_completed" in value && typeof value.is_completed === "boolean";
@@ -2247,6 +2274,90 @@ function voiceFailureLine(reason) {
 }
 
 //#endregion
+//#region journal-edit.ts
+const editingJournalId = signal(null);
+const editingJournalText = signal("");
+let storedText = "";
+let storedVersion;
+const conflict = signal(null);
+function journalEditConflict() {
+	return editingJournalId() ? conflict() : null;
+}
+function refuseJournalUpdate(id, version, message) {
+	if (editingJournalId() !== id || (storedVersion ?? "") !== version) return;
+	conflict.set(message);
+}
+function openJournalEditor(id, text, version) {
+	if (editingJournalId() && editingJournalText() !== storedText) return false;
+	storedText = text;
+	storedVersion = version;
+	conflict.set(null);
+	editingJournalId.set(id);
+	editingJournalText.set(text);
+	return true;
+}
+function editedJournalVersion() {
+	return storedVersion;
+}
+function confirmJournalUpdate(id, text, version) {
+	if (editingJournalId() !== id) return;
+	storedText = text;
+	storedVersion = version;
+	conflict.set(null);
+	if (editingJournalText() === text) editingJournalId.set(null);
+}
+
+//#endregion
+//#region journal-unsaved.tsx
+const __nsh_ht0$4 = template([
+	"text",
+	{
+		class: "text-[13px]",
+		style: { color: "#ff453a" }
+	},
+	"Не сохранено"
+]);
+function unsavedMenu(id, onRetry, onDelete) {
+	return [
+		{
+			label: "Повторить сохранение",
+			onSelect: () => onRetry(id)
+		},
+		null,
+		{
+			label: "Удалить",
+			icon: "trash",
+			destructive: true,
+			onSelect: () => onDelete(id)
+		}
+	];
+}
+function UnsavedNotice(props) {
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "mr-2 shrink-0 items-end");
+		prop(__nsh_hv0, "style", { gap: 2 });
+		const __nsh_hv1 = clone(__nsh_ht0$4);
+		const __nsh_hv2 = element("view");
+		bindProp(__nsh_hv2, "onPress", () => props.onRetry);
+		prop(__nsh_hv2, "role", "button");
+		prop(__nsh_hv2, "accessibilityLabel", "Повторить сохранение голосовой записи");
+		prop(__nsh_hv2, "hoverStyle", { opacity: .8 });
+		prop(__nsh_hv2, "activeStyle", { opacity: .6 });
+		prop(__nsh_hv2, "style", { cursor: "pointer" });
+		const __nsh_hv3 = element("text");
+		prop(__nsh_hv3, "class", "text-[13px]");
+		bindProp(__nsh_hv3, "style", () => ({ color: props.colors.accent }));
+		const __nsh_hv4 = text("Повторить");
+		append(__nsh_hv3, __nsh_hv4);
+		append(__nsh_hv2, __nsh_hv3);
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv2);
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region JournalPage.tsx
 const __nsh_ht0$3 = template(["view", {
 	class: "shrink-0 rounded-full",
@@ -2417,8 +2528,6 @@ const editCaret = createCaretState({
 	height: composerLine()
 });
 const journalScrollY = signal(0);
-const editingJournalId = signal(null);
-const editingJournalText = signal("");
 const arrivingId = signal(null);
 const focusedJournalId = signal(null);
 const highlightedJournalId = signal(null);
@@ -2740,6 +2849,11 @@ function JournalBubble(props) {
 	const bubbleInk = () => accentMark(bubbleBg());
 	const openEntryMenu = (event) => {
 		if (editingJournalId() === props.entry.id) return;
+		if (props.entry.unsaved) {
+			popupNativeMenu(unsavedMenu(props.entry.id, props.onRetrySave, props.onDelete), event.pagePosition);
+			return;
+		}
+		const version = props.entry.version;
 		popupNativeMenu([
 			{
 				label: "Копировать",
@@ -2750,8 +2864,9 @@ function JournalBubble(props) {
 				label: "Изменить",
 				icon: "edit",
 				onSelect: () => {
-					editingJournalId.set(props.entry.id);
-					editingJournalText.set(props.entry.text);
+					if (openJournalEditor(props.entry.id, props.entry.text, props.entry.version)) return;
+					focusJournalEntry(editingJournalId());
+					editFocus?.focus();
 				}
 			},
 			null,
@@ -2759,7 +2874,7 @@ function JournalBubble(props) {
 				label: "Удалить",
 				icon: "trash",
 				destructive: true,
-				onSelect: () => props.onDelete(props.entry.id)
+				onSelect: () => props.onDelete(props.entry.id, version)
 			}
 		], event.pagePosition);
 	};
@@ -2840,10 +2955,7 @@ function JournalBubble(props) {
 				get foreground() {
 					return props.colors.background;
 				},
-				onPress: () => {
-					props.onUpdate(props.entry.id, editingJournalText());
-					editingJournalId.set(null);
-				}
+				onPress: () => props.onUpdate(props.entry.id, editingJournalText(), editedJournalVersion())
 			})]);
 			append(__nsh_hv10, __nsh_hv11);
 			append(__nsh_hv10, __nsh_hv13);
@@ -2876,7 +2988,7 @@ function JournalBubble(props) {
 			return __nsh_hv14;
 		})());
 		append(__nsh_hv7, __nsh_hv9);
-		insert(__nsh_hv7, () => journalDateShown() === props.entry.id && (() => {
+		insert(__nsh_hv7, [() => journalDateShown() === props.entry.id && (() => {
 			const __nsh_hv8 = element("text");
 			prop(__nsh_hv8, "class", "mr-2 text-[13px]");
 			bindProp(__nsh_hv8, "style", () => ({
@@ -2885,7 +2997,12 @@ function JournalBubble(props) {
 			}));
 			insert(__nsh_hv8, () => formatJournalStamp(props.entry.createdAt));
 			return __nsh_hv8;
-		})(), __nsh_hv9);
+		})(), () => props.entry.unsaved && component(UnsavedNotice, {
+			get colors() {
+				return props.colors;
+			},
+			onRetry: () => props.onRetrySave(props.entry.id)
+		})], __nsh_hv9);
 		return __nsh_hv7;
 	})();
 }
@@ -2953,6 +3070,14 @@ function JournalPage(props) {
 		const opening = !feedOpened;
 		feedOpened = true;
 		queueMicrotask(() => feedRef?.scrollToEnd({ animated: !opening }));
+	});
+	effect(() => {
+		const id = editingJournalId();
+		if (!id || props.entries().some((entry) => entry.id === id)) return;
+		const typed = editingJournalText();
+		const draft = journalDraft();
+		journalDraft.set(draft ? `${draft}\n${typed}` : typed);
+		editingJournalId.set(null);
 	});
 	let prevEditing = editingJournalId();
 	effect(() => {
@@ -3088,6 +3213,9 @@ function JournalPage(props) {
 				},
 				get onDelete() {
 					return props.onDelete;
+				},
+				get onRetrySave() {
+					return props.onRetrySave;
 				},
 				onLayout: (y, height) => {
 					entryBoxes.set(entry().id, {
@@ -3428,7 +3556,7 @@ function useHiddenScrollbar() {
 //#region note-mention.tsx
 const MENTION = "noteMention";
 const SITE = "siteLink";
-const ADDRESS = "atlas://note/";
+const ADDRESS$1 = "atlas://note/";
 let library;
 let palette;
 let onDark;
@@ -3456,8 +3584,29 @@ function mapNodes(node, map) {
 		content: node.content.map((child, at, all) => Array.isArray(child.content) ? mapNodes(child, map) : map(child, all[at - 1], all[at + 1]))
 	};
 }
+const noteAddress = (node) => {
+	const href = String(linkOf(node)?.attrs?.href);
+	return href.startsWith(ADDRESS$1) ? href : null;
+};
+function joinNames(node) {
+	if (!Array.isArray(node.content)) return node;
+	const content = [];
+	for (const child of node.content) {
+		const last = content[content.length - 1];
+		const address = noteAddress(child);
+		if (address && address === noteAddress(last)) content[content.length - 1] = {
+			...last,
+			text: `${last.text}${child.text}`
+		};
+		else content.push(joinNames(child));
+	}
+	return {
+		...node,
+		content
+	};
+}
 function mentionsFromLinks(doc) {
-	return mapNodes(doc, (leaf, before, after) => {
+	return mapNodes(joinNames(doc), (leaf, before, after) => {
 		const link = linkOf(leaf);
 		if (!link) return leaf;
 		const href = String(link.attrs?.href);
@@ -3473,7 +3622,7 @@ function mentionsFromLinks(doc) {
 				...marks.length ? { marks } : {}
 			};
 		}
-		if (!href.startsWith(ADDRESS)) return leaf;
+		if (!href.startsWith(ADDRESS$1)) return leaf;
 		const id = decodeURIComponent(href.slice(13));
 		return {
 			type: MENTION,
@@ -3488,7 +3637,7 @@ function mentionsFromLinks(doc) {
 function mentionsToLinks(doc) {
 	return mapNodes(doc, (leaf) => {
 		if (!isMention(leaf)) return leaf;
-		const href = isSite(leaf) ? String(leaf.attrs?.href) : `${ADDRESS}${encodeURIComponent(String(leaf.attrs?.id))}`;
+		const href = isSite(leaf) ? String(leaf.attrs?.href) : `${ADDRESS$1}${encodeURIComponent(String(leaf.attrs?.id))}`;
 		return {
 			type: "text",
 			text: mentionLabel(leaf) || "Без названия",
@@ -3510,7 +3659,7 @@ function hasMention(doc) {
 	const node = doc;
 	return isMention(node) || (node?.content ?? []).some(hasMention);
 }
-const hasMentionAddress = (text) => text.includes(ADDRESS);
+const hasMentionAddress = (text) => text.includes(ADDRESS$1);
 function sizeAround(props) {
 	library.revision();
 	const pos = props.getPos();
@@ -3816,6 +3965,178 @@ function blockCopy(session, markdownOf) {
 	});
 	plugin.capturing = true;
 	return plugin;
+}
+
+//#endregion
+//#region note-backlinks.ts
+const ADDRESS = "atlas://note/";
+const BEFORE = 40;
+const AFTER = 60;
+function addressOf(node) {
+	const href = node.marks?.find((mark) => mark.type === "link")?.attrs?.href;
+	return typeof href === "string" && href.startsWith(ADDRESS) ? href : null;
+}
+function cut(words, from, to) {
+	const before = words.slice(0, from);
+	const after = words.slice(to);
+	return {
+		before: before.length > BEFORE ? `…${before.slice(-40).replace(/^\S*\s+/, "")}` : before,
+		after: after.length > AFTER ? `${after.slice(0, AFTER).replace(/\s+\S*$/, "")}…` : after
+	};
+}
+function linksOf(doc) {
+	const found = /* @__PURE__ */ new Map();
+	const walk = (node) => {
+		const children = node.content;
+		if (!children) return;
+		let words = "";
+		const spans = [];
+		for (const child of children) {
+			if (child.content) walk(child);
+			if (typeof child.text !== "string") continue;
+			const from = words.length;
+			words += child.text;
+			const href = addressOf(child);
+			if (!href) continue;
+			const last = spans[spans.length - 1];
+			if (last && last.href === href && last.to === from) last.to = words.length;
+			else spans.push({
+				href,
+				from,
+				to: words.length
+			});
+		}
+		for (const span of spans) {
+			const id = decodeURIComponent(span.href.slice(13));
+			if (!found.has(id)) found.set(id, cut(words, span.from, span.to));
+		}
+	};
+	walk(doc ?? {});
+	return found;
+}
+function createBacklinks() {
+	const seen = /* @__PURE__ */ new Map();
+	const into = /* @__PURE__ */ new Map();
+	let round = 0;
+	function drop(id) {
+		for (const target of seen.get(id)?.links.keys() ?? []) into.get(target)?.delete(id);
+		seen.delete(id);
+	}
+	return {
+		sync(notes) {
+			round += 1;
+			for (const note of notes) {
+				const id = String(note.id);
+				const known = seen.get(id);
+				if (known && known.updatedAt === note.updatedAt) {
+					known.round = round;
+					continue;
+				}
+				drop(id);
+				const links = linksOf(note.doc);
+				links.delete(id);
+				seen.set(id, {
+					updatedAt: note.updatedAt,
+					round,
+					links
+				});
+				for (const target of links.keys()) {
+					const sources = into.get(target);
+					if (sources) sources.add(id);
+					else into.set(target, /* @__PURE__ */ new Set([id]));
+				}
+			}
+			if (seen.size === notes.length) return;
+			for (const [id, note] of seen) if (note.round !== round) drop(id);
+		},
+		of(id) {
+			return [...into.get(id) ?? []].sort((a, b) => seen.get(b).updatedAt.localeCompare(seen.get(a).updatedAt)).map((source) => ({
+				id: source,
+				...seen.get(source).links.get(id)
+			}));
+		}
+	};
+}
+
+//#endregion
+//#region note-backlinks-view.tsx
+const ROW$1 = 46;
+const backlinksHeight = (count) => 59 + ROW$1 * count;
+function NoteBacklinks(props) {
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "testID", "note-backlinks");
+		prop(__nsh_hv0, "class", "flex-col");
+		bindProp(__nsh_hv0, "style", () => ({
+			height: backlinksHeight(props.items.length),
+			paddingTop: 16,
+			paddingHorizontal: props.pad
+		}));
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "class", "border-t");
+		bindProp(__nsh_hv1, "style", () => ({
+			borderColor: props.colors.border,
+			paddingTop: 10
+		}));
+		const __nsh_hv2 = element("text");
+		bindProp(__nsh_hv2, "style", () => ({
+			fontSize: 12,
+			lineHeight: 16,
+			marginBottom: 4,
+			color: props.colors.muted
+		}));
+		insert(__nsh_hv2, () => `Где упоминается · ${props.items.length}`);
+		append(__nsh_hv1, __nsh_hv2);
+		insert(__nsh_hv1, each(() => props.items, (item) => (() => {
+			const __nsh_hv3 = element("view");
+			prop(__nsh_hv3, "role", "button");
+			prop(__nsh_hv3, "focusable", true);
+			bindProp(__nsh_hv3, "accessibilityLabel", () => `Открыть «${props.title(item().id)}»`);
+			prop(__nsh_hv3, "onPress", () => props.onOpen(item().id));
+			prop(__nsh_hv3, "class", "flex-col justify-center");
+			bindProp(__nsh_hv3, "hoverStyle", () => ({ backgroundColor: props.hover }));
+			prop(__nsh_hv3, "style", {
+				height: ROW$1,
+				marginHorizontal: -8,
+				paddingHorizontal: 8,
+				borderRadius: 8,
+				cursor: "pointer"
+			});
+			const __nsh_hv4 = element("view");
+			prop(__nsh_hv4, "class", "flex-row items-center");
+			prop(__nsh_hv4, "style", { gap: 6 });
+			const __nsh_hv5 = element("text");
+			prop(__nsh_hv5, "class", "min-w-0 flex-1 truncate");
+			bindProp(__nsh_hv5, "style", () => ({
+				fontSize: 14,
+				lineHeight: 20,
+				color: props.colors.foreground
+			}));
+			insert(__nsh_hv5, () => props.title(item().id));
+			append(__nsh_hv4, __nsh_hv5);
+			insert(__nsh_hv4, component(Glyph, {
+				name: "note",
+				size: 14,
+				get color() {
+					return props.colors.muted;
+				}
+			}), __nsh_hv5);
+			const __nsh_hv6 = element("text");
+			prop(__nsh_hv6, "class", "truncate");
+			bindProp(__nsh_hv6, "style", () => ({
+				fontSize: 12,
+				lineHeight: 18,
+				paddingLeft: 20,
+				color: props.colors.muted
+			}));
+			insert(__nsh_hv6, () => `${item().before}${props.name}${item().after}`);
+			append(__nsh_hv3, __nsh_hv4);
+			append(__nsh_hv3, __nsh_hv6);
+			return __nsh_hv3;
+		})(), (item) => item.id));
+		append(__nsh_hv0, __nsh_hv1);
+		return __nsh_hv0;
+	})();
 }
 
 //#endregion
@@ -5259,6 +5580,89 @@ function NotesOutlineRail(props) {
 }
 
 //#endregion
+//#region note-properties-model.ts
+const LANGUAGE = "ru";
+const NOTE_PROPERTY_KEYS = [
+	"type",
+	"createdAt",
+	"updatedAt"
+];
+const LABELS = { ru: {
+	type: "Тип",
+	createdAt: "Создана",
+	updatedAt: "Изменена",
+	"core.note": "Заметка"
+} };
+const propertyLabel = (key) => LABELS["ru"][key];
+const savedAt = signal({});
+function noteSaved(id, at = (/* @__PURE__ */ new Date()).toISOString()) {
+	savedAt.set({
+		...savedAt(),
+		[id]: at
+	});
+}
+function propertyValue(key, note, dates) {
+	if (key === "type") return propertyLabel("core.note");
+	let iso = note[key];
+	const saved = savedAt()[note.id];
+	if (key === "updatedAt" && saved && saved > iso) iso = saved;
+	return dates["ru"](iso) || "—";
+}
+
+//#endregion
+//#region note-properties.tsx
+const NAME_WIDTH = 120;
+const propertiesHeight = signal(0);
+const TOP_GAP = 12;
+function NoteProperties(props) {
+	const value = (key) => {
+		const note = props.note();
+		return note ? propertyValue(key, note, props.dates) : "";
+	};
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "shrink-0 flex-col");
+		prop(__nsh_hv0, "onLayout", (event) => propertiesHeight.set(event.bounds.size.height + TOP_GAP));
+		prop(__nsh_hv0, "accessibilityLabel", "Свойства заметки");
+		bindProp(__nsh_hv0, "style", () => ({
+			marginTop: TOP_GAP,
+			paddingBottom: 8,
+			borderBottomWidth: 1,
+			borderColor: props.colors.border
+		}));
+		insert(__nsh_hv0, () => NOTE_PROPERTY_KEYS.map((key) => (() => {
+			const __nsh_hv1 = element("view");
+			prop(__nsh_hv1, "class", "flex-row items-center");
+			bindProp(__nsh_hv1, "accessibilityLabel", () => `${propertyLabel(key)}: ${value(key)}`);
+			prop(__nsh_hv1, "style", {
+				gap: 12,
+				paddingTop: 3,
+				paddingBottom: 3
+			});
+			const __nsh_hv2 = element("text");
+			prop(__nsh_hv2, "class", "shrink-0");
+			bindProp(__nsh_hv2, "style", () => ({
+				width: NAME_WIDTH,
+				color: props.colors.muted,
+				fontSize: secondarySize()
+			}));
+			insert(__nsh_hv2, () => propertyLabel(key));
+			const __nsh_hv3 = element("text");
+			prop(__nsh_hv3, "class", "min-w-0 flex-1 truncate");
+			bindProp(__nsh_hv3, "style", () => ({
+				color: props.colors.foreground,
+				fontSize: secondarySize()
+			}));
+			insert(__nsh_hv3, () => value(key));
+			append(__nsh_hv1, __nsh_hv2);
+			append(__nsh_hv1, __nsh_hv3);
+			return __nsh_hv1;
+		})()));
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region notes.tsx
 const __nsh_ht0$2 = template(["view", { class: "h-full" }]);
 let commands = {
@@ -5453,6 +5857,43 @@ bindMentionLibrary({
 		title: noteLabel(note.title)
 	}))
 });
+const backlinks = createBacklinks();
+const mentionedIn = computed(() => {
+	const id = selectedId();
+	if (!id) return [];
+	backlinks.sync(notes());
+	return backlinks.of(id);
+});
+const noteName = (id, number = -1) => {
+	const all = notes();
+	const there = all[number];
+	const note = there && text$1(there.id) === id ? there : all.find((item) => text$1(item.id) === id);
+	return noteLabel(note?.title);
+};
+const mentionsRoom = () => mentionedIn().length > 0 ? backlinksHeight(mentionedIn().length) : 0;
+const textTop = () => noteTopPad() + titleHeight() + 20 + NOTE_TOP_PAD;
+const textTall = signal(0);
+function Mentions(props) {
+	return component(NoteBacklinks, {
+		get colors() {
+			return props.colors;
+		},
+		get items() {
+			return mentionedIn();
+		},
+		get name() {
+			return noteLabel(openNoteTitle());
+		},
+		title: noteName,
+		get hover() {
+			return surfaceWash(props.dark, .05);
+		},
+		get pad() {
+			return props.pad;
+		},
+		onOpen: openNoteById
+	});
+}
 const pageRoom = signal(0);
 const pageTall = signal(0);
 let openingNew = false;
@@ -6408,6 +6849,12 @@ function leaveOpenNote() {
 	const current = currentRecentEntry();
 	if (current) commitRecent(current);
 }
+function askForNotes() {
+	if (asked) return;
+	asked = true;
+	loading.set(true);
+	commands.reload();
+}
 function openNoteById(id) {
 	const note = notes().find((item) => text$1(item.id) === id);
 	if (note) select(note);
@@ -6447,13 +6894,15 @@ function flushSave() {
 		dirty.set(false);
 		return;
 	}
+	const stored = mentionsToLinks(doc);
 	pendingSave = {
 		id: text$1(note.id),
 		body: serialized,
 		title,
-		text: body
+		text: body,
+		doc: stored
 	};
-	commands.save(text$1(note.id), title, mentionsToLinks(doc));
+	commands.save(text$1(note.id), title, stored);
 }
 function confirmNoteSave(id) {
 	const pending = pendingSave;
@@ -6461,11 +6910,15 @@ function confirmNoteSave(id) {
 	pendingSave = null;
 	savedBody = pending.body;
 	savedTitle = pending.title;
+	noteSaved(pending.id);
 	pendingPreview = {
 		id: pending.id,
 		title: pending.title,
-		text: pending.text
+		text: pending.text,
+		doc: pending.doc,
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
 	};
+	if (pending.id !== selectedId()) applyPreview();
 	if (selected() !== null && JSON.stringify(currentDoc()) === savedBody && noteLabel(draftTitle()) === savedTitle) dirty.set(false);
 	else scheduleSave();
 }
@@ -6479,12 +6932,11 @@ function retryNoteSave() {
 }
 function applyPreview() {
 	if (!pendingPreview) return;
-	const { id, title, text: body } = pendingPreview;
+	const { id, ...saved } = pendingPreview;
 	pendingPreview = null;
 	notes.set(notes().map((item) => text$1(item.id) === id ? {
 		...item,
-		title,
-		text: body
+		...saved
 	} : item));
 }
 function createNote() {
@@ -6595,11 +7047,7 @@ function deleteNote(note) {
 	commands.remove(id);
 }
 function NotesPage(props) {
-	if (!asked) {
-		asked = true;
-		loading.set(true);
-		commands.reload();
-	}
+	askForNotes();
 	const engineError = () => props.error?.() ?? null;
 	const retry = () => {
 		retryNoteSave();
@@ -7066,14 +7514,13 @@ function libraryTable(items, colors, dark, benchmark = false) {
 			contentStyle: { paddingBottom: LIBRARY_BOTTOM },
 			get children() {
 				return (note) => {
-					const item = note();
-					const title = noteLabel(item.title);
+					const title = () => noteLabel(note().title);
 					return (() => {
 						const __nsh_hv30 = element("view");
-						prop(__nsh_hv30, "onPress", () => select(item));
-						prop(__nsh_hv30, "onContextMenu", (event) => openNoteMenu(item, event));
+						prop(__nsh_hv30, "onPress", () => select(note()));
+						prop(__nsh_hv30, "onContextMenu", (event) => openNoteMenu(note(), event));
 						prop(__nsh_hv30, "role", "button");
-						prop(__nsh_hv30, "accessibilityLabel", title);
+						bindProp(__nsh_hv30, "accessibilityLabel", () => title());
 						prop(__nsh_hv30, "hoverStyle", { backgroundColor: wash });
 						prop(__nsh_hv30, "class", "flex-row items-center");
 						bindProp(__nsh_hv30, "style", () => ({
@@ -7092,9 +7539,9 @@ function libraryTable(items, colors, dark, benchmark = false) {
 							fontWeight: 500,
 							fontSize: contentSize()
 						}));
-						insert(__nsh_hv31, title);
+						insert(__nsh_hv31, () => title());
 						append(__nsh_hv30, __nsh_hv31);
-						insert(__nsh_hv30, [() => dateCell(item.updatedAt), () => dateCell(item.createdAt)]);
+						insert(__nsh_hv30, [() => dateCell(note().updatedAt), () => dateCell(note().createdAt)]);
 						return __nsh_hv30;
 					})();
 				};
@@ -7175,13 +7622,12 @@ function libraryList(items, colors, dark, benchmark = false) {
 		},
 		get children() {
 			return (note) => {
-				const item = note();
-				const title = noteLabel(item.title);
+				const title = () => noteLabel(note().title);
 				return (() => {
 					const __nsh_hv36 = element("view");
-					prop(__nsh_hv36, "onPress", () => select(item));
+					prop(__nsh_hv36, "onPress", () => select(note()));
 					prop(__nsh_hv36, "role", "button");
-					prop(__nsh_hv36, "accessibilityLabel", title);
+					bindProp(__nsh_hv36, "accessibilityLabel", () => title());
 					prop(__nsh_hv36, "hoverStyle", { backgroundColor: wash });
 					prop(__nsh_hv36, "style", {
 						paddingLeft: 12,
@@ -7195,15 +7641,15 @@ function libraryList(items, colors, dark, benchmark = false) {
 					const __nsh_hv37 = element("text");
 					prop(__nsh_hv37, "class", "text-[16px] font-semibold");
 					bindProp(__nsh_hv37, "style", () => ({ color: colors.foreground }));
-					insert(__nsh_hv37, title);
+					insert(__nsh_hv37, () => title());
 					const __nsh_hv38 = element("text");
 					prop(__nsh_hv38, "class", "text-[15px]");
 					bindProp(__nsh_hv38, "style", () => ({ color: colors.muted }));
-					insert(__nsh_hv38, () => listLine(item));
+					insert(__nsh_hv38, () => listLine(note()));
 					const __nsh_hv39 = element("text");
 					prop(__nsh_hv39, "class", "text-[13px]");
 					bindProp(__nsh_hv39, "style", () => ({ color: colors.muted }));
-					insert(__nsh_hv39, () => stamp(item.updatedAt));
+					insert(__nsh_hv39, () => stamp(note().updatedAt));
 					append(__nsh_hv36, __nsh_hv37);
 					append(__nsh_hv36, __nsh_hv38);
 					append(__nsh_hv36, __nsh_hv39);
@@ -7548,42 +7994,54 @@ function SplitNote(props) {
 		prop(__nsh_hv58, "testID", "split-note-tail");
 		prop(__nsh_hv58, "style", { height: 120 });
 		append(__nsh_hv56, __nsh_hv58);
-		insert(__nsh_hv56, [component(NoteTitle, { get colors() {
-			return props.colors;
-		} }), each(() => segmentList(), (row) => {
-			const item = row();
-			return (() => {
-				const __nsh_hv57 = element("view");
-				prop(__nsh_hv57, "onLayout", (event) => {
-					segTops.set(item.id, event.bounds.origin.y);
-				});
-				insert(__nsh_hv57, () => item.kind === "code" ? component(CodeCard, {
-					get id() {
-						return item.id;
-					},
-					get colors() {
-						return props.colors;
-					},
-					get dark() {
-						return props.dark;
-					},
-					get wash() {
-						return props.wash;
-					}
-				}) : component(ProsePiece, {
-					get id() {
-						return item.id;
-					},
-					get colors() {
-						return props.colors;
-					},
-					get dark() {
-						return props.dark;
-					}
-				}));
-				return __nsh_hv57;
-			})();
-		}, ((row) => String(row.id)))], __nsh_hv58);
+		insert(__nsh_hv56, [
+			component(NoteTitle, { get colors() {
+				return props.colors;
+			} }),
+			each(() => segmentList(), (row) => {
+				const item = row();
+				return (() => {
+					const __nsh_hv57 = element("view");
+					prop(__nsh_hv57, "onLayout", (event) => {
+						segTops.set(item.id, event.bounds.origin.y);
+					});
+					insert(__nsh_hv57, () => item.kind === "code" ? component(CodeCard, {
+						get id() {
+							return item.id;
+						},
+						get colors() {
+							return props.colors;
+						},
+						get dark() {
+							return props.dark;
+						},
+						get wash() {
+							return props.wash;
+						}
+					}) : component(ProsePiece, {
+						get id() {
+							return item.id;
+						},
+						get colors() {
+							return props.colors;
+						},
+						get dark() {
+							return props.dark;
+						}
+					}));
+					return __nsh_hv57;
+				})();
+			}, ((row) => String(row.id))),
+			() => mentionsRoom() > 0 && component(Mentions, {
+				get colors() {
+					return props.colors;
+				},
+				get dark() {
+					return props.dark;
+				},
+				pad: 0
+			})
+		], __nsh_hv58);
 		append(__nsh_hv55, __nsh_hv56);
 		return __nsh_hv55;
 	})();
@@ -7599,7 +8057,6 @@ function onPageSpacePress() {
 }
 function NoteView(props) {
 	useHiddenScrollbar();
-	const colors = props.colors;
 	bindMentionColors(() => props.colors, () => props.dark);
 	const wash = surfaceWash(props.dark, .07);
 	const id = selectedId() ?? "";
@@ -7607,10 +8064,11 @@ function NoteView(props) {
 		const note = notes().find((item) => text$1(item.id) === id);
 		if (note) open(note);
 	}
-	if (paintedDark !== props.dark) {
+	effect(() => {
+		if (paintedDark === props.dark) return;
 		paintedDark = props.dark;
 		queueMicrotask(paintCode);
-	}
+	});
 	return (() => {
 		const __nsh_hv59 = element("view");
 		prop(__nsh_hv59, "class", "min-h-0 flex-1 flex-col");
@@ -7636,7 +8094,9 @@ function NoteView(props) {
 		prop(__nsh_hv62, "testID", "note-page-space");
 		insert(__nsh_hv62, [
 			() => codeLayout() ? component(SplitNote, {
-				colors,
+				get colors() {
+					return props.colors;
+				},
 				get dark() {
 					return props.dark;
 				},
@@ -7654,18 +8114,42 @@ function NoteView(props) {
 				get contentLayer() {
 					return (() => {
 						const __nsh_hv63 = element("view");
-						prop(__nsh_hv63, "class", "absolute left-0 right-0");
-						bindProp(__nsh_hv63, "style", () => ({
+						prop(__nsh_hv63, "class", "absolute left-0 right-0 top-0");
+						prop(__nsh_hv63, "style", { height: 0 });
+						const __nsh_hv64 = element("view");
+						prop(__nsh_hv64, "class", "absolute left-0 right-0");
+						bindProp(__nsh_hv64, "style", () => ({
 							top: noteTopPad(),
 							pointerEvents: "box-none"
 						}));
-						insert(__nsh_hv63, component(NoteTitle, {
-							colors,
+						insert(__nsh_hv64, component(NoteTitle, {
+							get colors() {
+								return props.colors;
+							},
 							pad: true
 						}));
+						append(__nsh_hv63, __nsh_hv64);
+						insert(__nsh_hv63, () => mentionsRoom() > 0 && (() => {
+							const __nsh_hv65 = element("view");
+							prop(__nsh_hv65, "class", "absolute left-0 right-0");
+							bindProp(__nsh_hv65, "style", () => ({ top: textTop() + textTall() }));
+							insert(__nsh_hv65, component(Mentions, {
+								get colors() {
+									return props.colors;
+								},
+								get dark() {
+									return props.dark;
+								},
+								get pad() {
+									return pagePad();
+								}
+							}));
+							return __nsh_hv65;
+						})());
 						return __nsh_hv63;
 					})();
 				},
+				onContentSizeChange: ({ contentSize }) => textTall.set(contentSize.height),
 				placeholder: NOTE_PLACEHOLDER,
 				accessibilityLabel: "Текст заметки",
 				scrollMargin: { top: 40 },
@@ -7678,20 +8162,26 @@ function NoteView(props) {
 					pastePictures(event.paste, editor);
 				},
 				get styles() {
-					return platedStyles(noteStyles(colors, props.dark, pagePad(), false, noteTopPad() + titleHeight() + 20 + NOTE_TOP_PAD, singleBodyEmpty()), editor);
+					return platedStyles(noteStyles(props.colors, props.dark, pagePad(), false, textTop(), singleBodyEmpty(), mentionsRoom()), editor);
 				}
 			}) : clone(__nsh_ht0$2), ((row) => row.stamp)),
-			() => pickerOpen() && component(NotePicker, { colors }),
-			() => linkFieldOpen() && component(LinkField, { colors })
+			() => pickerOpen() && component(NotePicker, { get colors() {
+				return props.colors;
+			} }),
+			() => linkFieldOpen() && component(LinkField, { get colors() {
+				return props.colors;
+			} })
 		]);
 		append(__nsh_hv61, __nsh_hv62);
 		append(__nsh_hv60, __nsh_hv61);
 		insert(__nsh_hv60, [() => !compact() && component(NoteTitlebar, {
 			title: openNoteTitle,
 			nameTop: noteTopPad,
-			nameHeight: titleHeight,
+			nameHeight: () => titleHeight() - propertiesHeight(),
 			status: exportStatus,
-			colors,
+			get colors() {
+				return props.colors;
+			},
 			get dark() {
 				return props.dark;
 			},
@@ -7703,7 +8193,9 @@ function NoteView(props) {
 		}), component(NotesOutlineRail, {
 			marks: outline,
 			activePos: activeOutlinePos,
-			colors,
+			get colors() {
+				return props.colors;
+			},
 			get dark() {
 				return props.dark;
 			},
@@ -7721,16 +8213,16 @@ function NoteTitle(props) {
 		return element("view");
 	})();
 	return (() => {
-		const __nsh_hv65 = element("view");
-		prop(__nsh_hv65, "class", "shrink-0 flex-col justify-end");
-		prop(__nsh_hv65, "onLayout", (event) => titleHeight.set(event.bounds.size.height));
-		bindProp(__nsh_hv65, "style", () => ({
-			minHeight: 80,
+		const __nsh_hv67 = element("view");
+		prop(__nsh_hv67, "class", "shrink-0 flex-col justify-end");
+		prop(__nsh_hv67, "onLayout", (event) => titleHeight.set(event.bounds.size.height));
+		bindProp(__nsh_hv67, "style", () => ({
+			minHeight: 80 + propertiesHeight(),
 			marginLeft: props.pad ? pagePad() : 0,
 			marginRight: props.pad ? pagePad() : 0,
 			marginBottom: 20
 		}));
-		insert(__nsh_hv65, component(RichEditor, {
+		insert(__nsh_hv67, [component(RichEditor, {
 			editor,
 			placeholder: NOTE_TITLE_HINT,
 			accessibilityLabel: "Название заметки",
@@ -7738,8 +8230,14 @@ function NoteTitle(props) {
 				return titleStyles(props.colors, draftTitle().length === 0);
 			},
 			class: "shrink-0"
-		}));
-		return __nsh_hv65;
+		}), component(NoteProperties, {
+			note: selected,
+			get colors() {
+				return props.colors;
+			},
+			dates: { ru: stamp }
+		})]);
+		return __nsh_hv67;
 	})();
 }
 let titleSession = null;
@@ -7836,11 +8334,11 @@ function platedStyles(styles, session) {
 		selection: { backgroundColor: "transparent" }
 	} : styles;
 }
-function noteStyles(colors, dark, pad, piece = false, topPad = 2, empty = false) {
-	const key = `${piece}|${dark}|${pad}|${topPad}|${empty}|${textSize()}|${codeSize()}|${colors.background}|${colors.foreground}|${colors.muted}|${colors.border}`;
+function noteStyles(colors, dark, pad, piece = false, topPad = 2, empty = false, tail = 0) {
+	const key = `${tail}|${piece}|${dark}|${pad}|${topPad}|${empty}|${textSize()}|${codeSize()}|${colors.background}|${colors.foreground}|${colors.muted}|${colors.border}`;
 	if (documentStylesCache?.key !== key) documentStylesCache = {
 		key,
-		styles: documentStyles(colors, dark, pad, piece, topPad, empty)
+		styles: documentStyles(colors, dark, pad, piece, topPad, empty, tail)
 	};
 	return documentStylesCache.styles;
 }
@@ -7889,13 +8387,13 @@ function codeStyles(colors, dark, pad) {
 	};
 	return codeStylesCache.styles;
 }
-function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = false) {
+function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = false, tail = 0) {
 	return {
 		content: {
 			color: empty ? colors.muted : colors.foreground,
 			backgroundColor: "transparent",
 			paddingTop: piece ? 0 : topPad,
-			paddingBottom: piece ? 0 : 120,
+			paddingBottom: piece ? 0 : tail + 120,
 			paddingLeft: piece ? 0 : pad - 8,
 			paddingRight: piece ? 0 : pad - 8,
 			minHeight: 0
@@ -8701,6 +9199,9 @@ function Toggle(props) {
 			},
 			get disabled() {
 				return !!props.disabled;
+			},
+			get testID() {
+				return `toggle:${props.label}`;
 			},
 			get label() {
 				return props.label;
@@ -9551,7 +10052,7 @@ function ShortcutRow(props) {
 		const next = [...parts, key];
 		keys.set(next);
 		const binding = next.join("+");
-		const warning = conflict(name, binding);
+		const warning = conflict$1(name, binding);
 		error.set(warning ?? "");
 		if (warning) return;
 		pending.set(true);
@@ -12185,7 +12686,8 @@ const PAGE_TITLE = {
 	games: "Игры",
 	trainings: "Тренировки",
 	settings: "Настройки",
-	developers: "Для разработчиков"
+	developers: "Для разработчиков",
+	graph: "Граф"
 };
 const PAGES = [
 	"journal",
@@ -14780,6 +15282,131 @@ function applyShellTheme(theme) {
 }
 
 //#endregion
+//#region graph-view.tsx
+const NativeGraph = nativeComponent("atlas.graph", {
+	props: [
+		"colors",
+		"withUnlinked",
+		"named"
+	],
+	events: [
+		"shown",
+		"open",
+		"pointed"
+	]
+});
+function NoteGraphView(props) {
+	const pointed = signal(null);
+	const named = () => {
+		const note = pointed();
+		return note && {
+			id: note.id,
+			title: props.titleOf(note.id, note.number)
+		};
+	};
+	return component(NativeGraph, {
+		style: { flex: 1 },
+		testID: "note-graph",
+		get colors() {
+			return props.colors;
+		},
+		get withUnlinked() {
+			return props.withUnlinked;
+		},
+		get named() {
+			return named();
+		},
+		onPointed: (event) => pointed.set(event.note),
+		onShown: (event) => props.onShown(event),
+		onOpen: (event) => props.onOpen(event.id)
+	});
+}
+
+//#endregion
+//#region graph-page.tsx
+const withUnlinked = signal(false);
+function GraphPage(props) {
+	const size = signal(null);
+	const summary = () => {
+		const now = size();
+		return now ? `Граф заметок: узлов ${now.nodes}, связей ${now.edges}` : "Граф заметок";
+	};
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "min-h-0 flex-1");
+		bindProp(__nsh_hv0, "style", () => ({ backgroundColor: props.colors.background }));
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "class", "flex-row items-center justify-between px-6 py-3");
+		prop(__nsh_hv1, "style", { gap: 12 });
+		const __nsh_hv2 = element("text");
+		prop(__nsh_hv2, "class", "text-[15px] font-semibold");
+		bindProp(__nsh_hv2, "style", () => ({ color: props.colors.foreground }));
+		const __nsh_hv3 = text("Граф");
+		append(__nsh_hv2, __nsh_hv3);
+		const __nsh_hv4 = element("view");
+		prop(__nsh_hv4, "class", "flex-row items-center");
+		prop(__nsh_hv4, "style", { gap: 8 });
+		const __nsh_hv5 = element("text");
+		prop(__nsh_hv5, "class", "text-[13px]");
+		bindProp(__nsh_hv5, "style", () => ({ color: props.colors.muted }));
+		const __nsh_hv6 = text("Показывать без связей");
+		append(__nsh_hv5, __nsh_hv6);
+		append(__nsh_hv4, __nsh_hv5);
+		insert(__nsh_hv4, component(Toggle, {
+			get colors() {
+				return props.colors;
+			},
+			label: "Показывать без связей",
+			get on() {
+				return withUnlinked();
+			},
+			onPress: () => withUnlinked.set(!withUnlinked())
+		}));
+		append(__nsh_hv1, __nsh_hv2);
+		append(__nsh_hv1, __nsh_hv4);
+		const __nsh_hv7 = element("view");
+		prop(__nsh_hv7, "class", "min-h-0 flex-1");
+		prop(__nsh_hv7, "testID", "note-graph-area");
+		bindProp(__nsh_hv7, "accessibilityLabel", () => summary());
+		insert(__nsh_hv7, [component(NoteGraphView, {
+			get colors() {
+				return props.colors;
+			},
+			get withUnlinked() {
+				return withUnlinked();
+			},
+			get titleOf() {
+				return props.titleOf;
+			},
+			onShown: (next) => size.set(next),
+			get onOpen() {
+				return props.onOpen;
+			}
+		}), () => size()?.nodes === 0 && (() => {
+			const __nsh_hv8 = element("view");
+			prop(__nsh_hv8, "class", "absolute inset-0 items-center justify-center px-6");
+			prop(__nsh_hv8, "style", { gap: 6 });
+			const __nsh_hv9 = element("text");
+			prop(__nsh_hv9, "class", "text-[15px] font-medium");
+			bindProp(__nsh_hv9, "style", () => ({ color: props.colors.foreground }));
+			const __nsh_hv10 = text("Пока нет ссылок между заметками");
+			append(__nsh_hv9, __nsh_hv10);
+			const __nsh_hv11 = element("text");
+			prop(__nsh_hv11, "class", "text-[13px]");
+			bindProp(__nsh_hv11, "style", () => ({ color: props.colors.muted }));
+			const __nsh_hv12 = text("Наберите @ в заметке, чтобы сослаться на другую.");
+			append(__nsh_hv11, __nsh_hv12);
+			append(__nsh_hv8, __nsh_hv9);
+			append(__nsh_hv8, __nsh_hv11);
+			return __nsh_hv8;
+		})()]);
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv7);
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region quick-search.tsx
 function formatShortcutParts(combo) {
 	const parts = combo.split("+").map(keyLabel);
@@ -14808,36 +15435,21 @@ function QuickSearch(props) {
 	const query = signal("");
 	const selectedIndex = signal(0);
 	const ink = (amount) => mixHex(props.colors.card, props.colors.foreground, amount);
+	const actions = () => {
+		const spaces = (props.spaces ?? []).map((space) => ({
+			...space,
+			group: "Разделы"
+		}));
+		const commands = (props.commands ?? []).map((command) => ({
+			...command,
+			group: "Команды"
+		}));
+		return props.mode === "commands" ? [...commands, ...spaces] : [...spaces, ...commands];
+	};
 	const items = () => {
 		const needle = query().trim().toLocaleLowerCase();
-		if (!needle) return [...(props.spaces ?? []).map((space) => ({
-			label: space.label,
-			icon: space.icon,
-			shortcut: space.shortcut,
-			group: "Разделы",
-			select: space.select
-		})), ...(props.commands ?? []).map((cmd) => ({
-			label: cmd.label,
-			icon: cmd.icon,
-			shortcut: cmd.shortcut,
-			group: "Команды",
-			select: cmd.select
-		}))];
-		const found = [];
-		for (const space of props.spaces ?? []) if (space.label.toLocaleLowerCase().includes(needle)) found.push({
-			label: space.label,
-			icon: space.icon,
-			shortcut: space.shortcut,
-			group: "Разделы",
-			select: space.select
-		});
-		for (const cmd of props.commands ?? []) if (cmd.label.toLocaleLowerCase().includes(needle)) found.push({
-			label: cmd.label,
-			icon: cmd.icon,
-			shortcut: cmd.shortcut,
-			group: "Команды",
-			select: cmd.select
-		});
+		const found = actions().filter((item) => item.label.toLocaleLowerCase().includes(needle));
+		if (!needle || props.mode === "commands") return found;
 		for (const note of props.notes) {
 			const label = noteLabel(note.title);
 			if (`${label} ${note.text}`.toLocaleLowerCase().includes(needle)) found.push({
@@ -14849,7 +15461,7 @@ function QuickSearch(props) {
 			if (found.length === 20) break;
 		}
 		let count = 0;
-		for (const entry of props.journal) {
+		for (const entry of [...props.journal].reverse()) {
 			if (!entry.text.toLocaleLowerCase().includes(needle)) continue;
 			found.push({
 				label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
@@ -14902,8 +15514,8 @@ function QuickSearch(props) {
 				const __nsh_hv2 = element("input");
 				prop(__nsh_hv2, "autoFocus", true);
 				bindProp(__nsh_hv2, "value", () => query());
-				prop(__nsh_hv2, "accessibilityLabel", "Поисковый запрос");
-				prop(__nsh_hv2, "placeholder", "Введите команду или запрос...");
+				bindProp(__nsh_hv2, "accessibilityLabel", () => props.mode === "commands" ? "Поиск команды" : "Поисковый запрос");
+				bindProp(__nsh_hv2, "placeholder", () => props.mode === "commands" ? "Введите команду..." : "Введите команду или запрос...");
 				prop(__nsh_hv2, "onChange", (event) => {
 					LayoutAnimation.configureNext({
 						duration: 140,
@@ -15168,7 +15780,7 @@ effect(() => {
 });
 const route = signal(initial.route);
 function spaceForRoute(r) {
-	const section = r === "journal" ? "notes" : r;
+	const section = r === "journal" || r === "graph" ? "notes" : r;
 	return section === "notes" || section === "tasks" || section === "trainings" || section === "games" ? section : null;
 }
 const railSection = signal(spaceForRoute(initial.route) ?? "notes");
@@ -15194,6 +15806,11 @@ const railItems = [
 		label: "Игры"
 	}
 ];
+const journalItem = {
+	id: "journal",
+	icon: "journal",
+	label: "Дневник"
+};
 const railFooterItems = [
 	{
 		id: "developers",
@@ -15232,6 +15849,7 @@ effect(() => {
 	if (section !== null && railSection() !== section) railSection.set(section);
 });
 const offersRoute = (target) => {
+	if (target === "graph") return true;
 	const page = navigation_default.find((item) => item.id === target);
 	return page !== void 0 && (snapshot().devPages !== false || !page.devOnly);
 };
@@ -15239,9 +15857,9 @@ if (!offersRoute(route())) route.set("journal");
 let startNoteOpened = false;
 let routeReady = false;
 const addTaskOpen = signal(false);
-const searchOpen = signal(false);
+const searchOpen = signal(null);
 effect(() => {
-	if (searchOpen()) return keymap.bind("escape", () => searchOpen.set(false), {
+	if (searchOpen()) return keymap.bind("escape", () => searchOpen.set(null), {
 		when: "always",
 		overFocused: true
 	});
@@ -15295,6 +15913,8 @@ const Bridge = nativeComponent("atlas.bridge", {
 		"navigate",
 		"journal",
 		"journalCreated",
+		"journalConflict",
+		"journalUpdated",
 		"notes",
 		"notesCreated",
 		"noteSaved",
@@ -15435,7 +16055,7 @@ function collapseSidebar() {
 	if (sidebarVisible()) toggleSidebar();
 }
 function dialogOpen() {
-	return searchOpen() || addTaskOpen() || gameLibrary.addOpen() || pickedExes().length > 1 || reportComposing();
+	return searchOpen() !== null || addTaskOpen() || gameLibrary.addOpen() || pickedExes().length > 1 || reportComposing();
 }
 function askEngine(name, args) {
 	try {
@@ -15474,7 +16094,8 @@ function createVoiceJournal(voice, id) {
 	markJournalArriving(id);
 	askEngine("journal.createVoice", {
 		text: "",
-		voice
+		voice,
+		requestId: id
 	});
 	snapshot.set({
 		...snapshot(),
@@ -15517,11 +16138,15 @@ function playVoice(entry) {
 	voicePlaying.set(entry.id);
 	askEngine("voice.play", { data: entry.voice.data });
 }
-function updateJournal(id, text) {
-	askEngine("journal.update", {
-		id,
-		text
-	});
+function updateJournal(id, text, version) {
+	if (hosted) {
+		askEngine("journal.update", {
+			id,
+			text,
+			version
+		});
+		return;
+	}
 	snapshot.set({
 		...snapshot(),
 		journalEntries: snapshot().journalEntries.map((entry) => entry.id === id ? {
@@ -15529,10 +16154,17 @@ function updateJournal(id, text) {
 			text
 		} : entry)
 	});
+	confirmJournalUpdate(id, text);
 	persistPreviewSnapshot();
 }
-function deleteJournal(id) {
-	askEngine("journal.delete", { id });
+function retryJournal(id) {
+	askEngine("journal.retry", { id });
+}
+function deleteJournal(id, version) {
+	askEngine("journal.delete", {
+		id,
+		version
+	});
 	snapshot.set({
 		...snapshot(),
 		journalEntries: snapshot().journalEntries.filter((entry) => entry.id !== id)
@@ -15575,8 +16207,9 @@ effect(() => {
 		}, { when: "notEditing" }),
 		keymap.bind(active.reload, () => commandRef?.("reload"), { when: "notEditing" }),
 		keymap.bind(active.search, () => {
-			if (route() !== "notes" || !linkSelection()) searchOpen.set(true);
+			if (route() !== "notes" || !linkSelection()) searchOpen.set("search");
 		}, { overFocused: true }),
+		keymap.bind(active.commands, () => searchOpen.set("commands"), { overFocused: true }),
 		keymap.bind(active.note, () => {
 			route.set("notes");
 			createOpenNote();
@@ -15984,7 +16617,7 @@ function App() {
 	]];
 	const stripIcon = (id) => id === "search" ? "search" : iconForNavigation(id);
 	const openStripPage = (id) => {
-		if (id === "search") searchOpen.set(true);
+		if (id === "search") searchOpen.set("search");
 		else selectSidebarPage(id);
 	};
 	const stripFoot = () => [
@@ -16222,6 +16855,24 @@ function App() {
 						return dark();
 					},
 					onPress: () => selectSidebarPage("notes")
+				}),
+				component(SidebarRow, {
+					compact: true,
+					get surface() {
+						return sidebarSurface();
+					},
+					label: "Граф",
+					icon: "command",
+					get selected() {
+						return route() === "graph";
+					},
+					get colors() {
+						return snapshot().colors;
+					},
+					get dark() {
+						return dark();
+					},
+					onPress: () => selectSidebarPage("graph")
 				}),
 				() => recentNotes().length > 0 && (() => {
 					const __nsh_hv17 = element("view");
@@ -16478,7 +17129,7 @@ function App() {
 			onWindowMenuAction: runWindowMenuAction,
 			onToggleSidebar: toggleSidebar,
 			sidebarVisible,
-			onSearch: () => searchOpen.set(true),
+			onSearch: () => searchOpen.set("search"),
 			get onAddGame() {
 				return gameLibrary.openAddDialog;
 			},
@@ -16526,11 +17177,12 @@ function App() {
 				get colors() {
 					return snapshot().colors;
 				},
-				error: journalError,
+				error: () => journalError() ?? journalEditConflict(),
 				onRetry: retryEngine,
 				onCreate: createJournal,
 				onUpdate: updateJournal,
 				onDelete: deleteJournal,
+				onRetrySave: retryJournal,
 				recording: voiceRecording,
 				level: voiceLevel,
 				elapsed: voiceElapsed,
@@ -16543,6 +17195,17 @@ function App() {
 				get dark() {
 					return dark();
 				}
+			}),
+			() => !benchPanel() && route() === "graph" && component(GraphPage, {
+				get colors() {
+					return snapshot().colors;
+				},
+				titleOf: noteName,
+				onOpen: (id) => openRecentEntry({
+					kind: "note",
+					id,
+					title: ""
+				})
 			}),
 			() => !benchPanel() && route() === "notes" && component(NotesPage, {
 				get colors() {
@@ -16713,6 +17376,9 @@ function App() {
 		append(__nsh_hv29, __nsh_hv30);
 		insert(__nsh_hv29, [
 			() => searchOpen() && component(QuickSearch, {
+				get mode() {
+					return searchOpen() ?? "search";
+				},
 				get colors() {
 					return snapshot().colors;
 				},
@@ -16723,12 +17389,12 @@ function App() {
 					return snapshot().journalEntries;
 				},
 				get spaces() {
-					return railItems.filter((item) => offersRoute(item.id)).map((item) => ({
+					return [...searchOpen() === "commands" ? [journalItem] : [], ...railItems.filter((item) => offersRoute(item.id))].map((item) => ({
 						id: item.id,
 						label: item.label,
 						icon: item.icon,
 						select: () => {
-							searchOpen.set(false);
+							searchOpen.set(null);
 							selectRailSection(item.id);
 						}
 					}));
@@ -16736,11 +17402,19 @@ function App() {
 				get commands() {
 					return [
 						{
+							label: "Открыть граф",
+							icon: "command",
+							select: () => {
+								searchOpen.set(null);
+								selectSidebarPage("graph");
+							}
+						},
+						{
 							label: "Новая заметка",
 							icon: "note",
 							shortcut: shortcuts().note,
 							select: () => {
-								searchOpen.set(false);
+								searchOpen.set(null);
 								route.set("notes");
 								createOpenNote();
 							}
@@ -16750,7 +17424,7 @@ function App() {
 							icon: "check",
 							shortcut: shortcuts().create,
 							select: () => {
-								searchOpen.set(false);
+								searchOpen.set(null);
 								openNewTask();
 							}
 						},
@@ -16758,15 +17432,15 @@ function App() {
 							label: "Настройки",
 							icon: "settings",
 							select: () => {
-								searchOpen.set(false);
+								searchOpen.set(null);
 								changeRoute("settings");
 							}
 						}
 					];
 				},
-				onDismiss: () => searchOpen.set(false),
+				onDismiss: () => searchOpen.set(null),
 				onNote: (id) => {
-					searchOpen.set(false);
+					searchOpen.set(null);
 					openRecentEntry({
 						kind: "note",
 						id,
@@ -16774,7 +17448,7 @@ function App() {
 					});
 				},
 				onJournal: (entryId) => {
-					searchOpen.set(false);
+					searchOpen.set(null);
 					focusJournalEntry(entryId);
 					changeRoute("journal");
 				}
@@ -16968,6 +17642,8 @@ function App() {
 					journalEntries: [...entries, event.entry]
 				});
 			},
+			onJournalUpdated: (event) => confirmJournalUpdate(event.id, event.text, event.version),
+			onJournalConflict: (event) => refuseJournalUpdate(event.id, event.version, event.message),
 			onStorage: (event) => {
 				if (event.scope === "journal") {
 					journalError.set(event.message);

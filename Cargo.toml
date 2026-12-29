@@ -13,6 +13,8 @@ gpui = { package = "gpui-kit", version = "=1.0.0", features = ["gpui-fast"] }
 gpui-component = { version = "=1.0.0", features = ["gpui-fast"] }
 # The full `nsh/base` UI set the screens expect (`nsh_base::registry()`).
 nsh-base = "=0.11.1"
+# The graph page: the crate's force layout (`nsh_graph::sim`), not its screens.
+nsh-graph = "=0.8.0"
 # NSH screens run in the same GPUI Fast renderer as the host app.
 # The list is nsh-platform-gpui's own `dev` feature without its two dev-only
 # dependencies: `dev` there is this UI set plus the dev-server client

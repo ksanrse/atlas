@@ -11,6 +11,7 @@ const PAGE_TITLE: Record<Route, string> = {
   trainings: "Тренировки",
   settings: "Настройки",
   developers: "Для разработчиков",
+  graph: "Граф",
 };
 
 export type PlanItem =

@@ -173,3 +173,87 @@ fn a_task_keeps_its_project_link() {
     assert_eq!(snapshot.todos[0].project_id.as_deref(), Some("p1"));
     fake.stop();
 }
+
+/// A note as `core.note` 0.2.0 stores it: nothing for the pass to do.
+fn current_note(id: &str) -> Value {
+    let mut note = old_note(id);
+    note["typeVersion"] = json!(types::NOTE_VERSION);
+    note["propsJson"] = json!({"description":"Мысль","kind":"note","voice":null});
+    note
+}
+
+/// The list already says which version a note has: a library of current notes
+/// costs the start no request per note.
+#[test]
+fn current_notes_are_not_read_one_by_one() {
+    let fake = FakeEngine::start((0..20).map(|n| current_note(&format!("n{n}"))).collect());
+    fake.client().load().unwrap();
+    assert!(fake.requested("objects.snapshot").is_empty());
+    assert!(fake.requested("objects.get").is_empty());
+    assert!(fake.requested("objects.upsert").is_empty());
+    fake.stop();
+}
+
+/// Among current notes only the old ones are read and rewritten, a deleted one
+/// included, and their text stays.
+#[test]
+fn only_old_notes_of_a_mixed_library_move() {
+    let mut deleted = old_note("deleted");
+    deleted["deletedAt"] = json!(NOW);
+    let fake = FakeEngine::start(vec![
+        current_note("n1"),
+        old_note("old"),
+        current_note("n2"),
+        deleted,
+    ]);
+    fake.client().load().unwrap();
+    for operation in ["objects.snapshot", "objects.get"] {
+        let mut read = fake.requested(operation);
+        read.sort();
+        assert_eq!(read, ["deleted", "old"], "{operation}");
+    }
+    for id in ["old", "deleted"] {
+        let note = fake.object(id);
+        assert_eq!(note["typeVersion"], types::NOTE_VERSION);
+        assert_eq!(note["propsJson"]["kind"], "note");
+        assert_eq!(note["propsJson"]["description"], "Мысль");
+        assert_eq!(note["contentJson"], old_note(id)["contentJson"]);
+    }
+    assert_eq!(fake.object("deleted")["deletedAt"], NOW);
+    assert_eq!(fake.object("n1"), current_note("n1"));
+    fake.stop();
+}
+
+/// A listed note that does not say its version is looked at, not passed over.
+#[test]
+fn a_note_without_a_version_is_still_moved() {
+    let mut note = old_note("n1");
+    note.as_object_mut().unwrap().remove("typeVersion");
+    let fake = FakeEngine::start(vec![note]);
+    fake.client().load().unwrap();
+    let moved = fake.object("n1");
+    assert_eq!(moved["typeVersion"], types::NOTE_VERSION);
+    assert_eq!(moved["propsJson"]["description"], "Мысль");
+    assert_eq!(moved["contentJson"], old_note("n1")["contentJson"]);
+    fake.stop();
+}
+
+/// Someone edits the note between the pass's read and its write: the edit stays,
+/// and the next start moves the note with it.
+#[test]
+fn a_note_edited_during_the_pass_is_not_overwritten() {
+    let mut edited = old_note("n1");
+    edited["title"] = json!("Правка");
+    edited["propsJson"]["description"] = json!("Правка");
+    let fake = FakeEngine::start(vec![old_note("n1")]);
+    fake.edit_after_get(edited.clone());
+    fake.client().load().unwrap();
+    assert_eq!(fake.requested("objects.upsert").len(), 1);
+    assert_eq!(fake.object("n1"), edited);
+
+    fake.client().load().unwrap();
+    let moved = fake.object("n1");
+    assert_eq!(moved["typeVersion"], types::NOTE_VERSION);
+    assert_eq!(moved["propsJson"]["description"], "Правка");
+    fake.stop();
+}

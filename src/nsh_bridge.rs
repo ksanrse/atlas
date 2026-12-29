@@ -2,13 +2,24 @@ mod benchmark;
 mod benchmark_session;
 mod demo_notes;
 mod games;
+pub(crate) mod graph;
+mod graph_feed;
+mod graph_layout;
+mod graph_model;
+mod graph_paint;
+mod graph_widget;
+mod journal_unsaved;
+mod journal_update;
 mod link_preview;
 mod native_menu;
 mod note_export;
 mod report;
+mod stress_notes;
 pub(crate) mod toggle;
 mod toggle_widget;
 mod trainings;
+
+pub(crate) use graph_feed::Feed;
 
 #[cfg(test)]
 mod storage_tests;
@@ -30,6 +41,8 @@ use std::{
 use gpui::{App, Entity, Subscription, Window};
 use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::{json, Value};
+
+use journal_update::JournalDelete;
 
 use crate::{
     app::Atlas,
@@ -97,12 +110,17 @@ impl Drop for Voice {
 }
 
 impl AtlasBridge {
-    pub(crate) fn new(context: ComponentContext, agenda: Entity<Atlas>, demo: bool) -> Self {
+    pub(crate) fn new(
+        context: ComponentContext,
+        agenda: Entity<Atlas>,
+        demo: bool,
+        feed: Feed,
+    ) -> Self {
         crate::win_chrome::trace("bridge mounted");
         let (journal_commands, journal_subscription, journal_reload_pending) =
             start_journal_bridge(context.clone(), demo);
         let (notes_commands, notes_subscription, notes_reload_pending) =
-            start_notes_bridge(context.clone(), demo);
+            start_notes_bridge(context.clone(), demo, feed);
         let games = games::Bridge::new(context.clone());
         Self {
             context,
@@ -293,8 +311,9 @@ enum JournalRequest {
         voice: Value,
         request_id: Option<String>,
     },
-    Update(String, String),
-    Delete(String),
+    Retry(String),
+    Update(journal_update::JournalUpdate),
+    Delete(JournalDelete),
     Reload,
 }
 
@@ -337,13 +356,16 @@ fn start_journal_bridge(context: ComponentContext, demo: bool) -> JournalChannel
                         entries.push(entry.clone());
                         emit_journal_created(&demo_context, request_id, &entry);
                     }
-                    JournalRequest::Update(id, text) => {
-                        if let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) {
-                            entry.text = text;
+                    // The demo stores every take, so there is nothing to retry.
+                    JournalRequest::Retry(_) => {}
+                    JournalRequest::Update(edit) => {
+                        if let Some(entry) = entries.iter_mut().find(|entry| entry.id == edit.id) {
+                            entry.text = edit.text.clone();
                             entry.updated_at = now_iso();
+                            journal_update::emit_updated(&demo_context, entry, &edit.text);
                         }
                     }
-                    JournalRequest::Delete(id) => entries.retain(|entry| entry.id != id),
+                    JournalRequest::Delete(entry) => entries.retain(|kept| kept.id != entry.id),
                     JournalRequest::Reload => {}
                 }
                 entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
@@ -375,6 +397,8 @@ fn start_journal_bridge(context: ComponentContext, demo: bool) -> JournalChannel
         };
         emit_journal_entries(&context, &entries);
         emit_usage(&context, &engine);
+        let mut unsaved = journal_unsaved::Unsaved::default();
+        let mut edits = crate::store::JournalEdits::default();
         while let Ok(request) = requests.recv() {
             match request {
                 JournalRequest::Create { text, request_id } => match engine.journal_create(&text) {
@@ -394,86 +418,114 @@ fn start_journal_bridge(context: ComponentContext, demo: bool) -> JournalChannel
                     text,
                     voice,
                     request_id,
-                } => match engine.journal_create_voice(&text, voice) {
-                    Ok(entry) => {
-                        entries.push(entry.clone());
-                        entries
-                            .sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
-                        emit_storage(&context, "journal", None);
-                        emit_journal_created(&context, request_id, &entry);
+                } => {
+                    let id = request_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+                    let result = unsaved.save(&id, &text, voice, |text, voice| {
+                        engine.journal_create_voice(text, voice)
+                    });
+                    voice_saved(&context, &mut entries, id, result);
+                }
+                JournalRequest::Retry(id) => {
+                    let result =
+                        unsaved.retry(&id, |text, voice| engine.journal_create_voice(text, voice));
+                    if let Some(result) = result {
+                        voice_saved(&context, &mut entries, id, result);
                     }
-                    Err(error) => {
-                        eprintln!("[atlas-journal] voice create failed: {error}");
-                        emit_storage(&context, "journal", Some(&error));
-                    }
-                },
-                JournalRequest::Update(id, text) => {
-                    match entries.iter().find(|entry| entry.id == id) {
-                        Some(before) => match engine.journal_update(before, &text) {
-                            Ok(updated) => {
-                                replace_journal_entry(&mut entries, updated);
-                                emit_storage(&context, "journal", None);
-                            }
-                            Err(error) => {
-                                eprintln!("[atlas-journal] update failed: {error}");
+                }
+                // The version is the one the editor opened, not the list's: the
+                // list may have been read again since, and the person has not
+                // seen that text.
+                JournalRequest::Update(edit) => {
+                    match edits.save(&engine, &edit.id, &edit.version, &edit.text) {
+                        Ok(updated) => {
+                            emit_storage(&context, "journal", None);
+                            journal_update::emit_updated(&context, &updated, &edit.text);
+                            replace_journal_entry(&mut entries, updated);
+                        }
+                        Err(error) => {
+                            eprintln!("[atlas-journal] update failed: {error}");
+                            if error.kind != crate::store::ErrorKind::Conflict {
                                 emit_storage(&context, "journal", Some(&error));
+                            } else {
+                                // Cancel shows the entry as it is now.
+                                read_journal_again(&context, &engine, &mut entries);
+                                let kept = entries.iter().any(|entry| entry.id == edit.id);
+                                journal_update::emit_edit_conflict(&context, &edit, kept);
                             }
-                        },
-                        None => {
-                            eprintln!("[atlas-journal] update failed: entry is no longer visible");
-                            emit_storage(
-                                &context,
-                                "journal",
-                                Some(&crate::store::EngineError::local(
-                                    crate::store::ErrorKind::NotFound,
-                                    "entry is no longer visible",
-                                )),
-                            );
                         }
                     }
                 }
-                JournalRequest::Delete(id) => match entries.iter().find(|entry| entry.id == id) {
-                    Some(before) => match engine.journal_delete(before) {
+                // A take the Engine never got is only ours to drop.
+                JournalRequest::Delete(entry) if unsaved.remove(&entry.id) => {}
+                // The version is the one the entry's menu was opened on.
+                JournalRequest::Delete(JournalDelete { id, version }) => {
+                    match engine.journal_delete(&id, &version) {
                         Ok(()) => {
                             entries.retain(|entry| entry.id != id);
                             emit_storage(&context, "journal", None);
                         }
                         Err(error) => {
                             eprintln!("[atlas-journal] delete failed: {error}");
-                            emit_storage(&context, "journal", Some(&error));
+                            if error.kind != crate::store::ErrorKind::Conflict {
+                                emit_storage(&context, "journal", Some(&error));
+                            } else {
+                                read_journal_again(&context, &engine, &mut entries);
+                                // An entry already gone is what was asked for.
+                                if entries.iter().any(|entry| entry.id == id) {
+                                    journal_update::emit_delete_conflict(&context);
+                                }
+                            }
                         }
-                    },
-                    None => {
-                        eprintln!("[atlas-journal] delete failed: entry is no longer visible");
-                        emit_storage(
-                            &context,
-                            "journal",
-                            Some(&crate::store::EngineError::local(
-                                crate::store::ErrorKind::NotFound,
-                                "entry is no longer visible",
-                            )),
-                        );
                     }
-                },
+                }
                 JournalRequest::Reload => {
                     pending.store(false, Ordering::Release);
-                    match engine.journal_list() {
-                        Ok(list) => {
-                            entries = list;
-                            emit_storage(&context, "journal", None);
-                        }
-                        Err(error) => {
-                            eprintln!("[atlas-journal] list failed: {error}");
-                            emit_storage(&context, "journal", Some(&error));
-                        }
-                    }
+                    read_journal_again(&context, &engine, &mut entries);
                     emit_usage(&context, &engine);
                 }
             }
-            emit_journal_entries(&context, &entries);
+            context.emit("journal", unsaved.listing(&entries));
         }
     });
     (sender, Some(subscription), reload_pending)
+}
+
+/// A list that cannot be read leaves the entries as they were.
+fn read_journal_again(
+    context: &ComponentContext,
+    engine: &Engine,
+    entries: &mut Vec<JournalEntry>,
+) {
+    match engine.journal_list() {
+        Ok(list) => {
+            *entries = list;
+            emit_storage(context, "journal", None);
+        }
+        Err(error) => {
+            eprintln!("[atlas-journal] list failed: {error}");
+            emit_storage(context, "journal", Some(&error));
+        }
+    }
+}
+
+fn voice_saved(
+    context: &ComponentContext,
+    entries: &mut Vec<JournalEntry>,
+    request_id: String,
+    result: Result<JournalEntry, crate::store::EngineError>,
+) {
+    match result {
+        Ok(entry) => {
+            entries.push(entry.clone());
+            entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
+            emit_storage(context, "journal", None);
+            emit_journal_created(context, Some(request_id), &entry);
+        }
+        Err(error) => {
+            eprintln!("[atlas-journal] voice create failed: {error}");
+            emit_storage(context, "journal", Some(&error));
+        }
+    }
 }
 
 fn now_iso() -> String {
@@ -495,6 +547,7 @@ fn journal_entry_json(entry: &JournalEntry) -> Value {
         "id": entry.id,
         "text": entry.text,
         "createdAt": entry.created_at,
+        "version": entry.version,
         "voice": entry.voice
     })
 }
@@ -536,13 +589,14 @@ type NotesChannel = (
     Arc<AtomicBool>,
 );
 
-fn start_notes_bridge(context: ComponentContext, demo: bool) -> NotesChannel {
+fn start_notes_bridge(context: ComponentContext, demo: bool, feed: Feed) -> NotesChannel {
     let (sender, requests) = mpsc::channel();
     let reload_pending = Arc::new(AtomicBool::new(false));
     if demo {
         // No Engine in the demo: the command thread keeps the notes in memory so
         // the screen reacts to its own writes.
         let mut notes = demo_notes();
+        feed.publish(&notes);
         emit_notes(&context, &notes);
         let demo_context = context.clone();
         thread::spawn(move || {
@@ -564,12 +618,16 @@ fn start_notes_bridge(context: ComponentContext, demo: bool) -> NotesChannel {
                         if let Some(note) = notes.iter_mut().find(|note| note.id == id) {
                             let updated_at = note.updated_at.clone();
                             *note = Note::demo_doc(&id, &title, &doc, &updated_at);
+                            // The demo keeps the stamp, so say it changed.
+                            feed.forget(&id);
+                            feed.publish(&notes);
                         }
                         demo_context.emit("noteSaved", json!({ "id": id }));
                         continue;
                     }
                     NotesRequest::Delete(id) => {
                         notes.retain(|note| note.id != id);
+                        feed.publish(&notes);
                         continue;
                     }
                     NotesRequest::Reload => {
@@ -578,10 +636,11 @@ fn start_notes_bridge(context: ComponentContext, demo: bool) -> NotesChannel {
                     }
                     NotesRequest::Stress(count) => {
                         notes = demo_notes();
-                        notes.splice(0..0, stress_notes(count));
+                        notes.splice(0..0, stress_notes::stress_notes(count));
                     }
                     NotesRequest::Reset => notes = demo_notes(),
                 }
+                feed.publish(&notes);
                 match fresh {
                     Some(note) => demo_context.emit("notesCreated", note_json(&note)),
                     None => emit_notes(&demo_context, &notes),
@@ -611,6 +670,7 @@ fn start_notes_bridge(context: ComponentContext, demo: bool) -> NotesChannel {
                 Vec::new()
             }
         };
+        feed.publish(&notes);
         emit_notes(&context, &notes);
         while let Ok(request) = requests.recv() {
             // A save sends back the note it saved, not the library around it: a
@@ -638,6 +698,7 @@ fn start_notes_bridge(context: ComponentContext, demo: bool) -> NotesChannel {
                                 {
                                     *note = saved;
                                 }
+                                feed.publish(&notes);
                                 emit_storage(&context, "notes", None);
                                 // The editor clears its "unsaved" mark on this:
                                 // a failed save keeps the text marked as unsaved.
@@ -708,6 +769,7 @@ fn start_notes_bridge(context: ComponentContext, demo: bool) -> NotesChannel {
                     .cmp(&left.updated_at)
                     .then(left.id.cmp(&right.id))
             });
+            feed.publish(&notes);
             if let Some(note) = created {
                 // The created note is enough. The list behind it would open the
                 // page a second time.
@@ -1013,29 +1075,6 @@ fn demo_notes() -> Vec<Note> {
     notes
 }
 
-/// Notes for the load tests: a small document each, so a hundred thousand of
-/// them stay a list of rows rather than a hundred thousand pages.
-fn stress_notes(count: usize) -> Vec<Note> {
-    let mut notes = Vec::with_capacity(count);
-    for index in 1..=count {
-        // One short line: the number of notes is what is under test, not their
-        // size, and a hundred thousand of them cross the bridge as one value.
-        let doc = json!({
-            "type": "doc",
-            "content": [
-                {"type": "paragraph", "content": [{"type": "text", "text": format!("Строка нагрузки {index}")}]}
-            ]
-        });
-        notes.push(Note::demo_doc(
-            &format!("stress:{index}"),
-            &format!("Заметка нагрузки {index}"),
-            &doc,
-            "2026-10-01T00:00:00.000Z",
-        ));
-    }
-    notes
-}
-
 /// A page of about two hundred blocks: enough to scroll, to see the table of
 /// contents fill up and to feel how the editor behaves on a long document.
 fn long_demo_doc() -> Value {
@@ -1222,20 +1261,20 @@ impl NativeComponent for AtlasBridge {
                 }
             }
             "journal.update" => {
-                if let (Some(id), Some(text)) = (
-                    args.get("id").and_then(Value::as_str),
-                    args.get("text").and_then(Value::as_str),
-                ) {
-                    let _ = self
-                        .journal_commands
-                        .send(JournalRequest::Update(id.to_owned(), text.to_owned()));
+                if let Some(edit) = journal_update::JournalUpdate::parse(args) {
+                    let _ = self.journal_commands.send(JournalRequest::Update(edit));
                 }
             }
-            "journal.delete" => {
+            "journal.retry" => {
                 if let Some(id) = args.get("id").and_then(Value::as_str) {
                     let _ = self
                         .journal_commands
-                        .send(JournalRequest::Delete(id.to_owned()));
+                        .send(JournalRequest::Retry(id.to_owned()));
+                }
+            }
+            "journal.delete" => {
+                if let Some(entry) = JournalDelete::parse(args) {
+                    let _ = self.journal_commands.send(JournalRequest::Delete(entry));
                 }
             }
             "journal.createVoice" => {
@@ -1535,33 +1574,6 @@ mod demo_tests {
             .unwrap()
             .iter()
             .any(|block| block["type"] == "codeBlock"));
-    }
-
-    /// The load tests: a hundred thousand notes have to be cheap to make, or
-    /// the generator itself becomes the thing under test.
-    #[test]
-    fn stress_notes_are_cheap_and_numbered() {
-        let started = std::time::Instant::now();
-        let notes = stress_notes(100_000);
-        let spent = started.elapsed();
-        assert_eq!(notes.len(), 100_000);
-        assert_eq!(notes[0].id, "stress:1");
-        assert_eq!(notes[99_999].title, "Заметка нагрузки 100000");
-        assert!(spent < std::time::Duration::from_secs(5), "took {spent:?}");
-        // The whole library crosses the bridge as one value: keep it small
-        // enough to parse.
-        let bytes = serde_json::to_vec(&json!(notes
-            .iter()
-            .map(|note| json!({
-                "id": note.id,
-                "title": note.title,
-                "doc": note.doc,
-                "text": note.text,
-            }))
-            .collect::<Vec<_>>()))
-        .unwrap()
-        .len();
-        assert!(bytes < 40 * 1024 * 1024, "the payload is {bytes} bytes");
     }
 
     #[test]

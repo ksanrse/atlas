@@ -80,7 +80,9 @@ fn journal_filter_order_and_crud_use_expected_snapshots() {
         .find(|entry| entry.id == created.id)
         .unwrap();
     assert_eq!(base.voice, Some(clip.clone()), "an old clip still opens");
-    let updated = engine.journal_update(&base, "Изменённая запись").unwrap();
+    let updated = engine
+        .journal_update(&base.id, &base.version, "Изменённая запись")
+        .unwrap();
     assert_eq!(updated.text, "Изменённая запись");
     assert_eq!(updated.voice, Some(clip.clone()));
     let after = fake.object(&created.id);
@@ -90,7 +92,9 @@ fn journal_filter_order_and_crud_use_expected_snapshots() {
         "the bag is closed: {after}"
     );
 
-    engine.journal_delete(&updated).unwrap();
+    engine
+        .journal_delete(&updated.id, &updated.version)
+        .unwrap();
     let entries = engine.journal_list().unwrap();
     assert_eq!(entries.len(), 3);
     assert!(!entries.iter().any(|entry| entry.id == created.id));
@@ -113,6 +117,18 @@ struct State {
     revisions: HashMap<String, u64>,
     links: Vec<Value>,
     sequence: u64,
+    /// Every request so far: the operation and the object id it names.
+    requests: Vec<(String, String)>,
+    /// What another writer stores right after the next read of the same id.
+    edit_after_get: Option<Value>,
+}
+
+impl State {
+    fn store(&mut self, id: &str, object: Value) {
+        self.sequence += 1;
+        self.revisions.insert(id.to_owned(), self.sequence);
+        self.objects.insert(id.to_owned(), object);
+    }
 }
 
 impl FakeEngine {
@@ -131,10 +147,7 @@ impl FakeEngine {
             let mut state = state.lock().unwrap();
             for object in objects {
                 let id = object["id"].as_str().unwrap().to_owned();
-                state.sequence += 1;
-                let sequence = state.sequence;
-                state.revisions.insert(id.clone(), sequence);
-                state.objects.insert(id, object);
+                state.store(&id, object);
             }
         }
         let shared = state.clone();
@@ -171,6 +184,19 @@ impl FakeEngine {
         self.replace_object(&id, object);
     }
 
+    /// The ids `operation` was asked for, in order.
+    pub(super) fn requested(&self, operation: &str) -> Vec<String> {
+        let state = self.state.lock().unwrap();
+        let of_operation = state.requests.iter().filter(|(name, _)| name == operation);
+        of_operation.map(|(_, id)| id.clone()).collect()
+    }
+
+    /// Another writer stores `object` between the next read of its id and
+    /// whatever the reader writes back.
+    pub(super) fn edit_after_get(&self, object: Value) {
+        self.state.lock().unwrap().edit_after_get = Some(object);
+    }
+
     /// A link another writer left behind. The pass rewrites objects only, so a
     /// migrated object keeps every link that points at it.
     pub(super) fn add_link(&self, link: Value) {
@@ -178,11 +204,7 @@ impl FakeEngine {
     }
 
     fn replace_object(&self, id: &str, object: Value) {
-        let mut state = self.state.lock().unwrap();
-        state.sequence += 1;
-        let sequence = state.sequence;
-        state.revisions.insert(id.to_owned(), sequence);
-        state.objects.insert(id.to_owned(), object);
+        self.state.lock().unwrap().store(id, object);
     }
 
     pub(super) fn stop(mut self) {
@@ -225,7 +247,9 @@ fn serve(mut socket: TcpStream, shared: &Arc<Mutex<State>>) -> bool {
             }
             None => json!({"exists":false,"typeId":null,"typeVersion":null,"revision":null}),
         };
-        match request["operation"].as_str().unwrap() {
+        let operation = request["operation"].as_str().unwrap();
+        state.requests.push((operation.to_owned(), id.clone()));
+        match operation {
             "types.register" => {
                 json!({"ok":true,"data":{"typeId":request["typeId"],"version":request["version"]}})
             }
@@ -234,17 +258,25 @@ fn serve(mut socket: TcpStream, shared: &Arc<Mutex<State>>) -> bool {
             }
             "links.list" => json!({"ok":true,"data":state.links}),
             "objects.snapshot" => json!({"ok":true,"data":snapshot(&state, &id)}),
-            "objects.get" => json!({"ok":true,"data":state.objects.get(&id)}),
+            "objects.get" => {
+                let response = json!({"ok":true,"data":state.objects.get(&id)});
+                if state
+                    .edit_after_get
+                    .as_ref()
+                    .is_some_and(|object| object["id"] == id)
+                {
+                    let object = state.edit_after_get.take().unwrap();
+                    state.store(&id, object);
+                }
+                response
+            }
             "objects.upsert" => {
                 let object = request["object"].clone();
                 let id = object["id"].as_str().unwrap().to_owned();
                 if request["expectedSnapshot"] != snapshot(&state, &id) {
                     json!({"ok":false,"error":"object_conflict:stale_snapshot"})
                 } else {
-                    state.sequence += 1;
-                    let sequence = state.sequence;
-                    state.revisions.insert(id.clone(), sequence);
-                    state.objects.insert(id, object);
+                    state.store(&id, object);
                     json!({"ok":true,"data":true})
                 }
             }

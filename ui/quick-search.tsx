@@ -63,7 +63,11 @@ function groupItems(list: PaletteItem[]): PaletteGroup[] {
   return groups;
 }
 
+/// ⌘K searches everything; ⌘P is the same window over the commands alone.
+export type PaletteMode = "search" | "commands";
+
 export function QuickSearch(props: {
+  mode: PaletteMode;
   notes: Note[];
   journal: JournalEntry[];
   colors: ThemeColors;
@@ -78,49 +82,26 @@ export function QuickSearch(props: {
   const ink = (amount: number) =>
     mixHex(props.colors.card, props.colors.foreground, amount);
 
+  const actions = (): PaletteItem[] => {
+    const spaces = (props.spaces ?? []).map((space) => ({
+      ...space,
+      group: "Разделы",
+    }));
+    const commands = (props.commands ?? []).map((command) => ({
+      ...command,
+      group: "Команды",
+    }));
+    return props.mode === "commands"
+      ? [...commands, ...spaces]
+      : [...spaces, ...commands];
+  };
+
   const items = (): PaletteItem[] => {
     const needle = query().trim().toLocaleLowerCase();
-    if (!needle) {
-      return [
-        ...(props.spaces ?? []).map((space) => ({
-          label: space.label,
-          icon: space.icon,
-          shortcut: space.shortcut,
-          group: "Разделы",
-          select: space.select,
-        })),
-        ...(props.commands ?? []).map((cmd) => ({
-          label: cmd.label,
-          icon: cmd.icon,
-          shortcut: cmd.shortcut,
-          group: "Команды",
-          select: cmd.select,
-        })),
-      ];
-    }
-    const found: PaletteItem[] = [];
-    for (const space of props.spaces ?? []) {
-      if (space.label.toLocaleLowerCase().includes(needle)) {
-        found.push({
-          label: space.label,
-          icon: space.icon,
-          shortcut: space.shortcut,
-          group: "Разделы",
-          select: space.select,
-        });
-      }
-    }
-    for (const cmd of props.commands ?? []) {
-      if (cmd.label.toLocaleLowerCase().includes(needle)) {
-        found.push({
-          label: cmd.label,
-          icon: cmd.icon,
-          shortcut: cmd.shortcut,
-          group: "Команды",
-          select: cmd.select,
-        });
-      }
-    }
+    const found = actions().filter((item) =>
+      item.label.toLocaleLowerCase().includes(needle),
+    );
+    if (!needle || props.mode === "commands") return found;
     for (const note of props.notes) {
       const label = noteLabel(note.title);
       if (`${label} ${note.text}`.toLocaleLowerCase().includes(needle))
@@ -133,7 +114,8 @@ export function QuickSearch(props: {
       if (found.length === 20) break;
     }
     let count = 0;
-    for (const entry of props.journal) {
+    // The journal arrives oldest first; a capped list has to start at today.
+    for (const entry of [...props.journal].reverse()) {
       if (!entry.text.toLocaleLowerCase().includes(needle)) continue;
       found.push({
         label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
@@ -181,8 +163,14 @@ export function QuickSearch(props: {
           <Input
             autoFocus
             value={query()}
-            accessibilityLabel="Поисковый запрос"
-            placeholder="Введите команду или запрос..."
+            accessibilityLabel={
+              props.mode === "commands" ? "Поиск команды" : "Поисковый запрос"
+            }
+            placeholder={
+              props.mode === "commands"
+                ? "Введите команду..."
+                : "Введите команду или запрос..."
+            }
             onChange={(event) => {
               LayoutAnimation.configureNext({
                 duration: 140,
