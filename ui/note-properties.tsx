@@ -7,7 +7,7 @@ import {
   type DateFormats,
 } from "./note-properties-model";
 import { secondarySize } from "./reading-size";
-import type { Note } from "./state";
+import type { NoteRow } from "./state";
 import type { ThemeColors } from "./themes";
 
 const NAME_WIDTH = 120;
@@ -17,7 +17,7 @@ export const propertiesHeight = signal(0);
 const TOP_GAP = 12;
 
 export function NoteProperties(props: {
-  note: () => Note | null;
+  note: () => NoteRow | null;
   colors: ThemeColors;
   dates: DateFormats;
 }) {

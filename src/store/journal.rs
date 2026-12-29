@@ -50,21 +50,6 @@ pub fn now_iso() -> String {
 }
 
 impl Engine {
-    /// Entries under either note type: `objects.list` takes one `typeId`.
-    pub fn journal_list(&self) -> Result<Vec<JournalEntry>, EngineError> {
-        let mut entries = Vec::new();
-        for type_id in NOTE_TYPES {
-            self.list(type_id, |object| {
-                if object["typeId"] == *type_id && is_active_journal(&object) {
-                    entries.push(entry_from(&object)?);
-                }
-                Ok(())
-            })?;
-        }
-        entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
-        Ok(entries)
-    }
-
     pub fn journal_create(&self, text: &str) -> Result<JournalEntry, EngineError> {
         self.journal_create_with(text, None)
     }
@@ -161,7 +146,8 @@ impl Engine {
         self.rpc(ops::OBJECTS_SNAPSHOT, json!({"id": id}))
     }
 
-    fn journal_read(&self, id: &str) -> Result<Option<JournalEntry>, EngineError> {
+    /// The entry as it is stored now; `None` when there is no such entry.
+    pub fn journal_read(&self, id: &str) -> Result<Option<JournalEntry>, EngineError> {
         let object = self.rpc(ops::OBJECTS_GET, json!({"id": id}))?;
         if object.is_null() || !is_active_journal(&object) {
             return Ok(None);
@@ -200,7 +186,7 @@ impl Engine {
     }
 }
 
-fn entry_from(object: &Value) -> Result<JournalEntry, EngineError> {
+pub(super) fn entry_from(object: &Value) -> Result<JournalEntry, EngineError> {
     Ok(JournalEntry {
         id: object["id"]
             .as_str()
@@ -244,7 +230,7 @@ fn voice_of(object: &Value) -> Option<Value> {
     .cloned()
 }
 
-fn is_active_journal(object: &Value) -> bool {
+pub(super) fn is_active_journal(object: &Value) -> bool {
     is_journal(object) && object.get("deletedAt").is_none_or(Value::is_null)
 }
 

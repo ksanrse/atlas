@@ -1,3 +1,5 @@
+import { bodiesFrom, bodyOf, rowOf, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { mount, View } from "nsh";
 import {
   addNote,
@@ -21,6 +23,8 @@ const later = () =>
   new Date(Date.UTC(2026, 10, 20, 10, 0, ++clock)).toISOString();
 
 bindNoteCommands({
+  read: bodiesFrom(() => library),
+  search: searchIn(() => library),
   create(title, doc) {
     const note = {
       id: "note-new",
@@ -31,15 +35,15 @@ bindNoteCommands({
       updatedAt: later(),
     } as Note;
     library = [note, ...library];
-    setTimeout(() => addNote(note), 5);
+    setTimeout(() => addNote(bodyOf(note)), 5);
   },
   save(id, title, doc) {
     library = library.map((note) =>
       note.id === id ? { ...note, title, doc, updatedAt: later() } : note,
     );
     setTimeout(() => {
-      confirmNoteSave(id);
-      setNotes([...library]);
+      confirmNoteSave(id, "", rowOf({ ...library[0]!, id, title, doc }));
+      setNotes(rowsOf([...library]));
     }, 20);
   },
   remove(id) {
@@ -53,7 +57,7 @@ bindNoteCommands({
     confirmNoteExport({});
   },
   reload() {
-    setNotes(library);
+    setNotes(rowsOf(library));
   },
 });
 

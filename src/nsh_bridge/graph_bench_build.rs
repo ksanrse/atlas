@@ -5,6 +5,7 @@
 //! takes `ATLAS_BENCH_NOTE` (`all`, `doc`, `text`, `rest`) and
 //! `ATLAS_BENCH_TEXT`, extra characters of text a note.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -13,7 +14,7 @@ use super::graph_data::GraphData;
 use super::graph_feed::Feed;
 use super::graph_model::Model;
 use super::stress_notes::stress_notes;
-use crate::store::Note;
+use crate::store::{Note, NoteRow};
 
 fn number(name: &str, or: usize) -> usize {
     std::env::var(name)
@@ -44,7 +45,7 @@ fn peak(nodes: usize, when: &str) {
 #[ignore = "a measurement, run by hand"]
 fn build_peak() {
     let nodes = number("ATLAS_BENCH_NODES", 100_000);
-    let notes = stress_notes(nodes);
+    let notes: Vec<Arc<NoteRow>> = stress_notes(nodes).map(Into::into).collect();
     peak(nodes, "1 the notes themselves");
     let feed = Feed::default();
     feed.publish(&notes);
@@ -73,7 +74,6 @@ fn note_memory() {
     let part = std::env::var("ATLAS_BENCH_NOTE").unwrap_or_else(|_| "all".into());
     let more = "слово ".repeat(number("ATLAS_BENCH_TEXT", 0) / 6);
     let shapes: Vec<Note> = stress_notes(1000)
-        .into_iter()
         .map(|note| {
             let mut doc = note.doc;
             if let Some(content) = doc["content"][0]["content"].as_array_mut() {
@@ -114,6 +114,7 @@ fn note_memory() {
                 updated_at: string("rest", &shape.updated_at),
                 version: string("rest", &shape.version),
                 unreadable: shape.unreadable,
+                voice: shape.voice,
             }
         })
         .collect();

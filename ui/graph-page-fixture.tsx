@@ -1,3 +1,4 @@
+import { rowsOf, bodyOf } from "./note-row";
 import { mount, Text, View } from "nsh";
 import { GraphPage } from "./graph-page";
 import { addNote, noteName, setNotes } from "./notes";
@@ -13,19 +14,19 @@ const note = (id: string): Note => ({
   updatedAt: "2026-11-09T10:00:00.000Z",
 });
 
-setNotes([note("7"), note("8")]);
+setNotes(rowsOf([note("7"), note("8")]));
 
 mount(() => (
   <View class="h-full w-full">
     <View
       accessibilityLabel="Добавить заметку"
-      onPress={() => addNote(note("9"))}
+      onPress={() => addNote(bodyOf(note("9")))}
     >
       <Text>Добавить заметку</Text>
     </View>
     <View
       accessibilityLabel="Оставить одну"
-      onPress={() => setNotes([note("8")])}
+      onPress={() => setNotes(rowsOf([note("8")]))}
     >
       <Text>Оставить одну</Text>
     </View>

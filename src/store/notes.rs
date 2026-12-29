@@ -33,6 +33,8 @@ pub struct Note {
     /// The text is there, and the document it should be drawn from is not:
     /// writing the note back would replace that text with nothing.
     pub unreadable: bool,
+    /// There is a recording kept with the note.
+    pub voice: bool,
 }
 
 impl Note {
@@ -48,26 +50,20 @@ impl Note {
             updated_at: updated_at.to_owned(),
             version: String::new(),
             unreadable: false,
+            voice: false,
         }
     }
 }
 
 impl Engine {
-    pub fn notes_list(&self) -> Result<Vec<Note>, EngineError> {
-        let mut notes = Vec::new();
-        self.list(NOTE_TYPE, |object| {
-            if is_note(&object) {
-                notes.push(self.note_from(&object)?);
-            }
-            Ok(())
-        })?;
-        notes.sort_by(|left, right| {
-            right
-                .updated_at
-                .cmp(&left.updated_at)
-                .then(left.id.cmp(&right.id))
-        });
-        Ok(notes)
+    /// The note as it is stored now; `None` when there is no such note.
+    pub fn note_get(&self, id: &str) -> Result<Option<Note>, EngineError> {
+        let object = self.rpc(ops::OBJECTS_GET, json!({"id": id}))?;
+        if is_note(&object) {
+            self.note_from(&object).map(Some)
+        } else {
+            Ok(None)
+        }
     }
 
     pub fn notes_create(&self, title: &str, doc: &Value) -> Result<Note, EngineError> {
@@ -110,6 +106,7 @@ impl Engine {
             updated_at: object["updatedAt"].as_str().unwrap_or_default().to_owned(),
             version: fingerprint(object),
             unreadable: is_unreadable(object),
+            voice: !object["propsJson"]["voice"].is_null(),
         })
     }
 

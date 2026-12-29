@@ -1,0 +1,1215 @@
+[
+  {
+    "name": "пустой документ",
+    "doc": { "type": "doc", "content": [] },
+    "preview": "",
+    "wordless": "empty",
+    "line": "Пустая заметка",
+    "links": []
+  },
+  {
+    "name": "пустой абзац",
+    "doc": {
+      "type": "doc",
+      "content": [{ "type": "paragraph", "content": [] }]
+    },
+    "preview": "",
+    "wordless": "empty",
+    "line": "Пустая заметка",
+    "links": []
+  },
+  {
+    "name": "абзац без content",
+    "doc": { "type": "doc", "content": [{ "type": "paragraph" }] },
+    "preview": "",
+    "wordless": "empty",
+    "line": "Пустая заметка",
+    "links": []
+  },
+  {
+    "name": "одни пробелы, потом слова",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "   ﻿ " }]
+        },
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": " строка " }]
+        }
+      ]
+    },
+    "preview": "строка",
+    "wordless": null,
+    "line": "строка",
+    "links": []
+  },
+  {
+    "name": " — не пробел для скрипта",
+    "doc": {
+      "type": "doc",
+      "content": [
+        { "type": "paragraph", "content": [{ "type": "text", "text": "" }] }
+      ]
+    },
+    "preview": "",
+    "wordless": null,
+    "line": "",
+    "links": []
+  },
+  {
+    "name": "заголовок уступает абзацу",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "Заголовок" }]
+        },
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "Абзац" }]
+        }
+      ]
+    },
+    "preview": "Абзац",
+    "wordless": null,
+    "line": "Абзац",
+    "links": []
+  },
+  {
+    "name": "только заголовок",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "Заголовок" }]
+        },
+        { "type": "horizontalRule" }
+      ]
+    },
+    "preview": "Заголовок",
+    "wordless": null,
+    "line": "Заголовок",
+    "links": []
+  },
+  {
+    "name": "код уступает списку",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "codeBlock",
+          "attrs": { "language": "rust" },
+          "content": [{ "type": "text", "text": "let a = 1;\nlet b = 2;" }]
+        },
+        {
+          "type": "bulletList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [{ "type": "text", "text": "пункт" }]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "пункт",
+    "wordless": null,
+    "line": "пункт",
+    "links": []
+  },
+  {
+    "name": "только код",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "codeBlock",
+          "content": [{ "type": "text", "text": "let a = 1;\nlet b = 2;" }]
+        }
+      ]
+    },
+    "preview": "let a = 1;\nlet b = 2;",
+    "wordless": null,
+    "line": "let a = 1;\nlet b = 2;",
+    "links": []
+  },
+  {
+    "name": "вложенный список",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "orderedList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                { "type": "paragraph", "content": [] },
+                {
+                  "type": "bulletList",
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [{ "type": "text", "text": "глубоко" }]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "глубоко",
+    "wordless": null,
+    "line": "глубоко",
+    "links": []
+  },
+  {
+    "name": "цитата",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "blockquote",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [{ "type": "text", "text": "сказано" }]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "сказано",
+    "wordless": null,
+    "line": "сказано",
+    "links": []
+  },
+  {
+    "name": "таблица без слов в строке списка",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "table",
+          "content": [
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [{ "type": "text", "text": "ячейка" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "",
+    "wordless": "table",
+    "line": "Таблица",
+    "links": []
+  },
+  {
+    "name": "таблица, потом абзац",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "table",
+          "content": [
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableHeader",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [{ "type": "text", "text": "ячейка" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "после" }]
+        }
+      ]
+    },
+    "preview": "после",
+    "wordless": null,
+    "line": "после",
+    "links": []
+  },
+  {
+    "name": "картинка",
+    "doc": {
+      "type": "doc",
+      "content": [
+        { "type": "image", "attrs": { "src": "a.png", "alt": "кот" } }
+      ]
+    },
+    "preview": "",
+    "wordless": "picture",
+    "line": "Картинка",
+    "links": []
+  },
+  {
+    "name": "картинка и подпись",
+    "doc": {
+      "type": "doc",
+      "content": [
+        { "type": "image", "attrs": { "src": "a.png" } },
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "подпись" }]
+        }
+      ]
+    },
+    "preview": "подпись",
+    "wordless": null,
+    "line": "подпись",
+    "links": []
+  },
+  {
+    "name": "незнакомый блок",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "alien",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [{ "type": "text", "text": "внутри" }]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "внутри",
+    "wordless": null,
+    "line": "внутри",
+    "links": []
+  },
+  {
+    "name": "перенос строки в абзаце",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "раз" },
+            { "type": "hardBreak" },
+            { "type": "text", "text": "два" }
+          ]
+        }
+      ]
+    },
+    "preview": "раздва",
+    "wordless": null,
+    "line": "раздва",
+    "links": []
+  },
+  {
+    "name": "ровно 80 знаков",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя",
+    "wordless": null,
+    "line": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя",
+    "links": []
+  },
+  {
+    "name": "81 знак",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя…",
+    "wordless": null,
+    "line": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя…",
+    "links": []
+  },
+  {
+    "name": "эмодзи на 78-м знаке",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя😀юююююююююю"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя…",
+    "wordless": null,
+    "line": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя…",
+    "links": []
+  },
+  {
+    "name": "эмодзи до 78-го",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя😀юююююююююю"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя😀…",
+    "wordless": null,
+    "line": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя😀…",
+    "links": []
+  },
+  {
+    "name": "80 знаков с эмодзи",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "wordless": null,
+    "line": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "links": []
+  },
+  {
+    "name": "41 эмодзи",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…",
+    "wordless": null,
+    "line": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…",
+    "links": []
+  },
+  {
+    "name": "текст «Пустая заметка»",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "Пустая заметка" }]
+        }
+      ]
+    },
+    "preview": "Пустая заметка",
+    "wordless": null,
+    "line": "Пустая заметка",
+    "links": []
+  },
+  {
+    "name": "абзац после четырнадцати блоков",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З0" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З1" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З2" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З3" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З4" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З5" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З6" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З7" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З8" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З9" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З10" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З11" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З12" }]
+        },
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [{ "type": "text", "text": "З13" }]
+        },
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "поздно" }]
+        }
+      ]
+    },
+    "preview": "З0",
+    "wordless": null,
+    "line": "З0",
+    "links": []
+  },
+  {
+    "name": "абзац четырнадцатым",
+    "doc": {
+      "type": "doc",
+      "content": [
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        { "type": "horizontalRule" },
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "успел" }]
+        }
+      ]
+    },
+    "preview": "успел",
+    "wordless": null,
+    "line": "успел",
+    "links": []
+  },
+  {
+    "name": "ссылка",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "см. " },
+            {
+              "type": "text",
+              "text": "Имя",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            },
+            { "type": "text", "text": " и дальше" }
+          ]
+        }
+      ]
+    },
+    "preview": "см. Имя и дальше",
+    "wordless": null,
+    "line": "см. Имя и дальше",
+    "links": [{ "id": "b", "before": "см. ", "after": " и дальше" }]
+  },
+  {
+    "name": "ссылка двух видов: имя из кусков",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "до " },
+            {
+              "type": "text",
+              "text": "Имя ",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } },
+                { "type": "bold" }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "второе",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            },
+            { "type": "text", "text": " после" }
+          ]
+        }
+      ]
+    },
+    "preview": "до Имя второе после",
+    "wordless": null,
+    "line": "до Имя второе после",
+    "links": [{ "id": "b", "before": "до ", "after": " после" }]
+  },
+  {
+    "name": "два адреса рядом",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "А",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/a" } }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "Б",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "АБ",
+    "wordless": null,
+    "line": "АБ",
+    "links": [
+      { "id": "a", "before": "", "after": "Б" },
+      { "id": "b", "before": "А", "after": "" }
+    ]
+  },
+  {
+    "name": "ссылка на себя",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "я сам",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/own" } }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "я сам",
+    "wordless": null,
+    "line": "я сам",
+    "links": [{ "id": "own", "before": "", "after": "" }]
+  },
+  {
+    "name": "на удалённую и с кодом в адресе",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "нет её",
+              "marks": [
+                {
+                  "type": "link",
+                  "attrs": {
+                    "href": "atlas://note/note%3A%D0%B3%D0%B4%D0%B5-%D1%82%D0%BE%2F1%202"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "нет её",
+    "wordless": null,
+    "line": "нет её",
+    "links": [{ "id": "note:где-то/1 2", "before": "", "after": "" }]
+  },
+  {
+    "name": "дважды: первая строка",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "первая " },
+            {
+              "type": "text",
+              "text": "Имя",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "вторая " },
+            {
+              "type": "text",
+              "text": "Имя",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "первая Имя",
+    "wordless": null,
+    "line": "первая Имя",
+    "links": [{ "id": "b", "before": "первая ", "after": "" }]
+  },
+  {
+    "name": "в списке и таблице",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "bulletList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    { "type": "text", "text": "в пункте " },
+                    {
+                      "type": "text",
+                      "text": "Имя",
+                      "marks": [
+                        {
+                          "type": "link",
+                          "attrs": { "href": "atlas://note/b" }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "content": [
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        { "type": "text", "text": "в ячейке " },
+                        {
+                          "type": "text",
+                          "text": "Два",
+                          "marks": [
+                            {
+                              "type": "link",
+                              "attrs": { "href": "atlas://note/c" }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "в пункте Имя",
+    "wordless": null,
+    "line": "в пункте Имя",
+    "links": [
+      { "id": "b", "before": "в пункте ", "after": "" },
+      { "id": "c", "before": "в ячейке ", "after": "" }
+    ]
+  },
+  {
+    "name": "обычный адрес",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "сайт",
+              "marks": [
+                {
+                  "type": "link",
+                  "attrs": { "href": "https://example.com/atlas://note/b" }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "сайт",
+    "wordless": null,
+    "line": "сайт",
+    "links": []
+  },
+  {
+    "name": "длинно с обеих сторон",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "слово за словом тянется длинная строка заметки слово за словом тянется длинная строка заметки слово за словом тянется длинная строка заметки "
+            },
+            {
+              "type": "text",
+              "text": "Имя",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " слово за словом тянется длинная строка заметки слово за словом тянется длинная строка заметки слово за словом тянется длинная строка заметки "
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "слово за словом тянется длинная строка заметки слово за словом тянется длинная…",
+    "wordless": null,
+    "line": "слово за словом тянется длинная строка заметки слово за словом тянется длинная…",
+    "links": [
+      {
+        "id": "b",
+        "before": "…словом тянется длинная строка заметки ",
+        "after": " слово за словом тянется длинная строка заметки слово за…"
+      }
+    ]
+  },
+  {
+    "name": "без пробелов с обеих сторон",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "дддддддддддддддддддддддддддддддддддддддддддддддддд"
+            },
+            {
+              "type": "text",
+              "text": "Имя",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "пппппппппппппппппппппппппппппппппппппппппппппппппппппппппппппппппппппп"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "ддддддддддддддддддддддддддддддддддддддддддддддддддИмяппппппппппппппппппппппппп…",
+    "wordless": null,
+    "line": "ддддддддддддддддддддддддддддддддддддддддддддддддддИмяппппппппппппппппппппппппп…",
+    "links": [
+      {
+        "id": "b",
+        "before": "…дддддддддддддддддддддддддддддддддддддддд",
+        "after": "пппппппппппппппппппппппппппппппппппппппппппппппппппппппппппп…"
+      }
+    ]
+  },
+  {
+    "name": "эмодзи на обоих разрезах",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "ддддддддд😀ддддддддддддддддддддддддддддддддддддддд"
+            },
+            {
+              "type": "text",
+              "text": "Имя",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "ппппппппппппппппппппппппппппппппппппппппппппппппппппппппппп😀ппппппппп"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "ддддддддд😀дддддддддддддддддддддддддддддддддддддддИмяппппппппппппппппппппппппп…",
+    "wordless": null,
+    "line": "ддддддддд😀дддддддддддддддддддддддддддддддддддддддИмяппппппппппппппппппппппппп…",
+    "links": [
+      {
+        "id": "b",
+        "before": "…ддддддддддддддддддддддддддддддддддддддд",
+        "after": "ппппппппппппппппппппппппппппппппппппппппппппппппппппппппппп…"
+      }
+    ]
+  },
+  {
+    "name": "ровно 40 и 60",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "дддддддддддддддддддддддддддддддддддддддд"
+            },
+            {
+              "type": "text",
+              "text": "Имя",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "пппппппппппппппппппппппппппппппппппппппппппппппппппппппппппп"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "ддддддддддддддддддддддддддддддддддддддддИмяппппппппппппппппппппппппппппппппппп…",
+    "wordless": null,
+    "line": "ддддддддддддддддддддддддддддддддддддддддИмяппппппппппппппппппппппппппппппппппп…",
+    "links": [
+      {
+        "id": "b",
+        "before": "дддддддддддддддддддддддддддддддддддддддд",
+        "after": "пппппппппппппппппппппппппппппппппппппппппппппппппппппппппппп"
+      }
+    ]
+  },
+  {
+    "name": "ссылка в заголовке",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": { "level": 2 },
+          "content": [
+            { "type": "text", "text": "О " },
+            {
+              "type": "text",
+              "text": "Имя",
+              "marks": [
+                { "type": "link", "attrs": { "href": "atlas://note/b" } }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preview": "О Имя",
+    "wordless": null,
+    "line": "О Имя",
+    "links": [{ "id": "b", "before": "О ", "after": "" }]
+  },
+  {
+    "name": "таблица и пустой абзац",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "table",
+          "content": [
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [{ "type": "text", "text": "ячейка" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        { "type": "paragraph", "content": [] }
+      ]
+    },
+    "preview": "",
+    "wordless": "table",
+    "line": "Таблица",
+    "links": []
+  },
+  {
+    "name": "две картинки",
+    "doc": {
+      "type": "doc",
+      "content": [
+        { "type": "image", "attrs": { "src": "a.png" } },
+        { "type": "image", "attrs": { "src": "a.png" } }
+      ]
+    },
+    "preview": "",
+    "wordless": "picture",
+    "line": "Картинка",
+    "links": []
+  },
+  {
+    "name": "картинка внутри абзаца",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [{ "type": "image", "attrs": { "src": "a.png" } }]
+        }
+      ]
+    },
+    "preview": "",
+    "wordless": "picture",
+    "line": "Картинка",
+    "links": []
+  },
+  {
+    "name": "таблица и картинка",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "table",
+          "content": [
+            {
+              "type": "tableRow",
+              "content": [
+                {
+                  "type": "tableCell",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [{ "type": "text", "text": "ячейка" }]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        { "type": "image", "attrs": { "src": "a.png" } }
+      ]
+    },
+    "preview": "",
+    "wordless": "other",
+    "line": "Без текста",
+    "links": []
+  },
+  {
+    "name": "черта",
+    "doc": { "type": "doc", "content": [{ "type": "horizontalRule" }] },
+    "preview": "",
+    "wordless": "other",
+    "line": "Без текста",
+    "links": []
+  },
+  {
+    "name": "незнакомый блок без слов",
+    "doc": { "type": "doc", "content": [{ "type": "callout" }] },
+    "preview": "",
+    "wordless": "other",
+    "line": "Без текста",
+    "links": []
+  },
+  {
+    "name": "незнакомое в абзаце",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [{ "type": "mention", "attrs": { "id": "a" } }]
+        }
+      ]
+    },
+    "preview": "",
+    "wordless": "other",
+    "line": "Без текста",
+    "links": []
+  },
+  {
+    "name": "пробелы и перенос строки",
+    "doc": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "  " }, { "type": "hardBreak" }]
+        }
+      ]
+    },
+    "preview": "",
+    "wordless": "empty",
+    "line": "Пустая заметка",
+    "links": []
+  },
+  {
+    "name": "пустой заголовок",
+    "doc": {
+      "type": "doc",
+      "content": [{ "type": "heading", "attrs": { "level": 1 } }]
+    },
+    "preview": "",
+    "wordless": "other",
+    "line": "Без текста",
+    "links": []
+  }
+]

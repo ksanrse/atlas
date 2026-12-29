@@ -1,104 +1,36 @@
 //! What the graph page draws, taken straight from the notes the store thread
 //! holds: the library never has to pass through the screens' script for it.
-//! A note's links are read once, and again only when that note changes.
-//! The result is one flat `Library` (`graph_data`).
-//!
-//! The rules: a link is an `atlas://note/<id>` address; a note linking to
-//! itself or to a note that is not there draws nothing.
+//! Which notes a note names is read once, with the note (`store::NoteRow`).
+//! The result is one flat `Library` (`graph_data`): a note linking to itself or
+//! to a note that is not there draws nothing.
 
-use std::collections::{HashMap, HashSet};
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use serde_json::Value;
-
 use super::graph_data::{Library, Names, Record, NOTE};
-use crate::store::Note;
-
-const ADDRESS: &str = "atlas://note/";
-
-/// What is remembered of a note: hashes, so that the memory of a hundred
-/// thousand of them holds no text. Two ids sharing 64 bits is not a chance
-/// worth storing strings for.
-struct Read {
-    id: u64,
-    stamp: u64,
-    /// Where its links' targets start in the list of all, and how many.
-    start: u32,
-    count: u32,
-}
-
-/// What was read of every note, in two flat lists: sorted by id, and no
-/// allocation of a note's own.
-#[derive(Default)]
-struct Memory {
-    notes: Vec<Read>,
-    targets: Vec<u64>,
-}
-
-impl Memory {
-    fn find(&self, id: u64) -> Option<usize> {
-        self.notes.binary_search_by_key(&id, |read| read.id).ok()
-    }
-
-    fn targets_of(&self, read: &Read) -> &[u64] {
-        &self.targets[read.start as usize..(read.start + read.count) as usize]
-    }
-}
-
-fn hash(text: &str) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    text.hash(&mut hasher);
-    hasher.finish()
-}
-
-#[derive(Default)]
-struct Shared {
-    read: Memory,
-    library: Arc<Library>,
-}
+use crate::store::NoteRow;
 
 /// One per window: the store thread writes it, the graph reads it.
 #[derive(Clone, Default)]
 pub(crate) struct Feed {
-    shared: Arc<Mutex<Shared>>,
+    library: Arc<Mutex<Arc<Library>>>,
     /// Zero until the notes have been read once.
     version: Arc<AtomicU64>,
 }
 
 impl Feed {
-    fn lock(&self) -> MutexGuard<'_, Shared> {
-        self.shared.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, Arc<Library>> {
+        self.library.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Drops what was read from a note whose stamp does not tell of a change.
-    pub(crate) fn forget(&self, id: &str) {
-        let read = &mut self.lock().read;
-        if let Some(at) = read.find(hash(id)) {
-            read.notes[at].stamp = !read.notes[at].stamp;
-        }
-    }
-
-    pub(crate) fn publish(&self, notes: &[Note]) {
-        let mut shared = self.lock();
-        let index: HashMap<u64, u32> = notes.iter().map(|note| hash(&note.id)).zip(0..).collect();
-        let mut read = Memory {
-            notes: Vec::with_capacity(notes.len()),
-            targets: Vec::with_capacity(shared.read.targets.len()),
-        };
+    pub(crate) fn publish(&self, notes: &[Arc<NoteRow>]) {
+        let index: HashMap<&str, u32> = notes.iter().map(|note| &*note.id).zip(0..).collect();
         let mut links = Vec::new();
         let mut linked = vec![false; notes.len()];
         for (from, note) in notes.iter().enumerate() {
-            let (id, stamp) = (hash(&note.id), hash(&note.updated_at));
-            let start = read.targets.len();
-            let kept = shared.read.find(id).map(|at| &shared.read.notes[at]);
-            match kept.filter(|kept| kept.stamp == stamp) {
-                Some(kept) => read.targets.extend_from_slice(shared.read.targets_of(kept)),
-                None => read_note(note, &mut read.targets),
-            }
-            for target in &read.targets[start..] {
-                if let Some(&to) = index.get(target) {
+            for link in &note.links {
+                if let Some(&to) = index.get(&*link.id) {
                     if to as usize != from {
                         links.push([from as u32, to]);
                         linked[from] = true;
@@ -106,19 +38,11 @@ impl Feed {
                     }
                 }
             }
-            read.notes.push(Read {
-                id,
-                stamp,
-                start: start as u32,
-                count: (read.targets.len() - start) as u32,
-            });
         }
-        read.notes.sort_unstable_by_key(|read| read.id);
-        read.targets.shrink_to_fit();
-        shared.read = read;
+        drop(index);
         // The old links go before the new ones are laid down.
-        shared.library = Arc::default();
-        shared.library = Arc::new(library(notes, &linked, links));
+        *self.lock() = Arc::default();
+        *self.lock() = Arc::new(library(notes, &linked, links));
         self.version.fetch_add(1, Ordering::Release);
     }
 
@@ -127,12 +51,12 @@ impl Feed {
     }
 
     pub(crate) fn library(&self) -> Arc<Library> {
-        self.lock().library.clone()
+        self.lock().clone()
     }
 }
 
 /// Numbers the nodes, the linked ones first, and renames the links to match.
-fn library(notes: &[Note], linked: &[bool], mut links: Vec<[u32; 2]>) -> Library {
+fn library(notes: &[Arc<NoteRow>], linked: &[bool], mut links: Vec<[u32; 2]>) -> Library {
     let mut node = vec![0u32; notes.len()];
     let mut ids = Names::default();
     let mut records = Vec::with_capacity(notes.len());
@@ -169,60 +93,14 @@ pub(super) fn shuffle<T>(list: &mut [T]) {
     }
 }
 
-/// Appends the hashes of the ids a note links to.
-fn read_note(note: &Note, out: &mut Vec<u64>) {
-    let mut targets = Vec::new();
-    walk(&note.doc, &mut HashSet::new(), &mut targets);
-    out.extend(targets.iter().map(|target| hash(target)));
-}
-
-/// The ids `node` and what is under it link to, each once.
-fn walk(node: &Value, seen: &mut HashSet<String>, targets: &mut Vec<String>) {
-    for mark in node["marks"].as_array().into_iter().flatten() {
-        let href = mark["attrs"]["href"].as_str();
-        if let Some(id) = href.and_then(|href| href.strip_prefix(ADDRESS)) {
-            let id = decoded(id);
-            if mark["type"] == "link" && seen.insert(id.clone()) {
-                targets.push(id);
-            }
-        }
-    }
-    for child in node["content"].as_array().into_iter().flatten() {
-        walk(child, seen, targets);
-    }
-}
-
-/// Undoes `encodeURIComponent`; what is not an escape stays as written.
-fn decoded(text: &str) -> String {
-    let mut out = Vec::with_capacity(text.len());
-    let mut rest = text.as_bytes();
-    while let [first, tail @ ..] = rest {
-        let escape = (*first == b'%')
-            .then(|| tail.get(..2))
-            .flatten()
-            .and_then(|hex| std::str::from_utf8(hex).ok())
-            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
-        match escape {
-            Some(byte) => {
-                out.push(byte);
-                rest = &tail[2..];
-            }
-            None => {
-                out.push(*first);
-                rest = tail;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::graph_data::GraphData;
     use super::*;
-    use serde_json::json;
+    use crate::store::Note;
+    use serde_json::{json, Value};
 
-    fn note(id: &str, to: &[&str], stamp: &str) -> Note {
+    fn note(id: &str, to: &[&str], stamp: &str) -> Arc<NoteRow> {
         let links: Vec<Value> = to
             .iter()
             .map(|to| {
@@ -232,7 +110,7 @@ mod tests {
             })
             .collect();
         let doc = json!({"type": "doc", "content": [{"type": "paragraph", "content": links}]});
-        Note::demo_doc(id, id, &doc, stamp)
+        Note::demo_doc(id, id, &doc, stamp).into()
     }
 
     #[test]
@@ -257,17 +135,13 @@ mod tests {
     }
 
     #[test]
-    fn a_note_is_read_again_only_when_it_changes() {
+    fn the_links_are_those_the_notes_have_now() {
         let feed = Feed::default();
-        let b = note("b", &[], "1");
-        feed.publish(&[note("a", &["b"], "1"), b.clone()]);
-        // Same stamp: what was read before still stands.
-        feed.publish(&[note("a", &[], "1"), b.clone()]);
+        feed.publish(&[note("a", &["b"], "1"), note("b", &[], "1")]);
         assert_eq!(feed.library().links.len(), 1);
-        feed.forget("a");
-        feed.publish(&[note("a", &[], "1"), b.clone()]);
+        // The date does not have to tell of a change.
+        feed.publish(&[note("a", &[], "1"), note("b", &[], "1")]);
         assert!(feed.library().links.is_empty());
-        feed.publish(&[note("a", &["b"], "2"), b]);
-        assert_eq!(feed.library().links.len(), 1);
+        assert_eq!(feed.version(), 2);
     }
 }

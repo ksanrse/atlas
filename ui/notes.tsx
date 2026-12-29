@@ -1,4 +1,5 @@
 import {
+  batch,
   Clipboard,
   computed,
   effect,
@@ -124,13 +125,32 @@ import {
 } from "./note-save";
 import type { NoteDraft } from "./note-save";
 import { NoteNotice, NoteTroubleBanner, UnreadableNote } from "./note-trouble";
+import { NoteWait, READ_FAILED } from "./note-wait";
+import {
+  askBody,
+  bindBodyReader,
+  notePage,
+  pageWait,
+  readyVersion,
+} from "./note-body";
+import { cancelOpening, openBody, opening } from "./note-opening";
+import { changedRows } from "./note-row";
+import { bindNoteSearcher, NOTES_LOADING, noteSearch } from "./note-search";
+import type { SearchAsk } from "./note-search";
+import type { NotesChange } from "./note-row";
 import { holdsAll, wordsOf as linesOf } from "./note-readable";
 import { NotesOutlineRail, activeOutlineIndex } from "./notes-outline";
 import type { OutlineMark } from "./notes-outline";
 import { noteLabel } from "./state";
 import { NoteProperties, propertiesHeight } from "./note-properties";
 import { noteSaved } from "./note-properties-model";
-import type { Note } from "./state";
+import type {
+  NoteBody,
+  NoteContent,
+  NoteLink,
+  NoteRow,
+  NoteShown,
+} from "./state";
 import {
   textSize,
   codeSize,
@@ -153,6 +173,10 @@ type NoteCommands = {
   save(id: string, title: string, doc: unknown, version: string): void;
   remove(id: string, version: string): void;
   reload(): void;
+  /// The answer is `receiveNoteBody` with the same number.
+  read(id: string, request: number): void;
+  /// The answer is `receiveFound` with the same number.
+  search(ask: SearchAsk): void;
   /// Missing where the host has no files to write to, as on a phone.
   exportPdf?(title: string, doc: unknown): void;
   exportMarkdown?(title: string, text: string): void;
@@ -173,6 +197,8 @@ const idleCommands: NoteCommands = {
   save() {},
   remove() {},
   reload() {},
+  read() {},
+  search() {},
 };
 let commands: NoteCommands = idleCommands;
 /// The editor's handle, for putting the caret where a press asked for it.
@@ -210,8 +236,6 @@ const LIBRARY_LIST_PAD = 12;
 /// readable measure however wide the window is.
 const PAGE_MAX = 720;
 const PAGE_PAD = 40;
-/// How many of the note's blocks its card shows.
-const PREVIEW_BLOCKS = 14;
 /// What the slash menu offers: the blocks the contract of `core.note` allows.
 
 const SLASH_ITEMS: SlashItem[] = [
@@ -283,7 +307,7 @@ const SLASH_ITEMS: SlashItem[] = [
   },
 ];
 
-export const notes = signal<Note[]>([]);
+export const notes = signal<NoteRow[]>([]);
 /// The editor is made again for every note, and the view with it: the component
 /// takes its session once, when it is made.
 const editorVersion = signal(0);
@@ -476,6 +500,7 @@ function compact() {
 }
 /// The library shows its skeletons until the host answers with the notes.
 const loading = signal(true);
+export const notesLoading = () => loading();
 bindMentionLibrary({
   title(id) {
     const note = notes().find((item) => text(item.id) === id);
@@ -588,20 +613,33 @@ export function bindNoteCommands(next: NoteCommands) {
   if (asked) commands.reload();
 }
 
+bindBodyReader((id, request) => commands.read(id, request));
+bindNoteSearcher((ask) => commands.search(ask));
+
 /// A note the host made: the library gains it, and the request that asked for
 /// it opens it. A created note comes back alone, so the library is not resent.
-export function addNote(note: Note) {
+export function addNote(note: NoteBody) {
   loading.set(false);
   const id = text(note.id);
-  notes.set([note, ...notes().filter((item) => text(item.id) !== id)]);
+  const { doc: _, text: __, ...row } = note;
+  notes.set([row, ...notes().filter((item) => text(item.id) !== id)]);
   if (settleSeparate(note)) return;
   if (openingNew) {
     openingNew = false;
-    select(note);
+    openWhole(note);
   }
 }
 
-export function setNotes(next: Note[]) {
+/// Whether the library has come: a change to one that has not is no library.
+let listed = false;
+
+/// What changed in the library since the screen was last told.
+export function changeNotes(change: NotesChange) {
+  if (listed) setNotes(changedRows(notes(), change));
+}
+
+export function setNotes(next: NoteRow[]) {
+  listed = true;
   loading.set(false);
   // The sidebar's memory is checked against the library it just received: a
   // note deleted elsewhere leaves it here, and its row would open nothing.
@@ -630,17 +668,48 @@ export function setNotes(next: Note[]) {
 /// The open note against the library just read. Text of the person's own is
 /// never replaced from here: it is sent, and the Engine says whether it goes
 /// over what is there.
-function meetOpenNote(next: readonly Note[]) {
+function meetOpenNote(next: readonly NoteRow[]) {
   const current = selectedId();
   if (!current) return;
   const fresh = next.find((note) => text(note.id) === current);
-  if (fresh && text(fresh.version ?? "") === openedVersion) return;
+  const opened = readyVersion(current);
+  if (fresh && (opened === null || text(fresh.version ?? "") === opened))
+    return;
   if (hasOwnText(current)) {
     flushSave();
     return;
   }
-  if (!fresh) closeNote();
-  else if (fresh.version) reopen(fresh);
+  // On the way to another note this page is about to go by itself.
+  if (!fresh) {
+    if (!opening()) closeNote();
+  } else if (fresh.version) refreshOpen(current);
+}
+
+/// How soon a newer text that could not be read is asked for again: the older
+/// one stays on the page meanwhile, and the Engine refuses a save over it.
+const REFRESH_AGAIN_MS = 5000;
+let refreshing: object | null = null;
+
+/// The open note was changed elsewhere: its new text is read and takes the
+/// page, unless the person has typed something meanwhile.
+function refreshOpen(id: string) {
+  const turn = {};
+  refreshing = turn;
+  askBody(id, ({ note, failed }) => {
+    const opened = readyVersion(id);
+    if (refreshing !== turn || opened === null) return;
+    if (failed) {
+      setTimeout(() => {
+        if (refreshing === turn && readyVersion(id) !== null) refreshOpen(id);
+      }, REFRESH_AGAIN_MS);
+      return;
+    }
+    refreshing = null;
+    if (note && text(note.version ?? "") === opened) return;
+    if (hasOwnText(id)) flushSave();
+    else if (note) batch(() => reopen(note));
+    else if (!opening()) closeNote();
+  });
 }
 
 function hasOwnText(id: string): boolean {
@@ -659,7 +728,7 @@ let carriedCaret: number | null = null;
 /// Puts the newer text of the open note on the page. The editor is a new one,
 /// so an undo cannot bring the older text back over it; the caret and the
 /// keyboard go to it when the old one had them.
-function reopen(note: Note) {
+function reopen(note: NoteBody) {
   carriedCaret = bodyFocused ? caretDocPos() : null;
   pendingPreview = null;
   dirty.set(false);
@@ -681,7 +750,10 @@ function takeCarriedCaret(ref: RichEditorRef) {
   }, 0);
 }
 
-function sameLibrary(left: readonly Note[], right: readonly Note[]): boolean {
+function sameLibrary(
+  left: readonly NoteRow[],
+  right: readonly NoteRow[],
+): boolean {
   if (left.length !== right.length) return false;
   for (let index = 0; index < left.length; index += 1) {
     if (text(left[index].id) !== text(right[index].id)) return false;
@@ -866,14 +938,6 @@ function currentDoc(): unknown {
     content.push(...(doc.content ?? []));
   }
   return docOf(content);
-}
-
-function currentText(): string {
-  if (!split) return editor ? editor.getText() : "";
-  return segments
-    .map((seg) => seg.session.getText())
-    .filter((part) => part.length > 0)
-    .join("\n");
 }
 
 function codeOrdinal(doc: unknown, pos: number): number {
@@ -1255,7 +1319,7 @@ function teardownEditors() {
 
 /// Opens a note: one editor when the note has no code, a column of cards
 /// when it does.
-function open(stored: Note | null) {
+function open(stored: NoteBody | null) {
   closePicker();
   closeLinkField();
   teardownEditors();
@@ -1266,7 +1330,13 @@ function open(stored: Note | null) {
   // The page left behind has its text among the drafts by now.
   dirty.set(draft !== null);
   const note = stored && draft ? { ...stored, ...draft } : stored;
-  openedVersion = text(note?.version ?? "");
+  notePage.set(
+    note && {
+      at: "ready",
+      id: text(note.id),
+      version: text(note.version ?? ""),
+    },
+  );
   openNote.set(stored);
   const doc = note ? mentionsFromLinks(documentOf(note.doc)) : null;
   const refused = note !== null && !showDocument(note, doc);
@@ -1300,7 +1370,7 @@ function open(stored: Note | null) {
 
 /// Builds the page's editors. `false` when they cannot hold the whole text:
 /// then there is no editor at all, and nothing that could be saved over it.
-function showDocument(note: Note, doc: unknown): boolean {
+function showDocument(note: NoteBody, doc: unknown): boolean {
   if (note.unreadable) return false;
   try {
     if (hasCodeBlock(doc)) becomeSplit(doc, -1);
@@ -1881,42 +1951,107 @@ function focusCaret() {
 }
 
 function currentRecentEntry() {
+  const next = opening();
+  if (next)
+    return {
+      kind: "note" as const,
+      id: text(next.id),
+      title: noteLabel(next.title),
+    };
   const id = selectedId();
   if (!id) return null;
   const title = noteLabel(draftTitle() || text(selected()?.title ?? ""));
   return { kind: "note" as const, id, title };
 }
 
-function select(note: Note | null) {
-  const id = note ? text(note.id) : null;
-  // The host reports the new note twice, as the created note and as the list.
+/// Opens a note of the library: its text is read first. Text of the person's
+/// own that is not stored yet is shown as it is, and nothing is read for it.
+function select(row: NoteRow) {
+  const id = text(row.id);
+  if (text(opening()?.id) === id) return;
   // Opening the one already on screen tears the editor down and builds it again.
-  if (id && id === selectedId() && (editor || unreadableText() !== null))
+  if (
+    id === selectedId() &&
+    (editor || unreadableText() !== null || pageWait() === "loading")
+  ) {
+    if (opening()) {
+      moveRecent(row);
+      cancelOpening();
+    }
     return;
+  }
   flushSave();
-  applyPreview();
+  moveRecent(row);
+  const draft = unsavedDraft(id);
+  if (draft) showNote({ ...row, doc: draft.doc, text: "" });
+  else openBody(row, faces);
+}
+
+/// Opens a note that came from the host whole.
+function openWhole(note: NoteBody) {
+  moveRecent(note);
+  showNote(note);
+}
+
+function moveRecent(next: NoteRow) {
   const leaving = currentRecentEntry();
-  if (leaving && leaving.id !== id) commitRecent(leaving);
-  draftTitle.set(note ? text(note.title) : "");
-  dirty.set(false);
-  open(note);
-  selectedId.set(id);
-  if (note)
-    stageRecent({
-      kind: "note",
-      id: text(note.id),
-      title: noteLabel(note.title),
-    });
+  if (leaving && leaving.id !== text(next.id)) commitRecent(leaving);
+  stageRecent({
+    kind: "note",
+    id: text(next.id),
+    title: noteLabel(next.title),
+  });
+}
+
+const faces = { show: showNote, wait: showWait, gone: () => closeNote() };
+
+/// The page before this one could be typed into until now: what it holds goes
+/// out under its own note first.
+function turnPage(note: NoteRow, put: () => void) {
+  batch(() => {
+    flushSave();
+    applyPreview();
+    draftTitle.set(text(note.title));
+    dirty.set(false);
+    put();
+    selectedId.set(text(note.id));
+  });
+}
+
+function showNote(note: NoteBody) {
+  turnPage(note, () => {
+    cancelOpening();
+    open(note);
+  });
+}
+
+function showWait(row: NoteRow, at: "loading" | "failed") {
+  turnPage(row, () => {
+    open(null);
+    dropTitleEditor();
+    openNote.set(row);
+    notePage.set({ at, id: text(row.id) });
+  });
+}
+
+function rereadPage() {
+  const row = selected();
+  if (row) openBody(row, faces);
 }
 
 /// The open note's name, for the window's title bar and the tab: one line,
 /// however many the note's own title takes.
 export const openNoteTitle = () =>
-  selectedId() ? draftTitle().replace(/\s+/g, " ").trim() : "";
+  openNoteId()
+    ? text(opening()?.title ?? draftTitle())
+        .replace(/\s+/g, " ")
+        .trim()
+    : "";
 /// The open note's id, so the sidebar can highlight it.
-export const openNoteId = () => selectedId();
+export const openNoteId = () =>
+  opening() ? text(opening()?.id) : selectedId();
 /// Whether a note is open, so the title bar names it instead of the page.
-export const hasOpenNote = () => selectedId() !== null;
+export const hasOpenNote = () => openNoteId() !== null;
 export const closeOpenNote = () => closeNote();
 /// A new note straight from the keyboard, the way the floating button does it.
 /// On a note that is still blank this is nothing: a held or repeated press must
@@ -1929,7 +2064,7 @@ export function createOpenNote() {
 
 /// Whether the note being read has nothing in it yet: no name and no words.
 export function openNoteIsBlank(): boolean {
-  if (selectedId() === null) return false;
+  if (opening() || readyVersion(selectedId()) === null) return false;
   if (openNoteTitle() !== "") return false;
   return unreadableText() === null && isBlankDoc(currentDoc());
 }
@@ -1964,7 +2099,7 @@ export function openNoteById(id: string) {
   if (note) select(note);
 }
 
-function selected(): Note | null {
+function selected(): NoteRow | null {
   const id = selectedId();
   if (!id) return null;
   return (
@@ -1996,10 +2131,11 @@ function scheduleSave() {
 let pendingPreview: {
   id: string;
   title: string;
-  text: string;
-  doc: unknown;
   updatedAt: string;
   version: string;
+  preview?: string;
+  wordless?: NoteRow["wordless"];
+  links?: NoteLink[];
 } | null = null;
 
 /// The document and title as they were last written: a revision fires on a
@@ -2007,10 +2143,8 @@ let pendingPreview: {
 let savedBody = "";
 let savedTitle = "";
 
-/// The version of the note the page was opened on, or was last stored as.
-let openedVersion = "";
 /// The note the page was opened on.
-const openNote = signal<Note | null>(null);
+const openNote = signal<NoteRow | null>(null);
 /// The text of an open note no editor can hold; `null` for every other note.
 const unreadableText = signal<string | null>(null);
 
@@ -2037,7 +2171,8 @@ function flushSave() {
     saveTimer = null;
   }
   const id = selectedId();
-  if (!dirty() || !id || !openNote() || (!editor && !split)) return;
+  const version = readyVersion(id);
+  if (!dirty() || !id || version === null || (!editor && !split)) return;
   const title = noteLabel(draftTitle());
   const doc = currentDoc();
   const body = JSON.stringify(doc);
@@ -2053,13 +2188,17 @@ function flushSave() {
     title,
     doc: mentionsToLinks(doc),
     body,
-    text: currentText(),
-    version: openedVersion,
+    version,
   });
 }
 
 /// The bridge stored the note: only now is the text what the library holds.
-export function confirmNoteSave(id: string, version = "") {
+/// `shown` is what the library says of the text from here on.
+export function confirmNoteSave(
+  id: string,
+  version = "",
+  shown: NoteShown | null = null,
+) {
   const stored = draftStored(id, version);
   if (!stored) return;
   noteSaved(stored.id);
@@ -2070,13 +2209,16 @@ export function confirmNoteSave(id: string, version = "") {
   pendingPreview = {
     id: stored.id,
     title: stored.title,
-    text: stored.text,
-    doc: stored.doc,
     updatedAt: new Date().toISOString(),
     version,
+    ...(shown && {
+      preview: shown.preview,
+      wordless: shown.wordless,
+      links: shown.links,
+    }),
   };
   if (stored.id === selectedId()) {
-    openedVersion = version;
+    if (readyVersion(id) !== null) notePage.set({ at: "ready", id, version });
     savedBody = stored.body;
     savedTitle = stored.title;
     // Typed again while the save was on its way: that text is newer than the
@@ -2108,7 +2250,7 @@ const notice = signal<string | null>(null);
 export function refuseNoteWrite(event: {
   id: string;
   reason: "changed" | "deleted" | "failed" | "kept" | "not-created";
-  note?: Note | null;
+  note?: NoteRow | null;
 }) {
   if (event.reason === "failed") draftFailed(event.id);
   else if (event.reason === "not-created") {
@@ -2130,8 +2272,35 @@ export function refuseNoteWrite(event: {
   }
 }
 
-/// The refused text's way out: what the note says now takes the page.
+/// The refused text's way out: what the note says now takes the page. The text
+/// is let go only once there is another to put in its place.
 function takeTheirs(id: string) {
+  if (selectedId() !== id || !troubledDraft(id)?.trouble?.theirs) {
+    dropMine(id);
+    if (selectedId() === id) closeNote();
+    return;
+  }
+  const mine = JSON.stringify(currentDoc());
+  if (notice() === READ_FAILED) notice.set(null);
+  askBody(id, ({ note, failed }) => {
+    if (!troubledDraft(id)) return;
+    if (failed) {
+      notice.set(READ_FAILED);
+      return;
+    }
+    // Typed after the press: that text was not the one given up.
+    if (selectedId() === id && JSON.stringify(currentDoc()) !== mine) return;
+    batch(() => {
+      dropMine(id);
+      if (selectedId() !== id) return;
+      if (note) reopen(note);
+      else closeNote();
+    });
+  });
+}
+
+/// Lets the refused text go; the library shows what the note says now.
+function dropMine(id: string) {
   const theirs = troubledDraft(id)?.trouble?.theirs ?? null;
   dropDraft(id);
   if (theirs)
@@ -2140,8 +2309,6 @@ function takeTheirs(id: string) {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
   dirty.set(false);
-  if (theirs) reopen(theirs);
-  else closeNote();
 }
 
 /// The refused text on its way to a note of its own. It stays kept under the
@@ -2159,20 +2326,20 @@ function keepMine(id: string) {
 
 /// The note the refused text was put in is there: the text has left the old
 /// one, and what was typed meanwhile follows it.
-function settleSeparate(note: Note): boolean {
+function settleSeparate(note: NoteBody): boolean {
   const from = separate;
   if (!from) return false;
   separate = null;
   if (selectedId() === from.id) flushSave();
   const draft = unsavedDraft(from.id);
-  takeTheirs(from.id);
+  dropMine(from.id);
   if (draft && (draft.body !== from.body || draft.title !== from.title))
     submitDraft({
       ...draft,
       id: text(note.id),
       version: text(note.version ?? ""),
     });
-  select(note);
+  openWhole(note);
   return true;
 }
 
@@ -2198,6 +2365,7 @@ function createNote() {
 /// Back to the library: the page is one screen, so leaving it is a step back.
 function closeNote() {
   leaveOpenNote();
+  cancelOpening();
   selectedId.set(null);
   draftTitle.set("");
   open(null);
@@ -2221,12 +2389,27 @@ function renameOpenNote(title: string) {
 const exportStatus = signal<string | null>(null);
 let exportStatusTimer: ReturnType<typeof setTimeout> | null = null;
 
+/// The open note comes without its document: its editor has a newer one.
+type ExportedNote = NoteRow & Partial<Pick<NoteBody, "doc" | "text">>;
+
+/// Hands over a note with its text: the page's own is here already.
+function withBody(row: NoteRow, then: (note: ExportedNote) => void) {
+  const id = text(row.id);
+  if (readyVersion(id) !== null) then(row);
+  else
+    askBody(id, ({ note }) => (note ? then(note) : sayOfExport(READ_FAILED)));
+}
+
 /// The open note is read from its editor, which is ahead of the library until
 /// the save comes back; any other one is as the library has it.
-function noteForExport(note: Note) {
-  const open = selectedId() === text(note.id);
+function noteForExport(note: ExportedNote) {
+  const open = readyVersion(text(note.id)) !== null;
   // Its text is all there is of such a note, and an empty page is not it.
-  const words = open ? unreadableText() : note.unreadable ? note.text : null;
+  const words = open
+    ? unreadableText()
+    : note.unreadable
+      ? (note.text ?? "")
+      : null;
   if (words !== null)
     return {
       title: noteLabel(note.title),
@@ -2246,13 +2429,13 @@ function noteForExport(note: Note) {
   };
 }
 
-function exportNotePdf(note: Note) {
+function exportNotePdf(note: ExportedNote) {
   const { title, doc } = noteForExport(note);
   commands.exportPdf?.(title, mentionsToWords(doc));
 }
 
 /// The file is the note's text alone: its name is the file's own.
-function exportNoteMarkdown(note: Note) {
+function exportNoteMarkdown(note: ExportedNote) {
   const { title, doc } = noteForExport(note);
   let body: string;
   try {
@@ -2274,12 +2457,12 @@ export function noteMenu(id: string, onDeleted?: () => void): NativeMenuItem[] {
     {
       label: "Экспорт в PDF",
       icon: "pdf",
-      onSelect: () => exportNotePdf(note),
+      onSelect: () => withBody(note, exportNotePdf),
     },
     {
       label: "Экспорт в Markdown",
       icon: "code",
-      onSelect: () => exportNoteMarkdown(note),
+      onSelect: () => withBody(note, exportNoteMarkdown),
     },
     null,
     {
@@ -2296,7 +2479,11 @@ export function noteMenu(id: string, onDeleted?: () => void): NativeMenuItem[] {
 
 /// The host wrote the file, or says why it could not.
 export function confirmNoteExport(event: { error?: string | null }) {
-  exportStatus.set(event.error ? "Не удалось сохранить файл" : "Файл сохранён");
+  sayOfExport(event.error ? "Не удалось сохранить файл" : "Файл сохранён");
+}
+
+function sayOfExport(words: string) {
+  exportStatus.set(words);
   if (exportStatusTimer) clearTimeout(exportStatusTimer);
   exportStatusTimer = setTimeout(() => exportStatus.set(null), 4000);
 }
@@ -2306,6 +2493,11 @@ export function confirmNoteExport(event: { error?: string | null }) {
 /// brings it in, so the name may not be there yet and this is asked again.
 export function requestNoteTitleFocus() {
   const tryFocus = (tries: number) => {
+    // The name on the page is the previous note's, or its text is on the way.
+    if (opening() || pageWait() === "loading") {
+      setTimeout(() => tryFocus(tries), 16);
+      return;
+    }
     const session = titleSession;
     if (session) {
       try {
@@ -2324,10 +2516,10 @@ export function requestNoteTitleFocus() {
 
 /// Deletes one note by id: a card's menu deletes a note that is not open, so
 /// the editor's own state is touched only when the note leaving is the open one.
-function deleteNote(note: Note) {
+function deleteNote(note: NoteRow) {
   const id = text(note.id);
-  const version =
-    selectedId() === id ? openedVersion : text(note.version ?? "");
+  const version = readyVersion(id) ?? text(note.version ?? "");
+  if (text(opening()?.id) === id) cancelOpening();
   if (selectedId() === id) {
     if (saveTimer) {
       clearTimeout(saveTimer);
@@ -2349,7 +2541,7 @@ export function NotesPage(props: {
   dark: boolean;
   titlebarInset: number;
   onBack?: () => void;
-  benchmarkNotes?: Note[] | null;
+  benchmarkNotes?: NoteRow[] | null;
   /// The Engine's own Russian text while notes cannot be read or written.
   error?: () => string | null;
   onRetry?: () => void;
@@ -2428,6 +2620,8 @@ type LibrarySort = "updated-desc" | "updated-asc" | "title-asc" | "title-desc";
 type LibraryFilter = "all" | "recent" | "empty";
 
 const libraryQuery = signal("");
+const libraryNeedle = () => libraryQuery().trim().toLowerCase();
+const librarySearch = noteSearch();
 const librarySearchOpen = signal(false);
 const librarySort = signal<LibrarySort>("updated-desc");
 const libraryFilter = signal<LibraryFilter>("all");
@@ -2436,22 +2630,18 @@ const libraryFilter = signal<LibraryFilter>("all");
 /// shows, and the filter still says something.
 const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
 
-function libraryItems(source: readonly Note[]): Note[] {
+function libraryItems(source: readonly NoteRow[]): NoteRow[] {
   let out = source.slice();
   const filter = libraryFilter();
   if (filter === "recent") {
     const cutoff = Date.now() - RECENT_MS;
     out = out.filter((note) => Date.parse(note.updatedAt) >= cutoff);
   } else if (filter === "empty") {
-    out = out.filter((note) => listLine(note) === "Пустая заметка");
+    out = out.filter((note) => note.wordless === "empty");
   }
-  const query = libraryQuery().trim().toLowerCase();
-  if (query) {
-    out = out.filter(
-      (note) =>
-        noteLabel(note.title).toLowerCase().includes(query) ||
-        note.text.toLowerCase().includes(query),
-    );
+  if (libraryNeedle()) {
+    const found = librarySearch.found();
+    out = out.filter((note) => found(text(note.id)));
   }
   const sort = librarySort();
   if (sort === "updated-asc") {
@@ -2587,11 +2777,16 @@ function LibraryView(props: {
   colors: ThemeColors;
   dark: boolean;
   onBack?: () => void;
-  benchmarkNotes?: Note[] | null;
+  benchmarkNotes?: NoteRow[] | null;
   engineError?: () => string | null;
 }) {
   const colors = props.colors;
   const items = () => props.benchmarkNotes ?? libraryItems(notes());
+  // Asked again when the library changes: the answer is about the notes it had.
+  effect(() => {
+    notes();
+    librarySearch.ask(loading() ? "" : libraryNeedle());
+  });
   return (
     <View
       class="relative min-h-0 flex-1 flex-col"
@@ -2725,7 +2920,16 @@ function LibraryView(props: {
         }}
       >
         {loading() && !props.benchmarkNotes ? (
-          skeletonLibrary(colors, props.dark)
+          libraryNeedle() ? (
+            <Text
+              class="text-center text-[14px]"
+              style={{ color: colors.muted, paddingTop: 96 }}
+            >
+              {NOTES_LOADING}
+            </Text>
+          ) : (
+            skeletonLibrary(colors, props.dark)
+          )
         ) : items().length === 0 ? (
           // An unreadable library is not an empty one: the banner above says
           // what happened, and a "create your first note" card would lie. A
@@ -2801,7 +3005,7 @@ const TABLE_PAD_X = LIBRARY_LIST_PAD + 4;
 /// The row's own menu: what a note offers anywhere, and its name, without
 /// opening it first.
 function openNoteMenu(
-  note: Note,
+  note: NoteRow,
   event: { pagePosition: { x: number; y: number } },
 ) {
   popupNativeMenu(
@@ -2838,7 +3042,7 @@ export function jumpBenchmarkLibrary(fraction: number) {
 /// The table's rows go through a virtualized list, as the cards did: a library
 /// of ten thousand notes draws the rows that are in view and no others.
 function libraryTable(
-  items: readonly Note[],
+  items: readonly NoteRow[],
   colors: ThemeColors,
   dark: boolean,
   benchmark = false,
@@ -2899,13 +3103,13 @@ function libraryTable(
             : undefined
         }
         each={items}
-        keyExtractor={(note: Note) => "note:" + text(note.id)}
+        keyExtractor={(note: NoteRow) => "note:" + text(note.id)}
         estimatedItemSize={TABLE_ROW_H}
         testID="notes-table"
         class="min-h-0 flex-1"
         contentStyle={{ paddingBottom: LIBRARY_BOTTOM }}
       >
-        {(note: () => Note) => {
+        {(note: () => NoteRow) => {
           // The list reuses a row for another note as it scrolls, so the note
           // is read where it is drawn, never once for the row.
           const title = () => noteLabel(note().title);
@@ -2994,7 +3198,7 @@ function skeletonLibrary(colors: ThemeColors, dark: boolean) {
 /// The library on a phone: one row per note, its title and the first line of
 /// the text. Rows go through the same virtualized list as the table.
 function libraryList(
-  items: readonly Note[],
+  items: readonly NoteRow[],
   colors: ThemeColors,
   dark: boolean,
   benchmark = false,
@@ -3010,7 +3214,7 @@ function libraryList(
           : undefined
       }
       each={items}
-      keyExtractor={(note: Note) => "note:" + text(note.id)}
+      keyExtractor={(note: NoteRow) => "note:" + text(note.id)}
       estimatedItemSize={78}
       class="min-h-0 flex-1"
       contentStyle={{
@@ -3020,7 +3224,7 @@ function libraryList(
         paddingBottom: LIBRARY_BOTTOM,
       }}
     >
-      {(note: () => Note) => {
+      {(note: () => NoteRow) => {
         const title = () => noteLabel(note().title);
         return (
           <View
@@ -3057,21 +3261,17 @@ function libraryList(
   );
 }
 
+const WORDLESS: Record<NoteContent, string> = {
+  empty: "Пустая заметка",
+  table: "Таблица",
+  picture: "Картинка",
+  voice: "Голосовая запись",
+  other: "Без текста",
+};
+
 /// The first line of a note's text, as the phone's list shows it.
-function listLine(note: Note): string {
-  const blocks = previewOf(note.doc);
-  const readable = blocks.filter(
-    (block) =>
-      block.text.trim() &&
-      (block.kind === "text" ||
-        block.kind === "item" ||
-        block.kind === "quote"),
-  );
-  const line = text(
-    (readable[0] ?? blocks.find((block) => block.text.trim()))?.text,
-  ).trim();
-  if (!line) return "Пустая заметка";
-  return line.length > 80 ? `${line.slice(0, 78)}…` : line;
+export function listLine(row: NoteRow): string {
+  return row.preview || WORDLESS[row.wordless ?? "other"];
 }
 
 function EmptyLibrary(props: { colors: ThemeColors }) {
@@ -3601,10 +3801,7 @@ function NoteView(props: {
   const id = selectedId() ?? "";
   // The session is a plain module variable: a reload of the module drops it,
   // while the chosen note stays. Open the note again instead of a blank page.
-  if (id && !editor && unreadableText() === null) {
-    const note = notes().find((item) => text(item.id) === id);
-    if (note) open(note);
-  }
+  if (id && !editor && unreadableText() === null && !pageWait()) rereadPage();
   // A theme switch repaints the code: the colours are picked for the surface.
   effect(() => {
     if (paintedDark === props.dark) return;
@@ -3654,7 +3851,15 @@ function NoteView(props: {
             onWheel={onSingleWheel}
             testID="note-page-space"
           >
-            {unreadableText() !== null ? (
+            {pageWait() ? (
+              <NoteWait
+                at={pageWait}
+                title={draftTitle}
+                pad={pagePad}
+                colors={props.colors}
+                onRetry={rereadPage}
+              />
+            ) : unreadableText() !== null ? (
               <UnreadableNote
                 title={draftTitle}
                 text={() => unreadableText() ?? ""}
@@ -4261,68 +4466,6 @@ function documentStyles(
       },
     },
   } as const;
-}
-
-type PreviewBlock = {
-  kind: "heading" | "text" | "item" | "code" | "quote" | "rule";
-  text: string;
-  level: number;
-};
-
-/// The first blocks of a note, small enough to stand for the page: the same
-/// order, the same kinds, taken far enough to fill the phone's list line.
-function previewOf(doc: unknown): PreviewBlock[] {
-  const body = documentOf(doc) as { content?: unknown };
-  const blocks = Array.isArray(body.content) ? body.content : [];
-  const out: PreviewBlock[] = [];
-  const push = (block: PreviewBlock) => {
-    if (out.length < PREVIEW_BLOCKS && (block.text || block.kind === "rule"))
-      out.push(block);
-  };
-  const walk = (node: unknown, depth: number) => {
-    if (out.length >= PREVIEW_BLOCKS || !node || typeof node !== "object")
-      return;
-    const value = node as {
-      type?: string;
-      attrs?: { level?: number };
-      content?: unknown[];
-    };
-    const nodes = Array.isArray(value.content) ? value.content : [];
-    for (const child of nodes) {
-      if (out.length >= PREVIEW_BLOCKS) return;
-      const type = String((child as { type?: string })?.type ?? "");
-      const text = inlineText(child);
-      if (type === "heading")
-        push({
-          kind: "heading",
-          text,
-          level: Number(
-            (child as { attrs?: { level?: number } }).attrs?.level ?? 1,
-          ),
-        });
-      else if (type === "paragraph")
-        push({ kind: depth > 0 ? "item" : "text", text, level: 0 });
-      else if (type === "codeBlock") push({ kind: "code", text, level: 0 });
-      else if (type === "blockquote") walk(child, depth + 1);
-      else if (type === "bulletList" || type === "orderedList")
-        walk(child, depth + 1);
-      else if (type === "listItem") walk(child, depth);
-      else if (type === "horizontalRule")
-        push({ kind: "rule", text: "", level: 0 });
-      else if (type === "table") push({ kind: "rule", text: "", level: 0 });
-      else if (Array.isArray((child as { content?: unknown[] }).content))
-        walk(child, depth);
-    }
-  };
-  walk(body, 0);
-  return out;
-}
-
-function inlineText(node: unknown): string {
-  const value = node as { text?: unknown; content?: unknown[] };
-  if (typeof value?.text === "string") return value.text;
-  if (!Array.isArray(value?.content)) return "";
-  return value.content.map((child) => inlineText(child)).join("");
 }
 
 /// A sheet's shadow: barely there in the light theme, a lifted edge in the dark.

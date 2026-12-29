@@ -53,7 +53,7 @@ impl Worker {
         let events = results.clone();
         let change_pending = Arc::new(AtomicBool::new(false));
         let pending = change_pending.clone();
-        let subscription = live::spawn(WATCHED, move || {
+        let subscription = live::spawn(WATCHED, move |_| {
             if !pending.swap(true, Ordering::AcqRel) {
                 let _ = events.send(Reply::Changed);
             }

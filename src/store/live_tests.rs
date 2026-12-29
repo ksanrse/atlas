@@ -64,7 +64,7 @@ fn subscribes_reports_changes_and_survives_the_close() {
         &server.lock(),
         WATCHED,
         &AtomicBool::new(false),
-        &mut || seen += 1,
+        &mut |_| seen += 1,
     );
     assert!(result.is_ok(), "{result:?}");
     assert_eq!(
@@ -84,7 +84,13 @@ fn a_refused_greeting_is_an_error_not_a_silent_wait() {
         ));
         let _ = socket.flush();
     });
-    let error = relay(&server.lock(), WATCHED, &AtomicBool::new(false), &mut || {}).unwrap_err();
+    let error = relay(
+        &server.lock(),
+        WATCHED,
+        &AtomicBool::new(false),
+        &mut |_| {},
+    )
+    .unwrap_err();
     assert!(error.contains("INVALID_TOKEN"), "{error}");
     server.join();
 }
@@ -110,7 +116,7 @@ fn idle_timeout_keeps_the_subscription_and_delivers_later_events() {
         &server.lock(),
         WATCHED,
         &AtomicBool::new(false),
-        &mut || seen += 1,
+        &mut |_| seen += 1,
     )
     .unwrap();
     assert_eq!(seen, 2, "hello and the event after an idle read timeout");
@@ -147,7 +153,7 @@ fn dropping_subscription_stops_an_idle_connection() {
     let mut engine = Engine::default();
     engine.data_dir = Some(directory.clone());
     let (notify, notices) = std::sync::mpsc::channel();
-    let subscription = spawn_for(engine, WATCHED, move || {
+    let subscription = spawn_for(engine, WATCHED, move |_| {
         let _ = notify.send(());
     });
     notices.recv_timeout(Duration::from_secs(3)).unwrap();
@@ -164,7 +170,7 @@ fn dropping_subscription_interrupts_retry_backoff() {
     engine.data_dir =
         Some(std::env::temp_dir().join(format!("atlas-live-missing-{}", std::process::id())));
     let (notify, notices) = std::sync::mpsc::channel();
-    let subscription = spawn_for(engine, WATCHED, move || {
+    let subscription = spawn_for(engine, WATCHED, move |_| {
         let _ = notify.send(());
     });
     notices.recv_timeout(Duration::from_secs(3)).unwrap();

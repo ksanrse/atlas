@@ -251,3 +251,36 @@ test("защита заметки: удаление называет прочи�
   expect(sent(screen).at(-1)).toBe('"delete" "a" "v2"');
   expect(screen.shows("label:Обычная")).toBe(false);
 });
+
+test("изменение библиотеки: чужая правка открытой заметки видна", async () => {
+  const screen = await openNote("Обычная");
+  await act(screen, "9");
+  await screen.wait(SAVE);
+  expect(page(screen)).toContain("чужая правка");
+  expect(page(screen)).not.toContain("начало");
+  await screen.type(BODY, "дальше ");
+  await screen.wait(SAVE);
+  expect(sent(screen)[0]).toContain('"save" "a" "v2"');
+});
+
+test("изменение библиотеки: удалённая уходит, остальные на месте", async () => {
+  const screen = await openNote("Обычная");
+  await act(screen, "0");
+  await screen.wait(SAVE);
+  expect(screen.shows("label:Обычная")).toBe(false);
+  expect(screen.shows("label:Соседняя")).toBe(true);
+  expect(sent(screen)).toEqual([]);
+});
+
+test("изменение библиотеки: пустое отправляет несохранённое снова", async () => {
+  const screen = await openNote("Обычная");
+  await act(screen, "6");
+  await screen.type(BODY, "моё ");
+  await screen.wait(SAVE);
+  expect(page(screen)).toContain("есть");
+  const before = sent(screen).length;
+  await act(screen, "k");
+  await screen.wait(100);
+  expect(sent(screen).length).toBe(before + 1);
+  expect(page(screen)).toContain("нет");
+});

@@ -4,7 +4,7 @@ import { NOTE_BAR_HEIGHT } from "./note-titlebar";
 import { noteLabel } from "./state";
 import type { ThemeColors } from "./themes";
 
-function Action(props: {
+export function Action(props: {
   label: string;
   colors: ThemeColors;
   onPress: () => void;

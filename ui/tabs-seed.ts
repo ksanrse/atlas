@@ -2,6 +2,8 @@
 // shell's tabs are the app's own, so the test needs a library to open from.
 // Imported ahead of `./App.tsx` by `tabs-fixture.tsx`, which is why it is a
 // module of its own rather than a call the fixture makes.
+import { bodiesFrom, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { bindNoteCommands, setNotes } from "./notes";
 import type { Note } from "./state";
 
@@ -25,13 +27,15 @@ const library: Note[] = [
 /// screens stand in for the host, and without an answer the library waits on a
 /// reply that never comes. Called again once the app is mounted.
 export function bindLibrary() {
-  setNotes(library);
+  setNotes(rowsOf(library));
   bindNoteCommands({
+    read: bodiesFrom(() => library),
+    search: searchIn(() => library),
     create() {},
     save() {},
     remove() {},
     reload() {
-      setNotes(library);
+      setNotes(rowsOf(library));
     },
   });
 }

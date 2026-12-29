@@ -3,6 +3,7 @@ import {
   Scroll,
   Text,
   View,
+  computed,
   effect,
   keymap,
   signal,
@@ -13,7 +14,8 @@ import type { GlyphName } from "./icons";
 import type { ThemeColors } from "./themes";
 import { mixHex } from "./chrome";
 import { Modal } from "./modal";
-import { noteLabel, type Note, type JournalEntry } from "./state";
+import { noteLabel, type NoteRow, type JournalEntry } from "./state";
+import { NOTES_LOADING, noteSearch } from "./note-search";
 import { apple, keyLabel } from "./app-shortcuts";
 
 export interface PaletteSpace {
@@ -63,12 +65,17 @@ function groupItems(list: PaletteItem[]): PaletteGroup[] {
   return groups;
 }
 
+/// The most the sections, the commands and the notes take together.
+const ROWS = 20;
+
 /// ⌘K searches everything; ⌘P is the same window over the commands alone.
 export type PaletteMode = "search" | "commands";
 
 export function QuickSearch(props: {
   mode: PaletteMode;
-  notes: Note[];
+  notes: NoteRow[];
+  /// The library has not come yet.
+  loading?: boolean;
   journal: JournalEntry[];
   colors: ThemeColors;
   spaces?: PaletteSpace[];
@@ -96,28 +103,71 @@ export function QuickSearch(props: {
       : [...spaces, ...commands];
   };
 
-  const items = (): PaletteItem[] => {
-    const needle = query().trim().toLocaleLowerCase();
-    const found = actions().filter((item) =>
-      item.label.toLocaleLowerCase().includes(needle),
+  const needle = () => query().trim().toLocaleLowerCase();
+  const found = () =>
+    actions().filter((item) =>
+      item.label.toLocaleLowerCase().includes(needle()),
     );
-    if (!needle || props.mode === "commands") return found;
-    for (const note of props.notes) {
-      const label = noteLabel(note.title);
-      if (`${label} ${note.text}`.toLocaleLowerCase().includes(needle))
-        found.push({
-          label,
-          icon: "note",
-          group: "Заметки",
-          select: () => props.onNote(String(note.id)),
-        });
-      if (found.length === 20) break;
-    }
+  /// What the notes may take of the list. The sections and the commands come
+  /// first, and are never cut for them.
+  const room = () => Math.max(0, ROWS - found().length);
+  /// The needle the notes are searched for; empty when they are not.
+  const noteNeedle = () =>
+    props.mode === "commands" || props.loading || !room() ? "" : needle();
+
+  /// Enter was pressed before the notes came: it is for the first of them.
+  let entered = false;
+  const search = noteSearch(() => {
+    if (selectedIndex() >= items().length) selectedIndex.set(0);
+    if (entered) submit();
+  });
+  // Asked again when the library changes: the answer is about the notes it had.
+  effect(() => {
+    void props.notes;
+    search.ask(noteNeedle(), room());
+  });
+
+  const noteItems = computed((): PaletteItem[] => {
+    const ids = new Set(noteNeedle() ? search.ids() : []);
+    if (!ids.size) return [];
+    const rows = new Map(
+      props.notes
+        .filter((note) => ids.has(String(note.id)))
+        .map((note) => [String(note.id), note]),
+    );
+    return [...ids].flatMap((id) => {
+      const note = rows.get(id);
+      return note
+        ? {
+            label: noteLabel(note.title),
+            icon: "note" as const,
+            group: "Заметки",
+            select: () => props.onNote(id),
+          }
+        : [];
+    });
+  });
+
+  const submit = () => {
+    const index = selectedIndex();
+    const list = items();
+    // The notes on the list may still be those of the words before these, and
+    // the first row is theirs when no section or command has it.
+    const theirs = index ? noteItems().includes(list[index]) : !found().length;
+    entered = theirs && !index && search.behind(noteNeedle());
+    if (theirs && search.behind(noteNeedle())) return;
+    (list[index] ?? list[0])?.select();
+  };
+
+  const items = (): PaletteItem[] => {
+    const list = found();
+    if (!needle() || props.mode === "commands") return list;
+    list.push(...noteItems().slice(0, room()));
     let count = 0;
     // The journal arrives oldest first; a capped list has to start at today.
     for (const entry of [...props.journal].reverse()) {
-      if (!entry.text.toLocaleLowerCase().includes(needle)) continue;
-      found.push({
+      if (!entry.text.toLocaleLowerCase().includes(needle())) continue;
+      list.push({
         label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
         icon: "journal",
         group: "Дневник",
@@ -125,7 +175,15 @@ export function QuickSearch(props: {
       });
       if (++count === 10) break;
     }
-    return found;
+    return list;
+  };
+
+  /// What stands under the list instead of the notes that are not on it.
+  const notice = () => {
+    const searched = needle() !== "" && props.mode === "search";
+    if (searched && props.loading) return NOTES_LOADING;
+    if (items().length || search.behind(noteNeedle())) return "";
+    return "Ничего не найдено";
   };
 
   effect(() => {
@@ -140,6 +198,7 @@ export function QuickSearch(props: {
     return () => {
       unbindUp();
       unbindDown();
+      search.ask("");
     };
   });
 
@@ -176,14 +235,12 @@ export function QuickSearch(props: {
                 duration: 140,
                 update: { type: "easeOut", duration: 140 },
               });
+              entered = false;
               query.set(event.value);
               selectedIndex.set(0);
             }}
-            onSubmit={() => {
-              const list = items();
-              const current = list[selectedIndex()] ?? list[0];
-              current?.select();
-            }}
+            submitBehavior="submit"
+            onSubmit={submit}
             style={{
               flex: 1,
               height: 28,
@@ -205,6 +262,7 @@ export function QuickSearch(props: {
                   duration: 140,
                   update: { type: "easeOut", duration: 140 },
                 });
+                entered = false;
                 query.set("");
                 selectedIndex.set(0);
               }}
@@ -214,18 +272,6 @@ export function QuickSearch(props: {
           )}
         </View>
         <Scroll style={{ maxHeight: 380, paddingBottom: 8 }} scrollbar={false}>
-          {items().length === 0 && (
-            <Text
-              style={{
-                color: props.colors.muted,
-                fontSize: 13,
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-              }}
-            >
-              Ничего не найдено
-            </Text>
-          )}
           {groupItems(items()).map((group) => (
             <View>
               <Text
@@ -310,6 +356,18 @@ export function QuickSearch(props: {
               })}
             </View>
           ))}
+          {!!notice() && (
+            <Text
+              style={{
+                color: props.colors.muted,
+                fontSize: 13,
+                paddingHorizontal: 16,
+                paddingVertical: 14,
+              }}
+            >
+              {notice()}
+            </Text>
+          )}
         </Scroll>
       </View>
     </Modal>

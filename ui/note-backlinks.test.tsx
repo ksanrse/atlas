@@ -77,32 +77,11 @@ test("the index follows a note that is edited and a note that is gone", () => {
   const to = (id: string, updatedAt: string, target?: string) => ({
     id,
     updatedAt,
-    doc: {
-      type: "doc",
-      content: [
-        {
-          type: "paragraph",
-          content: target
-            ? [
-                { type: "text", text: "см. " },
-                {
-                  type: "text",
-                  text: "имя",
-                  marks: [
-                    {
-                      type: "link",
-                      attrs: { href: `atlas://note/${target}` },
-                    },
-                  ],
-                },
-              ]
-            : [],
-        },
-      ],
-    },
+    links: target ? [{ id: target, before: "см. ", after: "" }] : undefined,
   });
   const index = createBacklinks();
-  index.sync([to("a", "1", "c"), to("b", "2", "c"), to("c", "1")]);
+  // The third one names itself, which is no mention.
+  index.sync([to("a", "1", "c"), to("b", "2", "c"), to("c", "1", "c")]);
   expect(index.of("c").map((link) => link.id)).toEqual(["b", "a"]);
   expect(index.of("c")[0]!.before).toBe("см. ");
   index.sync([to("a", "3"), to("b", "2", "c"), to("c", "1")]);

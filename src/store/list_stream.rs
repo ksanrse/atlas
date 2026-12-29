@@ -22,7 +22,16 @@ impl Engine {
         type_id: &str,
         each: impl FnMut(Value) -> Result<(), EngineError>,
     ) -> Result<(), EngineError> {
-        let answer = self.post(&self.lists, ops::OBJECTS_LIST, json!({"typeId": type_id}))?;
+        self.list_where(json!({"typeId": type_id}), each)
+    }
+
+    /// The same for any objects `objects.list` can be asked for.
+    pub(super) fn list_where(
+        &self,
+        params: Value,
+        each: impl FnMut(Value) -> Result<(), EngineError>,
+    ) -> Result<(), EngineError> {
+        let answer = self.post(&self.lists, ops::OBJECTS_LIST, params)?;
         read(answer.into_reader(), each)
     }
 }

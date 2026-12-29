@@ -2,11 +2,14 @@
 //! `version` goes out with the library and comes back with what the person did
 //! to it. The answer is `noteSaved`, or `noteRefused` with the reason.
 
+use std::sync::Arc;
+
 use nsh_platform_gpui::ComponentContext;
 use serde_json::{json, Value};
 
-use super::{emit_storage, note_json};
-use crate::store::{Engine, Note, NoteEdits, NoteRefusal};
+use super::note_search::Shown;
+use super::{emit_storage, row_json};
+use crate::store::{Engine, Note, NoteEdits, NoteRefusal, NoteRow, NoteShelf};
 
 pub(super) struct NoteSave {
     pub(super) id: String,
@@ -41,8 +44,40 @@ impl NoteDelete {
     }
 }
 
-pub(super) fn emit_saved(context: &ComponentContext, id: &str, version: &str) {
-    context.emit("noteSaved", json!({ "id": id, "version": version }));
+/// The bridge's own copy of the library, and what the search reads of it. The
+/// screen hears of a write only after both are in step with it.
+pub(super) struct Kept {
+    pub(super) shelf: NoteShelf,
+    pub(super) shown: Shown,
+}
+
+impl Kept {
+    pub(super) fn put(&mut self, note: Note) -> Arc<NoteRow> {
+        let row = Arc::<NoteRow>::from(note);
+        self.shelf.put(row.clone());
+        self.shown.publish(self.shelf.items());
+        row
+    }
+
+    pub(super) fn remove(&mut self, id: &str) {
+        self.shelf.remove(id);
+        self.shown.publish(self.shelf.items());
+    }
+}
+
+/// `row` is the note as the library has it now; the screen has all of it but
+/// what is made here.
+pub(super) fn emit_saved(context: &ComponentContext, id: &str, row: Option<&NoteRow>) {
+    context.emit(
+        "noteSaved",
+        json!({
+            "id": id,
+            "version": row.map_or("", |row| &row.version),
+            "shown": row.map(|row| {
+                json!({ "preview": row.preview, "wordless": row.wordless(), "links": row.links })
+            }),
+        }),
+    );
 }
 
 /// Stores the note and keeps the bridge's own copy of the library in step.
@@ -50,7 +85,7 @@ pub(super) fn save(
     context: &ComponentContext,
     engine: &Engine,
     edits: &mut NoteEdits,
-    notes: &mut Vec<Note>,
+    notes: &mut Kept,
     save: &NoteSave,
 ) {
     match edits.save(engine, &save.id, &save.version, &save.title, &save.doc) {
@@ -58,16 +93,16 @@ pub(super) fn save(
             emit_storage(context, "notes", None);
             // The editor clears its "unsaved" mark on this: a failed save keeps
             // the text marked as unsaved.
-            emit_saved(context, &save.id, &saved.version);
-            replace(notes, saved);
+            let saved = notes.put(saved);
+            emit_saved(context, &save.id, Some(&saved));
         }
         Err(NoteRefusal::Changed(theirs)) => {
+            let theirs = notes.put(*theirs);
             emit_refused(context, &save.id, "changed", Some(&theirs));
-            replace(notes, *theirs);
         }
         Err(NoteRefusal::Deleted) => {
+            notes.remove(&save.id);
             emit_refused(context, &save.id, "deleted", None);
-            notes.retain(|note| note.id != save.id);
         }
         Err(NoteRefusal::Failed(error)) => {
             eprintln!("[atlas-notes] save failed: {error}");
@@ -81,17 +116,17 @@ pub(super) fn delete(
     context: &ComponentContext,
     engine: &Engine,
     edits: &NoteEdits,
-    notes: &mut Vec<Note>,
+    notes: &mut Kept,
     gone: &NoteDelete,
 ) {
     match edits.delete(engine, &gone.id, &gone.version) {
         Ok(()) | Err(NoteRefusal::Deleted) => {
-            notes.retain(|note| note.id != gone.id);
+            notes.remove(&gone.id);
             emit_storage(context, "notes", None);
         }
         Err(NoteRefusal::Changed(theirs)) => {
+            let theirs = notes.put(*theirs);
             emit_refused(context, &gone.id, "kept", Some(&theirs));
-            replace(notes, *theirs);
         }
         Err(NoteRefusal::Failed(error)) => {
             eprintln!("[atlas-notes] delete failed: {error}");
@@ -104,30 +139,24 @@ pub(super) fn emit_refused(
     context: &ComponentContext,
     id: &str,
     reason: &str,
-    theirs: Option<&Note>,
+    theirs: Option<&NoteRow>,
 ) {
     context.emit(
         "noteRefused",
-        json!({ "id": id, "reason": reason, "note": theirs.map(note_json) }),
+        json!({ "id": id, "reason": reason, "note": theirs.map(row_json) }),
     );
-}
-
-fn replace(notes: &mut Vec<Note>, fresh: Note) {
-    match notes.iter_mut().find(|note| note.id == fresh.id) {
-        Some(note) => *note = fresh,
-        None => notes.push(fresh),
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::Note;
 
     #[test]
     fn the_version_goes_to_the_screen_and_comes_back() {
         let mut note = Note::demo_doc("n1", "Имя", &json!({"type": "doc"}), "");
         note.version = "00ab".into();
-        let args = note_json(&note);
+        let args = row_json(&note.into());
         let save = NoteSave::parse(&args).unwrap();
         assert_eq!((&*save.id, &*save.version), ("n1", "00ab"));
         let gone = NoteDelete::parse(&args).unwrap();

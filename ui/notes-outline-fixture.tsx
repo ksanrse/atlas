@@ -1,3 +1,5 @@
+import { bodiesFrom, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { mount, View } from "nsh";
 import { bindNoteCommands, NotesPage, setNotes } from "./notes";
 import { fallback } from "./state";
@@ -69,15 +71,17 @@ const library: Note[] = [
   },
 ];
 
-setNotes(library);
+setNotes(rowsOf(library));
 // The page asks the host for its notes when it opens; here the answer is the
 // same library, as if it had just arrived.
 bindNoteCommands({
+  read: bodiesFrom(() => library),
+  search: searchIn(() => library),
   create() {},
   save() {},
   remove() {},
   reload() {
-    setNotes(library);
+    setNotes(rowsOf(library));
   },
 });
 

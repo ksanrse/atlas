@@ -1,3 +1,5 @@
+import { bodiesFrom, bodyOf, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { open, expect, test } from "nsh/test";
 import { addNote, notes, setNotes } from "./notes";
 import {
@@ -66,18 +68,20 @@ test("a note the host makes joins the library alone", () => {
     createdAt: "2026-11-09T09:00:00.000Z",
     updatedAt: "2026-11-09T09:00:00.000Z",
   });
-  setNotes([note("a", "Старая"), note("b", "Тоже старая")]);
+  setNotes(rowsOf([note("a", "Старая"), note("b", "Тоже старая")]));
   // A created note comes back by itself: the library gains it on top and keeps
   // what it had, so nothing around it has to be sent again.
-  addNote(note("c", "Свежая"));
+  addNote(bodyOf(note("c", "Свежая")));
   expect(notes().map((item) => item.title)).toEqual([
     "Свежая",
     "Старая",
     "Тоже старая",
   ]);
+  // The list holds rows: a text is read when its note is opened.
+  expect("doc" in notes()[0]!).toBe(false);
   // The same note twice is one entry: a create that is echoed again is not a
   // second note.
-  addNote(note("c", "Свежая"));
+  addNote(bodyOf(note("c", "Свежая")));
   expect(notes().length).toBe(3);
 });
 
@@ -148,7 +152,10 @@ test("a hint carries the zero-width space, not its spelling", () => {
 // is the new note, so a held key or a second press opens nothing else.
 test("a new note is opened once, not once per repeat", () => {
   let created = 0;
+  let shelf: Note[] = [];
   bindNoteCommands({
+    read: bodiesFrom(() => shelf),
+    search: searchIn(() => shelf),
     create: () => {
       created += 1;
     },
@@ -167,12 +174,13 @@ test("a new note is opened once, not once per repeat", () => {
     createdAt: "2026-11-10T09:00:00.000Z",
     updatedAt: "2026-11-10T09:00:00.000Z",
   });
-  setNotes([made("blank:1", "")]);
+  shelf = [made("blank:1", ""), made("blank:2", "слова")];
+  setNotes(rowsOf([shelf[0]]));
   openNoteById("blank:1");
   expect(openNoteIsBlank()).toEqual(true);
   createOpenNote();
   expect(created).toEqual(0);
-  setNotes([made("blank:2", "слова")]);
+  setNotes(rowsOf([shelf[1]]));
   openNoteById("blank:2");
   expect(openNoteIsBlank()).toEqual(false);
   createOpenNote();

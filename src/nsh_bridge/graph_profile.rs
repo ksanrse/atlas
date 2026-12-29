@@ -45,11 +45,9 @@ fn epoch() -> f64 {
         .map_or(0.0, |d| d.as_secs_f64())
 }
 
-/// Puts `ATLAS_STRESS` load notes in front of the demo ones.
-pub(crate) fn stress(notes: &mut Vec<Note>) {
-    if let Some(count) = number("ATLAS_STRESS") {
-        notes.splice(0..0, stress_notes(count));
-    }
+/// `ATLAS_STRESS` load notes, to go in front of the demo ones.
+pub(crate) fn stress() -> impl Iterator<Item = Note> {
+    stress_notes(number("ATLAS_STRESS").unwrap_or(0))
 }
 
 /// Ends the stage that has just run.

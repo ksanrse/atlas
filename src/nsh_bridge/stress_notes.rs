@@ -13,22 +13,19 @@ const NEARBY: usize = 40;
 ///
 /// A note links only to the ones before it: the set is the same on every run,
 /// and a smaller set is the beginning of a larger one.
-pub(super) fn stress_notes(count: usize) -> Vec<Note> {
-    (1..=count)
-        .map(|index| {
-            // One short line: the number of notes is what is under test, not
-            // their size, and they all cross the bridge as one value.
-            let mut content =
-                vec![json!({"type": "text", "text": format!("Строка нагрузки {index}")})];
-            content.extend(links_of(index).into_iter().flat_map(link));
-            Note::demo_doc(
-                &format!("stress:{index}"),
-                &format!("Заметка нагрузки {index}"),
-                &json!({"type": "doc", "content": [{"type": "paragraph", "content": content}]}),
-                "2026-10-01T00:00:00.000Z",
-            )
-        })
-        .collect()
+pub(super) fn stress_notes(count: usize) -> impl Iterator<Item = Note> {
+    (1..=count).map(|index| {
+        // One short line: the number of notes is what is under test, not
+        // their size, and they all cross the bridge as one value.
+        let mut content = vec![json!({"type": "text", "text": format!("Строка нагрузки {index}")})];
+        content.extend(links_of(index).into_iter().flat_map(link));
+        Note::demo_doc(
+            &format!("stress:{index}"),
+            &format!("Заметка нагрузки {index}"),
+            &json!({"type": "doc", "content": [{"type": "paragraph", "content": content}]}),
+            "2026-10-01T00:00:00.000Z",
+        )
+    })
 }
 
 fn link(to: usize) -> [Value; 2] {
@@ -90,7 +87,7 @@ mod tests {
     #[test]
     fn stress_notes_are_cheap_and_numbered() {
         let started = std::time::Instant::now();
-        let notes = stress_notes(100_000);
+        let notes: Vec<_> = stress_notes(100_000).collect();
         let spent = started.elapsed();
         assert_eq!(notes.len(), 100_000);
         assert_eq!(notes[0].id, "stress:1");
@@ -140,8 +137,8 @@ mod tests {
 
     #[test]
     fn a_smaller_stress_set_begins_a_larger_one() {
-        let (small, large) = (stress_notes(300), stress_notes(900));
-        for (one, other) in small.iter().zip(&large) {
+        let large: Vec<_> = stress_notes(900).collect();
+        for (one, other) in stress_notes(300).zip(&large) {
             assert_eq!((&one.id, &one.doc), (&other.id, &other.doc));
         }
         let index = (1..=900)

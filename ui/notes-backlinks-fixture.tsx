@@ -1,3 +1,5 @@
+import { bodiesFrom, rowOf, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { keymap, mount, View } from "nsh";
 import {
   bindNoteCommands,
@@ -66,13 +68,18 @@ const library = [
   ...base,
 ];
 
-setNotes(library);
+setNotes(rowsOf(library));
 bindNoteCommands({
+  read: bodiesFrom(() => library),
+  search: searchIn(() => library),
   create() {},
-  save: (id: string) => void setTimeout(() => confirmNoteSave(id), 30),
+  save(id, title, doc) {
+    const shown = rowOf({ ...base[0]!, id, title, doc });
+    setTimeout(() => confirmNoteSave(id, "", shown), 30);
+  },
   remove() {},
   linkPreview() {},
-  reload: () => setNotes(library),
+  reload: () => setNotes(rowsOf(library)),
 });
 
 function Fixture() {
@@ -92,10 +99,15 @@ keymap.bind(
   "mod+u",
   () =>
     setNotes(
-      library.map((note) =>
-        note.id === "plan"
-          ? { ...piece("plan", "План", []), updatedAt: "2027-01-01T00:00:00Z" }
-          : note,
+      rowsOf(
+        library.map((note) =>
+          note.id === "plan"
+            ? {
+                ...piece("plan", "План", []),
+                updatedAt: "2027-01-01T00:00:00Z",
+              }
+            : note,
+        ),
       ),
     ),
   { overFocused: true },

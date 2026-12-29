@@ -38,7 +38,9 @@ import type { GlyphName } from "./icons";
 import type {
   JournalEntry,
   JournalVoice,
-  Note,
+  NoteBody,
+  NoteRow,
+  NoteShown,
   Route,
   Snapshot,
 } from "./state";
@@ -55,8 +57,10 @@ import {
   refuseJournalUpdate,
 } from "./journal-edit";
 import {
+  changeNotes,
   addNote,
   bindNoteCommands,
+  notesLoading,
   noteMenu,
   noteName,
   closeOpenNote,
@@ -76,6 +80,11 @@ import {
   requestNoteTitleFocus,
   setNotes,
 } from "./notes";
+import type { NotesChange } from "./note-row";
+import { receiveNoteBody } from "./note-body";
+import type { BodyAnswer } from "./note-body";
+import { receiveFound } from "./note-search";
+import type { SearchFound } from "./note-search";
 import { EngineBanner } from "./engine-banner";
 import { SettingsHub } from "./settings-hub";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
@@ -270,7 +279,7 @@ effect(() => {
     }),
   );
 });
-const benchmarkNotes = signal<Note[] | null>(null);
+const benchmarkNotes = signal<NoteRow[] | null>(null);
 let guestKick: (() => void) | undefined;
 let guestArmed = false;
 effect(() => {
@@ -464,10 +473,17 @@ const Bridge = nativeComponent<
     journalCreated: { requestId: string | null; entry: JournalEntry };
     journalUpdated: { id: string; text: string; version: string };
     journalConflict: { id: string; version: string; message: string };
-    notes: Note[];
-    notesCreated: Note;
-    noteSaved: { id: string; version: string };
+    notes: NoteRow[];
+    notesChanged: NotesChange;
+    notesCreated: NoteBody;
+    noteSaved: {
+      id: string;
+      version: string;
+      shown: NoteShown | null;
+    };
     noteRefused: Parameters<typeof refuseNoteWrite>[0];
+    noteBody: BodyAnswer;
+    notesFound: SearchFound;
     leaveRequested: Record<string, never>;
     noteExported: { error?: string | null };
     linkPreview: SitePreview;
@@ -503,9 +519,12 @@ const Bridge = nativeComponent<
     "journalConflict",
     "journalUpdated",
     "notes",
+    "notesChanged",
     "notesCreated",
     "noteSaved",
     "noteRefused",
+    "noteBody",
+    "notesFound",
     "leaveRequested",
     "noteExported",
     "linkPreview",
@@ -1456,23 +1475,13 @@ function App() {
       },
       fixture: (size) => {
         const text = "Абзац для проверки списка заметок.";
-        const doc = {
-          type: "doc",
-          content: [
-            {
-              type: "paragraph",
-              content: [{ type: "text", text }],
-            },
-          ],
-        };
         const date = new Date().toISOString();
         benchmarkNotes.set(
           size
             ? Array.from({ length: size }, (_, index) => ({
                 id: `benchmark:${index}`,
                 title: `Тестовая заметка ${index + 1}`,
-                text,
-                doc,
+                preview: text,
                 createdAt: date,
                 updatedAt: date,
               }))
@@ -1781,6 +1790,8 @@ function App() {
             remove: (id, version) =>
               node.command("notes.delete", { id, version }),
             reload: () => node.command("notes.reload"),
+            read: (id, request) => node.command("notes.read", { id, request }),
+            search: (ask) => node.command("notes.search", ask),
             exportPdf: (title, doc) =>
               node.command("notes.export-pdf", { title, doc }),
             exportMarkdown: (title, text) =>
@@ -1849,8 +1860,12 @@ function App() {
             trainingsError.set(event.message);
           }
         }}
-        onNoteSaved={(event) => confirmNoteSave(event.id, event.version)}
+        onNoteSaved={(event) =>
+          confirmNoteSave(event.id, event.version, event.shown)
+        }
         onNoteRefused={refuseNoteWrite}
+        onNoteBody={receiveNoteBody}
+        onNotesFound={receiveFound}
         onLeaveRequested={flushNotes}
         onNoteExported={(event) => confirmNoteExport(event)}
         onLinkPreview={showSite}
@@ -1868,7 +1883,8 @@ function App() {
             });
           }
         }}
-        onNotesCreated={(note) => addNote(note as Note)}
+        onNotesChanged={changeNotes}
+        onNotesCreated={(note) => addNote(note as NoteBody)}
         // The games bridge answers `games.load`, the scan, an import and a
         // launch on its own thread; without these the page waits on a card
         // that never comes.
@@ -2290,6 +2306,7 @@ function App() {
               mode={searchOpen() ?? "search"}
               colors={snapshot().colors}
               notes={notes()}
+              loading={notesLoading()}
               journal={snapshot().journalEntries}
               spaces={[
                 // The journal is a page of the notes, so the rail has no

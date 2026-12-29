@@ -1,3 +1,5 @@
+import { bodiesFrom, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { mount, signal, Text, View } from "nsh";
 import { RichEditorSession } from "nsh/base";
 import { bindNoteCommands, NotesPage, setNotes } from "./notes";
@@ -29,13 +31,15 @@ function note(title: string, content: unknown[]): Note {
 }
 
 const library = [note("Текст", [line("Строка")]), note("Код", [code])];
-setNotes(library);
+setNotes(rowsOf(library));
 bindNoteCommands({
+  read: bodiesFrom(() => library),
+  search: searchIn(() => library),
   create() {},
   save() {},
   remove() {},
   reload() {
-    setNotes(library);
+    setNotes(rowsOf(library));
   },
 });
 

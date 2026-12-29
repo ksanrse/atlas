@@ -9,7 +9,9 @@ use super::graph_widget::GraphState;
 use crate::store::Note;
 
 #[inline(always)]
-pub(crate) fn stress(_: &mut Vec<Note>) {}
+pub(crate) fn stress() -> impl Iterator<Item = Note> {
+    std::iter::empty()
+}
 
 #[inline(always)]
 pub(crate) fn begin() {}

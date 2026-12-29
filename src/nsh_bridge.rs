@@ -1,6 +1,7 @@
 mod benchmark;
 mod benchmark_session;
 mod demo_notes;
+mod demo_store;
 mod games;
 pub(crate) mod graph;
 #[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
@@ -48,8 +49,12 @@ mod journal_unsaved;
 mod journal_update;
 mod link_preview;
 mod native_menu;
+mod note_body;
 mod note_export;
+mod note_search;
 mod note_write;
+mod notes_feed;
+mod notes_thread;
 mod report;
 mod stress_notes;
 pub(crate) mod toggle;
@@ -80,12 +85,16 @@ use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::{json, Value};
 
 use journal_update::JournalDelete;
+use notes_thread::NotesRequest;
 
 use crate::{
     app::Atlas,
     audio,
     model::Todo,
-    store::{Engine, JournalEntry, Note},
+    store::{
+        Clock, Engine, EngineError, JournalEntry, JournalShelf, News, Note, NoteReader, NoteRow,
+        Wake,
+    },
 };
 
 /// What the panic hook leaves for the next start: the crash the reports send
@@ -100,12 +109,12 @@ pub(crate) struct AtlasBridge {
     route: Rc<RefCell<String>>,
     journal_commands: mpsc::Sender<JournalRequest>,
     notes_commands: mpsc::Sender<NotesRequest>,
+    note_reader: Arc<Engine>,
+    search: note_search::Searcher,
     games: games::Bridge,
     subscription: Option<Subscription>,
-    _journal_subscription: Option<crate::store::live::Subscription>,
-    _notes_subscription: Option<crate::store::live::Subscription>,
-    journal_reload_pending: Arc<AtomicBool>,
-    _notes_reload_pending: Arc<AtomicBool>,
+    /// Reads the Engine for the notes and the journal; none in the demo.
+    _reading: Option<NoteReader>,
     voice: Voice,
     traced_first_command: std::cell::Cell<bool>,
     #[cfg(target_os = "windows")]
@@ -154,10 +163,22 @@ impl AtlasBridge {
         feed: Feed,
     ) -> Self {
         crate::win_chrome::trace("bridge mounted");
-        let (journal_commands, journal_subscription, journal_reload_pending) =
-            start_journal_bridge(context.clone(), demo);
-        let (notes_commands, notes_subscription, notes_reload_pending) =
-            start_notes_bridge(context.clone(), demo, feed);
+        let (journal_commands, journal) = mpsc::channel();
+        let (notes_commands, notes) = mpsc::channel();
+        let search = note_search::Searcher::start(context.clone());
+        let reading = if demo {
+            start_demo_journal(context.clone(), journal);
+            notes_thread::demo(context.clone(), feed, search.shown.clone(), notes);
+            None
+        } else {
+            let clock = Clock::default();
+            let reader = read_engine(&clock, notes_commands.clone(), journal_commands.clone());
+            let wake = &reader.wake;
+            start_journal(context.clone(), journal, clock.clone(), wake.clone());
+            let shown = search.shown.clone();
+            notes_thread::start(context.clone(), feed, shown, notes, clock, wake.clone());
+            Some(reader)
+        };
         let games = games::Bridge::new(context.clone());
         Self {
             context,
@@ -166,12 +187,11 @@ impl AtlasBridge {
             traced_first_command: std::cell::Cell::new(false),
             journal_commands,
             notes_commands,
+            note_reader: Arc::default(),
+            search,
             games,
             subscription: None,
-            _journal_subscription: journal_subscription,
-            _notes_subscription: notes_subscription,
-            journal_reload_pending,
-            _notes_reload_pending: notes_reload_pending,
+            _reading: reading,
             voice: Voice::default(),
             #[cfg(target_os = "windows")]
             benchmark_baseline: None,
@@ -351,98 +371,98 @@ enum JournalRequest {
     Retry(String),
     Update(journal_update::JournalUpdate),
     Delete(JournalDelete),
+    /// The screen asks for the list.
     Reload,
+    /// The Engine was read; `check` when all of it was gone over.
+    Read {
+        check: bool,
+        news: Result<News<JournalEntry>, EngineError>,
+    },
 }
 
-type JournalChannel = (
-    mpsc::Sender<JournalRequest>,
-    Option<crate::store::live::Subscription>,
-    Arc<AtomicBool>,
-);
+/// One reading answers for the notes and the journal: they share a type.
+fn read_engine(
+    clock: &Clock,
+    notes: mpsc::Sender<NotesRequest>,
+    journal: mpsc::Sender<JournalRequest>,
+) -> NoteReader {
+    NoteReader::start(Engine::default, clock.clone(), move |told| {
+        let (rows, news) = match told.reading {
+            Ok(reading) => (Ok(reading.notes), Ok(reading.entries)),
+            Err(error) => (Err(error.clone()), Err(error)),
+        };
+        let _ = notes.send(NotesRequest::Read(rows));
+        let check = told.check;
+        let _ = journal.send(JournalRequest::Read { check, news });
+    })
+}
 
-fn start_journal_bridge(context: ComponentContext, demo: bool) -> JournalChannel {
-    let (sender, requests) = mpsc::channel();
-    let reload_pending = Arc::new(AtomicBool::new(false));
-    if demo {
-        // The demo journal keeps its entries in memory: writing them is enough
-        // to show how the page behaves with a few days of notes.
-        let mut entries = crate::model::seed_journal();
-        entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
-        emit_journal_entries(&context, &entries);
-        let demo_context = context.clone();
-        thread::spawn(move || {
-            let mut made = 0usize;
-            while let Ok(request) = requests.recv() {
-                match request {
-                    JournalRequest::Create { text, request_id } => {
-                        made += 1;
-                        let id = format!("demo:journal-new-{made}");
-                        let entry = JournalEntry::demo(&id, &text, &now_iso());
-                        entries.push(entry.clone());
-                        emit_journal_created(&demo_context, request_id, &entry);
-                    }
-                    JournalRequest::CreateVoice {
-                        text,
-                        voice,
-                        request_id,
-                    } => {
-                        made += 1;
-                        let id = format!("demo:journal-new-{made}");
-                        let mut entry = JournalEntry::demo(&id, &text, &now_iso());
-                        entry.voice = Some(voice);
-                        entries.push(entry.clone());
-                        emit_journal_created(&demo_context, request_id, &entry);
-                    }
-                    // The demo stores every take, so there is nothing to retry.
-                    JournalRequest::Retry(_) => {}
-                    JournalRequest::Update(edit) => {
-                        if let Some(entry) = entries.iter_mut().find(|entry| entry.id == edit.id) {
-                            entry.text = edit.text.clone();
-                            entry.updated_at = now_iso();
-                            journal_update::emit_updated(&demo_context, entry, &edit.text);
-                        }
-                    }
-                    JournalRequest::Delete(entry) => entries.retain(|kept| kept.id != entry.id),
-                    JournalRequest::Reload => {}
+fn start_demo_journal(context: ComponentContext, requests: mpsc::Receiver<JournalRequest>) {
+    // The demo journal keeps its entries in memory: writing them is enough
+    // to show how the page behaves with a few days of notes.
+    let mut entries = crate::model::seed_journal();
+    entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
+    emit_journal_entries(&context, &entries);
+    let demo_context = context.clone();
+    thread::spawn(move || {
+        let mut made = 0usize;
+        while let Ok(request) = requests.recv() {
+            match request {
+                JournalRequest::Create { text, request_id } => {
+                    made += 1;
+                    let id = format!("demo:journal-new-{made}");
+                    let entry = JournalEntry::demo(&id, &text, &now_iso());
+                    entries.push(entry.clone());
+                    emit_journal_created(&demo_context, request_id, &entry);
                 }
-                entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
-                emit_journal_entries(&demo_context, &entries);
+                JournalRequest::CreateVoice {
+                    text,
+                    voice,
+                    request_id,
+                } => {
+                    made += 1;
+                    let id = format!("demo:journal-new-{made}");
+                    let mut entry = JournalEntry::demo(&id, &text, &now_iso());
+                    entry.voice = Some(voice);
+                    entries.push(entry.clone());
+                    emit_journal_created(&demo_context, request_id, &entry);
+                }
+                // The demo stores every take, so there is nothing to retry.
+                JournalRequest::Retry(_) => {}
+                JournalRequest::Update(edit) => {
+                    if let Some(entry) = entries.iter_mut().find(|entry| entry.id == edit.id) {
+                        entry.text = edit.text.clone();
+                        entry.updated_at = now_iso();
+                        journal_update::emit_updated(&demo_context, entry, &edit.text);
+                    }
+                }
+                JournalRequest::Delete(entry) => entries.retain(|kept| kept.id != entry.id),
+                JournalRequest::Reload | JournalRequest::Read { .. } => {}
             }
-        });
-        return (sender, None, reload_pending);
-    }
-    let changes = sender.clone();
-    let pending = reload_pending.clone();
-    let subscription = crate::store::live::spawn(crate::store::JOURNAL_TYPES, move || {
-        if !pending.swap(true, Ordering::AcqRel) {
-            let _ = changes.send(JournalRequest::Reload);
+            entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
+            emit_journal_entries(&demo_context, &entries);
         }
     });
-    let pending = reload_pending.clone();
+}
+
+fn start_journal(
+    context: ComponentContext,
+    requests: mpsc::Receiver<JournalRequest>,
+    clock: Clock,
+    wake: mpsc::Sender<Wake>,
+) {
     thread::spawn(move || {
         let engine = Engine::default();
-        let mut entries = match engine.journal_list() {
-            Ok(entries) => {
-                emit_storage(&context, "journal", None);
-                entries
-            }
-            Err(error) => {
-                eprintln!("[atlas-journal] list failed: {error}");
-                emit_storage(&context, "journal", Some(&error));
-                Vec::new()
-            }
-        };
-        emit_journal_entries(&context, &entries);
-        emit_usage(&context, &engine);
+        let mut entries = JournalShelf::new(clock);
+        // Until the first reading is over a list would show a part of the journal.
+        let mut told = false;
         let mut unsaved = journal_unsaved::Unsaved::default();
         let mut edits = crate::store::JournalEdits::default();
         while let Ok(request) = requests.recv() {
             match request {
                 JournalRequest::Create { text, request_id } => match engine.journal_create(&text) {
                     Ok(entry) => {
-                        entries.push(entry.clone());
-                        entries
-                            .sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
+                        entries.put(entry.clone());
                         emit_storage(&context, "journal", None);
                         emit_journal_created(&context, request_id, &entry);
                     }
@@ -477,7 +497,7 @@ fn start_journal_bridge(context: ComponentContext, demo: bool) -> JournalChannel
                         Ok(updated) => {
                             emit_storage(&context, "journal", None);
                             journal_update::emit_updated(&context, &updated, &edit.text);
-                            replace_journal_entry(&mut entries, updated);
+                            entries.put(updated);
                         }
                         Err(error) => {
                             eprintln!("[atlas-journal] update failed: {error}");
@@ -485,8 +505,8 @@ fn start_journal_bridge(context: ComponentContext, demo: bool) -> JournalChannel
                                 emit_storage(&context, "journal", Some(&error));
                             } else {
                                 // Cancel shows the entry as it is now.
-                                read_journal_again(&context, &engine, &mut entries);
-                                let kept = entries.iter().any(|entry| entry.id == edit.id);
+                                read_entry_again(&context, &engine, &mut entries, &edit.id);
+                                let kept = entries.get(&edit.id).is_some();
                                 journal_update::emit_edit_conflict(&context, &edit, kept);
                             }
                         }
@@ -498,7 +518,7 @@ fn start_journal_bridge(context: ComponentContext, demo: bool) -> JournalChannel
                 JournalRequest::Delete(JournalDelete { id, version }) => {
                     match engine.journal_delete(&id, &version) {
                         Ok(()) => {
-                            entries.retain(|entry| entry.id != id);
+                            entries.remove(&id);
                             emit_storage(&context, "journal", None);
                         }
                         Err(error) => {
@@ -506,9 +526,9 @@ fn start_journal_bridge(context: ComponentContext, demo: bool) -> JournalChannel
                             if error.kind != crate::store::ErrorKind::Conflict {
                                 emit_storage(&context, "journal", Some(&error));
                             } else {
-                                read_journal_again(&context, &engine, &mut entries);
+                                read_entry_again(&context, &engine, &mut entries, &id);
                                 // An entry already gone is what was asked for.
-                                if entries.iter().any(|entry| entry.id == id) {
+                                if entries.get(&id).is_some() {
                                     journal_update::emit_delete_conflict(&context);
                                 }
                             }
@@ -516,30 +536,66 @@ fn start_journal_bridge(context: ComponentContext, demo: bool) -> JournalChannel
                     }
                 }
                 JournalRequest::Reload => {
-                    pending.store(false, Ordering::Release);
-                    read_journal_again(&context, &engine, &mut entries);
-                    emit_usage(&context, &engine);
+                    let _ = wake.send(Wake::Check);
+                }
+                JournalRequest::Read { check, news } => {
+                    let changed = take_journal(&context, &mut entries, &wake, news);
+                    if check {
+                        emit_usage(&context, &engine);
+                    } else if !changed {
+                        continue;
+                    }
+                    told = true;
                 }
             }
-            context.emit("journal", unsaved.listing(&entries));
+            if told {
+                context.emit("journal", unsaved.listing(entries.items()));
+            }
         }
     });
-    (sender, Some(subscription), reload_pending)
 }
 
-/// A list that cannot be read leaves the entries as they were.
-fn read_journal_again(
+/// Whether the reading changed the list. One that failed leaves it as it was.
+fn take_journal(
     context: &ComponentContext,
-    engine: &Engine,
-    entries: &mut Vec<JournalEntry>,
-) {
-    match engine.journal_list() {
-        Ok(list) => {
-            *entries = list;
+    entries: &mut JournalShelf,
+    wake: &mpsc::Sender<Wake>,
+    news: Result<News<JournalEntry>, EngineError>,
+) -> bool {
+    match news {
+        Ok(news) => {
+            let taken = entries.take(news);
+            for id in taken.again {
+                let _ = wake.send(Wake::Object(id));
+            }
             emit_storage(context, "journal", None);
+            taken.whole || !taken.changed.is_empty()
         }
         Err(error) => {
             eprintln!("[atlas-journal] list failed: {error}");
+            emit_storage(context, "journal", Some(&error));
+            false
+        }
+    }
+}
+
+/// An entry that cannot be read stays as it was.
+fn read_entry_again(
+    context: &ComponentContext,
+    engine: &Engine,
+    entries: &mut JournalShelf,
+    id: &str,
+) {
+    match engine.journal_read(id) {
+        Ok(entry) => {
+            match entry {
+                Some(entry) => entries.put(entry),
+                None => entries.remove(id),
+            }
+            emit_storage(context, "journal", None);
+        }
+        Err(error) => {
+            eprintln!("[atlas-journal] read failed: {error}");
             emit_storage(context, "journal", Some(&error));
         }
     }
@@ -547,14 +603,13 @@ fn read_journal_again(
 
 fn voice_saved(
     context: &ComponentContext,
-    entries: &mut Vec<JournalEntry>,
+    entries: &mut JournalShelf,
     request_id: String,
     result: Result<JournalEntry, crate::store::EngineError>,
 ) {
     match result {
         Ok(entry) => {
-            entries.push(entry.clone());
-            entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
+            entries.put(entry.clone());
             emit_storage(context, "journal", None);
             emit_journal_created(context, Some(request_id), &entry);
         }
@@ -567,12 +622,6 @@ fn voice_saved(
 
 fn now_iso() -> String {
     crate::store::now_iso()
-}
-
-fn replace_journal_entry(entries: &mut [JournalEntry], updated: JournalEntry) {
-    if let Some(entry) = entries.iter_mut().find(|entry| entry.id == updated.id) {
-        *entry = updated;
-    }
 }
 
 fn emit_usage(context: &ComponentContext, engine: &Engine) {
@@ -609,190 +658,32 @@ fn emit_journal_created(
     );
 }
 
-enum NotesRequest {
-    Create(String, Value),
-    Save(note_write::NoteSave),
-    Delete(note_write::NoteDelete),
-    Reload,
-    /// Fills the demo store with `count` small notes, for the load tests.
-    Stress(usize),
-    /// Empties the demo store back to its demo notes.
-    Reset,
-}
-
-type NotesChannel = (
-    mpsc::Sender<NotesRequest>,
-    Option<crate::store::live::Subscription>,
-    Arc<AtomicBool>,
-);
-
-fn start_notes_bridge(context: ComponentContext, demo: bool, feed: Feed) -> NotesChannel {
-    let (sender, requests) = mpsc::channel();
-    let reload_pending = Arc::new(AtomicBool::new(false));
-    if demo {
-        // No Engine in the demo: the command thread keeps the notes in memory so
-        // the screen reacts to its own writes.
-        let mut notes = demo_notes();
-        graph_profile::stress(&mut notes);
-        feed.publish(&notes);
-        emit_notes(&context, &notes);
-        let demo_context = context.clone();
-        thread::spawn(move || {
-            let mut created = 0usize;
-            while let Ok(request) = requests.recv() {
-                // Only a change to what the library holds goes back over the
-                // bridge: a save's text is already on screen, and a library of
-                // a hundred thousand notes is twenty megabytes to send again.
-                let mut fresh = None;
-                match request {
-                    NotesRequest::Create(title, doc) => {
-                        created += 1;
-                        let id = format!("demo:note-{created}");
-                        let note = Note::demo_doc(&id, &title, &doc, "");
-                        fresh = Some(note.clone());
-                        notes.insert(0, note);
-                    }
-                    NotesRequest::Save(note_write::NoteSave { id, title, doc, .. }) => {
-                        if let Some(note) = notes.iter_mut().find(|note| note.id == id) {
-                            let updated_at = note.updated_at.clone();
-                            *note = Note::demo_doc(&id, &title, &doc, &updated_at);
-                            // The demo keeps the stamp, so say it changed.
-                            feed.forget(&id);
-                            feed.publish(&notes);
-                        }
-                        note_write::emit_saved(&demo_context, &id, "");
-                        continue;
-                    }
-                    NotesRequest::Delete(gone) => {
-                        notes.retain(|note| note.id != gone.id);
-                        feed.publish(&notes);
-                        continue;
-                    }
-                    NotesRequest::Reload => {
-                        emit_notes(&demo_context, &notes);
-                        continue;
-                    }
-                    NotesRequest::Stress(count) => {
-                        notes = demo_notes();
-                        notes.splice(0..0, stress_notes::stress_notes(count));
-                    }
-                    NotesRequest::Reset => notes = demo_notes(),
-                }
-                feed.publish(&notes);
-                match fresh {
-                    Some(note) => demo_context.emit("notesCreated", note_json(&note)),
-                    None => emit_notes(&demo_context, &notes),
-                }
-            }
-        });
-        return (sender, None, reload_pending);
-    }
-    let changes = sender.clone();
-    let pending = reload_pending.clone();
-    let subscription = crate::store::live::spawn(crate::store::NOTE_TYPES, move || {
-        if !pending.swap(true, Ordering::AcqRel) {
-            let _ = changes.send(NotesRequest::Reload);
-        }
-    });
-    let pending = reload_pending.clone();
-    thread::spawn(move || {
-        let engine = Engine::default();
-        let mut notes = match engine.notes_list() {
-            Ok(notes) => {
-                emit_storage(&context, "notes", None);
-                notes
-            }
-            Err(error) => {
-                eprintln!("[atlas-notes] list failed: {error}");
-                emit_storage(&context, "notes", Some(&error));
-                Vec::new()
-            }
-        };
-        feed.publish(&notes);
-        emit_notes(&context, &notes);
-        let mut edits = crate::store::NoteEdits::default();
-        while let Ok(request) = requests.recv() {
-            // A save sends back the note it saved, not the library around it: a
-            // library of a hundred thousand notes is twenty megabytes, and the
-            // text on screen is already the text that was saved.
-            let mut created = None;
-            match request {
-                NotesRequest::Create(title, doc) => match engine.notes_create(&title, &doc) {
-                    Ok(note) => {
-                        created = Some(note.clone());
-                        notes.push(note);
-                        emit_storage(&context, "notes", None);
-                    }
-                    Err(error) => {
-                        eprintln!("[atlas-notes] create failed: {error}");
-                        emit_storage(&context, "notes", Some(&error));
-                        note_write::emit_refused(&context, "", "not-created", None);
-                    }
-                },
-                NotesRequest::Save(save) => {
-                    note_write::save(&context, &engine, &mut edits, &mut notes, &save);
-                    feed.publish(&notes);
-                    continue;
-                }
-                NotesRequest::Stress(_) | NotesRequest::Reset => {
-                    eprintln!("[atlas-notes] load tests only run in the demo store")
-                }
-                NotesRequest::Delete(gone) => {
-                    note_write::delete(&context, &engine, &edits, &mut notes, &gone)
-                }
-                NotesRequest::Reload => {
-                    pending.store(false, Ordering::Release);
-                    match engine.notes_list() {
-                        Ok(list) => {
-                            notes = list;
-                            emit_storage(&context, "notes", None);
-                        }
-                        Err(error) => {
-                            eprintln!("[atlas-notes] list failed: {error}");
-                            emit_storage(&context, "notes", Some(&error));
-                        }
-                    }
-                }
-            }
-            notes.sort_by(|left, right| {
-                right
-                    .updated_at
-                    .cmp(&left.updated_at)
-                    .then(left.id.cmp(&right.id))
-            });
-            feed.publish(&notes);
-            if let Some(note) = created {
-                // The created note is enough. The list behind it would open the
-                // page a second time.
-                context.emit("notesCreated", note_json(&note));
-            } else {
-                // The page asks again after it mounts. The first list can leave
-                // before that ask is heard, so a reload has to send the list too.
-                emit_notes(&context, &notes);
-            }
-        }
-    });
-    (sender, Some(subscription), reload_pending)
-}
-
-fn emit_notes(context: &ComponentContext, notes: &[Note]) {
-    context.emit(
-        "notes",
-        json!(notes.iter().map(note_json).collect::<Vec<_>>()),
-    );
-}
-
+/// A note in full: what the library shows of it, and its document.
 fn note_json(note: &Note) -> Value {
-    json!({
-        "id": note.id,
-        "title": note.title,
-        "doc": note.doc,
-        "text": note.text,
-        "createdAt": note.created_at,
-        "updatedAt": note.updated_at,
-        "version": note.version,
-        "unreadable": note.unreadable
-    })
+    let mut full = row_json(&note.clone().into());
+    full["doc"] = note.doc.clone();
+    full["text"] = json!(note.text);
+    full
+}
+
+fn row_json(row: &NoteRow) -> Value {
+    let mut json = json!({
+        "id": row.id,
+        "title": row.title,
+        "preview": row.preview,
+        "createdAt": row.created_at,
+        "updatedAt": row.updated_at,
+        "version": row.version,
+        "unreadable": row.unreadable
+    });
+    if let Some(content) = row.wordless() {
+        json["wordless"] = json!(content);
+    }
+    // Most notes name no other, and a library is a long list.
+    if !row.links.is_empty() {
+        json["links"] = json!(row.links);
+    }
+    json
 }
 
 /// Notes the demo screen shows; nothing is stored. Twelve of them, so the
@@ -1216,6 +1107,16 @@ impl NativeComponent for AtlasBridge {
                     let _ = self.notes_commands.send(NotesRequest::Save(save));
                 }
             }
+            "notes.read" => {
+                if let Some(ask) = note_body::BodyAsk::parse(args) {
+                    if self.agenda.read(cx).demo {
+                        let _ = self.notes_commands.send(NotesRequest::Body(ask));
+                    } else {
+                        note_body::read(self.context.clone(), self.note_reader.clone(), ask);
+                    }
+                }
+            }
+            "notes.search" => self.search.ask(args),
             "notes.reload" => {
                 let _ = self.notes_commands.send(NotesRequest::Reload);
             }
@@ -1341,9 +1242,7 @@ impl NativeComponent for AtlasBridge {
                 // The one retry every screen's banner sends: the tasks list, the
                 // journal and the notes each reload from their own Engine client.
                 self.agenda.update(cx, |agenda, _| agenda.reload_storage());
-                if !self.journal_reload_pending.swap(true, Ordering::AcqRel) {
-                    let _ = self.journal_commands.send(JournalRequest::Reload);
-                }
+                let _ = self.journal_commands.send(JournalRequest::Reload);
                 let _ = self.notes_commands.send(NotesRequest::Reload);
             }
             // «Сообщить об ошибке» and «Предложить идею»: the report, its log

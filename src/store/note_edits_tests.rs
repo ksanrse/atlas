@@ -2,8 +2,9 @@
 //! never written over.
 
 use super::journal_tests::FakeEngine;
-use super::{types, Engine, ErrorKind, Note, NoteEdits, NoteRefusal};
+use super::{types, Engine, ErrorKind, Note, NoteEdits, NoteRefusal, NoteRow};
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 const NOW: &str = "2026-10-24T09:00:00.000Z";
 
@@ -17,7 +18,7 @@ fn note(text: &str) -> Value {
         "propsJson":{"description":text,"kind":"note"},"deletedAt":null})
 }
 
-fn opened(object: Value) -> (FakeEngine, Engine, Note) {
+fn opened(object: Value) -> (FakeEngine, Engine, Arc<NoteRow>) {
     let fake = FakeEngine::start(vec![object]);
     let engine = fake.client();
     let read = engine.notes_list().unwrap().remove(0);
@@ -174,9 +175,9 @@ fn a_text_without_its_document_is_not_replaced() {
         object["contentJson"] = body;
         let (fake, engine, read) = opened(object.clone());
         assert!(read.unreadable, "{object}");
-        assert_eq!(read.text, "Важный текст");
+        assert_eq!(read.words.text(), "важный текст");
         let refused = NoteEdits::default()
-            .save(&engine, "n1", &read.version, "Имя", &read.doc)
+            .save(&engine, "n1", &read.version, "Имя", &doc(""))
             .unwrap_err();
         match refused {
             NoteRefusal::Failed(error) => assert_eq!(error.kind, ErrorKind::InvalidRequest),
@@ -202,4 +203,25 @@ fn an_empty_note_is_written_as_before() {
         assert_eq!(saved.unwrap().text, "Первое");
         fake.stop();
     }
+}
+
+/// The page opens on this read and saves by its version, so it has to be the
+/// one the list and the save count by.
+#[test]
+fn one_note_reads_as_the_list_has_it() {
+    let (fake, engine, listed) = opened(note("Моя"));
+    let whole = engine.note_get("n1").unwrap().unwrap();
+    assert_eq!(whole.doc, doc("Моя"));
+    assert_eq!(Arc::from(whole), listed);
+    assert_eq!(engine.note_get("n2").unwrap(), None);
+    fake.insert(note("Чужая"));
+    let read = engine.note_get("n1").unwrap().unwrap();
+    assert_eq!(read.text, "Чужая");
+    save(&mut NoteEdits::default(), &engine, &read.version, "Правка").unwrap();
+    let mut gone = note("Удалённая");
+    gone["deletedAt"] = json!(NOW);
+    fake.insert(gone);
+    assert_eq!(engine.note_get("n1").unwrap(), None);
+    fake.stop();
+    assert!(engine.note_get("n1").is_err());
 }

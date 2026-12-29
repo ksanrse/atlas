@@ -2,7 +2,7 @@
 // and those kept back. Nothing leaves this list until the Engine has stored it
 // or the person has said to drop it.
 import { computed, signal } from "nsh";
-import type { Note } from "./state";
+import type { NoteRow } from "./state";
 
 export type NoteDraft = {
   id: string;
@@ -10,14 +10,13 @@ export type NoteDraft = {
   /// What the Engine is sent, and the same page as the editor writes it.
   doc: unknown;
   body: string;
-  text: string;
   /// What the editor was opened on: the write is refused over any other.
   version: string;
 };
 
 /// Somebody else wrote the note first. `theirs` is what it says now, and
 /// nothing when they deleted it.
-export type NoteTrouble = { theirs: Note | null };
+export type NoteTrouble = { theirs: NoteRow | null };
 export type KeptDraft = NoteDraft & { trouble: NoteTrouble | null };
 
 const sending = signal<NoteDraft | null>(null);
@@ -63,8 +62,8 @@ function keep(draft: NoteDraft, trouble: NoteTrouble | null) {
 /// Sends the draft now, or keeps it: one save is under way at a time, and a
 /// note somebody else changed waits for the person's word.
 export function submitDraft(from: NoteDraft) {
-  const { id, title, doc, body, text, version } = from;
-  const draft: NoteDraft = { id, title, doc, body, text, version };
+  const { id, title, doc, body, version } = from;
+  const draft: NoteDraft = { id, title, doc, body, version };
   const trouble = keptDraft(draft.id)?.trouble ?? null;
   if (trouble || sending()) {
     keep(draft, trouble);
@@ -102,7 +101,7 @@ export function draftFailed(id: string | null) {
 }
 
 /// The Engine refused the draft: from here on this note is not sent by itself.
-export function draftRefused(id: string, theirs: Note | null) {
+export function draftRefused(id: string, theirs: NoteRow | null) {
   const away = sending();
   const draft = unsavedDraft(id);
   if (away?.id === id) sending.set(null);
@@ -110,7 +109,7 @@ export function draftRefused(id: string, theirs: Note | null) {
 }
 
 /// The library was read again: a refused draft is told what its note says now.
-export function refreshTroubles(library: readonly Note[]) {
+export function refreshTroubles(library: readonly NoteRow[]) {
   if (!kept().some((draft) => draft.trouble)) return;
   kept.set(
     kept().map((draft) =>

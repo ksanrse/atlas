@@ -1,7 +1,10 @@
+import { bodiesFrom, bodyOf, rowOf, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { keymap, mount, signal, Text, View } from "nsh";
 import {
   addNote,
   bindNoteCommands,
+  changeNotes,
   closeOpenNote,
   confirmNoteSave,
   flushNotes,
@@ -83,15 +86,19 @@ const edit = (words: string) => {
 const line = (...parts: unknown[]) =>
   sent.set([...sent(), parts.map((part) => JSON.stringify(part)).join(" ")]);
 
-setNotes(stored);
+setNotes(rowsOf(stored));
 bindNoteCommands({
+  read: bodiesFrom(() => stored),
+  search: searchIn(() => stored),
   create(title, doc) {
     line("create", title, doc);
     answer(() => {
       versions += 1;
       const id = `new${versions}`;
       const made = make(id, title, [], "");
-      addNote(put({ ...made, doc: doc as never, version: `v${versions}` }));
+      addNote(
+        bodyOf(put({ ...made, doc: doc as never, version: `v${versions}` })),
+      );
     });
   },
   save(id, title, doc, version) {
@@ -101,11 +108,12 @@ bindNoteCommands({
       if (failing) refuseNoteWrite({ id, reason: "failed" });
       else if (!before) refuseNoteWrite({ id, reason: "deleted" });
       else if (before.version !== version)
-        refuseNoteWrite({ id, reason: "changed", note: before });
+        refuseNoteWrite({ id, reason: "changed", note: rowOf(before) });
       else {
         versions += 1;
-        put({ ...before, title, doc: doc as never, version: `v${versions}` });
-        confirmNoteSave(id, `v${versions}`);
+        const version = `v${versions}`;
+        const saved = put({ ...before, title, doc: doc as never, version });
+        confirmNoteSave(id, version, rowOf(saved));
       }
     });
   },
@@ -113,21 +121,23 @@ bindNoteCommands({
     line("delete", id, version);
     const before = stored.find((note) => note.id === id);
     if (before && before.version !== version)
-      answer(() => refuseNoteWrite({ id, reason: "kept", note: before }));
+      answer(() =>
+        refuseNoteWrite({ id, reason: "kept", note: rowOf(before) }),
+      );
     else stored = stored.filter((note) => note.id !== id);
   },
-  reload: () => setNotes(stored),
+  reload: () => setNotes(rowsOf(stored)),
 });
 
 const actions: Record<string, () => void> = {
   // Somebody else's change, and the library read again after it.
   "1": () => {
     edit("чужая правка");
-    setNotes(stored);
+    setNotes(rowsOf(stored));
   },
   "2": () => {
     stored = stored.filter((note) => note.id !== "a");
-    setNotes(stored);
+    setNotes(rowsOf(stored));
   },
   // The same change, before this screen hears of it.
   "3": () => edit("тихая правка"),
@@ -142,10 +152,24 @@ const actions: Record<string, () => void> = {
   },
   "6": () => {
     failing = !failing;
-    if (!failing) setNotes([...stored]);
+    if (!failing) setNotes(rowsOf([...stored]));
   },
   "7": closeOpenNote,
   "8": flushNotes,
+  // The same as "1" and "2", told as a change to the library.
+  "9": () => {
+    edit("чужая правка");
+    changeNotes({ upsert: rowsOf(stored.slice(0, 1)), remove: [] });
+  },
+  "0": () => {
+    stored = stored.filter((note) => note.id !== "a");
+    changeNotes({ upsert: [], remove: ["a"] });
+  },
+  // The Engine answers again, and nothing in it has changed.
+  k: () => {
+    failing = false;
+    changeNotes({ upsert: [], remove: [] });
+  },
 };
 for (const [key, action] of Object.entries(actions))
   keymap.bind(`mod+${key}`, () => void action(), { overFocused: true });

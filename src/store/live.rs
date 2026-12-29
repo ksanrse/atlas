@@ -1,4 +1,4 @@
-//! Engine events invalidate snapshots; consumers always reload authoritative data.
+//! Engine events name what moved; consumers always read it from the Engine.
 use super::{transport::Lock, Engine};
 use serde_json::{json, Value};
 use std::{
@@ -17,8 +17,19 @@ const FIRST_PAUSE: Duration = Duration::from_secs(1);
 const MAX_PAUSE: Duration = Duration::from_secs(30);
 const IO_TIMEOUT: Duration = Duration::from_secs(1);
 const GREETING_TIMEOUT: Duration = Duration::from_secs(5);
-const RELOAD_INTERVAL: Duration = Duration::from_secs(30);
+const RELOAD_INTERVAL: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 30 });
 type Socket = WebSocket<TcpStream>;
+
+/// What a listener is told.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Signal {
+    /// This object was written or deleted.
+    Object(String),
+    /// A link moved.
+    Link,
+    /// Events may have been missed, or can be: look at everything.
+    Check,
+}
 
 /// Dropping the owner interrupts backoff immediately and reads within one timeout.
 pub(crate) struct Subscription {
@@ -35,7 +46,7 @@ impl Drop for Subscription {
 
 pub(crate) fn spawn(
     types: &'static [&'static str],
-    notify: impl FnMut() + Send + 'static,
+    notify: impl FnMut(Signal) + Send + 'static,
 ) -> Subscription {
     spawn_for(Engine::default(), types, notify)
 }
@@ -43,7 +54,7 @@ pub(crate) fn spawn(
 pub(crate) fn spawn_for(
     engine: Engine,
     types: &'static [&'static str],
-    mut notify: impl FnMut() + Send + 'static,
+    mut notify: impl FnMut(Signal) + Send + 'static,
 ) -> Subscription {
     let cancelled = Arc::new(AtomicBool::new(false));
     let stop = cancelled.clone();
@@ -61,7 +72,7 @@ pub(crate) fn spawn_for(
                 Ok(()) => pause = FIRST_PAUSE,
                 Err(error) => eprintln!("[storage] live events: {error}"),
             }
-            notify();
+            notify(Signal::Check);
             thread::park_timeout(pause);
             pause = (pause * 2).min(MAX_PAUSE);
         }
@@ -113,7 +124,7 @@ fn relay(
     lock: &Lock,
     types: &[&str],
     stop: &AtomicBool,
-    notify: &mut impl FnMut(),
+    notify: &mut impl FnMut(Signal),
 ) -> Result<(), String> {
     let mut socket = connect(lock, stop)?;
     socket
@@ -124,7 +135,7 @@ fn relay(
         return Ok(());
     }
     // The first snapshot may predate subscription acceptance.
-    notify();
+    notify(Signal::Check);
     let mut reload_at = Instant::now() + RELOAD_INTERVAL;
     while !stop.load(Ordering::Acquire) {
         let message = socket.read();
@@ -132,7 +143,11 @@ fn relay(
             break;
         }
         match message {
-            Ok(Message::Text(text)) if relevant(&text, types) => notify(),
+            Ok(Message::Text(text)) => {
+                if let Some(signal) = signal(&text, types) {
+                    notify(signal);
+                }
+            }
             Ok(Message::Close(_)) => return Ok(()),
             Ok(Message::Ping(_)) => {
                 socket.flush().map_err(|error| format!("pong: {error}"))?;
@@ -143,7 +158,7 @@ fn relay(
         }
         // Engine broadcast lag is silent, so even a healthy stream needs repair.
         if Instant::now() >= reload_at {
-            notify();
+            notify(Signal::Check);
             reload_at = Instant::now() + RELOAD_INTERVAL;
         }
     }
@@ -195,17 +210,25 @@ fn greet(socket: &mut Socket, stop: &AtomicBool) -> Result<(), String> {
     Err("Engine greeting cancelled or timed out".into())
 }
 
+#[cfg(test)]
 pub(super) fn relevant(text: &str, types: &[&str]) -> bool {
-    let Ok(event) = serde_json::from_str::<Value>(text) else {
-        return false;
-    };
-    match event["event"].as_str() {
-        Some("objects.changed") => match event["typeId"].as_str() {
-            Some(type_id) => types.contains(&type_id),
-            None => true,
-        },
-        Some("links.changed") => true,
-        _ => false,
+    signal(text, types).is_some()
+}
+
+fn signal(text: &str, types: &[&str]) -> Option<Signal> {
+    let event: Value = serde_json::from_str(text).ok()?;
+    match event["event"].as_str()? {
+        "objects.changed" => {
+            let ours = event["typeId"]
+                .as_str()
+                .is_none_or(|id| types.contains(&id));
+            ours.then(|| match event["id"].as_str() {
+                Some(id) => Signal::Object(id.to_owned()),
+                None => Signal::Check,
+            })
+        }
+        "links.changed" => Some(Signal::Link),
+        _ => None,
     }
 }
 

@@ -1,7 +1,7 @@
 // A note's properties: each one has a key that never changes, and a label
 // looked up by the interface language. Russian is the only language so far.
 import { signal } from "nsh";
-import type { Note } from "./state";
+import type { NoteRow } from "./state";
 
 export type Language = "ru";
 export const LANGUAGE: Language = "ru";
@@ -38,7 +38,7 @@ export function noteSaved(id: string, at = new Date().toISOString()) {
 
 export function propertyValue(
   key: NotePropertyKey,
-  note: Note,
+  note: Pick<NoteRow, "id" | "createdAt" | "updatedAt">,
   dates: DateFormats,
 ): string {
   if (key === "type") return propertyLabel("core.note");

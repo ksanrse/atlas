@@ -1,3 +1,5 @@
+import { bodiesFrom, rowOf, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { keymap, mount, signal, Text, View } from "nsh";
 import {
   bindNoteCommands,
@@ -14,7 +16,7 @@ import type { Note } from "./state";
 /// screen, for a test to read.
 
 const colors = fallback.colors;
-const library: Note[] = Array.from({ length: 3 }, (_, index) => ({
+let library: Note[] = Array.from({ length: 3 }, (_, index) => ({
   id: `note-${index}`,
   title: `Заметка ${index + 1}`,
   doc: {
@@ -32,15 +34,23 @@ const library: Note[] = Array.from({ length: 3 }, (_, index) => ({
 }));
 const sent = signal("");
 
-setNotes(library);
+setNotes(rowsOf(library));
 bindNoteCommands({
+  read: bodiesFrom(() => library),
+  search: searchIn(() => library),
   create() {},
-  save: (id: string, _title: string, doc: unknown) => {
+  save: (id: string, title: string, doc: unknown) => {
+    library = library.map((note) =>
+      note.id === id ? { ...note, title, doc } : note,
+    );
     sent.set(`отправлено: ${JSON.stringify(doc)}`);
-    setTimeout(() => confirmNoteSave(id), 30);
+    setTimeout(
+      () => confirmNoteSave(id, "", rowOf({ ...library[0]!, id, title, doc })),
+      30,
+    );
   },
   remove() {},
-  reload: () => setNotes(library),
+  reload: () => setNotes(rowsOf(library)),
 });
 
 function Fixture() {
