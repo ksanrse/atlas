@@ -1,6 +1,7 @@
 import { Text, View, signal } from "nsh";
 import type { ThemeColors } from "./themes";
-import { SettingsRow, SettingsSection, Toggle } from "./settings";
+import { SettingsRow, SettingsSection } from "./settings";
+import { Toggle } from "./toggle";
 import { DevelopersSection } from "./dev-settings";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";

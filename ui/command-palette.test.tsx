@@ -24,7 +24,7 @@ test("command palette: lists commands and opens the graph", async () => {
   await app.type(field, "граф");
   expect(app.texts()).not.toContain("Новая заметка");
   await app.keyboard.press("enter");
-  await app.waitFor("text:Показывать связи");
+  await app.waitFor("text:Связи");
   expect(app.count(field)).toEqual(0);
 });
 

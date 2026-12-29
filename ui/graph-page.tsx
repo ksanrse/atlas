@@ -15,8 +15,8 @@ import {
   PageBarGround,
 } from "./page-bar";
 import { secondarySize } from "./reading-size";
-import { SWITCH_HEIGHT, SWITCH_TRACK, Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
+import { Toggle, TOGGLE_HEIGHT } from "./toggle";
 
 const STORE = "mundus.atlas.graph.links.v1";
 /// The line of the page's name.
@@ -76,9 +76,9 @@ function GraphBar(props: { colors: ThemeColors }) {
         class="absolute flex-row items-center"
         desktop={{ windowDrag: false }}
         style={{
-          top: barControlTop(SWITCH_HEIGHT),
-          right: noteBarTrailing(barControlTop(SWITCH_TRACK)),
-          height: SWITCH_HEIGHT,
+          top: barControlTop(TOGGLE_HEIGHT),
+          right: noteBarTrailing(barControlTop(TOGGLE_HEIGHT)),
+          height: TOGGLE_HEIGHT,
         }}
       >
         <View
@@ -88,12 +88,12 @@ function GraphBar(props: { colors: ThemeColors }) {
           style={{ paddingRight: 8, cursor: "pointer" }}
         >
           <Text class="text-[13px]" style={{ color: props.colors.muted }}>
-            Показывать связи
+            Связи
           </Text>
         </View>
         <Toggle
           colors={props.colors}
-          label="Показывать связи"
+          label="Связи"
           on={linksOn()}
           onPress={toggleLinks}
         />

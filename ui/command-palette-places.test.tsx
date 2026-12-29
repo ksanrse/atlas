@@ -25,7 +25,7 @@ const places: [string, (app: App) => Promise<unknown>][] = [
     async (app) => {
       await app.keyboard.press("mod+p");
       await app.press("text:Открыть граф");
-      await app.waitFor("text:Показывать связи");
+      await app.waitFor("text:Связи");
     },
   ],
   [
@@ -60,7 +60,7 @@ for (const [place, go] of places)
       await app.keyboard.press("backspace");
       await app.type(field, "граф");
       await app.keyboard.press("enter");
-      await app.waitFor("text:Показывать связи");
+      await app.waitFor("text:Связи");
       expect(app.count(field)).toEqual(0);
     }
   });
@@ -72,7 +72,7 @@ test("command palette keys: a press on a row runs it", async () => {
     await app.keyboard.press(key);
     await app.waitFor(field);
     await app.press("text:Открыть граф");
-    await app.waitFor("text:Показывать связи");
+    await app.waitFor("text:Связи");
     expect(app.count(field)).toEqual(0);
   }
 });
@@ -88,7 +88,7 @@ test("command palette keys: the other key changes an open window", async () => {
   await app.waitFor(commands);
   expect(app.count(search)).toEqual(0);
   await app.keyboard.press("enter");
-  await app.waitFor("text:Показывать связи");
+  await app.waitFor("text:Связи");
 });
 
 test("command palette keys: the graph lets go of the mouse under a window", async () => {
@@ -100,7 +100,7 @@ test("command palette keys: the graph lets go of the mouse under a window", asyn
     (app.nativeProps("id:note-graph")?.props as { under: object[] }).under;
   await app.keyboard.press("mod+p");
   await app.press("text:Открыть граф");
-  await app.waitFor("text:Показывать связи");
+  await app.waitFor("text:Связи");
   await app.nativeEvent("id:note-graph", "shown", {
     nodes: 1,
     edges: 0,
@@ -130,7 +130,7 @@ test("command palette keys: the window's menu covers the graph only while open",
     (app.nativeProps("id:note-graph")?.props as { covered: boolean }).covered;
   await app.keyboard.press("mod+p");
   await app.press("text:Открыть граф");
-  await app.waitFor("text:Показывать связи");
+  await app.waitFor("text:Связи");
   expect(covered()).toBe(false);
   await app.press("label:Меню");
   await app.wait(100);

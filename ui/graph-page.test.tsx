@@ -79,11 +79,10 @@ const graphProps = (app: Awaited<ReturnType<typeof open>>) =>
 
 test("graph page: the switch is as far from the right edge as from the top", async () => {
   const app = await open("./graph-page-fixture.tsx", page);
-  const toggle = app.layout("id:toggle:Показывать связи")!;
+  const toggle = app.layout("id:toggle:Связи")!;
   const whole = app.layout("id:graph-page")!;
   const right = whole.x + whole.width - (toggle.x + toggle.width);
-  // The pill is drawn four points inside the box that takes the press.
-  expect(Math.abs(right - (toggle.y + 4 - whole.y)) <= 1).toBe(true);
+  expect(Math.abs(right - (toggle.y - whole.y)) <= 1).toBe(true);
 });
 
 test("graph page: the name and the switch stand on one line, over the graph", async () => {
@@ -94,21 +93,34 @@ test("graph page: the name and the switch stand on one line, over the graph", as
   expect([area.y, area.height]).toEqual([whole.y, whole.height]);
   const middle = (box: Box) => [box.x + box.width / 2, box.y + box.height / 2];
   const name = middle(app.layout("text:Граф")!);
-  const toggle = middle(app.layout("id:toggle:Показывать связи")!);
+  const toggle = middle(app.layout("id:toggle:Связи")!);
   expect(Math.abs(name[0] - (whole.x + whole.width / 2)) <= 1).toBe(true);
   expect(Math.abs(name[1] - toggle[1]) <= 1).toBe(true);
 });
 
 test("graph page: the words beside the switch turn it too", async () => {
   const app = await open("./graph-page-fixture.tsx", page);
-  await app.press("text:Показывать связи");
+  await app.press("text:Связи");
   expect(graphProps(app).links.on).toBe(false);
+});
+
+test("graph page: the switch follows a drag to the end it is let go at", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  const drag = (x: number) => app.drag("id:toggle:Связи", { x, y: 0 });
+  await drag(30);
+  expect(graphProps(app).links.on).toBe(true);
+  await drag(-30);
+  expect(graphProps(app).links.on).toBe(false);
+  await drag(-30);
+  expect(graphProps(app).links.on).toBe(false);
+  await drag(30);
+  expect(graphProps(app).links.on).toBe(true);
 });
 
 test("graph page: links are drawn until switched off", async () => {
   const app = await open("./graph-page-fixture.tsx", page);
   expect(graphProps(app).links.on).toBe(true);
-  const press = () => app.press("id:toggle:Показывать связи");
+  const press = () => app.press("id:toggle:Связи");
   await press();
   expect(graphProps(app).links).toEqual({ on: false, fade: true });
   await press();

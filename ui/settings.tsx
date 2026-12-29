@@ -1,4 +1,4 @@
-import { Popover, Switch } from "nsh/base";
+import { Popover } from "nsh/base";
 import { Glyph } from "./glyph";
 import { type ViewRef, Scroll, Text, View, signal } from "nsh";
 import { PageScroll, SectionTitle } from "./kit";
@@ -12,8 +12,8 @@ const VISIBLE_OPTIONS = 12;
 
 /// Settings primitives: a page column, a group of rows and a drop-down. They
 /// wear the shared parts' tokens (`SectionTitle`, colors, hover wash) so a
-/// screen that uses them matches the rest of the app; the switch is the host's
-/// own, through `atlas.toggle`.
+/// screen that uses them matches the rest of the app; the switch is
+/// `Toggle` (`toggle.tsx`).
 
 /** Whether the palette paints on a dark background, for the hover wash. */
 export function darkColors(colors: ThemeColors) {
@@ -137,84 +137,6 @@ export function SettingsRow(props: {
     >
       {body}
     </View>
-  );
-}
-
-/** The settings switch: the same pill `atlas.toggle` drew, on `nsh/base`'s
- * `Switch` (presses, keyboard, focus, disabled state and accessibility). */
-const SWITCH_WIDTH = 44.8;
-export const SWITCH_HEIGHT = 28.8;
-export const SWITCH_TRACK = 20.8;
-const SWITCH_INSET = 1.6;
-const SWITCH_THUMB = 24;
-
-export function Toggle(props: {
-  colors: ThemeColors;
-  label: string;
-  on: boolean;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  const colors = props.colors;
-  const dark = darkColors(colors);
-  const trackOn = dark
-    ? mixHex(colors.accent, "#000000", 0.14)
-    : mixHex(colors.accent, "#ffffff", 0.1);
-  const trackOff = mixHex(colors.card, colors.foreground, dark ? 0.18 : 0.1);
-  const borderOn = mixHex(trackOn, "#ffffff", 0.12);
-  const borderOff = mixHex(trackOff, colors.foreground, 0.08);
-  const thumb = dark ? mixHex(colors.card, "#ffffff", 0.96) : "#ffffff";
-  const thumbBorder = mixHex(thumb, "#000000", dark ? 0.1 : 0.08);
-  const at = () => (props.on ? 1 : 0);
-  const blend = (from: string, to: string) => mixHex(from, to, at());
-  return (
-    <Switch
-      checked={props.on}
-      disabled={!!props.disabled}
-      testID={`toggle:${props.label}`}
-      accessibilityLabel={props.label}
-      style={{
-        width: SWITCH_WIDTH,
-        height: SWITCH_HEIGHT,
-        flexShrink: 0,
-        cursor: props.disabled ? "default" : "pointer",
-        opacity: props.disabled ? 0.5 : 1,
-      }}
-      trackStyle={{
-        position: "absolute",
-        left: 0,
-        top: (SWITCH_HEIGHT - SWITCH_TRACK) / 2,
-        width: SWITCH_WIDTH,
-        height: SWITCH_TRACK,
-        borderRadius: 999,
-        borderWidth: 1,
-        backgroundColor: blend(trackOff, trackOn),
-        borderColor: blend(borderOff, borderOn),
-        transitionProperty: "background-color, border-color",
-        transitionDuration: "220ms",
-        transitionTimingFunction: "cubic-bezier(0.33, 1, 0.68, 1)",
-      }}
-      thumbStyle={{
-        position: "absolute",
-        left: SWITCH_INSET,
-        transform: [
-          {
-            translateX: (SWITCH_WIDTH - SWITCH_THUMB - 2 * SWITCH_INSET) * at(),
-          },
-        ],
-        top: SWITCH_INSET,
-        width: SWITCH_THUMB,
-        height: SWITCH_TRACK - 2 * SWITCH_INSET,
-        borderRadius: 999,
-        borderWidth: 1,
-        backgroundColor: thumb,
-        borderColor: thumbBorder,
-        transitionProperty: "transform",
-        transitionDuration: "220ms",
-        transitionTimingFunction: "cubic-bezier(0.33, 1, 0.68, 1)",
-      }}
-      onChange={() => props.onPress()}
-    />
   );
 }
 
