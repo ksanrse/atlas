@@ -17,6 +17,20 @@ test("graph page: says when there is nothing, and what is drawn", async () => {
   expect(app.count("label:Граф: узлов 2, связей 1")).toEqual(1);
 });
 
+test("graph page: a drag is told to the end, not only its first step", async () => {
+  const app = await open("./graph-drag-fixture.tsx", page);
+  await app.drag(graph, { x: 120, y: -40 });
+  const told = app.texts("id:told").join("");
+  const at = (kind: string) =>
+    told
+      .match(new RegExp(`${kind} (\\S+) ([^,\\s]+)`))!
+      .slice(1)
+      .map(Number);
+  const [down, move, up] = ["down", "move", "up"].map(at);
+  expect([move[0] - down[0], move[1] - down[1]]).toEqual([120, -40]);
+  expect(up).toEqual(move);
+});
+
 const named = (app: Awaited<ReturnType<typeof open>>) =>
   (app.nativeProps(graph)?.props as { named?: unknown }).named ?? null;
 

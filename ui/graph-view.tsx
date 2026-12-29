@@ -159,6 +159,13 @@ export function NoteGraphView(props: {
     view = node;
     box.ref(node);
   };
+  const letGo = (event: { locationX: number; locationY: number }) =>
+    tell({
+      type: "up",
+      x: event.locationX,
+      y: event.locationY,
+      button: "left",
+    });
   return (
     <View
       ref={hold}
@@ -183,23 +190,13 @@ export function NoteGraphView(props: {
         tell({ type: "move", x: event.position.x, y: event.position.y })
       }
       onMouseLeave={() => tell({ type: "leave" })}
-      onPressUp={(event) =>
-        tell({
-          type: "up",
-          x: event.position.x,
-          y: event.position.y,
-          button: "left",
-        })
+      // A press ends once the mouse moves away, and the mouse's own moves stop
+      // while its button is held: a drag is heard as the touch it also is.
+      onTouchMove={(event) =>
+        tell({ type: "move", x: event.locationX, y: event.locationY })
       }
-      onMouseUp={(event) => {
-        if (event.button !== "left") return;
-        tell({
-          type: "up",
-          x: event.position.x,
-          y: event.position.y,
-          button: "left",
-        });
-      }}
+      onTouchEnd={letGo}
+      onTouchCancel={letGo}
       onWheel={(event) => {
         const unit = event.deltaMode === "lines" ? 20 : 1;
         tell({

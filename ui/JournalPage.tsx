@@ -878,8 +878,18 @@ export function JournalPage(props: {
     }
     const opening = !feedOpened;
     feedOpened = true;
+    if (opening) openingScroll = true;
     queueMicrotask(() => feedRef?.scrollToEnd({ animated: !opening }));
   });
+  // The page takes its size over a few layouts: until the reader moves it, the
+  // opening scroll is repeated after each, or the newest entry stays under the
+  // composer.
+  let openingScroll = false;
+  let feedScrollY = 0;
+  const settleOpening = () => {
+    if (openingScroll && !focusedJournalId())
+      feedRef?.scrollToEnd({ animated: false });
+  };
   // An entry removed elsewhere takes its editor with it: what was typed there
   // moves to the composer instead of going down with the bubble.
   effect(() => {
@@ -977,6 +987,13 @@ export function JournalPage(props: {
               if (prev.width !== width || prev.height !== height) {
                 feedBox.set({ width, height });
               }
+              settleOpening();
+            }}
+            onScroll={(e) => {
+              const y = e.offset.y;
+              const below = e.contentSize.height - y - e.size.height;
+              if (y < feedScrollY && below > 1) openingScroll = false;
+              feedScrollY = y;
             }}
             contentStyle={{ flexGrow: 1 }}
             // No scroll bar: the journal is read from its own top, and a thumb
@@ -990,6 +1007,7 @@ export function JournalPage(props: {
           >
             <View
               onMouseLeave={leaveJournalDates}
+              onLayout={settleOpening}
               class="mx-auto justify-end"
               style={{
                 width: threadSpan(),

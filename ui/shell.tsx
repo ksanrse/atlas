@@ -14,7 +14,7 @@ import {
 } from "nsh";
 import { Input } from "nsh/base";
 import type { Point } from "nsh";
-import { Application, Menu, Window } from "nsh/desktop";
+import { Application, Menu, Window, focusedWindow } from "nsh/desktop";
 import type { WindowRef } from "nsh/desktop";
 import { popupNativeMenu } from "./native-menu";
 import "./fonts";
@@ -1339,6 +1339,10 @@ export function Shell(props: {
     const close = keymap.bind(
       active.close,
       () => {
+        // The key is the app's, whichever window has it: over the settings it
+        // is theirs to close.
+        const front = focusedWindow();
+        if (front?.id === "settings") return front.close();
         const key = activeTabKey();
         if (tabs().some((tab) => tab.key === key)) closeTab(key);
         else requestWindowClose();
