@@ -204,9 +204,8 @@ vX.Y.Z»). Молчание, «выглядит готовым», зелёный
 Для проверки работы агент поднимает демо: `just demo`. Это единственный запуск, который разрешён без спроса.
 
 Платного сертификата нет, нотаризации нет, SignPath не подключаем. macOS-бандл
-подписывается ad-hoc (`codesign --force --deep --sign -` в
-`scripts/release.py`), поэтому Windows показывает SmartScreen, а macOS —
-Gatekeeper. Шаги для человека живут в `README.md`, раздел «Installing»:
+подписывается ad-hoc (`nsh package --sign -` в `scripts/release.py package`),
+поэтому Windows показывает SmartScreen, а macOS — Gatekeeper. Шаги для человека живут в `README.md`, раздел «Installing»:
 Windows — «More info → Run anyway»; macOS — правый клик → «Open», иначе
 «Privacy & Security → Open Anyway», а на «повреждено» —
 `xattr -dr com.apple.quarantine /Applications/Atlas.app`. Обещать
@@ -234,14 +233,19 @@ Windows — «More info → Run anyway»; macOS — правый клик → «
   В репозиторий он не попадает, и в логи его выводить нельзя. Ключ выпущен
   один раз (`nsh keygen`): новая пара ломает доверие у уже установленных
   копий.
-- Раскладка пакета — та, что ждёт `Installation::of`: `nsh/app.json` и
-  `nsh/assets/nsh-updater.json` рядом с exe, на macOS — в
-  `Contents/Resources/nsh`. Архив обновления держит один каталог верхнего
-  уровня. Имя архива — `atlas-<версия>-<os>-<arch>.<ext>`. Всё это пишет
-  `scripts/release.py package`.
+- Раскладку пакета пишет `nsh package`: `nsh/app.json` и
+  `nsh/assets/nsh-updater.json` лежат рядом с исполняемым файлом, на macOS —
+  в `Contents/Resources/nsh`; обновляющий архив держит один каталог верхнего
+  уровня (`Atlas.app` или `Atlas`) и исполняемый файл `Atlas`. Это та
+  раскладка, которую ждёт `Installation::of`. Имя архива у NSH —
+  `Atlas-<версия>-<os>-<arch>.<ext>`; `scripts/release.py package` переименовывает
+  его в `atlas-<версия>-<os>-<arch>.<ext>`, собирает из готового `.app` диск
+  `Atlas-<версия>.dmg` и Windows-установщик `Atlas-Setup-<версия>.exe` (NSIS),
+  а временные файлы NSH (`Atlas.zip`, `Atlas.iss`, `Atlas-setup.exe`) убирает.
 - Манифест `latest.json` и подпись `latest.json.sig` пишет
   `scripts/release.py manifest` через `nsh update-manifest`. Нужен CLI NSH
-  той же версии, что `nsh-base`; в `publish` он скачивается готовым.
+  той же версии, что `nsh-core` из `Cargo.lock` (её читает
+  `scripts/nsh_version.py`); в `publish` он скачивается готовым.
 - Каналы: стабильный — `releases/latest/download/latest.json` (github
   `ksanrse/atlas`), пробный — тег `nightly`, куда ночная сборка кладёт свой
   манифест. Ночная версия называется `X.Y.Z-nightly.N`: иначе обновление не
@@ -255,11 +259,23 @@ Windows — «More info → Run anyway»; macOS — правый клик → «
 
 Проверка изменений — `.github/workflows/ci.yml` (`CI`): на каждый PR и на push
 в `main`. Джобы: `prepare` (правила версий: `python scripts/test_release.py`,
-`python scripts/test_release_notes.py`), `check` (`hk check --all`),
-`Build (x86_64-pc-windows-msvc)`, `Build (aarch64-apple-darwin)` и
-`UI tests (nsh)` — тесты экранов. Сборка Windows и macOS без `--release`:
-релизная сборка, упаковка и Android живут в `release.yml` и на каждый PR не
-идут. Linux в матрице сборки нет; на Linux идёт только гейт.
+`python scripts/test_release_notes.py`, `python scripts/test_nsh_version.py`),
+`check` (`hk check --all`), `Build (x86_64-pc-windows-msvc)`,
+`Build (aarch64-apple-darwin)` и `UI tests (nsh)` — тесты экранов. Сборка
+Windows и macOS упаковывает приложение через `nsh package` (на macOS с
+ad-hoc подписью `--sign -`); отдельной `cargo build --release` сборки больше
+нет. Упаковка, DMG, установщик и Android живут в `release.yml` и на каждый PR
+не идут. Android собирается без Rust-крейта: телефонный экран им не пользуется,
+поэтому шаг `APK` убирает `dependencies` из `ui/nsh.json` и берёт готовый
+рантайм NSH. Linux в матрице сборки нет; на Linux идёт
+только гейт.
+
+`UI tests (nsh)` собирает headless-раннер с Rust-крейтом приложения, поэтому
+в нём тоже стоят Rust и Linux-зависимости. В обоих workflow каталог сборки
+Cargo вынесен в корень (`CARGO_TARGET_DIR`): `nsh package` и `nsh test` пишут
+в него, а не в `ui/target`, и `rust-cache` сохраняет собранные зависимости.
+Правка экранов ключ кэша не меняет — в него входят `Cargo.lock` и манифесты,
+а не `ui/`.
 
 Локальный гейт — `hk` (`hk.pkl`), тот же список, что и в CI. На pre-commit он
 лёгкий: `cargo check` вместе с гейтом размера (`scripts/hk-cargo-gate.mjs`),

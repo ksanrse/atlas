@@ -4,7 +4,6 @@ import io
 import json
 import os
 from pathlib import Path
-import plistlib
 import shutil
 import subprocess
 import tarfile
@@ -17,6 +16,86 @@ import release
 from release import (
     next_version, nightly_base, nightly_tag, numeric_version, parse_nightly, set_version, version_code, version_tuple,
 )
+
+
+
+def fake_nsh_package(args, **kwargs):
+    """Stand-in for `nsh package` and `hdiutil`, writing the layout NSH writes."""
+    command = Path(args[0]).name.lower()
+    if command == "hdiutil":
+        Path(args[-1]).write_bytes(b"disk image")
+        return subprocess.CompletedProcess(args, 0)
+    if command not in ("nsh", "nsh.exe"):
+        raise AssertionError(f"unexpected command {args}")
+    assert args[1:4] == ["package", "ui", "--target"], args
+    target = args[args.index("--target") + 1]
+    bundle = json.loads(Path("ui/nsh.json").read_text(encoding="utf-8"))
+    version = bundle["version"]
+    stem = release.output_stem(bundle)
+    archive_stem = release.archive_stem(bundle)
+    platform = {
+        "windows": "windows-x86_64",
+        "macos": "macos-aarch64",
+        "linux": "linux-x86_64",
+    }[target]
+    dist = Path("dist")
+    dist.mkdir(exist_ok=True)
+    app_info = '{"name":"Atlas","id":"com.mundus.atlas","sentinel":"nsh"}'
+    updater = (
+        '{"id":"com.mundus.atlas","version":"%s","github":"test/atlas","sentinel":"nsh"}'
+        % version
+    )
+    if target == "windows":
+        app = dist / stem
+        shutil.rmtree(app, ignore_errors=True)
+        (app / "nsh" / "assets").mkdir(parents=True)
+        (app / f"{stem}.exe").write_bytes(b"nsh executable")
+        (app / "dxcompiler.dll").write_bytes(b"nsh dxc")
+        (app / "nsh" / "app.json").write_text(app_info, encoding="utf-8")
+        (app / "nsh" / "assets" / "nsh-updater.json").write_text(updater, encoding="utf-8")
+        with zipfile.ZipFile(dist / f"{stem}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.write(app / f"{stem}.exe", f"{stem}/{stem}.exe")
+        with zipfile.ZipFile(
+            dist / f"{archive_stem}-{version}-{platform}.zip", "w", zipfile.ZIP_DEFLATED
+        ) as archive:
+            for path in sorted(app.rglob("*")):
+                if path.is_file():
+                    archive.write(path, path.relative_to(dist).as_posix())
+        # NSH writes an Inno Setup script and, when ISCC is present, its installer.
+        (dist / f"{stem}.iss").write_text("inno", encoding="utf-8")
+        (dist / f"{stem}-setup.exe").write_bytes(b"inno")
+    elif target == "macos":
+        assert args[args.index("--arch") + 1] == "arm64", args
+        assert args[args.index("--sign") + 1] == "-", args
+        app = dist / f"{stem}.app"
+        contents = app / "Contents"
+        shutil.rmtree(app, ignore_errors=True)
+        (contents / "MacOS").mkdir(parents=True)
+        (contents / "Resources" / "nsh" / "assets").mkdir(parents=True)
+        (contents / "MacOS" / stem).write_bytes(b"nsh executable")
+        (contents / "Info.plist").write_text("nsh plist", encoding="utf-8")
+        (contents / "Resources" / "nsh" / "app.json").write_text(app_info, encoding="utf-8")
+        (contents / "Resources" / "nsh" / "assets" / "nsh-updater.json").write_text(
+            updater, encoding="utf-8"
+        )
+        with tarfile.open(
+            dist / f"{archive_stem}-{version}-{platform}.tar.gz", "w:gz"
+        ) as archive:
+            archive.add(app, arcname=app.name)
+    else:
+        app = dist / stem
+        shutil.rmtree(app, ignore_errors=True)
+        (app / "nsh" / "assets").mkdir(parents=True)
+        (app / stem).write_bytes(b"nsh executable")
+        (app / "nsh" / "app.json").write_text(app_info, encoding="utf-8")
+        (app / "nsh" / "assets" / "nsh-updater.json").write_text(updater, encoding="utf-8")
+        with tarfile.open(dist / f"{stem}.tar.gz", "w:gz") as archive:
+            archive.add(app, arcname=app.name)
+        with tarfile.open(
+            dist / f"{archive_stem}-{version}-{platform}.tar.gz", "w:gz"
+        ) as archive:
+            archive.add(app, arcname=app.name)
+    return subprocess.CompletedProcess(args, 0)
 
 
 def test_release():
@@ -275,51 +354,65 @@ def test_release():
             assert git("rev-parse", "origin/main") == concurrent
             assert not git("tag", "--list", "v1.0.2")
 
-            # Archives carry one top directory, the executable and the files the
-            # updater reads: `nsh/app.json` and `nsh/assets/nsh-updater.json`.
-            for target in ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]:
-                filename = "atlas.exe" if "windows" in target else "atlas"
-                binary = Path("target") / target / "release" / filename
-                binary.parent.mkdir(parents=True, exist_ok=True)
-                binary.write_bytes(b"test executable")
-                with patch.object(release.subprocess, "run") as signer:
+            # `nsh package` writes the app and its resources; release.py only
+            # renames the update archive to the lower-case name an installed
+            # copy expects and builds the disk image.
+            commands = {
+                "x86_64-pc-windows-msvc": [
+                    "nsh", "package", "ui", "--target", "windows", "-o", "dist",
+                ],
+                "x86_64-unknown-linux-gnu": [
+                    "nsh", "package", "ui", "--target", "linux", "-o", "dist",
+                ],
+                "aarch64-apple-darwin": [
+                    "nsh", "package", "ui", "--target", "macos", "--arch", "arm64",
+                    "--sign", "-", "-o", "dist",
+                ],
+            }
+            for target in commands:
+                with patch.object(release.subprocess, "run", side_effect=fake_nsh_package) as invoke:
                     release.package(target)
-                    assert signer.called == ("apple" in target)
+                calls = [call.args[0] for call in invoke.call_args_list]
+                assert calls[0] == commands[target], calls
+                assert all(call[0] == "nsh" or call[0] == "hdiutil" for call in calls), calls
+                assert not any(call[0] == "codesign" for call in calls), calls
                 stem = f"dist/atlas-1.0.2-{release.PLATFORMS[target]}"
+                names = {path.name for path in Path("dist").iterdir()}
                 if "windows" in target:
+                    assert "Atlas-1.0.2-windows-x86_64.zip" not in names, names
+                    assert "Atlas.zip" not in names, names
+                    assert "Atlas.iss" not in names, names
+                    assert "Atlas-setup.exe" not in names, names
+                    assert (Path("dist") / "Atlas" / "Atlas.exe").is_file()
                     with zipfile.ZipFile(stem + ".zip") as archive:
-                        assert archive.read("Atlas/" + filename) == b"test executable"
+                        assert archive.read("Atlas/Atlas.exe") == b"nsh executable"
                         config = json.loads(archive.read("Atlas/nsh/assets/nsh-updater.json"))
-                        assert json.loads(archive.read("Atlas/nsh/app.json")) == {"id": "com.mundus.atlas"}
+                        assert json.loads(archive.read("Atlas/nsh/app.json")) == {
+                            "name": "Atlas", "id": "com.mundus.atlas", "sentinel": "nsh",
+                        }
                         assert config["version"] == "1.0.2"
                         assert config["github"] == "test/atlas"
-                        assert config["publicKey"] == "kWtdtixa7w/DEba5C5+fC5pSgUstdDOI0jRdt8zUDIc="
+                        assert config["sentinel"] == "nsh"
                 else:
+                    assert f"Atlas-1.0.2-{release.PLATFORMS[target]}.tar.gz" not in names, names
+                    if "apple" in target:
+                        assert "Atlas-image" not in names, names
+                        assert any("Atlas-1.0.2.dmg" in call[-1] for call in calls), calls
+                    else:
+                        assert "Atlas.tar.gz" not in names, names
                     with tarfile.open(stem + ".tar.gz") as archive:
                         executable = (
-                            "Atlas.app/Contents/MacOS/atlas" if "apple" in target
-                            else "Atlas/atlas"
+                            "Atlas.app/Contents/MacOS/Atlas" if "apple" in target
+                            else "Atlas/Atlas"
                         )
-                        assert archive.extractfile(executable).read() == b"test executable"
+                        assert archive.extractfile(executable).read() == b"nsh executable"
                         if "apple" in target:
-                            plist = plistlib.load(archive.extractfile("Atlas.app/Contents/Info.plist"))
-                            assert plist["CFBundleShortVersionString"] == "1.0.2"
-                            # The key is what makes macOS ask for the
-                            # microphone: its absence refuses every recording.
-                            assert plist["NSMicrophoneUsageDescription"]
+                            assert archive.extractfile("Atlas.app/Contents/Info.plist").read() == b"nsh plist"
                             config = json.loads(archive.extractfile(
                                 "Atlas.app/Contents/Resources/nsh/assets/nsh-updater.json"
                             ).read())
                             assert config["version"] == "1.0.2"
-                            # The disk image stages the bundle beside an
-                            # /Applications shortcut, then takes the stage away.
-                            assert not (Path("dist") / "Atlas-image").exists()
-                            # Its name is read by a person, not by
-                            # `nsh update-manifest`: `Atlas-<version>.dmg`.
-                            assert any(
-                                str(Path("dist") / "Atlas-1.0.2.dmg") in call.args[0]
-                                for call in signer.call_args_list
-                            ), signer.call_args_list
+                            assert config["sentinel"] == "nsh"
                 assert any(release.UPDATE_ARCHIVE.fullmatch(path.name) for path in Path("dist").iterdir())
 
             # The manifest names every archive, and the key goes to a file only
@@ -346,27 +439,23 @@ def test_release():
             set_version("1.0.2", bundle_version="1.0.2-nightly.1")
             for stale in Path("dist").glob("atlas-*"):
                 stale.unlink()
-            for target in ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]:
-                filename = "atlas.exe" if "windows" in target else "atlas"
-                binary = Path("target") / target / "release" / filename
-                binary.parent.mkdir(parents=True, exist_ok=True)
-                binary.write_bytes(b"test executable")
-                with patch.object(release.subprocess, "run") as signer:
+            for target in commands:
+                with patch.object(release.subprocess, "run", side_effect=fake_nsh_package) as invoke:
                     release.package(target)
-                    assert signer.called == ("apple" in target)
+                calls = [call.args[0] for call in invoke.call_args_list]
                 platform = release.PLATFORMS[target]
-                archive = Path("dist") / f"atlas-1.0.2-nightly.1-{platform}{'.zip' if 'windows' in target else '.tar.gz'}"
+                extension = ".zip" if "windows" in target else ".tar.gz"
+                archive = Path("dist") / f"atlas-1.0.2-nightly.1-{platform}{extension}"
                 assert archive.is_file(), archive
                 assert release.UPDATE_ARCHIVE.fullmatch(archive.name)
-                crate_named = Path("dist") / f"atlas-1.0.2-{platform}{'.zip' if 'windows' in target else '.tar.gz'}"
-                assert not crate_named.exists(), crate_named
+                names = {path.name for path in Path("dist").iterdir()}
+                crate_named = f"atlas-1.0.2-{platform}{extension}"
+                assert crate_named not in names, names
+                assert f"Atlas-1.0.2-nightly.1-{platform}{extension}" not in names, names
                 if "apple" in target:
                     # The version on the disk image is the bundle's, nightly
                     # suffix included, so two downloads never share a name.
-                    assert any(
-                        str(Path("dist") / "Atlas-1.0.2-nightly.1.dmg") in call.args[0]
-                        for call in signer.call_args_list
-                    ), signer.call_args_list
+                    assert any("Atlas-1.0.2-nightly.1.dmg" in call[-1] for call in calls), calls
         finally:
             os.chdir(previous_cwd)
     print("Release version checks passed")

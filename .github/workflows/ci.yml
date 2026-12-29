@@ -21,6 +21,13 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: '0'
+  # `nsh package` and `nsh test` build the generated workspace under
+  # `ui/.nsh/rust` (or `ui/.nsh/test`). Without this Cargo puts its target
+  # directory in `ui/target`, where rust-cache does not look; the root `target`
+  # is the workspace directory rust-cache hashes and saves. The cache key is
+  # hashed from `Cargo.lock` and the manifests, not from the screens, so a UI
+  # edit still reuses the compiled Rust crates.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
 
 jobs:
   prepare:
@@ -82,9 +89,6 @@ jobs:
         with:
           tool: cargo-nextest,cargo-shear,cargo-deny
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-      # The gate rebuilds `ui/bundle.js`, which needs the same CLI the screens'
-      # tests use; both jobs install it here.
-      - uses: ./.github/actions/nsh-cli
       - name: Install hk
         env:
           HK_VERSION: '2.5.0'
@@ -143,6 +147,9 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
       - name: Install Rust
         run: |
           rustup toolchain install --profile minimal --component rustfmt --component clippy
@@ -172,27 +179,57 @@ jobs:
       - name: Source size
         if: runner.os == 'Windows'
         run: bun scripts/check-source-size.mjs
-      - name: Build
-        run: cargo build --locked --bin atlas --target "$BUILD_TARGET"
+      - name: LLVM for bindgen (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # The runner's nsh-js uses QuickJS, whose bindgen needs libclang.
+          $llvm = "${env:ProgramFiles}\LLVM\bin"
+          if (-not (Test-Path (Join-Path $llvm "libclang.dll"))) {
+            choco install llvm --no-progress -y
+          }
+          if (-not (Test-Path (Join-Path $llvm "libclang.dll"))) {
+            throw "libclang.dll not found at $llvm"
+          }
+          "LIBCLANG_PATH=$llvm" >> $env:GITHUB_ENV
+          "RUST_MIN_STACK=268435456" >> $env:GITHUB_ENV
+      - uses: ./.github/actions/nsh-cli
+      - name: Package
+        run: |
+          if [ "$BUILD_TARGET" = "aarch64-apple-darwin" ]; then
+            nsh package ui --target macos --arch arm64 --sign - -o dist
+          else
+            nsh package ui --target windows -o dist
+          fi
 
   ui-tests:
-    # Runs the screens with the CLI the app links (nsh-base), taken ready-made
-    # from its own release: no clone and no 15-minute build here. The gate
-    # rebuilds `ui/bundle.js` with the same CLI, so both install it the same way.
+    # Runs the screens with the CLI the app links (nsh-core), taken ready-made
+    # from its own release. The screens import Atlas's Rust crate, so `nsh test`
+    # builds the headless runner from the workspace and needs Rust and the same
+    # Linux libraries as the gate.
     name: UI tests (nsh)
     needs: prepare
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ui-tests
+          save-if: ${{ github.event_name != 'pull_request' }}
       - uses: ./.github/actions/nsh-cli
-      - name: Runtime libraries
+      - name: Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfontconfig1 libfreetype6 libwayland-client0 libxkbcommon0 libx11-6 libxcb1 libvulkan1
+          sudo apt-get install -y --no-install-recommends \
+            clang libclang-dev libasound2-dev libegl1-mesa-dev libfontconfig-dev \
+            libgtk-3-dev libopus-dev libssl-dev libvulkan1 libwayland-dev \
+            libx11-xcb-dev libxdo-dev libxkbcommon-x11-dev libzstd-dev
       - name: UI tests
         working-directory: ui
         run: '"$HOME/nsh/bin/nsh" test'
