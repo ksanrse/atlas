@@ -103,7 +103,6 @@ impl Leave {
 
     /// The question went away unanswered: a quit from outside the app takes the
     /// sheet down before it asks. The wait goes on, and the question is owed.
-    #[cfg(any(target_os = "macos", test))]
     pub(crate) fn dismissed(&mut self, turn: Turn) -> bool {
         match &mut self.held {
             Some(held) if held.turn == turn && held.asking => {
