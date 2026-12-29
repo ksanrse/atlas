@@ -9,7 +9,8 @@ Composer's own renderer draws the documents, so the settings show what the Dock
 shows. Writes:
 
 - `assets/app-icon/{light,dark,color}.png`: what the Dock wears by choice;
-- `windows/app-icon.png`, `windows/app.ico`: Windows and Android;
+- `windows/app-icon.png`, `windows/app.ico`: Windows, the dark look;
+- `assets/app-icon/android.png`: Android, the coloured one;
 - `ui/app-icons.ts`: the pictures the settings draw.
 """
 import base64
@@ -82,8 +83,9 @@ with tempfile.TemporaryDirectory() as work:
 for name in ("light", "dark", "color"):
     on_dock_canvas(icons[name]).save(ICONS / f"{name}.png", optimize=True)
 
-icons["color"].save(ROOT / "windows" / "app-icon.png", optimize=True)
-icons["color"].save(
+icons["color"].save(ICONS / "android.png", optimize=True)
+icons["dark"].save(ROOT / "windows" / "app-icon.png", optimize=True)
+icons["dark"].save(
     ROOT / "windows" / "app.ico", format="ICO", sizes=[(s, s) for s in ICO_SIZES]
 )
 

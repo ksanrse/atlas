@@ -6,7 +6,7 @@
   "icon": {
     "macos": "../assets/app-icon/Atlas.icon",
     "windows": "../windows/app-icon.png",
-    "android": "../windows/app-icon.png"
+    "android": "../assets/app-icon/android.png"
   },
   "dependencies": {
     "atlas": {

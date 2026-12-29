@@ -11,7 +11,7 @@ let chosen = false;
 let send: (name: string, args: unknown) => void = () => {};
 
 /// Only the Dock changes its icon while the app runs; elsewhere the icon is
-/// the executable's.
+/// the executable's, in its dark look.
 export const canPickAppIcon = () => platform.os === "macos";
 
 const apply = () => {
@@ -38,7 +38,7 @@ export function pickAppIcon(choice: AppIconChoice) {
 
 /// The picture of the icon the app wears now.
 export function currentAppIcon(dark: boolean): string {
-  if (!canPickAppIcon()) return appIcons.color;
+  if (!canPickAppIcon()) return appIcons.dark;
   const choice = appIconChoice();
   return appIcons[choice === "dynamic" ? (dark ? "dark" : "light") : choice];
 }

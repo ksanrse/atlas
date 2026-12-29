@@ -12,7 +12,7 @@ import { pastedPictures } from "./note-pictures";
 import { rowOf } from "./note-row";
 
 const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
-const PICTURE = new URL("../windows/app-icon.png", import.meta.url).href;
+const PICTURE = new URL("../assets/app-icon/android.png", import.meta.url).href;
 
 const PHONE = new URL("../docs/screens/android-tasks.png", import.meta.url)
   .href;
