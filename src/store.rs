@@ -2,6 +2,10 @@
 #[cfg(test)]
 mod engine_e2e_tests;
 mod journal;
+mod journal_edits;
+mod list_stream;
+#[cfg(test)]
+mod list_stream_tests;
 pub(crate) mod live;
 pub mod mapping;
 #[cfg(test)]
@@ -9,14 +13,35 @@ mod mapping_tests;
 mod migrate;
 #[cfg(test)]
 mod migrate_tests;
+mod note_content;
+mod note_edits;
+#[cfg(test)]
+mod note_edits_tests;
+#[cfg(test)]
+mod note_fake;
+mod note_reader;
+mod note_row;
+mod note_search;
+mod note_shelf;
+mod note_sync;
 mod notes;
 #[cfg(test)]
 mod notes_tests;
+mod object_version;
 mod ops;
 #[cfg(test)]
 mod payload_fixtures;
 pub use journal::{now_iso, JournalEntry};
+pub use journal_edits::JournalEdits;
+pub use note_content::NoteContent;
+pub use note_edits::{NoteEdits, NoteRefusal};
+pub(crate) use note_reader::{NoteReader, Wake};
+pub use note_row::NoteRow;
+pub use note_search::{Found, Search, Words};
+pub(crate) use note_shelf::{Clock, JournalShelf, News, NoteShelf};
 pub use notes::Note;
+#[cfg(test)]
+mod journal_guard_tests;
 #[cfg(test)]
 mod journal_tests;
 mod projects;
@@ -49,11 +74,6 @@ pub struct Snapshot {
     pub todos: Vec<Todo>,
     pub projects: Vec<Project>,
 }
-
-/// Note types the journal screens read; the live watcher relays their changes.
-pub(crate) static JOURNAL_TYPES: &[&str] = &journal::NOTE_TYPES;
-/// The shared note type the notes screen reads and writes.
-pub(crate) static NOTE_TYPES: &[&str] = &[notes::NOTE_TYPE];
 
 mod worker;
 pub use worker::{Command, Mutation, Reply, Worker};

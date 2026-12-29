@@ -23,6 +23,8 @@ pub(crate) struct Atlas {
     pub(crate) pending_mutations: std::collections::VecDeque<crate::store::Mutation>,
     pub(crate) storage_error: Option<String>,
     pub(crate) todos: Vec<Todo>,
+    /// Read with the tasks; the graph draws them.
+    pub(crate) projects: Vec<crate::model::Project>,
     pub(crate) current_route: String,
     pub(crate) sidebar_visible: bool,
     pub(crate) appearance: Option<Response>,
@@ -55,6 +57,11 @@ impl Atlas {
             storage_error: None,
             todos: if demo {
                 crate::model::seed_todos()
+            } else {
+                Vec::new()
+            },
+            projects: if demo {
+                crate::model::seed_projects()
             } else {
                 Vec::new()
             },

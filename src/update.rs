@@ -64,6 +64,11 @@ pub(crate) fn request_relaunch() {
     RELAUNCH.store(true, Ordering::SeqCst);
 }
 
+/// The person stayed: a later quit is a plain one.
+pub(crate) fn cancel_relaunch() {
+    RELAUNCH.store(false, Ordering::SeqCst);
+}
+
 /// Finishes what the update prepared: an update staged by `installOnQuit`
 /// moves into place now, and then the app starts again, when the person asked
 /// for that.

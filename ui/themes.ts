@@ -1,5 +1,32 @@
 import theme from "./theme.json";
 
+/// One colour a kind of record: the graph's nodes and whatever else names a
+/// kind. The host sends the same (`src/palettes.rs`).
+export type TypeColors = {
+  note: string;
+  journal: string;
+  task: string;
+  project: string;
+  game: string;
+  training: string;
+};
+
+const KINDS_ON_LIGHT = {
+  journal: "#0f7b8a",
+  task: "#2563c9",
+  project: "#7c3aad",
+  game: "#2e7d32",
+  training: "#c2334d",
+};
+
+const KINDS_ON_DARK = {
+  journal: "#4cc3d3",
+  task: "#6ea8ff",
+  project: "#c08bf0",
+  game: "#6fcf6f",
+  training: "#ff7a8a",
+};
+
 /// The colours one appearance of a palette paints with: the page, the ink on
 /// it, and the ground the page lies on.
 export type ThemeColors = {
@@ -10,6 +37,7 @@ export type ThemeColors = {
   accent: string;
   card: string;
   sidebar: string;
+  types: TypeColors;
 };
 
 export type PreviewTheme = {
@@ -26,17 +54,21 @@ export type PreviewTheme = {
 /// not paint — the accent included. The names differ: this side says `muted`
 /// for the text a screenshot would call `muted-foreground`, and `accent` for
 /// what shadcn calls `primary`.
-function painted(tokens: {
-  background: string;
-  foreground: string;
-  muted: string;
-  border: string;
-  card: string;
-  sidebar: string;
-  primary: string;
-  "muted-foreground": string;
-}): ThemeColors {
+function painted(
+  kinds: typeof KINDS_ON_LIGHT,
+  tokens: {
+    background: string;
+    foreground: string;
+    muted: string;
+    border: string;
+    card: string;
+    sidebar: string;
+    primary: string;
+    "muted-foreground": string;
+  },
+): ThemeColors {
   return {
+    types: { note: tokens["muted-foreground"], ...kinds },
     background: tokens.background,
     foreground: tokens.foreground,
     muted: tokens["muted-foreground"],
@@ -55,8 +87,8 @@ export const previewThemes: PreviewTheme[] = [
   {
     key: "monoatlas",
     name: "MonoAtlas",
-    light: painted(theme.cssVars.light),
-    dark: painted(theme.cssVars.dark),
+    light: painted(KINDS_ON_LIGHT, theme.cssVars.light),
+    dark: painted(KINDS_ON_DARK, theme.cssVars.dark),
   },
   {
     key: "nu-prosto-mundus",
@@ -69,6 +101,7 @@ export const previewThemes: PreviewTheme[] = [
       accent: "#43464a",
       card: "#f7f7f6",
       sidebar: "#e2e3e2",
+      types: { note: "#65686a", ...KINDS_ON_LIGHT },
     },
     dark: {
       background: "#17181a",
@@ -78,6 +111,7 @@ export const previewThemes: PreviewTheme[] = [
       accent: "#d7d9da",
       card: "#1f2124",
       sidebar: "#121315",
+      types: { note: "#9a9d9f", ...KINDS_ON_DARK },
     },
   },
 ];

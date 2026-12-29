@@ -3,15 +3,19 @@ mod app;
 mod appearance;
 mod assets;
 mod audio;
+mod background;
 mod bench_cli;
 mod brand;
 #[cfg(feature = "e2e")]
 mod e2e;
 mod games;
+mod leave;
+mod link_preview;
 mod logging;
 #[cfg(target_os = "macos")]
 mod macos_menu;
 mod model;
+mod note_pdf;
 mod nsh_bridge;
 mod nsh_host;
 mod palettes;
@@ -25,13 +29,19 @@ use gpui::{
 use gpui_fast_backend as _;
 use nsh_platform_gpui::{App as NshApp, Bundle};
 
+/// How much the screens' script may hold. NSH allows 256 MB unless told
+/// otherwise, and a library of 100 000 linked notes, handed over as one value,
+/// needs about 370. The rest of NSH's limits stay: a script that holds the
+/// thread for two seconds is still stopped.
+const SCRIPT_MEMORY: usize = 1 << 30;
+
 /// `ATLAS_OFFSCREEN=1` parks the window far outside the desktop so automated
 /// soak runs (FPS/scroll benchmarks) don't pop a window on the user's screen.
 /// DWM still composes it, so frame pacing stays representative. The window
 /// never takes the focus either: the person keeps the keyboard and the front
 /// window while an agent drives the app behind them.
 fn window_bounds(cx: &mut App) -> Bounds<gpui::Pixels> {
-    if offscreen() {
+    if background::requested() {
         gpui::bounds(
             gpui::point(px(-20000.), px(-20000.)),
             size(px(1440.), px(900.)),
@@ -60,14 +70,6 @@ fn placed_bounds() -> Option<Bounds<gpui::Pixels>> {
     ))
 }
 
-fn offscreen() -> bool {
-    #[cfg(feature = "e2e")]
-    if e2e::requested() {
-        return true;
-    }
-    std::env::var("ATLAS_OFFSCREEN").is_ok()
-}
-
 use app::Atlas;
 use assets::font_bytes;
 
@@ -90,7 +92,7 @@ fn install_window_keys(cx: &mut App) {
         KeyBinding::new("cmd-m", MinimizeWindow, None),
         KeyBinding::new("cmd-h", HideApp, None),
     ]);
-    cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
+    cx.on_action(|_: &Quit, cx: &mut App| leave::quit(cx));
     cx.on_action(|_: &HideApp, cx: &mut App| cx.hide());
     cx.on_action(|_: &MinimizeWindow, cx: &mut App| {
         if let Some(handle) = cx.active_window() {
@@ -105,7 +107,7 @@ fn atlas_window_options(cx: &mut App) -> WindowOptions {
         // The page is a rounded card with a sidebar beside it: squeezed past
         // this, it stops being a page and becomes a stripe.
         window_min_size: Some(size(px(800.), px(600.))),
-        focus: !offscreen() && std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_none(),
+        focus: !background::requested() && std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_none(),
         // Windows adaptive pacing owns the background cap and input wakeup.
         // A second focus-only cap would throttle unfocused interaction.
         inactive_frame_interval: if cfg!(target_os = "windows")
@@ -176,16 +178,28 @@ fn open_atlas_window(
             // window stays empty.
             let options = nsh_platform_gpui::AppOptions {
                 inline_root: true,
+                limits: nsh_engine::Limits {
+                    memory_bytes: SCRIPT_MEMORY,
+                    ..Default::default()
+                },
                 ..Default::default()
             };
             let view = nsh_platform_gpui::AppView::new(options, window, cx);
             win_chrome::trace("appview new");
+            // The store thread fills it, the graph page draws from it.
+            let graph_feed = nsh_bridge::Feed::default();
             view.register_component(
                 "atlas.bridge",
                 std::rc::Rc::new({
                     let agenda = agenda.clone();
+                    let feed = graph_feed.clone();
                     move |context| {
-                        Box::new(nsh_bridge::AtlasBridge::new(context, agenda.clone(), demo))
+                        Box::new(nsh_bridge::AtlasBridge::new(
+                            context,
+                            agenda.clone(),
+                            demo,
+                            feed.clone(),
+                        ))
                     }
                 }),
             );
@@ -193,6 +207,15 @@ fn open_atlas_window(
                 "atlas.toggle",
                 std::rc::Rc::new(|context| {
                     Box::new(nsh_bridge::toggle::ToggleSwitch::new(context))
+                }),
+            );
+            view.register_component(
+                "atlas.graph",
+                std::rc::Rc::new(move |context| {
+                    Box::new(nsh_bridge::graph::NoteGraph::new(
+                        context,
+                        graph_feed.clone(),
+                    ))
                 }),
             );
             view.register_component(
@@ -240,12 +263,7 @@ fn open_atlas_window(
             win_chrome::trace("bundle loaded");
             view
         });
-        let view = cx.new(|_| nsh_host::AtlasShell {
-            recorder,
-            agenda,
-            nsh,
-            close_handler_installed: false,
-        });
+        let view = cx.new(|cx| nsh_host::AtlasShell::new(recorder, agenda, nsh, window, cx));
         // gpui-component widgets (Input, menus) require a ui::Root window layer.
         let root = cx.new(|cx| gpui_component::Root::new(view, window, cx));
         // Root paints an opaque theme background over the whole window;
@@ -307,7 +325,11 @@ fn main() {
     // NSH 0.6 defaults to nsh/base's core part only (for Rust-only apps);
     // JS hosts register the full nsh/base set so RichEditor, Popover, etc. load.
     nsh_platform_gpui::set_ui_sets(vec![nsh_base::registry()]);
+    #[cfg(target_os = "macos")]
+    leave::macos::install();
     let app = gpui::application();
+    #[cfg(target_os = "macos")]
+    let app = background::macos::before_launch(app);
     app.on_reopen(|cx: &mut App| {
         if cx.windows().is_empty() {
             open_atlas_window(cx, |_, _, _| {});
@@ -315,6 +337,8 @@ fn main() {
         cx.activate(true);
     });
     app.run(|cx: &mut App| {
+        #[cfg(target_os = "macos")]
+        background::macos::launched();
         // A quit ends the process inside AppKit on macOS, before `run` returns:
         // the update staged for the way out installs here, while the app still
         // has a host to do it. The subscription lives as long as the app.
@@ -322,6 +346,7 @@ fn main() {
             update::finish_exit();
             std::future::ready(())
         }));
+        leave::install(cx);
         gpui_component::init(cx);
         win_chrome::trace("gpui component init");
         cx.text_system()
@@ -330,7 +355,7 @@ fn main() {
         win_chrome::trace("fonts loaded");
 
         install_window_keys(cx);
-        let offscreen = offscreen();
+        let background = background::requested();
         let no_focus = std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_some();
         open_atlas_window(cx, move |cx, window, agenda| {
             win_chrome::trace("window opened");
@@ -344,7 +369,7 @@ fn main() {
             }
             #[cfg(not(feature = "e2e"))]
             let _ = (window, agenda);
-            if !offscreen && !no_focus {
+            if !background && !no_focus {
                 cx.activate(true);
             }
         });

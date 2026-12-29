@@ -1,5 +1,9 @@
-import { mount, Text, View } from "nsh";
-import { bindNoteCommands, NotesPage, setNotes } from "./notes";
+import { bodiesFrom, rowOf, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
+import { keymap, mount, Text, View } from "nsh";
+import { bindNoteCommands, linkSelection, NotesPage, setNotes } from "./notes";
+import { showSite } from "./note-site";
+import { fixtureNotes } from "./notes-fixture-data";
 import { fallback } from "./state";
 import type { Note } from "./state";
 
@@ -7,40 +11,6 @@ import type { Note } from "./state";
 /// a host: the page draws the same components the app draws.
 
 const colors = fallback.colors;
-
-function body(tag: string) {
-  return {
-    type: "doc",
-    content: [
-      {
-        type: "heading",
-        attrs: { level: 1 },
-        content: [{ type: "text", text: "Раздел" }],
-      },
-      {
-        type: "paragraph",
-        content: [{ type: "text", text: `Текст заметки ${tag}` }],
-      },
-      {
-        type: "heading",
-        attrs: { level: 2 },
-        content: [{ type: "text", text: "Подраздел" }],
-      },
-      { type: "paragraph", content: [{ type: "text", text: "Ещё строка." }] },
-    ],
-  };
-}
-
-export function fixtureNotes(count: number): Note[] {
-  return Array.from({ length: count }, (_, index) => ({
-    id: `note-${index}`,
-    title: `Заметка ${index + 1}`,
-    doc: body(String(index + 1)),
-    text: `Текст заметки ${index + 1}`,
-    createdAt: "2026-11-01T09:00:00.000Z",
-    updatedAt: "2026-11-09T10:00:00.000Z",
-  }));
-}
 
 /// A note the way a hand writes one: a paragraph, a heading, a list, a quote.
 /// The tests that add a block to it check the note comes back whole.
@@ -129,10 +99,14 @@ library.push({
   createdAt: "2026-11-01T09:00:00.000Z",
   updatedAt: "2026-11-09T10:00:00.000Z",
 });
-setNotes(library);
+// A new note joins this very list, so it waits in the library to be opened.
+const rows = rowsOf(library);
+setNotes(rows);
 // The page asks the host for its notes when it opens; here the answer is the
 // same library, as if it had just arrived.
 bindNoteCommands({
+  read: bodiesFrom(() => library),
+  search: searchIn(() => library),
   create() {
     library.unshift({
       id: "note-new",
@@ -142,7 +116,8 @@ bindNoteCommands({
       createdAt: "2026-11-10T10:00:00.000Z",
       updatedAt: "2026-11-10T10:00:00.000Z",
     });
-    setNotes([...library]);
+    rows.unshift(rowOf(library[0]!));
+    setNotes([...rows]);
   },
   save(id: string, title: string, doc: unknown) {
     // The page writes the note back through this: the tests read what it sent.
@@ -154,8 +129,13 @@ bindNoteCommands({
     log?.push({ id, title, doc });
   },
   remove() {},
+  linkPreview: (url) =>
+    setTimeout(
+      () => showSite({ url, title: "Example Domain", icon: null }),
+      50,
+    ),
   reload() {
-    setNotes(library);
+    setNotes(rows);
   },
 });
 
@@ -168,3 +148,6 @@ function NotesFixture() {
 }
 
 mount(NotesFixture);
+
+/// The app's search key, as `App` binds it.
+keymap.bind("mod+k", () => void linkSelection(), { overFocused: true });

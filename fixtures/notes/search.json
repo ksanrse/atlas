@@ -1,0 +1,761 @@
+{
+  "notes": [
+    {
+      "id": "n0",
+      "title": "Борщ",
+      "text": "Свёкла, капуста\nи мясо"
+    },
+    {
+      "id": "n1",
+      "title": "",
+      "text": "без имени"
+    },
+    {
+      "id": "n2",
+      "title": "   ﻿",
+      "text": "пробелы вместо имени"
+    },
+    {
+      "id": "n3",
+      "title": "Ёлка",
+      "text": "ЁЖ под ёлкой, Йод"
+    },
+    {
+      "id": "n4",
+      "title": "Ёлка",
+      "text": "ЁЖ под ёлкой, Йод"
+    },
+    {
+      "id": "n5",
+      "title": "İstanbul",
+      "text": "DİYARBAKIR ıI"
+    },
+    {
+      "id": "n6",
+      "title": "Straße",
+      "text": "GROẞ und STRASSE, ß"
+    },
+    {
+      "id": "n7",
+      "title": "ΟΔΟΣ",
+      "text": "ΟΔΥΣΣΕΥΣ ΣΑΣ. ΑΣ"
+    },
+    {
+      "id": "n8",
+      "title": "😀 План",
+      "text": "👩‍👩‍👧 семья 🇷🇺 флаг"
+    },
+    {
+      "id": "n9",
+      "title": "Конец имени",
+      "text": "начало текста"
+    },
+    {
+      "id": "n10",
+      "title": "  края  ",
+      "text": " отступ "
+    },
+    {
+      "id": "n11",
+      "title": "ПЕРЕНОС",
+      "text": "строка\nвторая\r\nтретья\tтаб"
+    },
+    {
+      "id": "n12",
+      "title": "100% (a+b)*[c]",
+      "text": "\\ точка. $1 ^"
+    },
+    {
+      "id": "n13",
+      "title": "Пустая",
+      "text": ""
+    },
+    {
+      "id": "n14",
+      "title": "Без Названия",
+      "text": "названа так сама"
+    },
+    {
+      "id": "n15",
+      "title": "DŽ Ǆ ǅ",
+      "text": "Ⅷ Ⓐ Ａ Ω K Å"
+    },
+    {
+      "id": "n16",
+      "title": "Σ",
+      "text": "Σ"
+    },
+    {
+      "id": "n17",
+      "title": "İzmir Встреча",
+      "text": "а don't Встреча й"
+    },
+    {
+      "id": "n18",
+      "title": "Straße Молоко",
+      "text": "😀 Молоко"
+    },
+    {
+      "id": "n19",
+      "title": "",
+      "text": "Молоко ЗАМЕТКА 😀 й проект Молоко ΟΔΟΣ"
+    },
+    {
+      "id": "n20",
+      "title": "",
+      "text": "ёж\ndon't\nхлеб\nStraße"
+    },
+    {
+      "id": "n21",
+      "title": "й",
+      "text": "Молоко й Straße проект"
+    },
+    {
+      "id": "n22",
+      "title": "",
+      "text": "İzmir\nStraße\nёж\nМолоко\nхлеб\n№7\nЗАМЕТКА"
+    },
+    {
+      "id": "n23",
+      "title": "И",
+      "text": "И И ёж"
+    },
+    {
+      "id": "n24",
+      "title": "İzmir ёж",
+      "text": "ΟΔΟΣ\nа\nЁмкость\nёж\nёж\n№7\nİzmir"
+    },
+    {
+      "id": "n25",
+      "title": "Ёмкость",
+      "text": "Straße İzmir Ёмкость Встреча don't ёж ЗАМЕТКА İzmir"
+    },
+    {
+      "id": "n26",
+      "title": "",
+      "text": "ёж\nStraße"
+    },
+    {
+      "id": "n27",
+      "title": "don't а",
+      "text": "Straße\ndon't\nа\nВстреча\n№7\nМолоко\n№7"
+    },
+    {
+      "id": "n28",
+      "title": "Ёмкость",
+      "text": "ёж Ёмкость Молоко Straße"
+    },
+    {
+      "id": "n29",
+      "title": "план",
+      "text": "И don't"
+    },
+    {
+      "id": "n30",
+      "title": "Ёмкость проект",
+      "text": "Ёмкость ёж İzmir проект ёж"
+    },
+    {
+      "id": "n31",
+      "title": "",
+      "text": "план хлеб план И хлеб ΟΔΟΣ ΟΔΟΣ"
+    },
+    {
+      "id": "n32",
+      "title": "",
+      "text": "й\nΟΔΟΣ\nплан\n😀\n№7\nЗАМЕТКА\nМолоко"
+    },
+    {
+      "id": "n33",
+      "title": "",
+      "text": "Ёмкость don't №7 Straße план Молоко"
+    },
+    {
+      "id": "n34",
+      "title": "№7",
+      "text": "İzmir Встреча а"
+    },
+    {
+      "id": "n35",
+      "title": "ёж",
+      "text": "😀 don't"
+    },
+    {
+      "id": "n36",
+      "title": "№7 №7",
+      "text": "план Ёмкость Молоко Встреча"
+    },
+    {
+      "id": "n37",
+      "title": "ЗАМЕТКА №7",
+      "text": "ёж ЗАМЕТКА don't Straße ЗАМЕТКА İzmir"
+    },
+    {
+      "id": "n38",
+      "title": "don't",
+      "text": "ЗАМЕТКА ΟΔΟΣ ёж İzmir Ёмкость ЗАМЕТКА хлеб №7 хлеб И"
+    },
+    {
+      "id": "n39",
+      "title": "й don't",
+      "text": "хлеб\nпроект\nпроект\nИ\nΟΔΟΣ\nплан\nхлеб\nМолоко\nΟΔΟΣ\nStraße"
+    },
+    {
+      "id": "n40",
+      "title": "ёж",
+      "text": "don't И"
+    },
+    {
+      "id": "n41",
+      "title": "",
+      "text": "ΟΔΟΣ Молоко ΟΔΟΣ Straße ЗАМЕТКА İzmir"
+    },
+    {
+      "id": "n42",
+      "title": "й",
+      "text": "don't 😀 проект İzmir ΟΔΟΣ 😀 план И й"
+    },
+    {
+      "id": "n43",
+      "title": "а план",
+      "text": "хлеб\nΟΔΟΣ\nВстреча\ndon't"
+    },
+    {
+      "id": "n44",
+      "title": "",
+      "text": "Ёмкость Встреча проект"
+    },
+    {
+      "id": "n45",
+      "title": "хлеб",
+      "text": "план проект №7 проект а İzmir 😀"
+    },
+    {
+      "id": "n46",
+      "title": "план",
+      "text": "й Встреча Встреча Молоко don't Straße И Встреча Ёмкость Встреча"
+    },
+    {
+      "id": "n47",
+      "title": "",
+      "text": "Ёмкость ёж don't й й"
+    },
+    {
+      "id": "n48",
+      "title": "проект",
+      "text": "Ёмкость Ёмкость №7"
+    },
+    {
+      "id": "n49",
+      "title": "№7",
+      "text": "Straße\nİzmir\n😀\nИ\ndon't\nхлеб\nВстреча"
+    },
+    {
+      "id": "n50",
+      "title": "",
+      "text": "а İzmir Straße Straße 😀"
+    },
+    {
+      "id": "n51",
+      "title": "Ёмкость",
+      "text": "хлеб\nпроект\nStraße\n№7\nStraße"
+    },
+    {
+      "id": "n52",
+      "title": "Встреча",
+      "text": "Straße №7 Ёмкость Молоко Ёмкость И"
+    },
+    {
+      "id": "n53",
+      "title": "Ёмкость",
+      "text": "а а Straße"
+    },
+    {
+      "id": "n54",
+      "title": "ΟΔΟΣ",
+      "text": "№7 проект İzmir й 😀 проект Встреча й 😀"
+    },
+    {
+      "id": "n55",
+      "title": "Молоко",
+      "text": "Встреча Молоко проект проект ЗАМЕТКА ΟΔΟΣ Straße план"
+    },
+    {
+      "id": "n56",
+      "title": "№7 И",
+      "text": "й ΟΔΟΣ Straße ёж 😀"
+    },
+    {
+      "id": "n57",
+      "title": "Встреча\nплан",
+      "text": "İzmir\nЁмкость\nИ\nй\nStraße"
+    },
+    {
+      "id": "n58",
+      "title": "",
+      "text": "Молоко №7 хлеб Встреча а план а 😀 а Ёмкость"
+    },
+    {
+      "id": "n59",
+      "title": "ΟΔΟΣ",
+      "text": "ΟΔΟΣ й"
+    }
+  ],
+  "asks": [
+    {
+      "needle": "а",
+      "library": "n0 n1 n2 n3 n4 n8 n9 n10 n11 n12 n13 n14 n17 n19 n20 n22 n24 n25 n26 n27 n29 n31 n32 n33 n34 n36 n37 n38 n39 n41 n42 n43 n44 n45 n46 n47 n49 n50 n52 n53 n54 n55 n57 n58",
+      "palette": "n0 n1 n2 n3 n4 n8 n9 n10 n11 n12 n13 n14 n17 n19 n20 n22 n24 n25 n26 n27"
+    },
+    {
+      "needle": "ё",
+      "library": "n0 n3 n20 n22 n23 n24 n25 n26 n28 n30 n33 n35 n36 n37 n38 n40 n44 n46 n47 n48 n51 n52 n53 n56 n57 n58",
+      "palette": "n0 n3 n20 n22 n23 n24 n25 n26 n28 n30 n33 n35 n36 n37 n38 n40 n44 n46 n47 n48"
+    },
+    {
+      "needle": "ё",
+      "library": "n4",
+      "palette": "n4"
+    },
+    {
+      "needle": "й",
+      "library": "n3 n4 n17 n19 n21 n32 n39 n42 n46 n47 n54 n56 n57 n59",
+      "palette": "n3 n4 n17 n19 n21 n32 n39 n42 n46 n47 n54 n56 n57 n59"
+    },
+    {
+      "needle": "й",
+      "library": "n4",
+      "palette": "n4"
+    },
+    {
+      "needle": "i̇",
+      "library": "n5 n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57",
+      "palette": "n5 n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57"
+    },
+    {
+      "needle": "i",
+      "library": "n5 n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57",
+      "palette": "n5 n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57"
+    },
+    {
+      "needle": "ß",
+      "library": "n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55 n56 n57",
+      "palette": "n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55"
+    },
+    {
+      "needle": "ss",
+      "library": "n6",
+      "palette": "n6"
+    },
+    {
+      "needle": "σ",
+      "library": "n7 n16",
+      "palette": "n7 n16"
+    },
+    {
+      "needle": "ς",
+      "library": "n7 n19 n24 n31 n32 n38 n39 n41 n42 n43 n54 n55 n56 n59",
+      "palette": "n7 n19 n24 n31 n32 n38 n39 n41 n42 n43 n54 n55 n56 n59"
+    },
+    {
+      "needle": "😀",
+      "library": "n8 n18 n19 n32 n35 n42 n45 n49 n50 n54 n56 n58",
+      "palette": "n8 n18 n19 n32 n35 n42 n45 n49 n50 n54 n56 n58"
+    },
+    {
+      "needle": "👩",
+      "library": "n8",
+      "palette": "n8"
+    },
+    {
+      "needle": "без названия",
+      "library": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58",
+      "palette": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58"
+    },
+    {
+      "needle": "азван",
+      "library": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58",
+      "palette": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58"
+    },
+    {
+      "needle": "имени начало",
+      "library": "",
+      "palette": "n9"
+    },
+    {
+      "needle": "имени на",
+      "library": "",
+      "palette": "n9"
+    },
+    {
+      "needle": "и н",
+      "library": "",
+      "palette": "n9"
+    },
+    {
+      "needle": "края  отступ",
+      "library": "",
+      "palette": "n10"
+    },
+    {
+      "needle": "края отступ",
+      "library": "",
+      "palette": ""
+    },
+    {
+      "needle": "ничего такого",
+      "library": "",
+      "palette": ""
+    },
+    {
+      "needle": "вёкла",
+      "library": "n0",
+      "palette": "n0"
+    },
+    {
+      "needle": "екла",
+      "library": "",
+      "palette": ""
+    },
+    {
+      "needle": "\n",
+      "library": "n0 n11 n20 n22 n24 n26 n27 n32 n39 n43 n49 n51 n57",
+      "palette": "n0 n11 n20 n22 n24 n26 n27 n32 n39 n43 n49 n51 n57"
+    },
+    {
+      "needle": "ока\nи",
+      "library": "",
+      "palette": ""
+    },
+    {
+      "needle": "(a+b)*",
+      "library": "n12",
+      "palette": "n12"
+    },
+    {
+      "needle": ".",
+      "library": "n7 n12",
+      "palette": "n7 n12"
+    },
+    {
+      "needle": "х",
+      "library": "n20 n22 n31 n38 n39 n43 n45 n49 n51 n58",
+      "palette": "n20 n22 n31 n38 n39 n43 n45 n49 n51 n58"
+    },
+    {
+      "needle": "з",
+      "library": "n1 n2 n14 n19 n20 n22 n25 n26 n31 n32 n33 n37 n38 n41 n44 n47 n50 n55 n58",
+      "palette": "n1 n2 n14 n19 n20 n22 n25 n26 n31 n32 n33 n37 n38 n41 n44 n47 n50 n55 n58"
+    },
+    {
+      "needle": "з н",
+      "library": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58",
+      "palette": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58"
+    },
+    {
+      "needle": "ость хлеб",
+      "library": "",
+      "palette": "n51"
+    },
+    {
+      "needle": "и",
+      "library": "n0 n1 n2 n4 n9 n14 n19 n20 n22 n23 n26 n29 n31 n32 n33 n38 n39 n40 n41 n42 n44 n46 n47 n49 n50 n52 n56 n57 n58",
+      "palette": "n0 n1 n2 n4 n9 n14 n19 n20 n22 n23 n26 n29 n31 n32 n33 n38 n39 n40 n41 n42"
+    },
+    {
+      "needle": "akir ıi",
+      "library": "n5",
+      "palette": "n5"
+    },
+    {
+      "needle": "̇",
+      "library": "n5 n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57",
+      "palette": "n5 n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57"
+    },
+    {
+      "needle": "ла",
+      "library": "n0 n8 n29 n31 n32 n33 n36 n39 n42 n43 n45 n46 n55 n57 n58",
+      "palette": "n0 n8 n29 n31 n32 n33 n36 n39 n42 n43 n45 n46 n55 n57 n58"
+    },
+    {
+      "needle": "zmi",
+      "library": "n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57",
+      "palette": "n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57"
+    },
+    {
+      "needle": "треча й",
+      "library": "n17 n54",
+      "palette": "n17 n54"
+    },
+    {
+      "needle": "ra",
+      "library": "n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55 n56 n57",
+      "palette": "n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55"
+    },
+    {
+      "needle": "кт",
+      "library": "n19 n21 n30 n39 n42 n44 n45 n48 n51 n54 n55",
+      "palette": "n19 n21 n30 n39 n42 n44 n45 n48 n51 n54 n55"
+    },
+    {
+      "needle": "реча встре",
+      "library": "n46",
+      "palette": "n46"
+    },
+    {
+      "needle": "s",
+      "library": "n5 n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55 n56 n57",
+      "palette": "n5 n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53"
+    },
+    {
+      "needle": "мол",
+      "library": "n18 n19 n21 n22 n27 n28 n32 n33 n36 n39 n41 n46 n52 n55 n58",
+      "palette": "n18 n19 n21 n22 n27 n28 n32 n33 n36 n39 n41 n46 n52 n55 n58"
+    },
+    {
+      "needle": "звания ёмк",
+      "library": "",
+      "palette": "n33 n44 n47"
+    },
+    {
+      "needle": "п",
+      "library": "n0 n2 n3 n4 n8 n10 n11 n13 n19 n21 n29 n30 n31 n32 n33 n36 n39 n42 n43 n44 n45 n46 n48 n51 n54 n55 n57 n58",
+      "palette": "n0 n2 n3 n4 n8 n10 n11 n13 n19 n21 n29 n30 n31 n32 n33 n36 n39 n42 n43 n44"
+    },
+    {
+      "needle": "кость №7",
+      "library": "n48",
+      "palette": "n48"
+    },
+    {
+      "needle": "ва",
+      "library": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58",
+      "palette": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58"
+    },
+    {
+      "needle": "лко",
+      "library": "n3 n4",
+      "palette": "n3 n4"
+    },
+    {
+      "needle": "ста",
+      "library": "n0 n9 n13",
+      "palette": "n0 n9 n13"
+    },
+    {
+      "needle": "тр",
+      "library": "n11 n17 n25 n27 n34 n36 n43 n44 n46 n49 n52 n54 n55 n57 n58",
+      "palette": "n11 n17 n25 n27 n34 n36 n43 n44 n46 n49 n52 n54 n55 n57 n58"
+    },
+    {
+      "needle": "οδο",
+      "library": "n7 n19 n24 n31 n32 n38 n39 n41 n42 n43 n54 n55 n56 n59",
+      "palette": "n7 n19 n24 n31 n32 n38 n39 n41 n42 n43 n54 n55 n56 n59"
+    },
+    {
+      "needle": "t №7 straß",
+      "library": "n33",
+      "palette": "n33"
+    },
+    {
+      "needle": "ём",
+      "library": "n24 n25 n28 n30 n33 n36 n38 n44 n46 n47 n48 n51 n52 n53 n57 n58",
+      "palette": "n24 n25 n28 n30 n33 n36 n38 n44 n46 n47 n48 n51 n52 n53 n57 n58"
+    },
+    {
+      "needle": "ясо",
+      "library": "n0",
+      "palette": "n0"
+    },
+    {
+      "needle": "n't\nхлеб\ns",
+      "library": "n20",
+      "palette": "n20"
+    },
+    {
+      "needle": "%",
+      "library": "n12",
+      "palette": "n12"
+    },
+    {
+      "needle": "рая",
+      "library": "n10 n11",
+      "palette": "n10 n11"
+    },
+    {
+      "needle": "😀 don't",
+      "library": "n35",
+      "palette": "n35"
+    },
+    {
+      "needle": "δ",
+      "library": "n7 n19 n24 n31 n32 n38 n39 n41 n42 n43 n54 n55 n56 n59",
+      "palette": "n7 n19 n24 n31 n32 n38 n39 n41 n42 n43 n54 n55 n56 n59"
+    },
+    {
+      "needle": "ёж",
+      "library": "n3 n20 n22 n23 n24 n25 n26 n28 n30 n35 n37 n38 n40 n47 n56",
+      "palette": "n3 n20 n22 n23 n24 n25 n26 n28 n30 n35 n37 n38 n40 n47 n56"
+    },
+    {
+      "needle": "ße",
+      "library": "n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55 n56 n57",
+      "palette": "n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55"
+    },
+    {
+      "needle": "raße проек",
+      "library": "n21",
+      "palette": "n21"
+    },
+    {
+      "needle": "м",
+      "library": "n0 n1 n2 n8 n9 n14 n18 n19 n21 n22 n24 n25 n27 n28 n30 n32 n33 n36 n37 n38 n39 n41 n44 n46 n47 n48 n51 n52 n53 n55 n57 n58",
+      "palette": "n0 n1 n2 n8 n9 n14 n18 n19 n21 n22 n24 n25 n27 n28 n30 n32 n33 n36 n37 n38"
+    },
+    {
+      "needle": "ро",
+      "library": "n2 n11 n19 n21 n30 n39 n42 n44 n45 n48 n51 n54 n55",
+      "palette": "n2 n11 n19 n21 n30 n39 n42 n44 n45 n48 n51 n54 n55"
+    },
+    {
+      "needle": "мья",
+      "library": "n8",
+      "palette": "n8"
+    },
+    {
+      "needle": "aße",
+      "library": "n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55 n56 n57",
+      "palette": "n6 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55"
+    },
+    {
+      "needle": "е",
+      "library": "n1 n2 n4 n8 n9 n11 n14 n17 n19 n20 n21 n22 n25 n26 n27 n30 n31 n32 n33 n34 n36 n37 n38 n39 n41 n42 n43 n44 n45 n46 n47 n48 n49 n50 n51 n52 n54 n55 n57 n58",
+      "palette": "n1 n2 n4 n8 n9 n11 n14 n17 n19 n20 n21 n22 n25 n26 n27 n30 n31 n32 n33 n34"
+    },
+    {
+      "needle": "д",
+      "library": "n3 n4",
+      "palette": "n3 n4"
+    },
+    {
+      "needle": "леб",
+      "library": "n20 n22 n31 n38 n39 n43 n45 n49 n51 n58",
+      "palette": "n20 n22 n31 n38 n39 n43 n45 n49 n51 n58"
+    },
+    {
+      "needle": "мкость",
+      "library": "n24 n25 n28 n30 n33 n36 n38 n44 n46 n47 n48 n51 n52 n53 n57 n58",
+      "palette": "n24 n25 n28 n30 n33 n36 n38 n44 n46 n47 n48 n51 n52 n53 n57 n58"
+    },
+    {
+      "needle": "стая",
+      "library": "n13",
+      "palette": "n13"
+    },
+    {
+      "needle": "ан",
+      "library": "n1 n2 n8 n14 n19 n20 n22 n26 n29 n31 n32 n33 n36 n39 n41 n42 n43 n44 n45 n46 n47 n50 n55 n57 n58",
+      "palette": "n1 n2 n8 n14 n19 n20 n22 n26 n29 n31 n32 n33 n36 n39 n41 n42 n43 n44 n45 n46"
+    },
+    {
+      "needle": "ка. $1 ^",
+      "library": "n12",
+      "palette": "n12"
+    },
+    {
+      "needle": "зва",
+      "library": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58",
+      "palette": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58"
+    },
+    {
+      "needle": "олоко 😀 мо",
+      "library": "",
+      "palette": "n18"
+    },
+    {
+      "needle": "я",
+      "library": "n0 n1 n2 n8 n10 n11 n13 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58",
+      "palette": "n0 n1 n2 n8 n10 n11 n13 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58"
+    },
+    {
+      "needle": "реча молок",
+      "library": "n46 n55",
+      "palette": "n46 n55"
+    },
+    {
+      "needle": "r",
+      "library": "n5 n6 n17 n18 n20 n21 n22 n24 n25 n26 n27 n28 n30 n33 n34 n37 n38 n39 n41 n42 n45 n46 n49 n50 n51 n52 n53 n54 n55 n56 n57",
+      "palette": "n5 n6 n17 n18 n20 n21 n22 n24 n25 n26 n27 n28 n30 n33 n34 n37 n38 n39 n41 n42"
+    },
+    {
+      "needle": "бе",
+      "library": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58",
+      "palette": "n1 n2 n14 n19 n20 n22 n26 n31 n32 n33 n41 n44 n47 n50 n58"
+    },
+    {
+      "needle": "ть",
+      "library": "n11 n24 n25 n28 n30 n33 n36 n38 n44 n46 n47 n48 n51 n52 n53 n57 n58",
+      "palette": "n11 n24 n25 n28 n30 n33 n36 n38 n44 n46 n47 n48 n51 n52 n53 n57 n58"
+    },
+    {
+      "needle": "роект i̇zm",
+      "library": "n42 n54",
+      "palette": "n42 n54"
+    },
+    {
+      "needle": "̇z",
+      "library": "n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57",
+      "palette": "n17 n22 n24 n25 n30 n34 n37 n38 n41 n42 n45 n49 n50 n54 n57"
+    },
+    {
+      "needle": "стр",
+      "library": "n11 n17 n25 n27 n34 n36 n43 n44 n46 n49 n52 n54 n55 n57 n58",
+      "palette": "n11 n17 n25 n27 n34 n36 n43 n44 n46 n49 n52 n54 n55 n57 n58"
+    },
+    {
+      "needle": "и don't",
+      "library": "n29",
+      "palette": "n29"
+    },
+    {
+      "needle": "кос",
+      "library": "n24 n25 n28 n30 n33 n36 n38 n44 n46 n47 n48 n51 n52 n53 n57 n58",
+      "palette": "n24 n25 n28 n30 n33 n36 n38 n44 n46 n47 n48 n51 n52 n53 n57 n58"
+    },
+    {
+      "needle": "ς straße п",
+      "library": "n55",
+      "palette": "n55"
+    },
+    {
+      "needle": "a",
+      "library": "n5 n6 n12 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52 n53 n55 n56 n57",
+      "palette": "n5 n6 n12 n18 n20 n21 n22 n25 n26 n27 n28 n33 n37 n39 n41 n46 n49 n50 n51 n52"
+    },
+    {
+      "needle": "йо",
+      "library": "n4",
+      "palette": "n4"
+    },
+    {
+      "needle": "ость ёмкос",
+      "library": "n48",
+      "palette": "n48"
+    },
+    {
+      "needle": "оек",
+      "library": "n19 n21 n30 n39 n42 n44 n45 n48 n51 n54 n55",
+      "palette": "n19 n21 n30 n39 n42 n44 n45 n48 n51 n54 n55"
+    },
+    {
+      "needle": "ж",
+      "library": "n3 n4 n20 n22 n23 n24 n25 n26 n28 n30 n35 n37 n38 n40 n47 n56",
+      "palette": "n3 n4 n20 n22 n23 n24 n25 n26 n28 n30 n35 n37 n38 n40 n47 n56"
+    },
+    {
+      "needle": "в",
+      "library": "n0 n1 n2 n11 n14 n17 n19 n20 n22 n25 n26 n27 n31 n32 n33 n34 n36 n41 n43 n44 n46 n47 n49 n50 n52 n54 n55 n57 n58",
+      "palette": "n0 n1 n2 n11 n14 n17 n19 n20 n22 n25 n26 n27 n31 n32 n33 n34 n36 n41 n43 n44"
+    }
+  ]
+}

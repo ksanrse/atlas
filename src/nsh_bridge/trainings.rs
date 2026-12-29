@@ -7,13 +7,16 @@ use nsh_platform_gpui::ComponentContext;
 use serde_json::json;
 use std::thread;
 
+use super::graph_data::TRAINING;
+use super::graph_feed::Feed;
+use super::graph_sources;
 use crate::store::workouts::{Workout, WorkoutExercise, WorkoutSet};
 use crate::store::Engine;
 
 /// Answers `trainings.load` on the `trainings` event. A demo run shows the
 /// seed below: eight weeks of strength and cardio training, the shape the
 /// Hevy connector writes into a real Engine.
-pub(super) fn load(context: ComponentContext, demo: bool) {
+pub(super) fn load(context: ComponentContext, feed: Feed, demo: bool) {
     thread::spawn(move || {
         let workouts = if demo {
             demo_workouts()
@@ -30,6 +33,7 @@ pub(super) fn load(context: ComponentContext, demo: bool) {
                 }
             }
         };
+        feed.set(TRAINING, graph_sources::trainings(&workouts));
         context.emit("trainings", json!(workouts));
     });
 }

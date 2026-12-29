@@ -25,7 +25,8 @@ export type Route =
   | "games"
   | "trainings"
   | "settings"
-  | "developers";
+  | "developers"
+  | "graph";
 export type Todo = {
   id: string;
   title: string;
@@ -41,7 +42,31 @@ export type Note = {
   text: string;
   createdAt: string;
   updatedAt: string;
+  /// What the note was read from; a save and a delete name it. Missing where
+  /// nobody else can write, as in a demo.
+  version?: string;
+  /// There is a text, and no document to draw it from.
+  unreadable?: boolean;
 };
+/** A note named by another, with the words on both sides of the name. */
+export type NoteLink = { id: string; before: string; after: string };
+/** What there is in a note: `empty` is nothing at all, `other` is anything the
+ * rest do not name, or several of them at once. */
+export type NoteContent = "empty" | "table" | "picture" | "voice" | "other";
+/** A note as the library shows it: all of it but the document and
+ * the text, which the host keeps for the search. */
+export type NoteRow = Omit<Note, "doc" | "text"> & {
+  /// The first line of the text; empty when there is nothing to show.
+  preview: string;
+  /// What the note holds when it has no first line; missing when it has one.
+  wordless?: NoteContent | null;
+  /// The notes it names; missing when it names none.
+  links?: NoteLink[];
+};
+/** What the host says of a text it has just stored. */
+export type NoteShown = Pick<NoteRow, "preview" | "wordless" | "links">;
+/** A note in full, as the host answers for one. */
+export type NoteBody = NoteRow & Pick<Note, "doc" | "text">;
 /** What a note without a name is called. */
 export const NOTE_UNTITLED = "Без названия";
 
@@ -64,6 +89,10 @@ export type JournalEntry = {
   text: string;
   createdAt: string;
   voice?: JournalVoice;
+  /** Opaque: which stored object this is. An edit sends back the one it opened. */
+  version?: string;
+  /** Kept in memory only: the Engine refused the write. */
+  unsaved?: boolean;
 };
 export type AtlasTheme = {
   key: string;
@@ -198,6 +227,7 @@ export function isSnapshot(value: unknown): value is Snapshot {
 
 export function isRoute(value: unknown): value is Route {
   return (
+    value === "graph" ||
     value === "journal" ||
     value === "notes" ||
     value === "tasks" ||

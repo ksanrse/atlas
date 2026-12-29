@@ -97,9 +97,13 @@ fn move_journals(engine: &Engine) -> Result<(), EngineError> {
 }
 
 /// Notes still carrying the `core.note` 0.1.0 props bag. Their id is current,
-/// so only the props move.
+/// so only the props move. The list says which notes those are: reading every
+/// current note one by one held the task list back for minutes on a big library.
 fn move_notes(engine: &Engine) -> Result<(), EngineError> {
-    for id in ids(engine, notes::NOTE_TYPE)? {
+    let old = |object: &Value| {
+        object["typeId"] != types::NOTE_TYPE || object["typeVersion"] != types::NOTE_VERSION
+    };
+    for id in ids_where(engine, notes::NOTE_TYPE, old)? {
         rewrite(
             engine,
             &id,
@@ -114,14 +118,25 @@ fn move_notes(engine: &Engine) -> Result<(), EngineError> {
 /// The ids under `type_id`, deleted objects included: a deleted object is still
 /// somebody's history, and leaving it on an id nothing reads loses it.
 fn ids(engine: &Engine, type_id: &str) -> Result<Vec<String>, EngineError> {
-    let objects = engine.rpc(ops::OBJECTS_LIST, json!({"typeId": type_id}))?;
-    let objects = objects
-        .as_array()
-        .ok_or_else(|| EngineError::local(ErrorKind::Malformed, "list not an array"))?;
-    Ok(objects
-        .iter()
-        .filter_map(|object| Some(object["id"].as_str()?.to_owned()))
-        .collect())
+    ids_where(engine, type_id, |_| true)
+}
+
+/// The ids of the listed objects `wanted` picks by their summaries: the documents
+/// of a whole library are not read to look at its versions.
+fn ids_where(
+    engine: &Engine,
+    type_id: &str,
+    wanted: impl Fn(&Value) -> bool,
+) -> Result<Vec<String>, EngineError> {
+    let mut ids = Vec::new();
+    let params = json!({"typeId": type_id, "summaries": true});
+    engine.list_where(params, |object| {
+        if let Some(id) = object["id"].as_str().filter(|_| wanted(&object)) {
+            ids.push(id.to_owned());
+        }
+        Ok(())
+    })?;
+    Ok(ids)
 }
 
 /// Writes one object under `type_id`/`version`, with the props `props` derives

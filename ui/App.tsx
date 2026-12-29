@@ -17,6 +17,11 @@ import {
 import { Input } from "nsh/base";
 import type { Point } from "nsh";
 import { Menu, Window, windows } from "nsh/desktop";
+import {
+  bindNativeMenu,
+  pickNativeMenuItem,
+  popupNativeMenu,
+} from "./native-menu";
 import { Button } from "./kit";
 import navigation from "./navigation.json";
 import {
@@ -33,7 +38,9 @@ import type { GlyphName } from "./icons";
 import type {
   JournalEntry,
   JournalVoice,
-  Note,
+  NoteBody,
+  NoteRow,
+  NoteShown,
   Route,
   Snapshot,
 } from "./state";
@@ -45,22 +52,41 @@ import {
   markJournalArriving,
 } from "./JournalPage";
 import {
+  confirmJournalUpdate,
+  journalEditConflict,
+  refuseJournalUpdate,
+} from "./journal-edit";
+import {
+  changeNotes,
   addNote,
   bindNoteCommands,
+  notesLoading,
+  noteMenu,
+  noteName,
   closeOpenNote,
+  confirmNoteExport,
   confirmNoteSave,
   createOpenNote,
-  failNoteSave,
+  flushNotes,
   hasOpenNote,
+  linkSelection,
   notes,
   NotesPage,
+  noteUnsaved,
   openNoteById,
   openNoteId,
   openNoteTitle,
-  removeOpenNote,
+  refuseNoteWrite,
   requestNoteTitleFocus,
   setNotes,
+  takeFirstNotes,
+  takeUnreadNotes,
 } from "./notes";
+import type { NotesChange } from "./note-row";
+import { receiveNoteBody } from "./note-body";
+import type { BodyAnswer } from "./note-body";
+import { receiveFound } from "./note-search";
+import type { SearchFound } from "./note-search";
 import { EngineBanner } from "./engine-banner";
 import { SettingsHub } from "./settings-hub";
 import { AtlasAppearanceSettings } from "./AtlasAppearanceSettings";
@@ -118,7 +144,6 @@ import {
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
   TitlebarTabs,
-  animateSearchLeave,
   animateSidebar,
   animateTabs,
   pageTopInset,
@@ -136,7 +161,11 @@ import { loadPreview, persistPreview } from "./preview";
 import { gameLibrary } from "./game-library";
 import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
-import { QuickSearch } from "./quick-search";
+import { showSite } from "./note-site";
+import type { SitePreview } from "./note-site";
+import { openGraphRecord } from "./graph-open";
+import { GraphPage } from "./graph-page";
+import { QuickSearch, type PaletteMode } from "./quick-search";
 import { interfaceSize } from "./reading-size";
 import { tabsShown, currentLayout, layoutGlide } from "./interface-layout";
 
@@ -253,7 +282,7 @@ effect(() => {
     }),
   );
 });
-const benchmarkNotes = signal<Note[] | null>(null);
+const benchmarkNotes = signal<NoteRow[] | null>(null);
 let guestKick: (() => void) | undefined;
 let guestArmed = false;
 effect(() => {
@@ -273,7 +302,7 @@ const route = signal<Route>(initial.route);
 /// spaces of their own (settings, developers). The journal lives inside
 /// the Notes space.
 function spaceForRoute(r: string): string | null {
-  const section = r === "journal" ? "notes" : r;
+  const section = r === "journal" || r === "graph" ? "notes" : r;
   return section === "notes" ||
     section === "tasks" ||
     section === "trainings" ||
@@ -296,6 +325,11 @@ const railItems: RailItem[] = [
   { id: "trainings", icon: "dumbbell", label: "Тренировки" },
   { id: "games", icon: "gamepad", label: "Игры" },
 ];
+const journalItem: RailItem = {
+  id: "journal",
+  icon: "journal",
+  label: "Дневник",
+};
 /// The rail's foot: the page only a dev build has on top, the door to the
 /// tracker in the middle, and settings always at the very bottom. `report` is
 /// not a route: it opens the dialog over whatever page is shown.
@@ -348,6 +382,8 @@ effect(() => {
 /// can name a dev screen, and a snapshot that says `devPages: false` hides it
 /// from the sidebar. The journal is what such a build does offer.
 const offersRoute = (target: string) => {
+  // The graph is a page of the notes, not an entry of the navigation.
+  if (target === "graph") return true;
   const page = navigation.find((item) => item.id === target);
   return page !== undefined && (snapshot().devPages !== false || !page.devOnly);
 };
@@ -358,10 +394,12 @@ let startNoteOpened = false;
 /// the page is the UI's, and an echoed route would only undo a click.
 let routeReady = false;
 const addTaskOpen = signal(false);
-const searchOpen = signal(false);
+/// The palette over the window, and which of its two lists it shows.
+const searchOpen = signal<PaletteMode | null>(null);
 effect(() => {
   if (searchOpen())
-    return keymap.bind("escape", () => searchOpen.set(false), {
+    return keymap.bind("escape", () => searchOpen.set(null), {
+      when: "always",
       overFocused: true,
     });
 });
@@ -436,9 +474,25 @@ const Bridge = nativeComponent<
     navigate: { route: Route };
     journal: JournalEntry[];
     journalCreated: { requestId: string | null; entry: JournalEntry };
-    notes: Note[];
-    notesCreated: Note;
-    noteSaved: { id: string };
+    journalUpdated: { id: string; text: string; version: string };
+    journalConflict: { id: string; version: string; message: string };
+    notes: NoteRow[];
+    notesFirst: NoteRow[];
+    notesUnread: NoteRow[];
+    notesChanged: NotesChange;
+    notesCreated: NoteBody;
+    noteSaved: {
+      id: string;
+      version: string;
+      shown: NoteShown | null;
+    };
+    noteRefused: Parameters<typeof refuseNoteWrite>[0];
+    noteBody: BodyAnswer;
+    notesFound: SearchFound;
+    leaveRequested: Record<string, never>;
+    noteExported: { error?: string | null };
+    linkPreview: SitePreview;
+    menuPicked: { index: number };
     storage: { scope: string; message: string | null };
     voiceLevel: { level: number };
     voiceRecorded: JournalVoice & Record<string, unknown>;
@@ -467,9 +521,21 @@ const Bridge = nativeComponent<
     "navigate",
     "journal",
     "journalCreated",
+    "journalConflict",
+    "journalUpdated",
     "notes",
+    "notesFirst",
+    "notesUnread",
+    "notesChanged",
     "notesCreated",
     "noteSaved",
+    "noteRefused",
+    "noteBody",
+    "notesFound",
+    "leaveRequested",
+    "noteExported",
+    "linkPreview",
+    "menuPicked",
     "storage",
     "voiceLevel",
     "voiceRecorded",
@@ -628,9 +694,6 @@ function TaskPage() {
 
 function toggleSidebar() {
   const open = !sidebarVisible();
-  // The search mini-button leaves with the bar: a quick fade configured before
-  // the signal flips, so it is gone before the page slides over it.
-  if (!open) animateSearchLeave();
   sidebarVisible.set(open);
   animateSidebar(open);
   askEngine("toggle-sidebar");
@@ -646,7 +709,7 @@ function collapseSidebar() {
 /// the page's own border, so under a dim it would take a drag meant for nothing.
 function dialogOpen() {
   return (
-    searchOpen() ||
+    searchOpen() !== null ||
     addTaskOpen() ||
     gameLibrary.addOpen() ||
     pickedExes().length > 1 ||
@@ -708,7 +771,7 @@ function createJournal(text: string, id: string) {
 
 function createVoiceJournal(voice: JournalVoice, id: string) {
   markJournalArriving(id);
-  askEngine("journal.createVoice", { text: "", voice });
+  askEngine("journal.createVoice", { text: "", voice, requestId: id });
   snapshot.set({
     ...snapshot(),
     journalEntries: [
@@ -755,19 +818,29 @@ function playVoice(entry: JournalEntry) {
   askEngine("voice.play", { data: entry.voice.data });
 }
 
-function updateJournal(id: string, text: string) {
-  askEngine("journal.update", { id, text });
+function updateJournal(id: string, text: string, version?: string) {
+  // In the window the bridge answers `journalUpdated`, and until then the
+  // editor keeps the text: a failed write must not eat it.
+  if (hosted) {
+    askEngine("journal.update", { id, text, version });
+    return;
+  }
   snapshot.set({
     ...snapshot(),
     journalEntries: snapshot().journalEntries.map((entry) =>
       entry.id === id ? { ...entry, text } : entry,
     ),
   });
+  confirmJournalUpdate(id, text);
   persistPreviewSnapshot();
 }
 
-function deleteJournal(id: string) {
-  askEngine("journal.delete", { id });
+function retryJournal(id: string) {
+  askEngine("journal.retry", { id });
+}
+
+function deleteJournal(id: string, version?: string) {
+  askEngine("journal.delete", { id, version });
   snapshot.set({
     ...snapshot(),
     journalEntries: snapshot().journalEntries.filter(
@@ -821,7 +894,15 @@ effect(() => {
     keymap.bind(active.reload, () => commandRef?.("reload"), {
       when: "notEditing",
     }),
-    keymap.bind(active.search, () => searchOpen.set(true), {
+    keymap.bind(
+      active.search,
+      () => {
+        // Over selected words of a note the same key gives them a link.
+        if (route() !== "notes" || !linkSelection()) searchOpen.set("search");
+      },
+      { overFocused: true },
+    ),
+    keymap.bind(active.commands, () => searchOpen.set("commands"), {
       overFocused: true,
     }),
     keymap.bind(
@@ -873,6 +954,8 @@ function App() {
   // grips and cell selection, a scroll bar, a menu) wears the app's accent
   // instead of the shared theme's violet, and follows it when it changes.
   effect(() => applyShellTheme(snapshot().nshTheme));
+  // The host lets the app go at once when nothing waits to be stored.
+  effect(() => askEngine("notes.unsaved", { unsaved: noteUnsaved() }));
   // NSH 0.7 asks the window for its title bar: an inline root (a host's
   // window) has none of its own, and then the bar keeps the height it draws.
   effect(() =>
@@ -1107,12 +1190,13 @@ function App() {
     const tab = tabs().find((item) => item.key === key);
     if (!tab) return;
     const note = tab.noteId;
-    void Menu.popup(
+    popupNativeMenu(
       [
         ...(note
           ? [
               {
                 label: "Переименовать",
+                icon: "edit" as const,
                 onSelect: () => {
                   activateTab(key);
                   requestNoteTitleFocus();
@@ -1120,7 +1204,11 @@ function App() {
               },
             ]
           : []),
-        { label: "Закрыть", onSelect: () => closeTab(key) },
+        {
+          label: "Закрыть",
+          icon: "close" as const,
+          onSelect: () => closeTab(key),
+        },
         ...(tabs().length > 1
           ? [
               {
@@ -1129,22 +1217,20 @@ function App() {
               },
             ]
           : []),
-        ...(note
-          ? [
-              {
-                label: "Удалить заметку",
-                onSelect: () => {
-                  activateTab(key);
-                  removeOpenNote();
-                  closeTab(key);
-                },
-              },
-            ]
-          : []),
+        ...(note ? [null, ...noteMenu(note, () => closeTab(key))] : []),
       ],
       at,
     );
   };
+  // A note deleted from the sidebar takes its tab with it, if it has one.
+  const recentNoteMenu = (id: string, at: Point) =>
+    popupNativeMenu(
+      noteMenu(id, () => {
+        const tab = tabs().find((item) => item.noteId === id);
+        if (tab) closeTab(tab.key);
+      }),
+      at,
+    );
   const closeOtherTabs = (keep: string) => {
     const rest = tabs().filter((tab) => tab.key !== keep);
     if (rest.length === 0) return;
@@ -1292,7 +1378,7 @@ function App() {
   const stripIcon = (id: string): GlyphName =>
     id === "search" ? "search" : iconForNavigation(id);
   const openStripPage = (id: string) => {
-    if (id === "search") searchOpen.set(true);
+    if (id === "search") searchOpen.set("search");
     else selectSidebarPage(id);
   };
   /// The doors the bar keeps along its bottom edge, in the bar's own order: a
@@ -1396,23 +1482,13 @@ function App() {
       },
       fixture: (size) => {
         const text = "Абзац для проверки списка заметок.";
-        const doc = {
-          type: "doc",
-          content: [
-            {
-              type: "paragraph",
-              content: [{ type: "text", text }],
-            },
-          ],
-        };
         const date = new Date().toISOString();
         benchmarkNotes.set(
           size
             ? Array.from({ length: size }, (_, index) => ({
                 id: `benchmark:${index}`,
                 title: `Тестовая заметка ${index + 1}`,
-                text,
-                doc,
+                preview: text,
                 createdAt: date,
                 updatedAt: date,
               }))
@@ -1546,8 +1622,18 @@ function App() {
             dark={dark()}
             onPress={() => selectSidebarPage("notes")}
           />
+          <SidebarRow
+            compact
+            surface={sidebarSurface()}
+            label="Граф"
+            icon="command"
+            selected={route() === "graph"}
+            colors={snapshot().colors}
+            dark={dark()}
+            onPress={() => selectSidebarPage("graph")}
+          />
           {recentNotes().length > 0 && (
-            <View style={{ gap: 1, marginTop: 10 }}>
+            <View testID="recent-notes" style={{ gap: 1, marginTop: 10 }}>
               <Text
                 class="mb-1 text-[12px] font-medium"
                 style={{
@@ -1575,6 +1661,7 @@ function App() {
                         title: note.title,
                       })
                     }
+                    onMenu={(at) => recentNoteMenu(id, at)}
                   />
                 );
               })}
@@ -1705,10 +1792,18 @@ function App() {
           bindNoteCommands({
             create: (title, doc) =>
               node.command("notes.create", { title, doc }),
-            save: (id, title, doc) =>
-              node.command("notes.save", { id, title, doc }),
-            remove: (id) => node.command("notes.delete", { id }),
+            save: (id, title, doc, version) =>
+              node.command("notes.save", { id, title, doc, version }),
+            remove: (id, version) =>
+              node.command("notes.delete", { id, version }),
             reload: () => node.command("notes.reload"),
+            read: (id, request) => node.command("notes.read", { id, request }),
+            search: (ask) => node.command("notes.search", ask),
+            exportPdf: (title, doc) =>
+              node.command("notes.export-pdf", { title, doc }),
+            exportMarkdown: (title, text) =>
+              node.command("notes.export-markdown", { title, text }),
+            linkPreview: (url) => node.command("link.preview", { url }),
           });
         }}
         route={route()}
@@ -1717,6 +1812,11 @@ function App() {
           // late, and taking the echo would unmount the page it names.
           if (!routeReady) {
             routeReady = true;
+            // A host that answered is there to draw the menu; a headless run
+            // has the bridge and nobody behind it.
+            bindNativeMenu((items, at) =>
+              askEngine("menu.show", { items, ...at }),
+            );
             batch(() => {
               route.set(next.route);
               history.set({ entries: [destination()], index: 0 });
@@ -1751,20 +1851,32 @@ function App() {
             journalEntries: [...entries, event.entry],
           });
         }}
+        onJournalUpdated={(event) =>
+          confirmJournalUpdate(event.id, event.text, event.version)
+        }
+        onJournalConflict={(event) =>
+          refuseJournalUpdate(event.id, event.version, event.message)
+        }
         onStorage={(event) => {
           if (event.scope === "journal") {
             journalError.set(event.message);
             if (event.message) failJournalCreate();
           } else if (event.scope === "notes") {
             notesError.set(event.message);
-            // A save that did not reach the Engine must stay unsaved, so the
-            // retry sends it again instead of trusting the old copy.
-            if (event.message) failNoteSave(null);
           } else if (event.scope === "trainings") {
             trainingsError.set(event.message);
           }
         }}
-        onNoteSaved={(event) => confirmNoteSave(event.id)}
+        onNoteSaved={(event) =>
+          confirmNoteSave(event.id, event.version, event.shown)
+        }
+        onNoteRefused={refuseNoteWrite}
+        onNoteBody={receiveNoteBody}
+        onNotesFound={receiveFound}
+        onLeaveRequested={flushNotes}
+        onNoteExported={(event) => confirmNoteExport(event)}
+        onLinkPreview={showSite}
+        onMenuPicked={pickNativeMenuItem}
         onNotes={(next) => {
           setNotes(next);
           // A demo run names the note it opens on: the screen cannot take a
@@ -1778,7 +1890,10 @@ function App() {
             });
           }
         }}
-        onNotesCreated={(note) => addNote(note as Note)}
+        onNotesFirst={takeFirstNotes}
+        onNotesUnread={takeUnreadNotes}
+        onNotesChanged={changeNotes}
+        onNotesCreated={(note) => addNote(note as NoteBody)}
         // The games bridge answers `games.load`, the scan, an import and a
         // launch on its own thread; without these the page waits on a card
         // that never comes.
@@ -1818,7 +1933,6 @@ function App() {
         onBenchmarkDock={(event) => {
           applyDock(event);
           if (event.ok) {
-            animateSearchLeave();
             sidebarVisible.set(false);
             animateSidebar(false);
           }
@@ -1877,6 +1991,7 @@ function App() {
               colors={snapshot().colors}
               dark={dark()}
               showAddGame={route() === "games"}
+              noteBar={route() === "notes" && hasOpenNote()}
               pageInset={
                 pageLeft() > 0
                   ? pageLeft()
@@ -1900,7 +2015,7 @@ function App() {
               onWindowMenuAction={runWindowMenuAction}
               onToggleSidebar={toggleSidebar}
               sidebarVisible={sidebarVisible}
-              onSearch={() => searchOpen.set(true)}
+              onSearch={() => searchOpen.set("search")}
               onAddGame={gameLibrary.openAddDialog}
               onChrome={(command) => askEngine(command)}
               bare={benchPanel()}
@@ -2029,11 +2144,12 @@ function App() {
               <JournalPage
                 entries={() => snapshot().journalEntries}
                 colors={snapshot().colors}
-                error={journalError}
+                error={() => journalError() ?? journalEditConflict()}
                 onRetry={retryEngine}
                 onCreate={createJournal}
                 onUpdate={updateJournal}
                 onDelete={deleteJournal}
+                onRetrySave={retryJournal}
                 recording={voiceRecording}
                 level={voiceLevel}
                 elapsed={voiceElapsed}
@@ -2046,6 +2162,27 @@ function App() {
                 dark={dark()}
               />
             )}
+            {!benchPanel() && route() === "graph" && (
+              <GraphPage
+                colors={snapshot().colors}
+                titleOf={noteName}
+                onOpen={(record) =>
+                  openGraphRecord(record, {
+                    note: (id) =>
+                      openRecentEntry({ kind: "note", id, title: "" }),
+                    game: (id) =>
+                      openRecentEntry({ kind: "game", id, title: "" }),
+                    journal: (id) => {
+                      focusJournalEntry(id);
+                      changeRoute("journal");
+                    },
+                    page: (target) => {
+                      if (offersRoute(target)) changeRoute(target);
+                    },
+                  })
+                }
+              />
+            )}
             {!benchPanel() && route() === "notes" && (
               <NotesPage
                 colors={snapshot().colors}
@@ -2054,6 +2191,13 @@ function App() {
                 benchmarkNotes={benchmarkNotes()}
                 error={notesError}
                 onRetry={retryEngine}
+                onDrag={(clicks) =>
+                  askEngine(
+                    clicks >= 2
+                      ? "window.titlebar-double-click"
+                      : "window.drag",
+                  )
+                }
               />
             )}
             {!benchPanel() && route() === "tasks" && (
@@ -2180,27 +2324,40 @@ function App() {
           </View>
           {searchOpen() && (
             <QuickSearch
+              mode={searchOpen() ?? "search"}
               colors={snapshot().colors}
               notes={notes()}
+              loading={notesLoading()}
               journal={snapshot().journalEntries}
-              spaces={railItems
-                .filter((item) => offersRoute(item.id))
-                .map((item) => ({
-                  id: item.id,
-                  label: item.label,
-                  icon: item.icon,
-                  select: () => {
-                    searchOpen.set(false);
-                    selectRailSection(item.id);
-                  },
-                }))}
+              spaces={[
+                // The journal is a page of the notes, so the rail has no
+                // button for it; the list of commands names it too.
+                ...(searchOpen() === "commands" ? [journalItem] : []),
+                ...railItems.filter((item) => offersRoute(item.id)),
+              ].map((item) => ({
+                id: item.id,
+                label: item.label,
+                icon: item.icon,
+                select: () => {
+                  searchOpen.set(null);
+                  selectRailSection(item.id);
+                },
+              }))}
               commands={[
+                {
+                  label: "Открыть граф",
+                  icon: "command",
+                  select: () => {
+                    searchOpen.set(null);
+                    selectSidebarPage("graph");
+                  },
+                },
                 {
                   label: "Новая заметка",
                   icon: "note",
                   shortcut: shortcuts().note,
                   select: () => {
-                    searchOpen.set(false);
+                    searchOpen.set(null);
                     route.set("notes");
                     createOpenNote();
                   },
@@ -2210,7 +2367,7 @@ function App() {
                   icon: "check",
                   shortcut: shortcuts().create,
                   select: () => {
-                    searchOpen.set(false);
+                    searchOpen.set(null);
                     openNewTask();
                   },
                 },
@@ -2218,18 +2375,18 @@ function App() {
                   label: "Настройки",
                   icon: "settings",
                   select: () => {
-                    searchOpen.set(false);
+                    searchOpen.set(null);
                     changeRoute("settings");
                   },
                 },
               ]}
-              onDismiss={() => searchOpen.set(false)}
+              onDismiss={() => searchOpen.set(null)}
               onNote={(id) => {
-                searchOpen.set(false);
+                searchOpen.set(null);
                 openRecentEntry({ kind: "note", id, title: "" });
               }}
               onJournal={(entryId) => {
-                searchOpen.set(false);
+                searchOpen.set(null);
                 focusJournalEntry(entryId);
                 changeRoute("journal");
               }}

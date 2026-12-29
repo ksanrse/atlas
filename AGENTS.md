@@ -10,6 +10,8 @@ Releases этого репо.
 - `src/main.rs` — окно и его окружение: размер и место из `ATLAS_WINDOW` или
   `ATLAS_OFFSCREEN`, горячие клавиши, меню macOS (`src/macos_menu.rs`), рамка
   окна на Windows (`src/win_chrome.rs`).
+- `src/background.rs` — запуск в фоне (`ATLAS_OFFSCREEN` или сценарий e2e): на
+  macOS такой процесс не попадает в Dock и не может стать активным.
 - `src/app.rs`, `src/app/` — состояние приложения и связь с хранилищем:
   `engine.rs` (загрузка, ошибки, подписка на события), `actions.rs`,
   `appearance.rs` (тема), `engine_tests.rs` (единственные тесты
@@ -20,6 +22,10 @@ Releases этого репо.
   окно журнала приложения и вырезание путей и адресов перед отправкой),
   `report.check` — авто-отчёт о сбое при старте (`report_crash.rs`: маркер
   паники, `kind=crash`, анонимный id установки и тумблер в настройках).
+  `notes.export-pdf`, `notes.export-markdown` — экспорт заметки: диалог в `note_export.rs`, вёрстка
+  страниц PDF в `src/note_pdf.rs` и `src/note_pdf/`; `menu.show` — системное
+  меню (`native_menu.rs`, на macOS своё в `native_menu/macos.rs`; со стороны экранов
+  `ui/native-menu.ts`).
 - `src/nsh_host.rs`, `src/e2e/` — хост NSH и сценарии e2e (только с фичей
   `e2e`).
 - `src/model.rs`, `src/model/` — модель задач и проектов (`Todo`, `Project`),
@@ -29,6 +35,10 @@ Releases этого репо.
   `projects.rs`, `journal.rs`, `notes.rs`, `live.rs` (события WebSocket),
   `worker.rs` (поток хранилища), `payload_fixtures.rs` (payload'ы для
   `fixtures/engine/`).
+- `src/link_preview.rs`, `src/link_preview/` — название и иконка сайта для
+  ссылки в заметке (команда `link.preview`, ответ `linkPreview`): запрет
+  частных адресов (`address.rs`), пределы запроса (`fetch.rs`), разбор страницы,
+  иконка в PNG и кэш на диске.
 - `src/games.rs` — поиск exe для игр; `src/audio.rs` — запись и воспроизведение
   голоса.
 - `src/brand.rs` — имя продукта и папки данных; `src/update.rs` —

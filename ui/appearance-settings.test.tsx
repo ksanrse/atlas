@@ -217,6 +217,7 @@ test("the palette picker lists the themes and sets both appearances", async () =
       accent: "#bd93f9",
       card: "#343646",
       sidebar: "#21222c",
+      types: fallback.colors.types,
     },
   };
   const app = await open("./App.tsx", {

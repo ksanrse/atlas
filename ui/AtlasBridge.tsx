@@ -2,7 +2,13 @@ import { nativeComponent } from "nsh";
 import { canNavigateToRoute, resolveAppearanceColors } from "./state";
 import { previewThemes } from "./themes";
 import { mobileThemes } from "./mobile-themes";
-import type { Appearance, JournalEntry, Note, Route, Snapshot } from "./state";
+import type {
+  Appearance,
+  JournalEntry,
+  NoteRow,
+  Route,
+  Snapshot,
+} from "./state";
 
 interface AtlasBridgeProps {
   route: Route;
@@ -14,7 +20,7 @@ interface AtlasBridgeProps {
   onSnapshot(snapshot: Snapshot): void;
   onSidebarVisible(visible: boolean): void;
   onJournal(entries: JournalEntry[]): void;
-  onNotes(notes: Note[]): void;
+  onNotes(notes: NoteRow[]): void;
   onNavigate(route: string): void;
   onConnection(connection: NonNullable<Snapshot["connection"]>): void;
   onBack(): void;
@@ -26,7 +32,7 @@ const Bridge = nativeComponent<
     state: Snapshot;
     navigate: { route: Route };
     journal: JournalEntry[];
-    notes: Note[];
+    notes: NoteRow[];
     connection: NonNullable<Snapshot["connection"]>;
     back: Record<string, never>;
   }

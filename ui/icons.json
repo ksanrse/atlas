@@ -28,7 +28,9 @@
       "activity": "pulse-02",
       "clock": "clock-01",
       "filter": "filter",
-      "sort": "arrow-up-down"
+      "sort": "arrow-up-down",
+      "edit": "pencil-edit-02",
+      "pdf": "pdf-01"
     }
   },
   "hugeicons-core": {
@@ -56,7 +58,11 @@
   },
   "local": {
     "menu": "menu.svg",
+    "more": "more.svg",
     "home": "home.svg",
+    "globe": "globe.svg",
+    "command": "command.svg",
+    "noteSolid": "notebook-text-solid.svg",
     "windowMin": "window-min.svg",
     "windowMax": "window-max.svg",
     "windowClose": "window-close.svg"

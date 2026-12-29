@@ -41,6 +41,7 @@ test("a code block names its language and copies from its corner", async () => {
   await app.keyboard.press("mod+ArrowDown");
   await app.keyboard.press("enter");
   await app.keyboard.press("/");
+  await app.type("label:Найти блок", "код");
   await app.press("label:Код");
   await app.waitFor("text:Простой текст");
   await app.keyboard.press("f");
@@ -81,16 +82,12 @@ test("the arrows and Enter make the block the list shows", async () => {
   expect(app.texts().some((line) => line.includes("•"))).toBe(true);
 });
 
-// A keymap names keys by the US layout on every layout: `заг` arrives as
-// `pfu`, and the list reads both, so a Russian keyboard filters it too.
-test("a query typed on a Russian layout filters the list", async () => {
+// The words after the slash go to the list's own field and narrow the blocks.
+test("a query in the field filters the blocks", async () => {
   const app = await open("./notes-fixture.tsx", { width: 1180, height: 820 });
   await app.press("label:Заметка 2");
   await app.type("label:Текст заметки", "/");
-  await app.wait(300);
-  await app.keyboard.press("p");
-  await app.keyboard.press("f");
-  await app.keyboard.press("u");
+  await app.type("label:Найти блок", "заг");
   await app.wait(200);
   expect(app.texts()).toContain("Заголовок 1");
   expect(app.texts()).not.toContain("Список");
@@ -136,6 +133,7 @@ test("a block added to a note with lists keeps the note whole", async () => {
   await app.keyboard.press("mod+ArrowDown");
   await app.keyboard.press("/");
   expect(app.texts()).toContain("Код");
+  await app.type("label:Найти блок", "код");
   await app.press("label:Код");
   await app.wait(400);
   for (const line of [

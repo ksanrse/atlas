@@ -18,6 +18,8 @@ import {
   formatJournalDay,
   formatJournalStamp,
 } from "./journal-model";
+import { bodiesFrom, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { bindNoteCommands, NotesPage, openNoteById, setNotes } from "./notes";
 import { forgetRecent, loadRecent, recent, rememberRecent } from "./recent";
 
@@ -172,7 +174,7 @@ function load() {
     entries.set(stored?.entries ?? demoEntries());
     todos.set(stored?.todos ?? demoTodos());
     library.set(stored?.notes ?? demoNotes());
-    setNotes(library());
+    setNotes(rowsOf(library()));
     saved = true;
   });
 }
@@ -199,7 +201,7 @@ bindNoteCommands({
       updatedAt: at,
     };
     library.set([note, ...library()]);
-    setNotes(library());
+    setNotes(rowsOf(library()));
     persist();
   },
   save(id: string, title: string, body: unknown) {
@@ -209,18 +211,20 @@ bindNoteCommands({
         note.id === id ? { ...note, title, doc: body, updatedAt: at } : note,
       ),
     );
-    setNotes(library());
+    setNotes(rowsOf(library()));
     persist();
   },
   remove(id: string) {
     library.set(library().filter((note) => note.id !== id));
-    setNotes(library());
+    setNotes(rowsOf(library()));
     forgetRecent("note", id);
     persist();
   },
   reload() {
-    setNotes(library());
+    setNotes(rowsOf(library()));
   },
+  read: bodiesFrom(library),
+  search: searchIn(library),
 });
 
 function addEntry() {

@@ -112,6 +112,42 @@ test("a thousand notes show the rows near the viewport, not the whole list", asy
   expect(spent).toBeLessThan(10_000);
 });
 
+test("a scrolled list shows the notes that belong there", async () => {
+  const app = await open("./notes-fixture-many.tsx", {
+    width: 1180,
+    height: 820,
+    platform: "macos",
+  });
+  const table = app.layout("id:notes-table")!;
+  const pitch =
+    app.layout("label:Заметка 2")!.y - app.layout("label:Заметка 1")!.y;
+  await app.wheel("id:notes-table", { y: pitch * 300 });
+  expect(app.layout("label:Заметка 301")!.y).toBe(table.y);
+  expect(app.layout("label:Заметка 302")!.y).toBe(table.y + pitch);
+  // A press opens the note the row names, not the one it was made for.
+  await app.press("label:Заметка 303");
+  expect(app.texts()).toContain("Текст заметки 303");
+});
+
+test("a scrolled phone list shows the notes that belong there", async () => {
+  const app = await open("./notes-fixture-many.tsx", {
+    width: 390,
+    height: 820,
+  });
+  const first = app.layout("label:Заметка 1")!.y;
+  const pitch = app.layout("label:Заметка 2")!.y - first;
+  // The narrow width draws the rows with a line of text, not the table.
+  expect(app.layout("id:notes-table")).toBe(null);
+  // By steps, as a hand scrolls: every row on the way is measured.
+  for (let step = 0; step < 30; step++) {
+    await app.wheel(`label:Заметка ${step * 5 + 3}`, { y: pitch * 5 });
+  }
+  expect(app.layout("label:Заметка 151")!.y).toBe(first);
+  expect(app.layout("label:Заметка 152")!.y).toBe(first + pitch);
+  await app.press("label:Заметка 153");
+  expect(app.texts()).toContain("Текст заметки 153");
+});
+
 // The way to a new note is the floating button at the bottom center.
 test("the floating button makes a note", async () => {
   const app = await open("./notes-fixture.tsx", { width: 1180, height: 820 });

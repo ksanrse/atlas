@@ -19,6 +19,10 @@ use nsh_platform_gpui::ComponentContext;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use super::graph_data::GAME;
+use super::graph_feed::Feed;
+use super::graph_sources;
+
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ImportCandidate {
@@ -81,9 +85,15 @@ pub(super) struct Bridge {
 }
 
 impl Bridge {
-    pub(super) fn new(context: ComponentContext) -> Self {
+    pub(super) fn new(context: ComponentContext, feed: Feed) -> Self {
         let event_context = context.clone();
-        let requests = start_worker(move |event, value| event_context.emit(event, value));
+        let requests = start_worker(move |event, value| {
+            // A failed reading is not an empty library.
+            if let ("games", Some(cards)) = (event, value.as_array()) {
+                feed.set(GAME, graph_sources::games(cards));
+            }
+            event_context.emit(event, value)
+        });
         Self { context, requests }
     }
 

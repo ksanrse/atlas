@@ -18,6 +18,7 @@ mount(() => (
       onCreate={() => {}}
       onUpdate={() => {}}
       onDelete={() => {}}
+      onRetrySave={() => {}}
       recording={() => false}
       level={() => 0}
       elapsed={() => 0}

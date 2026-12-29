@@ -13,7 +13,8 @@ import {
   View,
 } from "nsh";
 import { Input } from "nsh/base";
-import { Menu, windows } from "nsh/desktop";
+import { windows } from "nsh/desktop";
+import { popupNativeMenu } from "./native-menu";
 import type { ThemeColors } from "./themes";
 import { GhostButton, SolidButton, colorAlpha } from "./chrome";
 import { EngineBanner } from "./engine-banner";
@@ -24,6 +25,13 @@ import {
   formatJournalDay,
   formatJournalStamp,
 } from "./journal-model";
+import {
+  editedJournalVersion,
+  editingJournalId,
+  editingJournalText,
+  openJournalEditor,
+} from "./journal-edit";
+import { UnsavedNotice, unsavedMenu } from "./journal-unsaved";
 import type { JournalEntry } from "./state";
 import { accentMark } from "./themes";
 
@@ -180,8 +188,6 @@ const composerCaret = createCaretState({
 });
 const editCaret = createCaretState({ x: 8, y: 4, height: composerLine() });
 const journalScrollY = signal(0);
-const editingJournalId = signal<string | null>(null);
-const editingJournalText = signal("");
 const arrivingId = signal<string | null>(null);
 const focusedJournalId = signal<string | null>(null);
 const highlightedJournalId = signal<string | null>(null);
@@ -555,8 +561,9 @@ function JournalBubble(props: {
   dark: boolean;
   playing: boolean;
   onPlay(entry: JournalEntry): void;
-  onUpdate(id: string, text: string): void;
-  onDelete(id: string): void;
+  onUpdate(id: string, text: string, version?: string): void;
+  onDelete(id: string, version?: string): void;
+  onRetrySave(id: string): void;
   onLayout?: (y: number, height: number) => void;
 }) {
   const sendMotion = props.arriving
@@ -575,20 +582,47 @@ function JournalBubble(props: {
   const bubbleInk = () => accentMark(bubbleBg());
   const openEntryMenu = (event: { pagePosition: { x: number; y: number } }) => {
     if (editingJournalId() === props.entry.id) return;
-    void Menu.popup(
+    if (props.entry.unsaved) {
+      popupNativeMenu(
+        unsavedMenu(props.entry.id, props.onRetrySave, props.onDelete),
+        event.pagePosition,
+      );
+      return;
+    }
+    // The list may be read again under the open menu: "delete" is about the
+    // entry the menu was opened on.
+    const version = props.entry.version;
+    popupNativeMenu(
       [
         {
           label: "Копировать",
+          icon: "copy",
           onSelect: () => void Clipboard.writeText(props.entry.text),
         },
         {
           label: "Изменить",
+          icon: "edit",
           onSelect: () => {
-            editingJournalId.set(props.entry.id);
-            editingJournalText.set(props.entry.text);
+            if (
+              openJournalEditor(
+                props.entry.id,
+                props.entry.text,
+                props.entry.version,
+              )
+            )
+              return;
+            // Unstored text holds the editor: bring the person back to it.
+            focusJournalEntry(editingJournalId()!);
+            editFocus?.focus();
           },
         },
-        { label: "Удалить", onSelect: () => props.onDelete(props.entry.id) },
+        null,
+        {
+          label: "Удалить",
+          icon: "trash",
+          destructive: true,
+          onSelect: () => props.onDelete(props.entry.id, version),
+        },
       ],
       event.pagePosition,
     );
@@ -615,6 +649,12 @@ function JournalBubble(props: {
         >
           {formatJournalStamp(props.entry.createdAt)}
         </Text>
+      )}
+      {props.entry.unsaved && (
+        <UnsavedNotice
+          colors={props.colors}
+          onRetry={() => props.onRetrySave(props.entry.id)}
+        />
       )}
       <View
         onContextMenu={openEntryMenu}
@@ -675,10 +715,13 @@ function JournalBubble(props: {
                 label="Сохранить"
                 background={props.colors.accent}
                 foreground={props.colors.background}
-                onPress={() => {
-                  props.onUpdate(props.entry.id, editingJournalText());
-                  editingJournalId.set(null);
-                }}
+                onPress={() =>
+                  props.onUpdate(
+                    props.entry.id,
+                    editingJournalText(),
+                    editedJournalVersion(),
+                  )
+                }
               />
             </View>
           </View>
@@ -716,8 +759,9 @@ export function JournalPage(props: {
   error: () => string | null;
   onRetry: () => void;
   onCreate(text: string, id: string): void;
-  onUpdate(id: string, text: string): void;
-  onDelete(id: string): void;
+  onUpdate(id: string, text: string, version?: string): void;
+  onDelete(id: string, version?: string): void;
+  onRetrySave(id: string): void;
   recording: () => boolean;
   level: () => number;
   elapsed: () => number;
@@ -807,6 +851,16 @@ export function JournalPage(props: {
     const opening = !feedOpened;
     feedOpened = true;
     queueMicrotask(() => feedRef?.scrollToEnd({ animated: !opening }));
+  });
+  // An entry removed elsewhere takes its editor with it: what was typed there
+  // moves to the composer instead of going down with the bubble.
+  effect(() => {
+    const id = editingJournalId();
+    if (!id || props.entries().some((entry) => entry.id === id)) return;
+    const typed = editingJournalText();
+    const draft = journalDraft();
+    journalDraft.set(draft ? `${draft}\n${typed}` : typed);
+    editingJournalId.set(null);
   });
   let prevEditing = editingJournalId();
   effect(() => {
@@ -954,6 +1008,7 @@ export function JournalPage(props: {
                           onPlay={props.onPlayVoice}
                           onUpdate={props.onUpdate}
                           onDelete={props.onDelete}
+                          onRetrySave={props.onRetrySave}
                           onLayout={(y, height) => {
                             entryBoxes.set(entry().id, {
                               groupKey: group().key,

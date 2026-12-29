@@ -2,6 +2,8 @@
 //! a system move on Windows and use GPUI's window move elsewhere.
 use gpui::Window;
 
+use crate::leave;
+
 #[cfg(windows)]
 pub(crate) fn trace(message: &str) {
     use std::io::Write;
@@ -76,9 +78,12 @@ fn restore_window(window: &Window) {
 
 pub(crate) fn request_close(window: &mut Window) {
     trace("request_close");
-    // `remove_window` runs the should-close handlers and takes the window
-    // down; a posted WM_CLOSE never reaches them on this GPUI build.
-    window.remove_window();
+    // `remove_window` takes the window down without the should-close handlers,
+    // and a posted WM_CLOSE never reaches them on this GPUI build: unsaved text
+    // is asked about here.
+    if leave::ask(leave::Way::Window) == leave::Answer::Now {
+        window.remove_window();
+    }
 }
 
 /// Keeps one Atlas window: a second launch focuses the running window and

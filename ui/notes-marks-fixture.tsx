@@ -1,3 +1,5 @@
+import { bodiesFrom, rowsOf } from "./note-row";
+import { searchIn } from "./note-search";
 import { mount, View } from "nsh";
 import { bindNoteCommands, NotesPage, setNotes } from "./notes";
 import { fallback } from "./state";
@@ -42,13 +44,15 @@ const markedNote: Note = {
 };
 
 const library: Note[] = [markedNote];
-setNotes(library);
+setNotes(rowsOf(library));
 bindNoteCommands({
+  read: bodiesFrom(() => library),
+  search: searchIn(() => library),
   create() {},
   save() {},
   remove() {},
   reload() {
-    setNotes(library);
+    setNotes(rowsOf(library));
   },
 });
 

@@ -31,6 +31,10 @@ pub(super) struct Lock {
 pub struct Engine {
     pub data_dir: Option<PathBuf>,
     agent: ureq::Agent,
+    /// For answers that grow with the library: the limit is on the silence
+    /// between two pieces, not on the whole answer. A big list that is still
+    /// arriving is not a dead Engine.
+    pub(super) lists: ureq::Agent,
     /// Whether this client has looked at the older `core.note` props bag yet.
     /// Per client, not per process: two clients in one process (tests) must not
     /// share the flag, or the second client's migration pass skips notes
@@ -51,6 +55,12 @@ impl Engine {
             notes_seen: AtomicBool::new(false),
             agent: ureq::AgentBuilder::new()
                 .timeout(timeout)
+                .redirects(0)
+                .build(),
+            lists: ureq::AgentBuilder::new()
+                .timeout_connect(timeout)
+                .timeout_read(timeout)
+                .timeout_write(timeout)
                 .redirects(0)
                 .build(),
         }
@@ -101,7 +111,13 @@ impl Engine {
         })
     }
 
-    pub fn rpc(&self, operation: &str, mut params: Value) -> Result<Value, EngineError> {
+    /// Sends one operation and returns the answer unread.
+    pub(super) fn post(
+        &self,
+        agent: &ureq::Agent,
+        operation: &str,
+        mut params: Value,
+    ) -> Result<ureq::Response, EngineError> {
         let lock = self.lock()?;
         if !params.is_object() {
             return Err(EngineError::local(
@@ -111,8 +127,7 @@ impl Engine {
         }
         params["operation"] = json!(operation);
         params["_req_id"] = json!(uuid::Uuid::new_v4().to_string());
-        let response = match self
-            .agent
+        match agent
             .post(&format!("http://127.0.0.1:{}/v1/rpc", lock.http_port))
             .set("Authorization", &format!("Bearer {}", lock.auth_token))
             .set("X-Kosmos-Api-Version", "1.0.0")
@@ -121,7 +136,7 @@ impl Engine {
             .set("X-Kosmos-Client-Pid", &std::process::id().to_string())
             .send_json(params)
         {
-            Ok(response) => response,
+            Ok(response) => Ok(response),
             // Engine reports handled failures as non-2xx `{ok:false,error}` —
             // ureq surfaces that body as Err(Status); keep its real code.
             Err(ureq::Error::Status(_, response)) => {
@@ -130,7 +145,7 @@ impl Engine {
                     .ok()
                     .and_then(|v| v["error"].as_str().map(str::to_owned))
                     .unwrap_or_else(|| "http-status".into());
-                return Err(EngineError::engine(&detail));
+                Err(EngineError::engine(&detail))
             }
             Err(error) => {
                 // A refused connection means Engine died after the lock read.
@@ -140,10 +155,14 @@ impl Engine {
                     }
                     _ => ErrorKind::Transport,
                 };
-                return Err(EngineError::local(kind, error.to_string()));
+                Err(EngineError::local(kind, error.to_string()))
             }
-        };
-        let value: Value = response.into_json().map_err(|e| {
+        }
+    }
+
+    pub fn rpc(&self, operation: &str, params: Value) -> Result<Value, EngineError> {
+        let response = self.post(&self.agent, operation, params)?;
+        let mut value: Value = response.into_json().map_err(|e| {
             EngineError::local(ErrorKind::Transport, format!("response not json: {e}"))
         })?;
         if value["ok"] != true {
@@ -151,8 +170,8 @@ impl Engine {
             return Err(EngineError::engine(&detail));
         }
         value
-            .get("data")
-            .cloned()
+            .get_mut("data")
+            .map(Value::take)
             .ok_or_else(|| EngineError::local(ErrorKind::Transport, "response missing `data`"))
     }
 }

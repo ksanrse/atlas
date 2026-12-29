@@ -1,7 +1,8 @@
 import {
+  batch,
   Clipboard,
+  computed,
   effect,
-  keymap,
   List,
   Scroll,
   signal,
@@ -17,13 +18,55 @@ import {
   chain,
   command,
   createRichEditor,
-  deleteRange,
+  insertContent,
   insertTable,
   markdown,
   selectAll,
   setNodeAttribute,
 } from "nsh/base";
 import { MONO } from "./fonts";
+import {
+  BLOCK_BLEED,
+  BLOCK_INDENT,
+  blockCopy,
+  blockPlates,
+  blockSize,
+  drawBlockPlates,
+  hasPlates,
+} from "./note-blocks";
+import {
+  bindMentionColors,
+  bindMentionLibrary,
+  hasMentionAddress,
+  mentionRows,
+  noteMention,
+  mentionsFromLinks,
+  mentionsToLinks,
+  mentionsToWords,
+  wordsOf,
+} from "./note-mention";
+import { createBacklinks } from "./note-backlinks";
+import { backlinksHeight, NoteBacklinks } from "./note-backlinks-view";
+import {
+  bindLinkField,
+  closeLinkField,
+  editLink,
+  LINK_FIELD_WIDTH,
+  LinkField,
+  linkFieldOpen,
+  linkSelected,
+} from "./note-link-field";
+import { bindSites, settleSites, siteLink, siteLinks } from "./note-site";
+import {
+  bindPicker,
+  closePicker,
+  NotePicker,
+  PICKER_HEIGHT,
+  PICKER_WIDTH,
+  pickerOpen,
+  placePicker,
+  syncPicker,
+} from "./note-picker";
 import type {
   RichCommand,
   RichEditorPastedFiles,
@@ -32,10 +75,11 @@ import type {
   RichEditorStyles,
 } from "nsh/base";
 import type { ListRef, ViewRef } from "nsh";
-import { Menu, windows } from "nsh/desktop";
-import type { MenuItem } from "nsh/desktop";
+import { windows } from "nsh/desktop";
+import { type NativeMenuItem, popupNativeMenu } from "./native-menu";
 import type { ThemeColors } from "./themes";
 import {
+  colorAlpha,
   hoverWash,
   mixHex,
   pageTopInset,
@@ -54,10 +98,77 @@ import {
   forgetRecent,
   stageRecent,
 } from "./recent";
+import {
+  NOTE_BAR_HEIGHT,
+  noteScrollY,
+  NoteTitlebar,
+  resetNoteBar,
+} from "./note-titlebar";
+import {
+  LINK_LINE,
+  NOTE_WEIGHT,
+  noteCaret,
+  useHiddenScrollbar,
+} from "./note-look";
+import {
+  bindNoteSender,
+  draftFailed,
+  draftRefused,
+  draftStored,
+  dropDraft,
+  hasUnsavedDrafts,
+  refreshTroubles,
+  sendKeptDrafts,
+  submitDraft,
+  troubledDraft,
+  unsavedDraft,
+} from "./note-save";
+import type { NoteDraft } from "./note-save";
+import { NoteNotice, NoteTroubleBanner, UnreadableNote } from "./note-trouble";
+import { NoteWait, READ_FAILED } from "./note-wait";
+import {
+  askBody,
+  bindBodyReader,
+  notePage,
+  pageWait,
+  readyVersion,
+} from "./note-body";
+import {
+  LIBRARY_LIST_PAD,
+  LIST_ROW_H,
+  ListSkeleton,
+  TABLE_DATE_W,
+  TABLE_GAP,
+  TABLE_PAD_X,
+  TABLE_ROW_H,
+  TableHead,
+  TableSkeleton,
+} from "./library-frame";
+import {
+  libraryRows,
+  type LibraryFilter,
+  type LibrarySort,
+} from "./library-rows";
+import { firstRows, showFirstNotes } from "./library-first";
+import { forgetAhead, hoverRow, leaveRow, readAhead } from "./note-ahead";
+import { cancelOpening, openBody, opening } from "./note-opening";
+import { changedRows } from "./note-row";
+import { bindNoteSearcher, NOTES_LOADING, noteSearch } from "./note-search";
+import type { SearchAsk } from "./note-search";
+import type { NotesChange } from "./note-row";
+import { holdsAll, wordsOf as linesOf } from "./note-readable";
 import { NotesOutlineRail, activeOutlineIndex } from "./notes-outline";
 import type { OutlineMark } from "./notes-outline";
 import { noteLabel } from "./state";
-import type { Note } from "./state";
+import { NoteProperties, propertiesHeight } from "./note-properties";
+import { noteSaved } from "./note-properties-model";
+import type {
+  NoteBody,
+  NoteContent,
+  NoteLink,
+  NoteRow,
+  NoteShown,
+} from "./state";
 import {
   textSize,
   codeSize,
@@ -77,15 +188,23 @@ export type { OutlineMark };
 /// read lazily, inside the JSX.
 type NoteCommands = {
   create(title: string, doc: unknown): void;
-  save(id: string, title: string, doc: unknown): void;
-  remove(id: string): void;
+  save(id: string, title: string, doc: unknown, version: string): void;
+  remove(id: string, version: string): void;
   reload(): void;
+  /// The answer is `receiveNoteBody` with the same number.
+  read(id: string, request: number): void;
+  /// The answer is `receiveFound` with the same number.
+  search(ask: SearchAsk): void;
+  /// Missing where the host has no files to write to, as on a phone.
+  exportPdf?(title: string, doc: unknown): void;
+  exportMarkdown?(title: string, text: string): void;
+  /// The page's name and icon; the answer is `showSite`.
+  linkPreview?(url: string): void;
 };
 
 type SlashItem = {
   id: string;
   label: string;
-  hint: string;
   keys: string;
   make: () => RichCommand;
 };
@@ -96,10 +215,14 @@ const idleCommands: NoteCommands = {
   save() {},
   remove() {},
   reload() {},
+  read() {},
+  search() {},
 };
 let commands: NoteCommands = idleCommands;
 /// The editor's handle, for putting the caret where a press asked for it.
 let editorRef: RichEditorRef | null = null;
+/// Whether the note's text has the keyboard.
+let bodyFocused = false;
 /// Where the slash menu is placed against: page coordinates are measured
 /// from this view's own corner.
 let menuAnchor: ViewRef | null = null;
@@ -125,100 +248,82 @@ const COMPACT_LIBRARY = 560;
 const LIBRARY_BOTTOM = 104;
 /// Code is read by its columns, in the face the host registers at start: the
 /// medium cut is the same family, picked with `fontWeight: 500`.
-
-const LIBRARY_LIST_PAD = 12;
 /// The note itself opens as one column, not as a pane: the text keeps a
 /// readable measure however wide the window is.
 const PAGE_MAX = 720;
 const PAGE_PAD = 40;
-/// How many of the note's blocks its card shows.
-const PREVIEW_BLOCKS = 14;
 /// What the slash menu offers: the blocks the contract of `core.note` allows.
-/// Enough of the list to stand for it while placing it: a full list of eleven
-/// rows fits, and a longer one scrolls.
-const SLASH_MENU_HEIGHT = 320;
 
 const SLASH_ITEMS: SlashItem[] = [
   {
     id: "text",
     label: "Текст",
-    hint: "обычный абзац",
     keys: "text paragraph p",
     make: () => command("setParagraph"),
   },
   {
     id: "h1",
     label: "Заголовок 1",
-    hint: "крупный раздел",
     keys: "heading h1",
     make: () => command("setHeading", { level: 1 }),
   },
   {
     id: "h2",
     label: "Заголовок 2",
-    hint: "раздел",
     keys: "heading h2",
     make: () => command("setHeading", { level: 2 }),
   },
   {
     id: "h3",
     label: "Заголовок 3",
-    hint: "подраздел",
     keys: "heading h3",
     make: () => command("setHeading", { level: 3 }),
   },
   {
     id: "bullet",
     label: "Список",
-    hint: "маркированный",
     keys: "list bullet ul",
     make: () => command("toggleBulletList"),
   },
   {
     id: "ordered",
     label: "Нумерация",
-    hint: "нумерованный список",
     keys: "ordered list ol number",
     make: () => command("toggleOrderedList"),
   },
   {
     id: "task",
     label: "Чек-лист",
-    hint: "задачи с галочками",
     keys: "task todo check",
     make: () => command("toggleTaskList"),
   },
   {
     id: "quote",
     label: "Цитата",
-    hint: "выделить блок",
     keys: "quote blockquote",
     make: () => command("toggleBlockquote"),
   },
   {
     id: "code",
     label: "Код",
-    hint: "блок кода",
     keys: "code",
     make: () => command("toggleCodeBlock"),
   },
   {
     id: "table",
     label: "Таблица",
-    hint: "3 на 3 с заголовком",
     keys: "table",
     make: () => insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
   },
   {
     id: "rule",
     label: "Разделитель",
-    hint: "горизонтальная линия",
     keys: "divider rule hr line",
     make: () => command("setHorizontalRule"),
   },
 ];
 
-export const notes = signal<Note[]>([]);
+export const notes = signal<NoteRow[]>([]);
 /// The editor is made again for every note, and the view with it: the component
 /// takes its session once, when it is made.
 const editorVersion = signal(0);
@@ -229,28 +334,6 @@ const editorVersion = signal(0);
 /// block (what `pageNodeRect` and the language attribute take). `pos` is its
 /// first character.
 type CodeBlock = { node: number; pos: number; language: string; text: string };
-
-/// A block's size in the editor's positions: a text is its letters, a leaf is
-/// one, and every other block is its content plus the two positions around it.
-function blockSize(node: unknown): number {
-  const block = node as {
-    type?: string;
-    text?: string;
-    content?: unknown[];
-  } | null;
-  if (!block) return 1;
-  if (typeof block.text === "string") return block.text.length;
-  if (
-    block.type === "image" ||
-    block.type === "hardBreak" ||
-    block.type === "horizontalRule"
-  ) {
-    return 1;
-  }
-  let size = 2;
-  for (const child of block.content ?? []) size += blockSize(child);
-  return size;
-}
 
 /// The fence name as the menu and the scanner share it. A plain fence stays
 /// empty, so the block says «Простой текст» instead of the fence's own word.
@@ -414,46 +497,11 @@ function copyBlock(text: string, id: number) {
 
 /// The plugin the code block's colours are handed to.
 const highlight = new RichEditorPlugin("highlight");
-const proseGutter = new RichEditorPlugin("note-prose-gutter");
-const TABLE_BLEED = 8;
-const gutterSignature = new WeakMap<RichEditorSession, string>();
-
-// The table's horizontal scroll view fills the editor's content width.
-// Inset the other root blocks so the table can use the wider viewport.
-function applyProseGutter(session: RichEditorSession, revisions: Set<number>) {
-  const doc = session.getJSON() as { content?: { type: string }[] };
-  let from = 0;
-  const decorations = [];
-  for (const block of doc.content ?? []) {
-    const to = from + blockSize(block);
-    if (block.type !== "table") {
-      decorations.push({
-        from,
-        to,
-        kind: "node" as const,
-        attrs: { class: "mx-2" },
-      });
-    }
-    from = to;
-  }
-  const signature = decorations
-    .map(({ from, to }) => `${from}:${to}`)
-    .join(",");
-  if (gutterSignature.get(session) === signature) return;
-  gutterSignature.set(session, signature);
-  session.setDecorations(proseGutter.key, decorations);
-  revisions.add(session.revision);
-}
 /// The theme the code colours were picked for, so a switch repaints them.
 let paintedDark = true;
 const selectedId = signal<string | null>(null);
 const draftTitle = signal("");
 const dirty = signal(false);
-const slashOpen = signal(false);
-const slashQuery = signal("");
-const slashIndex = signal(0);
-const slashTop = signal(0);
-const slashLeft = signal(0);
 /// Whether the library or page is narrow enough for the phone layout: stored
 /// as a discrete flag so width changes within the same band do not remount the
 /// whole notes table during layout transitions or sidebar drags.
@@ -468,15 +516,71 @@ function compact() {
 }
 /// The library shows its skeletons until the host answers with the notes.
 const loading = signal(true);
+export const notesLoading = () => loading();
+bindMentionLibrary({
+  title(id) {
+    const note = notes().find((item) => text(item.id) === id);
+    if (note) return noteLabel(note.title);
+    return null;
+  },
+  open: (id) => openNoteById(id),
+  revision: () => bodyRev(),
+  targets: () =>
+    notes()
+      .filter(
+        (note) => text(note.id) !== selectedId() && text(note.title).trim(),
+      )
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((note) => ({
+        id: text(note.id),
+        title: noteLabel(note.title),
+      })),
+});
+const backlinks = createBacklinks();
+/// The notes that name the open one.
+const mentionedIn = computed(() => {
+  const id = selectedId();
+  if (!id) return [];
+  backlinks.sync(notes());
+  return backlinks.of(id);
+});
+/// `number` is where the note stood in the list when it was last seen: looked
+/// at first, so that a large library is not searched for one name.
+export const noteName = (id: string, number = -1) => {
+  const all = notes();
+  const there = all[number];
+  const note =
+    there && text(there.id) === id
+      ? there
+      : all.find((item) => text(item.id) === id);
+  return noteLabel(note?.title);
+};
+/// The room the list takes under the open note's text; none without mentions.
+const mentionsRoom = () =>
+  mentionedIn().length > 0 ? backlinksHeight(mentionedIn().length) : 0;
+/// Where the text of a one-piece note starts, and how tall it is laid out.
+const textTop = () =>
+  noteTopPad() + titleHeight() + NOTE_TITLE_GAP + NOTE_TOP_PAD;
+const textTall = signal(0);
+function Mentions(props: { colors: ThemeColors; dark: boolean; pad: number }) {
+  return (
+    <NoteBacklinks
+      colors={props.colors}
+      items={mentionedIn()}
+      name={noteLabel(openNoteTitle())}
+      title={noteName}
+      hover={surfaceWash(props.dark, 0.05)}
+      pad={props.pad}
+      onOpen={openNoteById}
+    />
+  );
+}
 /// The room the note's page has: the column is measured, not stretched.
 const pageRoom = signal(0);
 const pageTall = signal(0);
 /// A note was just asked for: the one that turns up next opens by itself.
 let openingNew = false;
 let editor: RichEditorSession | null = null;
-/// The segment whose editor owns the caret while the list is open, so the
-/// caret comes back to it when the list closes.
-let slashSeg: number | null = null;
 let asked = false;
 /// A note with a code block is drawn as a column of pieces: prose stays in an
 /// editor, and each code block is a card (a flex header, then the code). The
@@ -525,25 +629,53 @@ export function bindNoteCommands(next: NoteCommands) {
   if (asked) commands.reload();
 }
 
+bindBodyReader((id, request) => commands.read(id, request));
+bindNoteSearcher((ask) => commands.search(ask));
+
 /// A note the host made: the library gains it, and the request that asked for
 /// it opens it. A created note comes back alone, so the library is not resent.
-export function addNote(note: Note) {
-  loading.set(false);
+export function addNote(note: NoteBody) {
   const id = text(note.id);
-  notes.set([note, ...notes().filter((item) => text(item.id) !== id)]);
+  const { doc: _, text: __, ...row } = note;
+  notes.set([row, ...notes().filter((item) => text(item.id) !== id)]);
+  if (settleSeparate(note)) return;
   if (openingNew) {
     openingNew = false;
-    select(note);
+    openWhole(note);
   }
 }
 
-export function setNotes(next: Note[]) {
+/// Whether the library has come: a change to one that has not is no library.
+let listed = false;
+/// Whether it was read: a reading that failed brings a list as well.
+let whole = false;
+
+/// What changed in the library since the screen was last told.
+export function changeNotes(change: NotesChange) {
+  if (listed) takeNotes(changedRows(notes(), change));
+}
+
+export function setNotes(next: NoteRow[]) {
+  whole = true;
+  takeNotes(next);
+}
+
+/// What the host has when it could not read the library. A note missing from it
+/// is not a deleted one.
+export function takeUnreadNotes(next: NoteRow[]) {
+  takeNotes(next);
+}
+
+function takeNotes(next: NoteRow[]) {
+  forgetAhead();
+  listed = true;
   loading.set(false);
+  showFirstNotes([]);
   // The sidebar's memory is checked against the library it just received: a
   // note deleted elsewhere leaves it here, and its row would open nothing.
-  forgetMissingNotes(new Set(next.map((note) => text(note.id))));
-  const before = new Set(notes().map((note) => text(note.id)));
+  if (whole) forgetMissingNotes(new Set(next.map((note) => text(note.id))));
   if (openingNew) {
+    const before = new Set(notes().map((note) => text(note.id)));
     notes.set(next);
     const fresh = next.find((note) => !before.has(text(note.id)));
     if (fresh) {
@@ -554,20 +686,116 @@ export function setNotes(next: Note[]) {
   }
   // A reload of the same library must not touch the open page: each new array
   // re-runs the page, and its entrance plays again.
-  if (sameLibrary(notes(), next)) return;
-  notes.set(next);
-  const current = selectedId();
-  if (current && next.some((note) => text(note.id) === current)) return;
-  if (current) closeNote();
+  if (!sameLibrary(notes(), next)) {
+    notes.set(next);
+    refreshTroubles(next);
+    meetOpenNote(next);
+  }
+  // The Engine answers again: what did not reach it goes out now.
+  sendKeptDrafts();
 }
 
-function sameLibrary(left: readonly Note[], right: readonly Note[]): boolean {
+/// The top of a library still being read. Once it has come, it knows better.
+export function takeFirstNotes(rows: NoteRow[]) {
+  if (loading()) showFirstNotes(rows);
+}
+
+/// The open note against the library just read. Text of the person's own is
+/// never replaced from here: it is sent, and the Engine says whether it goes
+/// over what is there.
+function meetOpenNote(next: readonly NoteRow[]) {
+  const current = selectedId();
+  if (!current) return;
+  const fresh = next.find((note) => text(note.id) === current);
+  const opened = readyVersion(current);
+  if (fresh && (opened === null || text(fresh.version ?? "") === opened))
+    return;
+  if (hasOwnText(current)) {
+    flushSave();
+    return;
+  }
+  // On the way to another note this page is about to go by itself.
+  if (!fresh) {
+    if (!opening()) closeNote();
+  } else if (fresh.version) refreshOpen(current);
+}
+
+/// How soon a newer text that could not be read is asked for again: the older
+/// one stays on the page meanwhile, and the Engine refuses a save over it.
+const REFRESH_AGAIN_MS = 5000;
+let refreshing: object | null = null;
+
+/// The open note was changed elsewhere: its new text is read and takes the
+/// page, unless the person has typed something meanwhile.
+function refreshOpen(id: string) {
+  const turn = {};
+  refreshing = turn;
+  askBody(id, ({ note, failed }) => {
+    const opened = readyVersion(id);
+    if (refreshing !== turn || opened === null) return;
+    if (failed) {
+      setTimeout(() => {
+        if (refreshing === turn && readyVersion(id) !== null) refreshOpen(id);
+      }, REFRESH_AGAIN_MS);
+      return;
+    }
+    refreshing = null;
+    if (note && text(note.version ?? "") === opened) return;
+    if (hasOwnText(id)) flushSave();
+    else if (note) batch(() => reopen(note));
+    else if (!opening()) closeNote();
+  });
+}
+
+function hasOwnText(id: string): boolean {
+  if (unsavedDraft(id)) return true;
+  return (
+    dirty() &&
+    unreadableText() === null &&
+    (JSON.stringify(currentDoc()) !== savedBody ||
+      noteLabel(draftTitle()) !== savedTitle)
+  );
+}
+
+/// A caret on its way from the page's old editor to the one made in its place.
+let carriedCaret: number | null = null;
+
+/// Puts the newer text of the open note on the page. The editor is a new one,
+/// so an undo cannot bring the older text back over it; the caret and the
+/// keyboard go to it when the old one had them.
+function reopen(note: NoteBody) {
+  carriedCaret = bodyFocused ? caretDocPos() : null;
+  pendingPreview = null;
+  dirty.set(false);
+  draftTitle.set(text(note.title));
+  open(note);
+  if (split || !editor) carriedCaret = null;
+}
+
+/// The page's one editor is mounted: it takes the caret carried to it.
+function takeCarriedCaret(ref: RichEditorRef) {
+  if (carriedCaret === null) return;
+  const last = blockSize(currentDoc()) - 3;
+  const at = Math.max(1, Math.min(carriedCaret, last));
+  carriedCaret = null;
+  setTimeout(() => {
+    if (editorRef !== ref) return;
+    ref.focus();
+    ref.setSelection(at, at);
+  }, 0);
+}
+
+function sameLibrary(
+  left: readonly NoteRow[],
+  right: readonly NoteRow[],
+): boolean {
   if (left.length !== right.length) return false;
   for (let index = 0; index < left.length; index += 1) {
     if (text(left[index].id) !== text(right[index].id)) return false;
     if (text(left[index].updatedAt) !== text(right[index].updatedAt))
       return false;
     if (text(left[index].title) !== text(right[index].title)) return false;
+    if (text(left[index].version) !== text(right[index].version)) return false;
   }
   return true;
 }
@@ -689,6 +917,8 @@ function editorExtensions(trailing = true) {
       ...(trailing ? {} : { trailingNode: false }),
     }),
     TableKit.configure({ table: { resizable: false } }),
+    noteMention,
+    siteLink,
   ];
 }
 
@@ -743,14 +973,6 @@ function currentDoc(): unknown {
     content.push(...(doc.content ?? []));
   }
   return docOf(content);
-}
-
-function currentText(): string {
-  if (!split) return editor ? editor.getText() : "";
-  return segments
-    .map((seg) => seg.session.getText())
-    .filter((part) => part.length > 0)
-    .join("\n");
 }
 
 function codeOrdinal(doc: unknown, pos: number): number {
@@ -811,7 +1033,8 @@ function bindSeg(session: RichEditorSession, epochAt: number) {
       return;
     editor = session;
     scheduleSave();
-    syncSlash();
+    syncPicker(session);
+    scheduleSites(session);
     scheduleOutline();
     if (seg.kind === "code" || session.findParentNode("codeBlock"))
       schedulePaint();
@@ -819,6 +1042,16 @@ function bindSeg(session: RichEditorSession, epochAt: number) {
     if (split && shapeDrifted()) scheduleReshape();
   });
 }
+
+/// After the transaction that brought the link, never inside it.
+function scheduleSites(session: RichEditorSession) {
+  setTimeout(() => {
+    if (liveSessions().includes(session)) settleSites(session);
+  }, 0);
+}
+
+const liveSessions = () =>
+  split ? segments.map((seg) => seg.session) : editor ? [editor] : [];
 
 function createSeg(group: Group): Seg {
   const id = ++segSerial;
@@ -829,10 +1062,11 @@ function createSeg(group: Group): Seg {
   const epochAt = epoch;
   const make = (body: unknown) => {
     const paste = paint ? null : new RichEditorPlugin("note-markdown-paste");
-    const session = createRichEditor({
+    const copy = blockCopy(() => session, markdownOf);
+    const session: RichEditorSession = createRichEditor({
       extensions: editorExtensions(false),
       plugins: paste
-        ? [proseGutter, markdownPaste(), paste]
+        ? [blockPlates(), copy, siteLinks(), markdownPaste(), paste]
         : paint
           ? [paint]
           : [],
@@ -842,14 +1076,8 @@ function createSeg(group: Group): Seg {
     if (paste) bindMarkdownPaste(paste, session);
     return session;
   };
-  let session: RichEditorSession;
-  try {
-    session = make(content);
-  } catch {
-    session = make(docOf([{ type: "paragraph" }]));
-  }
+  const session = make(content);
   const paintRevs = new Set<number>();
-  if (group.kind === "prose") applyProseGutter(session, paintRevs);
   bindSeg(session, epochAt);
   return {
     id,
@@ -865,7 +1093,7 @@ function markdownPaste() {
   return markdown({
     blockRules: false,
     inlineRules: false,
-    copyAsMarkdown: false,
+    copyAsMarkdown: true,
   });
 }
 
@@ -879,6 +1107,14 @@ function bindMarkdownPaste(
   session: RichEditorSession,
 ) {
   plugin.handlePaste((slice, { text, html }) => {
+    // A named note is copied as its address, and pasted as itself.
+    if (hasMentionAddress(text) && !session.findParentNode("codeBlock")) {
+      const doc = mentionsFromLinks(documentFrom(text)) as {
+        content?: unknown[];
+      };
+      session.run(insertContent(doc.content as never));
+      return true;
+    }
     if (!html || session.findParentNode("codeBlock")) return false;
     const blocks = slice.content ?? [];
     if (
@@ -970,18 +1206,33 @@ function becomeSplit(doc: unknown, focusOrdinal: number) {
   // Read before the pieces are replaced: a caret in prose has no code ordinal
   // to carry it across the rebuild, and without this the new page was left with
   // nothing focused — the text took no keys until a press put the caret back.
-  const caret = focusOrdinal >= 0 ? null : caretDocPos();
+  const caret = focusOrdinal >= 0 ? null : (carriedCaret ?? caretDocPos());
   let groups = groupsOf(doc);
-  let built = groups.map((group) => createSeg(group));
-  const flat = docOf(
-    built.flatMap(
-      (seg) => (seg.session.getJSON() as { content?: unknown[] }).content ?? [],
-    ),
-  );
-  if (groupKinds(flat) !== groups.map((group) => group.kind).join(",")) {
+  let built: Seg[] = [];
+  const build = () => {
     for (const seg of built) retireSeg(seg);
-    groups = groupsOf(flat);
-    built = groups.map((group) => createSeg(group));
+    built = [];
+    for (const group of groups) built.push(createSeg(group));
+  };
+  try {
+    build();
+    const flat = docOf(
+      built.flatMap(
+        (seg) =>
+          (seg.session.getJSON() as { content?: unknown[] }).content ?? [],
+      ),
+    );
+    if (groupKinds(flat) !== groups.map((group) => group.kind).join(",")) {
+      groups = groupsOf(flat);
+      build();
+    }
+  } catch (error) {
+    // The page on screen stays as it was: a piece that could not be made would
+    // be a hole in the text, and the next save would store the hole.
+    for (const seg of built) retireSeg(seg);
+    epoch -= 1;
+    reshaping = false;
+    throw error;
   }
   segments = built;
   split = true;
@@ -1013,6 +1264,16 @@ function becomeSplit(doc: unknown, focusOrdinal: number) {
   paintCode();
 }
 
+/// The layout of a page being written. When it cannot be made the page stays in
+/// the shape it has, with all of its text.
+function tryReshape(doc: unknown, ordinal: number) {
+  try {
+    becomeSplit(doc, ordinal);
+  } catch (error) {
+    console.warn("note layout failed", error);
+  }
+}
+
 function scheduleSplit(ordinal: number) {
   if (splitTimer || split) return;
   const epochAt = epoch;
@@ -1021,7 +1282,7 @@ function scheduleSplit(ordinal: number) {
     if (epoch !== epochAt || !editor || split) return;
     const doc = editor.getJSON();
     if (!hasCodeBlock(doc)) return;
-    becomeSplit(doc, ordinal);
+    tryReshape(doc, ordinal);
   }, 0);
 }
 
@@ -1033,7 +1294,7 @@ function scheduleReshape() {
     if (epoch !== epochAt || !split || reshaping) return;
     if (!shapeDrifted()) return;
     reshapeRuns += 1;
-    becomeSplit(currentDoc(), activeCodeOrdinal());
+    tryReshape(currentDoc(), activeCodeOrdinal());
   }, 0);
 }
 
@@ -1093,19 +1354,40 @@ function teardownEditors() {
 
 /// Opens a note: one editor when the note has no code, a column of cards
 /// when it does.
-function open(note: Note | null) {
+function open(stored: NoteBody | null) {
+  closePicker();
+  closeLinkField();
   teardownEditors();
-  closeSlash();
-  slashIndex.set(0);
-  if (note) {
-    const doc = documentOf(note.doc);
-    if (hasCodeBlock(doc)) becomeSplit(doc, -1);
-    else mountSingle(doc);
+  resetNoteBar();
+  // Text of this note that is not stored yet is what the page shows, not the
+  // library's older copy of it.
+  const draft = stored ? unsavedDraft(text(stored.id)) : null;
+  // The page left behind has its text among the drafts by now.
+  dirty.set(draft !== null);
+  const note = stored && draft ? { ...stored, ...draft } : stored;
+  notePage.set(
+    note && {
+      at: "ready",
+      id: text(note.id),
+      version: text(note.version ?? ""),
+    },
+  );
+  openNote.set(stored);
+  const doc = note ? mentionsFromLinks(documentOf(note.doc)) : null;
+  const refused = note !== null && !showDocument(note, doc);
+  unreadableText.set(
+    refused ? text(note.text) || linesOf(note.doc) || " " : null,
+  );
+  if (note && !refused) {
     buildTitleEditor(text(note.title));
     // What is on disk already: a caret move must not look like an edit and
     // send the library back through the host.
-    savedBody = JSON.stringify(currentDoc());
-    savedTitle = text(note.title);
+    savedBody = draft ? draft.body : JSON.stringify(currentDoc());
+    savedTitle = noteLabel(note.title);
+    if (draft) {
+      draftTitle.set(draft.title);
+      if (keptWaiting(draft)) savedBody = "";
+    }
     // The rails come from the note's own document: the session's copy is the
     // same one, and this way they are there on the first frame.
     const marks = headingsOf(doc);
@@ -1113,11 +1395,28 @@ function open(note: Note | null) {
     activeOutlinePos.set(marks[0]?.pos ?? 0);
     paintCode();
   } else {
-    buildTitleEditor("");
+    if (refused) dropTitleEditor();
+    else buildTitleEditor("");
     outline.set([]);
     activeOutlinePos.set(0);
   }
   editorVersion.set(editorVersion() + 1);
+}
+
+/// Builds the page's editors. `false` when they cannot hold the whole text:
+/// then there is no editor at all, and nothing that could be saved over it.
+function showDocument(note: NoteBody, doc: unknown): boolean {
+  if (note.unreadable) return false;
+  try {
+    if (hasCodeBlock(doc)) becomeSplit(doc, -1);
+    else mountSingle(doc);
+  } catch {
+    teardownEditors();
+    return false;
+  }
+  if (holdsAll(doc, currentDoc())) return true;
+  teardownEditors();
+  return false;
 }
 
 /// One editor for the whole note. A code block inserted later becomes a card.
@@ -1127,7 +1426,6 @@ function mountSingle(doc: unknown) {
   const made = makeEditor(doc, paste);
   singleBodyEmpty.set(made.getText().length === 0);
   bindMarkdownPaste(paste, made);
-  applyProseGutter(made, singlePaintRevs);
   made.on("revision", (event) => {
     if (epoch !== epochAt || editor !== made) return;
     if (
@@ -1139,7 +1437,8 @@ function mountSingle(doc: unknown) {
     // The suggestion state lands with the transaction: reading it a second
     // time once the update is applied is what keeps `/` from opening the
     // menu every other try.
-    syncSlash();
+    syncPicker(made);
+    scheduleSites(made);
     scheduleOutline();
     // Colouring a page of ten thousand blocks on every keystroke is what
     // made typing stutter: the code is painted while the caret is in it.
@@ -1154,40 +1453,55 @@ function mountSingle(doc: unknown) {
   editor = made;
 }
 
-/// The editor for a document when the schema takes it, an empty one
-/// otherwise, so a broken note still opens.
+/// The editor for a document. A document the schema does not take is an error:
+/// an empty page in its place would be saved over the text.
 /// The classes every note editor wears. A task's checkbox is one box the
 /// editor makes (`taskCheckbox`): a `Checkbox` paints nothing itself, so the
 /// box is the square. It carries both states — the empty square, and the
 /// accent fill of a checked task — because NSH follows the item's `checked`
 /// state in classes and has no per-state style for the box. `primary` is the
 /// palette's accent, in both appearances.
-const TASK_CLASSES = {
+const NOTE_CLASSES = {
   taskCheckbox:
-    "w-4 h-4 rounded-[4px] border-[1.5px] border-border checked:border-primary checked:bg-primary",
+    "w-4 h-4 rounded-[4px] border-[1.5px] border-muted-foreground/50 checked:border-primary checked:bg-primary",
+  // A line's room for its plate. A class and not a style: the plate's own
+  // class widens it to the column's edge, and a style would win over it.
+  nodes: { paragraph: "px-2", heading: "px-2" },
 };
 
 function makeEditor(doc: unknown, paste?: RichEditorPlugin): RichEditorSession {
   const options = (content: unknown) => ({
     extensions: editorExtensions(),
-    plugins: paste ? [highlight, proseGutter, markdownPaste(), paste] : [],
+    plugins: paste
+      ? [
+          highlight,
+          blockPlates(),
+          blockCopy(() => editor, markdownOf),
+          siteLinks(),
+          markdownPaste(),
+          paste,
+        ]
+      : [],
     content: content as never,
     format: "json" as const,
   });
-  try {
-    return createRichEditor(options(doc));
-  } catch {
-    return createRichEditor(options(documentOf(null)));
-  }
+  return createRichEditor(options(doc));
 }
 
 /// A document that crossed from the host as a value of its own type goes back
 /// into the editor as plain JSON; an empty body is a document with one
 /// paragraph, which the schema needs.
 function documentOf(doc: unknown): unknown {
-  if (!doc) return { type: "doc", content: [{ type: "paragraph" }] };
+  const content = (doc as { content?: unknown[] } | null)?.content;
+  if (!doc || (Array.isArray(content) && content.length === 0))
+    return { type: "doc", content: [{ type: "paragraph" }] };
   try {
-    return JSON.parse(JSON.stringify(doc));
+    // The schema has no empty pieces of text, and there is nothing in them.
+    return JSON.parse(JSON.stringify(doc), (_key, value) =>
+      Array.isArray(value)
+        ? value.filter((node) => !(node?.type === "text" && node.text === ""))
+        : value,
+    );
   } catch {
     return { type: "doc", content: [{ type: "paragraph" }] };
   }
@@ -1200,15 +1514,25 @@ function documentOf(doc: unknown): unknown {
 /// Markdown spelling is the check that it stays Markdown's shape.
 export function markdownOf(doc: unknown): string {
   const session = createRichEditor({
-    extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3, 4, 5, 6] } }),
-      TableKit.configure({}),
-    ],
-    content: documentOf(doc) as never,
+    extensions: editorExtensions(),
+    content: mentionsToLinks(documentOf(doc)) as never,
     format: "json",
   });
   try {
     return session.getMarkdown();
+  } finally {
+    session.dispose();
+  }
+}
+
+function documentFrom(source: string): unknown {
+  const session = createRichEditor({
+    extensions: editorExtensions(false),
+    content: source,
+    format: "markdown",
+  });
+  try {
+    return session.getJSON();
   } finally {
     session.dispose();
   }
@@ -1223,13 +1547,10 @@ export function headingsOf(doc: unknown): OutlineMark[] {
     const block = node as {
       type?: string;
       attrs?: { level?: number };
-      content?: { text?: string }[];
+      content?: unknown[];
     };
     if (block.type === "heading" && Array.isArray(block.content)) {
-      const text = block.content
-        .map((child) => child?.text ?? "")
-        .join("")
-        .trim();
+      const text = block.content.map(wordsOf).join("").trim();
       marks.push({
         level: Math.min(6, Math.max(1, block.attrs?.level ?? 1)),
         text,
@@ -1477,6 +1798,7 @@ function scheduleOutlineSync() {
 }
 
 function onSplitScroll(y: number) {
+  noteScrollY.set(y);
   splitScrollY = y;
   if (
     pinnedOutlinePos !== null &&
@@ -1579,95 +1901,29 @@ function headingsEnd(doc: unknown): number {
   return Math.max(1, pos - 1);
 }
 
-/// The letters of the Russian layout, as the US keys that type them: a keymap
-/// names keys by the US layout on every layout, so `/заг` arrives as `pfu`.
-const US_OF_RU: Record<string, string> = {
-  й: "q",
-  ц: "w",
-  у: "e",
-  к: "r",
-  е: "t",
-  н: "y",
-  г: "u",
-  ш: "i",
-  щ: "o",
-  з: "p",
-  х: "[",
-  ъ: "]",
-  ф: "a",
-  ы: "s",
-  в: "d",
-  а: "f",
-  п: "g",
-  р: "h",
-  о: "j",
-  л: "k",
-  д: "l",
-  ж: ";",
-  э: "'",
-  я: "z",
-  ч: "x",
-  с: "c",
-  м: "v",
-  и: "b",
-  т: "n",
-  ь: "m",
-  б: ",",
-  ю: ".",
-  ё: "`",
-};
-
-/// A word as the keys that type it on a Russian keyboard: `Заголовок` and a
-/// typed `pfu…` become one string, so the list filters on either layout.
-function usForm(text: string): string {
-  return Array.from(text.toLowerCase())
-    .map((letter) => US_OF_RU[letter] ?? letter)
-    .join("");
-}
-
-/// The `/query` typed right before the caret: where it starts, where it ends,
-/// and what follows the slash. Read from the text itself, so a transaction the
-/// plugin state has not caught up with cannot hide the list.
-type SlashMatch = { from: number; to: number; query: string };
-
-let slashRange: SlashMatch | null = null;
-
-function slashMatch(): SlashMatch | null {
-  const live = editor;
-  if (!live || live.findParentNode("codeBlock")) return null;
-  const selection = live.selection as {
-    type?: string;
-    anchor?: number;
-    head?: number;
-  } | null;
-  const at = selection?.anchor;
-  const head = selection?.head ?? at;
-  // A cursor, not a selection: the list belongs where the user types.
-  if (selection?.type !== "text" || typeof at !== "number" || at !== head)
-    return null;
-  // The document's text up to the caret, blocks apart: a block's own start is
-  // not always a position the resolver gives back.
-  const before = live.textBetween(0, at, "\n");
-  // A block's own start or a space before the slash: the same place Tiptap
-  // would offer its list, and the only place a slash is not just a character.
-  const found = /(?:^|\s)\/([^\s/]*)$/.exec(before);
-  if (!found) return null;
-  const query = found[1] ?? "";
-  return { from: at - (query.length + 1), to: at, query };
-}
-
 /// Puts the list by the caret: page coordinates, less the page's own corner.
 /// A split page holds one editor per segment, and their own caret
 /// coordinates are read against the page of the whole note, so the segment's
 /// own corner is what places the list when the note is split.
-function placeSlash(pos: number) {
+function segOf(session: RichEditorSession) {
+  return segments.find((item) => item.session === session);
+}
+
+type Spot = { left: number; top?: number; bottom?: number };
+
+function placeMenu(
+  pos: number,
+  put: (spot: Spot) => void = placePicker,
+  wide = PICKER_WIDTH,
+) {
   const live = editor;
   const anchor = menuAnchor;
   if (!live || !anchor) return;
-  const seg = slashSeg !== null ? segRefs.get(slashSeg) : null;
-  const segBox = seg ? seg.node.measure() : Promise.resolve(null);
+  const seg = segOf(live);
+  const view = seg ? segRefs.get(seg.id) : null;
   const page = live.pageCoordsAtPos(pos) as Point | null;
-  if (!page && !seg) return;
+  if (!page && !view) return;
+  const segBox = view ? view.node.measure() : Promise.resolve(null);
   void Promise.all([anchor.measure(), segBox]).then(([box, piece]) => {
     if (!box) return;
     const x = piece
@@ -1676,103 +1932,44 @@ function placeSlash(pos: number) {
     const y = piece
       ? piece.pagePosition.y - box.pagePosition.y + 30
       : (page as Point).y - box.pagePosition.y;
+    const { width, height } = box.bounds.size;
+    const left = Math.max(0, Math.min(x, width - wide - 8));
     // The caret sits at the bottom edge as the editor follows it: below it
     // there is no room for the list, so the list goes above.
-    const below = y + 24;
-    const above = y - SLASH_MENU_HEIGHT - 8;
-    slashLeft.set(Math.max(0, x));
-    slashTop.set(
-      below + SLASH_MENU_HEIGHT <= box.bounds.size.height
-        ? below
-        : Math.max(0, above),
-    );
+    const below = y + 26;
+    if (below + PICKER_HEIGHT <= height || y < PICKER_HEIGHT)
+      put({ left, top: below });
+    else put({ left, bottom: height - y + 6 });
   });
 }
 
-function syncSlash() {
-  // A split page has an editor per segment, and the ones the list is not in
-  // take transactions of their own: they neither move nor close the list.
-  if (slashOpen() && slashSession && editor !== slashSession) return;
-  const match = slashMatch();
-  if (!match) {
-    if (slashOpen()) closeSlash();
-    return;
-  }
-  slashRange = match;
-  // While the list is open its query comes from its own keys: the text holds
-  // the slash and nothing else, and reading it again would empty the query.
-  if (!slashOpen()) {
-    slashQuery.set(usForm(match.query));
-    slashIndex.set(0);
-    slashSession = editor;
-    slashSeg = segmentAt(match.from)?.id ?? null;
-    slashOpen.set(true);
-    bindSlashKeys();
-    // Once, on opening: every later keystroke would measure the page again
-    // for a list that has not moved.
-    placeSlash(match.from);
-  }
-  const count = filtered(slashQuery()).length;
-  if (slashIndex() > count - 1) slashIndex.set(0);
-}
+bindPicker({
+  rows: (mark, query) => (mark === "@" ? mentionRows(query) : blocks(query)),
+  place: placeMenu,
+  focusCaret: () => focusCaret(),
+});
 
-function filtered(query: string): SlashItem[] {
-  if (!query) return SLASH_ITEMS;
+bindLinkField({
+  place: (pos, put) => placeMenu(pos, put, LINK_FIELD_WIDTH),
+  focusCaret: () => focusCaret(),
+});
+
+bindSites({
+  preview: (url) => commands.linkPreview?.(url),
+  sessions: liveSessions,
+  edit: editLink,
+});
+
+/// Takes the search's key when words of the note are selected.
+export const linkSelection = () =>
+  selectedId() !== null && linkSelected(editor);
+
+function blocks(query: string): SlashItem[] {
+  const wanted = query.trim().toLowerCase();
   return SLASH_ITEMS.filter(
-    (item) => usForm(item.label).includes(query) || item.keys.includes(query),
+    (item) =>
+      item.label.toLowerCase().includes(wanted) || item.keys.includes(wanted),
   );
-}
-
-/// The keys the list takes while it is open: the arrows move, Enter and Tab
-/// pick, Escape closes.
-function onSlashKey(key: string) {
-  if (!slashOpen()) return;
-  if (key === "Escape") {
-    closeSlash(true);
-    return;
-  }
-  if (key === "Enter" || key === "Tab") {
-    pick();
-    return;
-  }
-  const count = filtered(slashQuery()).length;
-  if (count === 0) return;
-  if (key === "ArrowDown") slashIndex.set((slashIndex() + 1) % count);
-  if (key === "ArrowUp") slashIndex.set((slashIndex() + count - 1) % count);
-}
-
-/// Drops the typed `/query` and makes the block in one step, so undo takes both
-/// back together.
-function pick() {
-  const item = filtered(slashQuery())[slashIndex()];
-  const range = slashRange;
-  closeSlash();
-  if (!item || !editor || !range) return;
-  editor.run(
-    chain([deleteRange({ from: range.from, to: range.to }), item.make()]),
-  );
-  // The block may have split the page into segments, whose editors mount after
-  // this run: the caret's keyboard is claimed once they are there.
-  setTimeout(focusCaret, 0);
-}
-
-/// Closes the list and gives the keyboard back to the caret. `discard` drops
-/// the `/query` as well: Escape cancels the typing, not just the list.
-function closeSlash(discard = false) {
-  const range = slashRange;
-  const live = editor;
-  slashRange = null;
-  slashSeg = null;
-  slashSession = null;
-  const wasOpen = slashOpen();
-  if (wasOpen) slashOpen.set(false);
-  unbindSlashKeysNow();
-  // Return the keyboard only when the list had taken it: otherwise every
-  // unrelated revision steals focus and scrolls the page to that segment.
-  if (wasOpen) focusCaret();
-  if (discard && wasOpen && range && live) {
-    live.run(deleteRange({ from: range.from, to: range.to }));
-  }
 }
 
 /// The caret's keyboard, whichever editor holds it: the page's own, or the
@@ -1788,138 +1985,109 @@ function focusCaret() {
   editorRef?.focus();
 }
 
-/// Keys that type into the list's own query while the list has the keyboard.
-/// A keymap names keys by the US layout's characters on every layout, so the
-/// same physical key that types `з` on a Russian keyboard arrives as `p`; the
-/// list reads both through `usForm`.
-const SLASH_TYPE_KEYS = [
-  "a",
-  "b",
-  "c",
-  "d",
-  "e",
-  "f",
-  "g",
-  "h",
-  "i",
-  "j",
-  "k",
-  "l",
-  "m",
-  "n",
-  "o",
-  "p",
-  "q",
-  "r",
-  "s",
-  "t",
-  "u",
-  "v",
-  "w",
-  "x",
-  "y",
-  "z",
-  "0",
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-  "minus",
-];
-
-let unbindSlashKeys: (() => void) | null = null;
-/// The view that holds the keyboard while the list is open: a view, not a text
-/// field, so the keys reach the app's keymap instead of a caret.
-let slashFocus: ViewRef | null = null;
-/// The editor the list was opened from: the other editors of a split page
-/// report revisions of their own, and those must not close the list.
-let slashSession: RichEditorSession | null = null;
-/// Set while the list itself takes the keyboard away: the editor hears a blur
-/// of the app's own making, which must not close the list it just opened.
-let slashHold = false;
-
-/// The list takes the keyboard from the caret's editor. A focused text field
-/// keeps the arrows and Enter for the caret, so the list hears them only after
-/// the editor has let go; the caret comes back when the list closes.
-function bindSlashKeys() {
-  if (unbindSlashKeys) return;
-  // Every editor of the page lets go, not just the caret's: a blur moves the
-  // focus on to the next one, and the list's keys would land in its text.
-  slashHold = true;
-  editorRef?.blur();
-  for (const ref of segRefs.values()) ref.blur();
-  // The keys go to a view of the list's own: a caret would take them back.
-  slashFocus?.focus();
-  const bindings: Record<string, () => void> = {
-    up: () => onSlashKey("ArrowUp"),
-    down: () => onSlashKey("ArrowDown"),
-    enter: () => onSlashKey("Enter"),
-    tab: () => onSlashKey("Tab"),
-    escape: () => onSlashKey("Escape"),
-    backspace: () => {
-      slashQuery.set(slashQuery().slice(0, -1));
-      slashIndex.set(0);
-    },
-  };
-  for (const key of SLASH_TYPE_KEYS) {
-    bindings[key] = () => {
-      slashQuery.set(slashQuery() + (key === "minus" ? "-" : key));
-      slashIndex.set(0);
-    };
-  }
-  unbindSlashKeys = keymap.bind(bindings);
-}
-
-function unbindSlashKeysNow() {
-  if (unbindSlashKeys) {
-    unbindSlashKeys();
-    unbindSlashKeys = null;
-  }
-}
-
 function currentRecentEntry() {
+  const next = opening();
+  if (next)
+    return {
+      kind: "note" as const,
+      id: text(next.id),
+      title: noteLabel(next.title),
+    };
   const id = selectedId();
   if (!id) return null;
   const title = noteLabel(draftTitle() || text(selected()?.title ?? ""));
   return { kind: "note" as const, id, title };
 }
 
-function select(note: Note | null) {
-  const id = note ? text(note.id) : null;
-  // The host reports the new note twice, as the created note and as the list.
+/// Opens a note of the library: its text is read first. Text of the person's
+/// own that is not stored yet is shown as it is, and nothing is read for it.
+function select(row: NoteRow) {
+  const id = text(row.id);
+  if (text(opening()?.id) === id) return;
   // Opening the one already on screen tears the editor down and builds it again.
-  if (id && id === selectedId() && editor) return;
+  if (
+    id === selectedId() &&
+    (editor || unreadableText() !== null || pageWait() === "loading")
+  ) {
+    if (opening()) {
+      moveRecent(row);
+      cancelOpening();
+    }
+    return;
+  }
   flushSave();
-  applyPreview();
+  moveRecent(row);
+  const draft = unsavedDraft(id);
+  if (draft) showNote({ ...row, doc: draft.doc, text: "" });
+  else openBody(row, faces);
+}
+
+/// Opens a note that came from the host whole.
+function openWhole(note: NoteBody) {
+  moveRecent(note);
+  showNote(note);
+}
+
+function moveRecent(next: NoteRow) {
   const leaving = currentRecentEntry();
-  if (leaving && leaving.id !== id) commitRecent(leaving);
-  draftTitle.set(note ? text(note.title) : "");
-  dirty.set(false);
-  open(note);
-  selectedId.set(id);
-  if (note)
-    stageRecent({
-      kind: "note",
-      id: text(note.id),
-      title: noteLabel(note.title),
-    });
+  if (leaving && leaving.id !== text(next.id)) commitRecent(leaving);
+  stageRecent({
+    kind: "note",
+    id: text(next.id),
+    title: noteLabel(next.title),
+  });
+}
+
+const faces = { show: showNote, wait: showWait, gone: () => closeNote() };
+
+/// The page before this one could be typed into until now: what it holds goes
+/// out under its own note first.
+function turnPage(note: NoteRow, put: () => void) {
+  batch(() => {
+    flushSave();
+    applyPreview();
+    draftTitle.set(text(note.title));
+    dirty.set(false);
+    put();
+    selectedId.set(text(note.id));
+  });
+}
+
+function showNote(note: NoteBody) {
+  turnPage(note, () => {
+    cancelOpening();
+    open(note);
+  });
+}
+
+function showWait(row: NoteRow, at: "loading" | "failed") {
+  turnPage(row, () => {
+    open(null);
+    dropTitleEditor();
+    openNote.set(row);
+    notePage.set({ at, id: text(row.id) });
+  });
+}
+
+function rereadPage() {
+  const row = selected();
+  if (row) openBody(row, faces);
 }
 
 /// The open note's name, for the window's title bar and the tab: one line,
 /// however many the note's own title takes.
 export const openNoteTitle = () =>
-  selectedId() ? draftTitle().replace(/\s+/g, " ").trim() : "";
+  openNoteId()
+    ? text(opening()?.title ?? draftTitle())
+        .replace(/\s+/g, " ")
+        .trim()
+    : "";
 /// The open note's id, so the sidebar can highlight it.
-export const openNoteId = () => selectedId();
+export const openNoteId = () =>
+  opening() ? text(opening()?.id) : selectedId();
 /// Whether a note is open, so the title bar names it instead of the page.
-export const hasOpenNote = () => selectedId() !== null;
+export const hasOpenNote = () => openNoteId() !== null;
 export const closeOpenNote = () => closeNote();
-export const removeOpenNote = () => removeNote();
 /// A new note straight from the keyboard, the way the floating button does it.
 /// On a note that is still blank this is nothing: a held or repeated press must
 /// not leave a stack of empty notes behind, and the blank note already open is
@@ -1931,9 +2099,9 @@ export function createOpenNote() {
 
 /// Whether the note being read has nothing in it yet: no name and no words.
 export function openNoteIsBlank(): boolean {
-  if (selectedId() === null) return false;
+  if (opening() || readyVersion(selectedId()) === null) return false;
   if (openNoteTitle() !== "") return false;
-  return isBlankDoc(currentDoc());
+  return unreadableText() === null && isBlankDoc(currentDoc());
 }
 
 function isBlankDoc(node: unknown): boolean {
@@ -1952,17 +2120,36 @@ export function leaveOpenNote() {
   if (current) commitRecent(current);
 }
 
+/// The first page to show notes owns the read: the host answers with them.
+export function askForNotes() {
+  if (asked) return;
+  asked = true;
+  loading.set(true);
+  commands.reload();
+}
+
 /// Opens a note from elsewhere in the app, the sidebar's recent list first.
 export function openNoteById(id: string) {
   const note = notes().find((item) => text(item.id) === id);
   if (note) select(note);
 }
 
-function selected(): Note | null {
+function selected(): NoteRow | null {
   const id = selectedId();
   if (!id) return null;
-  return notes().find((note) => text(note.id) === id) ?? null;
+  return (
+    notes().find((note) => text(note.id) === id) ??
+    // Deleted elsewhere while the person's own text is on the page: the page
+    // stays for as long as that text does.
+    (text(openNote()?.id) === id ? openNote() : null)
+  );
 }
+
+/// Whether a note is on the page, as a value of its own. The library is a new
+/// array after every save the Engine answers, and a page that asked the library
+/// itself was built again each time: a fresh editor, and the caret gone from
+/// under the person's hands.
+const noteShown = computed(() => selected() !== null);
 
 function editTitle(value: string) {
   draftTitle.set(value);
@@ -1976,90 +2163,235 @@ function scheduleSave() {
 }
 
 /// A saved note's library copy, applied when the page is left.
-let pendingPreview: { id: string; title: string; text: string } | null = null;
+let pendingPreview: {
+  id: string;
+  title: string;
+  updatedAt: string;
+  version: string;
+  preview?: string;
+  wordless?: NoteRow["wordless"];
+  links?: NoteLink[];
+} | null = null;
 
 /// The document and title as they were last written: a revision fires on a
 /// caret move too, and saving then would refresh the whole library.
 let savedBody = "";
 let savedTitle = "";
 
-/// The save the editor is waiting on. `dirty` stays true until the bridge
-/// confirms the write: a failed save must not look saved, and the retry has to
-/// send the same text again.
-let pendingSave: {
-  id: string;
-  body: string;
-  title: string;
-  text: string;
-} | null = null;
+/// The note the page was opened on.
+const openNote = signal<NoteRow | null>(null);
+/// The text of an open note no editor can hold; `null` for every other note.
+const unreadableText = signal<string | null>(null);
+
+bindNoteSender((draft) => {
+  forgetAhead(draft.id);
+  commands.save(draft.id, draft.title, draft.doc, draft.version);
+});
+
+/// Whether text exists that the Engine has not stored. `dirty` is the open
+/// page's, and stays true until the bridge confirms the write.
+export const noteUnsaved = computed(() => dirty() || hasUnsavedDrafts());
+
+/// Everything unsaved goes out now, before the app or its window goes away.
+export function flushNotes() {
+  flushSave();
+  sendKeptDrafts();
+}
+
+/// Whether the draft waits here, and is not the one on its way.
+const keptWaiting = (draft: NoteDraft) => "trouble" in draft;
 
 function flushSave() {
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
-  if (!dirty() || pendingSave) return;
-  const note = selected();
-  if (!note || (!editor && !split)) return;
+  const id = selectedId();
+  const version = readyVersion(id);
+  if (!dirty() || !id || version === null || (!editor && !split)) return;
   const title = noteLabel(draftTitle());
   const doc = currentDoc();
-  const body = currentText();
-  const serialized = JSON.stringify(doc);
-  if (serialized === savedBody && title === savedTitle) {
-    dirty.set(false);
-    return;
+  const body = JSON.stringify(doc);
+  const waiting = unsavedDraft(id);
+  const held = waiting ?? { body: savedBody, title: savedTitle };
+  if (held.body === body && held.title === title) {
+    if (!waiting) dirty.set(false);
+    // The same text is on its way: the answer clears the mark.
+    if (!waiting || !keptWaiting(waiting)) return;
   }
-  pendingSave = { id: text(note.id), body: serialized, title, text: body };
-  commands.save(text(note.id), title, doc);
+  submitDraft({
+    id,
+    title,
+    doc: mentionsToLinks(doc),
+    body,
+    version,
+  });
 }
 
 /// The bridge stored the note: only now is the text what the library holds.
-export function confirmNoteSave(id: string) {
-  const pending = pendingSave;
-  if (!pending || pending.id !== id) return;
-  pendingSave = null;
-  savedBody = pending.body;
-  savedTitle = pending.title;
+/// `shown` is what the library says of the text from here on.
+export function confirmNoteSave(
+  id: string,
+  version = "",
+  shown: NoteShown | null = null,
+) {
+  const stored = draftStored(id, version);
+  if (!stored) return;
+  noteSaved(stored.id);
   // The library's copy waits: writing it here re-renders the page under the
   // editor, and the editor loses the caret (the slash menu never opens after a
   // save). It lands when the page is left.
-  pendingPreview = { id: pending.id, title: pending.title, text: pending.text };
-  const note = selected();
-  const unchanged =
-    note !== null &&
-    JSON.stringify(currentDoc()) === savedBody &&
-    noteLabel(draftTitle()) === savedTitle;
-  if (unchanged) dirty.set(false);
-  // Typed again while the save was on its way: that text is newer than the one
-  // the Engine stored, so it goes out as the next save.
-  else scheduleSave();
+  if (pendingPreview?.id !== stored.id) applyPreview();
+  pendingPreview = {
+    id: stored.id,
+    title: stored.title,
+    updatedAt: new Date().toISOString(),
+    version,
+    ...(shown && {
+      preview: shown.preview,
+      wordless: shown.wordless,
+      links: shown.links,
+    }),
+  };
+  if (stored.id === selectedId()) {
+    if (readyVersion(id) !== null) notePage.set({ at: "ready", id, version });
+    savedBody = stored.body;
+    savedTitle = stored.title;
+    // Typed again while the save was on its way: that text is newer than the
+    // one the Engine stored, so it goes out as the next save.
+    if (hasOwnText(id)) scheduleSave();
+    else dirty.set(false);
+  } else {
+    // The page was left before the answer came: nothing to wait for.
+    applyPreview();
+  }
+  sendKeptDrafts();
 }
 
 /// The save did not reach the Engine: the text stays marked unsaved, and the
 /// banner's retry sends it again.
 export function failNoteSave(id: string | null) {
-  if (!pendingSave || (id && pendingSave.id !== id)) return;
-  pendingSave = null;
-  dirty.set(true);
+  draftFailed(id);
 }
 
 /// Sends the failed save again; the retry on the notes banner calls this.
 export function retryNoteSave() {
-  flushSave();
+  flushNotes();
+}
+
+/// What a refused delete says, until it is read.
+const notice = signal<string | null>(null);
+
+/// The host did not write what it was sent, and says why.
+export function refuseNoteWrite(event: {
+  id: string;
+  reason: "changed" | "deleted" | "failed" | "kept" | "not-created";
+  note?: NoteRow | null;
+}) {
+  if (event.reason === "failed") draftFailed(event.id);
+  else if (event.reason === "not-created") {
+    openingNew = false;
+    separate = null;
+  } else if (event.reason === "kept") {
+    const theirs = event.note;
+    if (theirs)
+      notes.set([
+        theirs,
+        ...notes().filter((note) => text(note.id) !== event.id),
+      ]);
+    notice.set(
+      `Заметку «${noteLabel(event.note?.title ?? "")}» изменили в другом месте, она не удалена. Прочитайте новую версию и, если она не нужна, удалите ещё раз.`,
+    );
+  } else {
+    draftRefused(event.id, event.note ?? null);
+    sendKeptDrafts();
+  }
+}
+
+/// The refused text's way out: what the note says now takes the page. The text
+/// is let go only once there is another to put in its place.
+function takeTheirs(id: string) {
+  if (selectedId() !== id || !troubledDraft(id)?.trouble?.theirs) {
+    dropMine(id);
+    if (selectedId() === id) closeNote();
+    return;
+  }
+  const mine = JSON.stringify(currentDoc());
+  if (notice() === READ_FAILED) notice.set(null);
+  askBody(id, ({ note, failed }) => {
+    if (!troubledDraft(id)) return;
+    if (failed) {
+      notice.set(READ_FAILED);
+      return;
+    }
+    // Typed after the press: that text was not the one given up.
+    if (selectedId() === id && JSON.stringify(currentDoc()) !== mine) return;
+    batch(() => {
+      dropMine(id);
+      if (selectedId() !== id) return;
+      if (note) reopen(note);
+      else closeNote();
+    });
+  });
+}
+
+/// Lets the refused text go; the library shows what the note says now.
+function dropMine(id: string) {
+  const theirs = troubledDraft(id)?.trouble?.theirs ?? null;
+  dropDraft(id);
+  if (theirs)
+    notes.set(notes().map((note) => (text(note.id) === id ? theirs : note)));
+  if (selectedId() !== id) return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  dirty.set(false);
+}
+
+/// The refused text on its way to a note of its own. It stays kept under the
+/// old note until the new one exists.
+let separate: { id: string; body: string; title: string } | null = null;
+
+function keepMine(id: string) {
+  if (separate || openingNew) return;
+  if (selectedId() === id) flushSave();
+  const draft = troubledDraft(id);
+  if (!draft) return;
+  separate = { id, body: draft.body, title: draft.title };
+  commands.create(draft.title, draft.doc);
+}
+
+/// The note the refused text was put in is there: the text has left the old
+/// one, and what was typed meanwhile follows it.
+function settleSeparate(note: NoteBody): boolean {
+  const from = separate;
+  if (!from) return false;
+  separate = null;
+  if (selectedId() === from.id) flushSave();
+  const draft = unsavedDraft(from.id);
+  dropMine(from.id);
+  if (draft && (draft.body !== from.body || draft.title !== from.title))
+    submitDraft({
+      ...draft,
+      id: text(note.id),
+      version: text(note.version ?? ""),
+    });
+  openWhole(note);
+  return true;
 }
 
 function applyPreview() {
   if (!pendingPreview) return;
-  const { id, title, text: body } = pendingPreview;
+  const { id, ...saved } = pendingPreview;
   pendingPreview = null;
   notes.set(
     notes().map((item) =>
-      text(item.id) === id ? { ...item, title, text: body } : item,
+      text(item.id) === id ? { ...item, ...saved } : item,
     ),
   );
 }
 
 function createNote() {
+  if (separate) return;
   flushSave();
   applyPreview();
   openingNew = true;
@@ -2069,9 +2401,127 @@ function createNote() {
 /// Back to the library: the page is one screen, so leaving it is a step back.
 function closeNote() {
   leaveOpenNote();
+  cancelOpening();
   selectedId.set(null);
   draftTitle.set("");
   open(null);
+}
+
+/// The name typed in the note's bar goes into the big name's own editor, which
+/// is the one place the note's title is read and saved from.
+function renameOpenNote(title: string) {
+  titleSession?.setContent({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: title ? [{ type: "text", text: title }] : [],
+      },
+    ],
+  });
+}
+
+/// What the note's bar says about the last export, for a few seconds.
+const exportStatus = signal<string | null>(null);
+let exportStatusTimer: ReturnType<typeof setTimeout> | null = null;
+
+/// The open note comes without its document: its editor has a newer one.
+type ExportedNote = NoteRow & Partial<Pick<NoteBody, "doc" | "text">>;
+
+/// Hands over a note with its text: the page's own is here already.
+function withBody(row: NoteRow, then: (note: ExportedNote) => void) {
+  const id = text(row.id);
+  if (readyVersion(id) !== null) then(row);
+  else
+    askBody(id, ({ note }) => (note ? then(note) : sayOfExport(READ_FAILED)));
+}
+
+/// The open note is read from its editor, which is ahead of the library until
+/// the save comes back; any other one is as the library has it.
+function noteForExport(note: ExportedNote) {
+  const open = readyVersion(text(note.id)) !== null;
+  // Its text is all there is of such a note, and an empty page is not it.
+  const words = open
+    ? unreadableText()
+    : note.unreadable
+      ? (note.text ?? "")
+      : null;
+  if (words !== null)
+    return {
+      title: noteLabel(note.title),
+      doc: docOf(
+        words
+          .split("\n")
+          .filter((line) => line.trim())
+          .map((line) => ({
+            type: "paragraph",
+            content: [{ type: "text", text: line }],
+          })),
+      ),
+    };
+  return {
+    title: noteLabel(open ? openNoteTitle() : note.title),
+    doc: open ? currentDoc() : mentionsFromLinks(documentOf(note.doc)),
+  };
+}
+
+function exportNotePdf(note: ExportedNote) {
+  const { title, doc } = noteForExport(note);
+  commands.exportPdf?.(title, mentionsToWords(doc));
+}
+
+/// The file is the note's text alone: its name is the file's own.
+function exportNoteMarkdown(note: ExportedNote) {
+  const { title, doc } = noteForExport(note);
+  let body: string;
+  try {
+    body = markdownOf(mentionsToWords(doc));
+  } catch (error) {
+    confirmNoteExport({ error: String(error) });
+    return;
+  }
+  commands.exportMarkdown?.(title, `${body.trim()}\n`);
+}
+
+/// What can be done with a note wherever it is named: under the three dots, in
+/// the sidebar and in the library. `onDeleted` is for a place that holds more
+/// than the note itself, as its tab.
+export function noteMenu(id: string, onDeleted?: () => void): NativeMenuItem[] {
+  const note = notes().find((item) => text(item.id) === id);
+  if (!note) return [];
+  return [
+    {
+      label: "Экспорт в PDF",
+      icon: "pdf",
+      onSelect: () => withBody(note, exportNotePdf),
+    },
+    {
+      label: "Экспорт в Markdown",
+      icon: "code",
+      onSelect: () => withBody(note, exportNoteMarkdown),
+    },
+    null,
+    {
+      label: "Удалить заметку",
+      icon: "trash",
+      destructive: true,
+      onSelect: () => {
+        deleteNote(note);
+        onDeleted?.();
+      },
+    },
+  ];
+}
+
+/// The host wrote the file, or says why it could not.
+export function confirmNoteExport(event: { error?: string | null }) {
+  sayOfExport(event.error ? "Не удалось сохранить файл" : "Файл сохранён");
+}
+
+function sayOfExport(words: string) {
+  exportStatus.set(words);
+  if (exportStatusTimer) clearTimeout(exportStatusTimer);
+  exportStatusTimer = setTimeout(() => exportStatus.set(null), 4000);
 }
 
 /// Puts the caret in the open note's own name, where a document is renamed:
@@ -2079,6 +2529,11 @@ function closeNote() {
 /// brings it in, so the name may not be there yet and this is asked again.
 export function requestNoteTitleFocus() {
   const tryFocus = (tries: number) => {
+    // The name on the page is the previous note's, or its text is on the way.
+    if (opening() || pageWait() === "loading") {
+      setTimeout(() => tryFocus(tries), 16);
+      return;
+    }
     const session = titleSession;
     if (session) {
       try {
@@ -2097,8 +2552,10 @@ export function requestNoteTitleFocus() {
 
 /// Deletes one note by id: a card's menu deletes a note that is not open, so
 /// the editor's own state is touched only when the note leaving is the open one.
-function deleteNote(note: Note) {
+function deleteNote(note: NoteRow) {
   const id = text(note.id);
+  const version = readyVersion(id) ?? text(note.version ?? "");
+  if (text(opening()?.id) === id) cancelOpening();
   if (selectedId() === id) {
     if (saveTimer) {
       clearTimeout(saveTimer);
@@ -2107,14 +2564,10 @@ function deleteNote(note: Note) {
     dirty.set(false);
     closeNote();
   }
+  dropDraft(id);
   notes.set(notes().filter((item) => text(item.id) !== id));
   forgetRecent("note", id);
-  commands.remove(id);
-}
-
-function removeNote() {
-  const note = selected();
-  if (note) deleteNote(note);
+  commands.remove(id, version);
 }
 
 /// The notes screen has two faces: the library of cards, and the note itself.
@@ -2124,17 +2577,14 @@ export function NotesPage(props: {
   dark: boolean;
   titlebarInset: number;
   onBack?: () => void;
-  benchmarkNotes?: Note[] | null;
+  benchmarkNotes?: NoteRow[] | null;
   /// The Engine's own Russian text while notes cannot be read or written.
   error?: () => string | null;
   onRetry?: () => void;
+  /// A press on the open note's bar where that bar is the window's own band.
+  onDrag?: (clicks: number) => void;
 }) {
-  if (!asked) {
-    // The page owns the read: the host answers with the current notes.
-    asked = true;
-    loading.set(true);
-    commands.reload();
-  }
+  askForNotes();
   const engineError = () => props.error?.() ?? null;
   const retry = () => {
     // The failed save goes first: the retry reloads the library, and the reload
@@ -2155,12 +2605,35 @@ export function NotesPage(props: {
           retryLabel="Повторить сохранение заметки"
         />
       )}
-      {selected() ? (
+      <NoteTroubleBanner
+        draft={() => troubledDraft(selectedId())}
+        colors={props.colors}
+        onTakeTheirs={() => {
+          const draft = troubledDraft(selectedId());
+          if (draft) takeTheirs(draft.id);
+        }}
+        onKeepMine={() => {
+          const draft = troubledDraft(selectedId());
+          if (draft) keepMine(draft.id);
+        }}
+      />
+      <NoteNotice
+        message={notice}
+        colors={props.colors}
+        onClose={() => notice.set(null)}
+      />
+      {noteShown() ? (
         <Each
           of={[{ id: selectedId() ?? "" }]}
           key={((row: { id: string }) => row.id) as any}
         >
-          {(row) => <NoteView colors={props.colors} dark={props.dark} />}
+          {(row) => (
+            <NoteView
+              colors={props.colors}
+              dark={props.dark}
+              onDrag={props.onDrag}
+            />
+          )}
         </Each>
       ) : (
         <LibraryView
@@ -2179,55 +2652,26 @@ export function NotesPage(props: {
 /// end of the breadcrumb row. The pipeline they feed is one function: the
 /// notes the page shows are the host's notes after the query, the filter and
 /// the sort have had their say.
-type LibrarySort = "updated-desc" | "updated-asc" | "title-asc" | "title-desc";
-type LibraryFilter = "all" | "recent" | "empty";
-
 const libraryQuery = signal("");
+const libraryNeedle = () => libraryQuery().trim().toLowerCase();
+const librarySearch = noteSearch();
 const librarySearchOpen = signal(false);
 const librarySort = signal<LibrarySort>("updated-desc");
 const libraryFilter = signal<LibraryFilter>("all");
 
-/// «Недавние» means a week: a note touched on any day of the last one still
-/// shows, and the filter still says something.
-const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
-
-function libraryItems(source: readonly Note[]): Note[] {
-  let out = source.slice();
-  const filter = libraryFilter();
-  if (filter === "recent") {
-    const cutoff = Date.now() - RECENT_MS;
-    out = out.filter((note) => Date.parse(note.updatedAt) >= cutoff);
-  } else if (filter === "empty") {
-    out = out.filter((note) => listLine(note) === "Пустая заметка");
-  }
-  const query = libraryQuery().trim().toLowerCase();
-  if (query) {
-    out = out.filter(
-      (note) =>
-        noteLabel(note.title).toLowerCase().includes(query) ||
-        note.text.toLowerCase().includes(query),
-    );
-  }
-  const sort = librarySort();
-  if (sort === "updated-asc") {
-    out.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-  } else if (sort === "updated-desc") {
-    out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  } else if (sort === "title-asc") {
-    out.sort((a, b) =>
-      noteLabel(a.title).localeCompare(noteLabel(b.title), "ru"),
-    );
-  } else {
-    out.sort((a, b) =>
-      noteLabel(b.title).localeCompare(noteLabel(a.title), "ru"),
-    );
-  }
-  return out;
-}
+const library = libraryRows({
+  notes,
+  sort: librarySort,
+  filter: libraryFilter,
+  found: librarySearch.found,
+});
+const firstOnes = firstRows(notes);
+/// A search or a filter picks from the whole library, so it waits for it.
+const narrowed = () => libraryNeedle() !== "" || libraryFilter() !== "all";
 
 function openSortMenu(event: { pagePosition: Point }) {
   const choose = (sort: LibrarySort) => () => librarySort.set(sort);
-  const items: MenuItem[] = [
+  const items: NativeMenuItem[] = [
     {
       label: "Сначала изменённые",
       checked: librarySort() === "updated-desc",
@@ -2238,7 +2682,7 @@ function openSortMenu(event: { pagePosition: Point }) {
       checked: librarySort() === "updated-asc",
       onSelect: choose("updated-asc"),
     },
-    { type: "separator" },
+    null,
     {
       label: "По названию А–Я",
       checked: librarySort() === "title-asc",
@@ -2250,12 +2694,12 @@ function openSortMenu(event: { pagePosition: Point }) {
       onSelect: choose("title-desc"),
     },
   ];
-  void Menu.popup(items, event.pagePosition);
+  popupNativeMenu(items, event.pagePosition);
 }
 
 function openFilterMenu(event: { pagePosition: Point }) {
   const choose = (filter: LibraryFilter) => () => libraryFilter.set(filter);
-  const items: MenuItem[] = [
+  const items: NativeMenuItem[] = [
     {
       label: "Все заметки",
       checked: libraryFilter() === "all",
@@ -2272,7 +2716,7 @@ function openFilterMenu(event: { pagePosition: Point }) {
       onSelect: choose("empty"),
     },
   ];
-  void Menu.popup(items, event.pagePosition);
+  popupNativeMenu(items, event.pagePosition);
 }
 
 /// One small button of the row: the glyph alone, in the accent while its tool
@@ -2342,11 +2786,31 @@ function LibraryView(props: {
   colors: ThemeColors;
   dark: boolean;
   onBack?: () => void;
-  benchmarkNotes?: Note[] | null;
+  benchmarkNotes?: NoteRow[] | null;
   engineError?: () => string | null;
 }) {
   const colors = props.colors;
-  const items = () => props.benchmarkNotes ?? libraryItems(notes());
+  const waits = () => loading() && !props.benchmarkNotes;
+  /// Only the usual order can be told from the top of the library.
+  const early = () =>
+    librarySort() === "updated-desc" && firstOnes().length > 0;
+  const items = () =>
+    props.benchmarkNotes ?? (loading() ? firstOnes() : library.rows());
+  /// What the page is, as a value of its own: the rows change under a list that
+  /// stays, and with it the place it was scrolled to.
+  const face = computed(() => {
+    if (waits() && narrowed()) return "wait";
+    if (waits() && !early()) return "skeleton";
+    if (items().length === 0) return "empty";
+    // Another search, filter or order starts a list from its top.
+    return `rows ${librarySort()} ${libraryFilter()} ${libraryNeedle()}`;
+  });
+  library.open();
+  // Asked again when the library changes: the answer is about the notes it had.
+  effect(() => {
+    notes();
+    librarySearch.ask(loading() ? "" : libraryNeedle());
+  });
   return (
     <View
       class="relative min-h-0 flex-1 flex-col"
@@ -2479,9 +2943,20 @@ function LibraryView(props: {
           if (compactGrid() !== next) compactGrid.set(next);
         }}
       >
-        {loading() && !props.benchmarkNotes ? (
-          skeletonLibrary(colors, props.dark)
-        ) : items().length === 0 ? (
+        {face() === "wait" ? (
+          <Text
+            class="text-center text-[14px]"
+            style={{ color: colors.muted, paddingTop: 96 }}
+          >
+            {NOTES_LOADING}
+          </Text>
+        ) : face() === "skeleton" ? (
+          compact() ? (
+            <ListSkeleton colors={colors} dark={props.dark} />
+          ) : (
+            <TableSkeleton colors={colors} dark={props.dark} />
+          )
+        ) : face() === "empty" ? (
           // An unreadable library is not an empty one: the banner above says
           // what happened, and a "create your first note" card would lie. A
           // library the tools filtered to nothing offers the way back instead.
@@ -2492,19 +2967,9 @@ function LibraryView(props: {
             <EmptyLibrary colors={colors} />
           )
         ) : compact() ? (
-          libraryList(
-            items(),
-            colors,
-            props.dark,
-            Boolean(props.benchmarkNotes),
-          )
+          libraryList(items, colors, props.dark, Boolean(props.benchmarkNotes))
         ) : (
-          libraryTable(
-            items(),
-            colors,
-            props.dark,
-            Boolean(props.benchmarkNotes),
-          )
+          libraryTable(items, colors, props.dark, Boolean(props.benchmarkNotes))
         )}
       </View>
       {/* Out of the header and over the page: the one thing the library always
@@ -2545,30 +3010,25 @@ function LibraryView(props: {
   );
 }
 
-/// The library as a table, the way Notion shows a database: a header of column
-/// names that stays put, then one row per note. The name column takes the
-/// room that is left; the dates are properties of a fixed width.
-const TABLE_DATE_W = 118;
-const TABLE_ROW_H = 40;
-const TABLE_GAP = 10;
-const TABLE_PAD_X = LIBRARY_LIST_PAD + 4;
-
-/// The row's own menu: rename or delete the note without opening it first,
-/// the same menu the cards offered on a right click.
+/// The row's own menu: what a note offers anywhere, and its name, without
+/// opening it first.
 function openNoteMenu(
-  note: Note,
+  note: NoteRow,
   event: { pagePosition: { x: number; y: number } },
 ) {
-  void Menu.popup(
+  // Until the library has come its rows only open.
+  if (loading()) return;
+  popupNativeMenu(
     [
       {
         label: "Переименовать",
+        icon: "edit",
         onSelect: () => {
           select(note);
           requestNoteTitleFocus();
         },
       },
-      { label: "Удалить", onSelect: () => deleteNote(note) },
+      ...noteMenu(text(note.id)),
     ],
     event.pagePosition,
   );
@@ -2589,10 +3049,27 @@ export function jumpBenchmarkLibrary(fraction: number) {
   return true;
 }
 
-/// The table's rows go through a virtualized list, as the cards did: a library
+/// A row the pointer rests on, or goes down on, is read before it is opened.
+/// The open note and one with text of the person's own have nothing to read.
+const readsAhead = (note: () => NoteRow) => {
+  const wanted = (then: (id: string) => void) => () => {
+    const id = text(note().id);
+    if (id !== selectedId() && !unsavedDraft(id)) then(id);
+  };
+  return {
+    onMouseEnter: wanted(hoverRow),
+    onMouseLeave: leaveRow,
+    onPressDown: wanted(readAhead),
+  };
+};
+
+/// The library as a table, the way Notion shows a database: a header of column
+/// names that stays put, then one row per note. The name column takes the
+/// room that is left; the dates are properties of a fixed width.
+/// The rows go through a virtualized list, as the cards did: a library
 /// of ten thousand notes draws the rows that are in view and no others.
 function libraryTable(
-  items: readonly Note[],
+  items: () => readonly NoteRow[],
   colors: ThemeColors,
   dark: boolean,
   benchmark = false,
@@ -2600,19 +3077,6 @@ function libraryTable(
   const wash = surfaceWash(dark, 0.07);
   /// No icons anywhere in the table: the header's labels and the rows' texts
   /// start on one clean left line, and each date sits under its column's name.
-  const headerCell = (label: string, width?: number) => (
-    <Text
-      class={width ? "shrink-0 truncate" : "min-w-0 flex-1 truncate"}
-      style={{
-        width,
-        color: colors.muted,
-        fontSize: contentSize(),
-        fontWeight: 500,
-      }}
-    >
-      {label}
-    </Text>
-  );
   const dateCell = (value: string | undefined) => (
     <Text
       class="shrink-0"
@@ -2627,49 +3091,35 @@ function libraryTable(
   );
   return (
     <View class="min-h-0 flex-1 flex-col">
-      {/* The header does not scroll: the columns keep their names while the
-        rows move under them. */}
-      <View
-        class="flex-row items-center"
-        style={{
-          height: 32,
-          gap: TABLE_GAP,
-          paddingLeft: TABLE_PAD_X,
-          paddingRight: LIBRARY_LIST_PAD,
-          borderBottomWidth: 1,
-          borderColor: colors.border,
-        }}
-      >
-        {headerCell("Название")}
-        {headerCell("Изменена", TABLE_DATE_W)}
-        {headerCell("Создана", TABLE_DATE_W)}
-      </View>
+      <TableHead colors={colors} />
       <List
         ref={
           benchmark
             ? (ref) => {
-                benchmarkList = ref ? { ref, count: items.length } : null;
+                benchmarkList = ref ? { ref, count: items().length } : null;
               }
             : undefined
         }
-        each={items}
-        keyExtractor={(note: Note) => "note:" + text(note.id)}
+        each={items()}
+        keyExtractor={(note: NoteRow) => "note:" + text(note.id)}
         estimatedItemSize={TABLE_ROW_H}
         testID="notes-table"
         class="min-h-0 flex-1"
         contentStyle={{ paddingBottom: LIBRARY_BOTTOM }}
       >
-        {(note: () => Note) => {
-          const item = note();
-          const title = noteLabel(item.title);
+        {(note: () => NoteRow) => {
+          // The list reuses a row for another note as it scrolls, so the note
+          // is read where it is drawn, never once for the row.
+          const title = () => noteLabel(note().title);
           return (
             <View
-              onPress={() => select(item)}
+              {...readsAhead(note)}
+              onPress={() => select(note())}
               onContextMenu={(event: {
                 pagePosition: { x: number; y: number };
-              }) => openNoteMenu(item, event)}
+              }) => openNoteMenu(note(), event)}
               role="button"
-              accessibilityLabel={title}
+              accessibilityLabel={title()}
               hoverStyle={{ backgroundColor: wash }}
               class="flex-row items-center"
               style={{
@@ -2690,10 +3140,10 @@ function libraryTable(
                   fontSize: contentSize(),
                 }}
               >
-                {title}
+                {title()}
               </Text>
-              {dateCell(item.updatedAt)}
-              {dateCell(item.createdAt)}
+              {dateCell(note().updatedAt)}
+              {dateCell(note().createdAt)}
             </View>
           );
         }}
@@ -2702,52 +3152,10 @@ function libraryTable(
   );
 }
 
-/// While the host answers with the notes, the library shows the shape of the
-/// page it is about to draw: the header and the rows without text, pulsing
-/// quietly.
-function skeletonLibrary(colors: ThemeColors, dark: boolean) {
-  const fill = surfaceWash(dark, 0.06);
-  const line = (width: number) => (
-    <View
-      style={{ width, height: 5, borderRadius: 3, backgroundColor: fill }}
-    />
-  );
-  const widths = [0.5, 0.72, 0.64, 0.8, 0.58, 0.7, 0.66, 0.74];
-  return (
-    <View class="min-h-0 flex-1 flex-col">
-      <View
-        class="justify-center"
-        style={{
-          height: 32,
-          paddingLeft: TABLE_PAD_X,
-          borderBottomWidth: 1,
-          borderColor: colors.border,
-        }}
-      >
-        {line(72)}
-      </View>
-      {widths.map((fraction, index) => (
-        <View
-          key={index}
-          class="justify-center"
-          style={{
-            height: TABLE_ROW_H,
-            paddingLeft: TABLE_PAD_X,
-            borderBottomWidth: 1,
-            borderColor: colors.border,
-          }}
-        >
-          {line(Math.round(300 * fraction))}
-        </View>
-      ))}
-    </View>
-  );
-}
-
 /// The library on a phone: one row per note, its title and the first line of
 /// the text. Rows go through the same virtualized list as the table.
 function libraryList(
-  items: readonly Note[],
+  items: () => readonly NoteRow[],
   colors: ThemeColors,
   dark: boolean,
   benchmark = false,
@@ -2758,13 +3166,13 @@ function libraryList(
       ref={
         benchmark
           ? (ref) => {
-              benchmarkList = ref ? { ref, count: items.length } : null;
+              benchmarkList = ref ? { ref, count: items().length } : null;
             }
           : undefined
       }
-      each={items}
-      keyExtractor={(note: Note) => "note:" + text(note.id)}
-      estimatedItemSize={78}
+      each={items()}
+      keyExtractor={(note: NoteRow) => "note:" + text(note.id)}
+      estimatedItemSize={LIST_ROW_H}
       class="min-h-0 flex-1"
       contentStyle={{
         paddingLeft: LIBRARY_LIST_PAD,
@@ -2773,14 +3181,14 @@ function libraryList(
         paddingBottom: LIBRARY_BOTTOM,
       }}
     >
-      {(note: () => Note) => {
-        const item = note();
-        const title = noteLabel(item.title);
+      {(note: () => NoteRow) => {
+        const title = () => noteLabel(note().title);
         return (
           <View
-            onPress={() => select(item)}
+            {...readsAhead(note)}
+            onPress={() => select(note())}
             role="button"
-            accessibilityLabel={title}
+            accessibilityLabel={title()}
             hoverStyle={{ backgroundColor: wash }}
             style={{
               paddingLeft: 12,
@@ -2796,13 +3204,13 @@ function libraryList(
               class="text-[16px] font-semibold"
               style={{ color: colors.foreground }}
             >
-              {title}
+              {title()}
             </Text>
             <Text class="text-[15px]" style={{ color: colors.muted }}>
-              {listLine(item)}
+              {listLine(note())}
             </Text>
             <Text class="text-[13px]" style={{ color: colors.muted }}>
-              {stamp(item.updatedAt)}
+              {stamp(note().updatedAt)}
             </Text>
           </View>
         );
@@ -2811,21 +3219,17 @@ function libraryList(
   );
 }
 
+const WORDLESS: Record<NoteContent, string> = {
+  empty: "Пустая заметка",
+  table: "Таблица",
+  picture: "Картинка",
+  voice: "Голосовая запись",
+  other: "Без текста",
+};
+
 /// The first line of a note's text, as the phone's list shows it.
-function listLine(note: Note): string {
-  const blocks = previewOf(note.doc);
-  const readable = blocks.filter(
-    (block) =>
-      block.text.trim() &&
-      (block.kind === "text" ||
-        block.kind === "item" ||
-        block.kind === "quote"),
-  );
-  const line = text(
-    (readable[0] ?? blocks.find((block) => block.text.trim()))?.text,
-  ).trim();
-  if (!line) return "Пустая заметка";
-  return line.length > 80 ? `${line.slice(0, 78)}…` : line;
+export function listLine(row: NoteRow): string {
+  return row.preview || WORDLESS[row.wordless ?? "other"];
 }
 
 function EmptyLibrary(props: { colors: ThemeColors }) {
@@ -2911,7 +3315,7 @@ function setCodeLanguage(id: number, language: string) {
 }
 
 function codeLanguageMenu(id: number, at: Point) {
-  void Menu.popup(
+  popupNativeMenu(
     codeLanguages.map(([value, label]) => ({
       label,
       onSelect: () => setCodeLanguage(id, value),
@@ -3209,7 +3613,7 @@ function ProsePiece(props: { id: number; colors: ThemeColors; dark: boolean }) {
     <RichEditor
       editor={seg.session}
       ref={(ref) => attachRef(props.id, ref)}
-      classes={TASK_CLASSES}
+      classes={NOTE_CLASSES}
       accessibilityLabel="Текст заметки"
       placeholder={
         segmentList()[0]?.id === props.id ? NOTE_PLACEHOLDER : undefined
@@ -3217,33 +3621,26 @@ function ProsePiece(props: { id: number; colors: ThemeColors; dark: boolean }) {
       onContentSizeChange={({ contentSize }) =>
         updateSegHeight(props.id, contentSize.height)
       }
-      onChange={() => applyProseGutter(seg.session, seg.paintRevs)}
-      onSelectionChange={({ selection }) =>
-        scheduleCaretOutline(props.id, selection.from)
-      }
+      onSelectionChange={({ selection }) => {
+        drawBlockPlates(seg.session, selection, seg.paintRevs);
+        scheduleCaretOutline(props.id, selection.from);
+      }}
       onPasteFiles={(event) => {
         pastePictures(event.paste, seg.session);
       }}
-      onBlur={() => {
-        // The blur the list asked for is not a leave: the caret's editor keeps
-        // the keyboard off while the list has it.
-        if (!slashOpen()) return;
-        if (slashHold) {
-          slashHold = false;
-          return;
-        }
-        if (seg.session !== slashSession) return;
-        closeSlash();
-      }}
       style={{
-        marginLeft: -TABLE_BLEED,
-        marginRight: -TABLE_BLEED,
+        // Room for a table and for a block's plate, wider than the text.
+        marginLeft: -BLOCK_BLEED,
+        marginRight: -BLOCK_BLEED,
         height: measuredSegHeight(
           props.id,
           proseBoxHeight(props.id, pageRoom(), bodyRev()),
         ),
       }}
-      styles={noteStyles(props.colors, props.dark, 0, true)}
+      styles={platedStyles(
+        noteStyles(props.colors, props.dark, 0, true),
+        seg.session,
+      )}
     />
   );
 }
@@ -3320,6 +3717,9 @@ function SplitNote(props: {
             );
           }}
         </Each>
+        {mentionsRoom() > 0 && (
+          <Mentions colors={props.colors} dark={props.dark} pad={0} />
+        )}
         <View
           onPress={caretToEnd}
           testID="split-note-tail"
@@ -3332,66 +3732,10 @@ function SplitNote(props: {
 
 /// The keyboard the list keeps while it is open: invisible, takes no presses,
 /// and does not type, so every key reaches the keymap.
-function slashKeyboard() {
-  return (
-    <View
-      ref={(node) => {
-        slashFocus = node;
-      }}
-      focusable
-      style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
-    />
-  );
-}
-
-function slashMenu(colors: ThemeColors, wash: string) {
-  return (
-    <View
-      class="absolute rounded-lg border"
-      style={{
-        left: slashLeft(),
-        top: slashTop(),
-        width: 264,
-        backgroundColor: colors.card,
-        borderColor: colors.border,
-        paddingTop: 4,
-        paddingBottom: 4,
-      }}
-    >
-      {filtered(slashQuery()).map((item, index) => (
-        <View
-          onPress={() => {
-            slashIndex.set(index);
-            pick();
-          }}
-          role="button"
-          accessibilityLabel={item.label}
-          class="flex-row items-center"
-          hoverStyle={{ backgroundColor: wash }}
-          style={{
-            height: 28,
-            paddingLeft: 10,
-            paddingRight: 10,
-            gap: 8,
-            cursor: "pointer",
-            backgroundColor: index === slashIndex() ? wash : "transparent",
-          }}
-        >
-          <Text class="text-[15px] flex-1" style={{ color: colors.foreground }}>
-            {item.label}
-          </Text>
-          <Text class="text-[13px]" style={{ color: colors.muted }}>
-            {item.hint}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function onPageSpacePress() {
-  if (slashOpen()) {
-    closeSlash();
+  if (pickerOpen()) {
+    closePicker();
+    focusCaret();
     return;
   }
   // In a split note, side margins, gaps between cards, and code headers sit
@@ -3401,21 +3745,27 @@ function onPageSpacePress() {
   caretToEnd();
 }
 
-function NoteView(props: { colors: ThemeColors; dark: boolean }) {
-  const colors = props.colors;
+function NoteView(props: {
+  colors: ThemeColors;
+  dark: boolean;
+  onDrag?: (clicks: number) => void;
+}) {
+  useHiddenScrollbar();
+  bindMentionColors(
+    () => props.colors,
+    () => props.dark,
+  );
   const wash = surfaceWash(props.dark, 0.07);
   const id = selectedId() ?? "";
   // The session is a plain module variable: a reload of the module drops it,
   // while the chosen note stays. Open the note again instead of a blank page.
-  if (id && !editor) {
-    const note = notes().find((item) => text(item.id) === id);
-    if (note) open(note);
-  }
+  if (id && !editor && unreadableText() === null && !pageWait()) rereadPage();
   // A theme switch repaints the code: the colours are picked for the surface.
-  if (paintedDark !== props.dark) {
+  effect(() => {
+    if (paintedDark === props.dark) return;
     paintedDark = props.dark;
     queueMicrotask(paintCode);
-  }
+  });
   // No entrance motion on the page: the note's name and its text are native
   // editors, and a translate or an opacity over them is composited once, at
   // the frame the motion starts — the text stays drawn those few pixels up,
@@ -3459,8 +3809,24 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
             onWheel={onSingleWheel}
             testID="note-page-space"
           >
-            {codeLayout() ? (
-              <SplitNote colors={colors} dark={props.dark} wash={wash} />
+            {pageWait() ? (
+              <NoteWait
+                at={pageWait}
+                title={draftTitle}
+                shape={pageShape}
+                colors={props.colors}
+                dark={props.dark}
+                onRetry={rereadPage}
+              />
+            ) : unreadableText() !== null ? (
+              <UnreadableNote
+                title={draftTitle}
+                text={() => unreadableText() ?? ""}
+                pad={pagePad}
+                colors={props.colors}
+              />
+            ) : codeLayout() ? (
+              <SplitNote colors={props.colors} dark={props.dark} wash={wash} />
             ) : (
               <Each
                 of={[{ stamp: editorVersion() }]}
@@ -3472,55 +3838,77 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
                       editor={editor}
                       ref={(ref) => {
                         editorRef = ref;
+                        if (ref) takeCarriedCaret(ref);
+                      }}
+                      onFocus={() => {
+                        bodyFocused = true;
+                      }}
+                      onBlur={() => {
+                        bodyFocused = false;
                       }}
                       class="min-h-0 flex-1"
-                      classes={TASK_CLASSES}
+                      classes={NOTE_CLASSES}
                       onChange={() => {
                         if (editor && !split) {
                           singleBodyEmpty.set(editor.getText().length === 0);
-                          applyProseGutter(editor, singlePaintRevs);
                         }
                       }}
+                      // One box of no height: the layer takes one child, and a
+                      // box over the text would take the text's presses.
                       contentLayer={
                         <View
-                          class="absolute left-0 right-0"
-                          style={{
-                            top: noteTopPad(),
-                            pointerEvents: "box-none",
-                          }}
+                          class="absolute left-0 right-0 top-0"
+                          style={{ height: 0 }}
                         >
-                          <NoteTitle colors={colors} pad />
+                          <View
+                            class="absolute left-0 right-0"
+                            style={{
+                              top: noteTopPad(),
+                              pointerEvents: "box-none",
+                            }}
+                          >
+                            <NoteTitle colors={props.colors} pad />
+                          </View>
+                          {mentionsRoom() > 0 && (
+                            <View
+                              class="absolute left-0 right-0"
+                              style={{ top: textTop() + textTall() }}
+                            >
+                              <Mentions
+                                colors={props.colors}
+                                dark={props.dark}
+                                pad={pagePad()}
+                              />
+                            </View>
+                          )}
                         </View>
+                      }
+                      onContentSizeChange={({ contentSize }) =>
+                        textTall.set(contentSize.height)
                       }
                       placeholder={NOTE_PLACEHOLDER}
                       accessibilityLabel="Текст заметки"
-                      onSelectionChange={({ selection }) =>
-                        scheduleCaretOutline(null, selection.from)
-                      }
+                      scrollMargin={{ top: NOTE_BAR_HEIGHT }}
+                      onScroll={({ offset }) => noteScrollY.set(offset.y)}
+                      onSelectionChange={({ selection }) => {
+                        if (editor && !split)
+                          drawBlockPlates(editor, selection, singlePaintRevs);
+                        scheduleCaretOutline(null, selection.from);
+                      }}
                       onPasteFiles={(event) => {
                         pastePictures(event.paste, editor as RichEditorSession);
                       }}
-                      onBlur={() => {
-                        // The blur the list asked for is not a leave: the caret's editor
-                        // keeps the keyboard off while the list has it.
-                        if (!slashOpen()) return;
-                        if (slashHold) {
-                          slashHold = false;
-                          return;
-                        }
-                        if (editor !== slashSession) return;
-                        closeSlash();
-                      }}
-                      styles={noteStyles(
-                        colors,
-                        props.dark,
-                        pagePad() - TABLE_BLEED,
-                        false,
-                        noteTopPad() +
-                          titleHeight() +
-                          NOTE_TITLE_GAP +
-                          NOTE_TOP_PAD,
-                        singleBodyEmpty(),
+                      styles={platedStyles(
+                        noteStyles(
+                          props.colors,
+                          props.dark,
+                          pagePad(),
+                          false,
+                          textTop(),
+                          singleBodyEmpty(),
+                          mentionsRoom(),
+                        ),
+                        editor,
                       )}
                     />
                   ) : (
@@ -3529,14 +3917,27 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
                 }
               </Each>
             )}
-            {slashOpen() && slashKeyboard()}
-            {slashOpen() && slashMenu(colors, wash)}
+            {pickerOpen() && <NotePicker colors={props.colors} />}
+            {linkFieldOpen() && <LinkField colors={props.colors} />}
           </View>
         </View>
+        {!compact() && (
+          <NoteTitlebar
+            title={openNoteTitle}
+            nameTop={noteTopPad}
+            nameHeight={() => titleHeight() - propertiesHeight()}
+            status={exportStatus}
+            colors={props.colors}
+            dark={props.dark}
+            onRename={renameOpenNote}
+            menu={() => noteMenu(selectedId() ?? "")}
+            onDrag={props.onDrag}
+          />
+        )}
         <NotesOutlineRail
           marks={outline}
           activePos={activeOutlinePos}
-          colors={colors}
+          colors={props.colors}
           dark={props.dark}
           maxHeight={() => pageTall()}
           onHoverOpen={syncOutlineFromViewport}
@@ -3555,13 +3956,9 @@ function NoteTitle(props: { colors: ThemeColors; pad?: boolean }) {
   return (
     <View
       class="shrink-0 flex-col justify-end"
-      onLayout={
-        props.pad
-          ? (event) => titleHeight.set(event.bounds.size.height)
-          : undefined
-      }
+      onLayout={(event) => titleHeight.set(event.bounds.size.height)}
       style={{
-        minHeight: NOTE_TITLE_BLOCK,
+        minHeight: NOTE_TITLE_BLOCK + propertiesHeight(),
         marginLeft: props.pad ? pagePad() : 0,
         marginRight: props.pad ? pagePad() : 0,
         marginBottom: NOTE_TITLE_GAP,
@@ -3573,6 +3970,11 @@ function NoteTitle(props: { colors: ThemeColors; pad?: boolean }) {
         accessibilityLabel="Название заметки"
         styles={titleStyles(props.colors, draftTitle().length === 0)}
         class="shrink-0"
+      />
+      <NoteProperties
+        note={selected}
+        colors={props.colors}
+        dates={{ ru: stamp }}
       />
     </View>
   );
@@ -3587,8 +3989,7 @@ function titleEditor() {
   return titleSession;
 }
 
-function buildTitleEditor(title: string) {
-  titleHeight.set(NOTE_TITLE_BLOCK);
+function dropTitleEditor() {
   const previous = titleSession;
   titleSession = null;
   if (previous) {
@@ -3598,6 +3999,11 @@ function buildTitleEditor(title: string) {
       /* already gone */
     }
   }
+}
+
+function buildTitleEditor(title: string) {
+  titleHeight.set(NOTE_TITLE_BLOCK);
+  dropTitleEditor();
   const made = makeEditor({
     type: "doc",
     content: [
@@ -3645,7 +4051,7 @@ function titleStyles(colors: ThemeColors, empty: boolean) {
           minHeight: 0,
         },
         placeholder: { color: colors.muted },
-        caret: { backgroundColor: colors.accent },
+        caret: noteCaret(colors),
         nodes: {
           paragraph: {
             fontSize: 32,
@@ -3661,6 +4067,15 @@ function titleStyles(colors: ThemeColors, empty: boolean) {
   }
   return titleStylesCache.styles as RichEditorStyles;
 }
+
+/// Where a note's page has its parts, for the page shown before the text comes.
+const pageShape = () => ({
+  top: noteTopPad(),
+  pad: pagePad(),
+  titleBlock: NOTE_TITLE_BLOCK,
+  titleGap: NOTE_TITLE_GAP + NOTE_TOP_PAD,
+  properties: propertiesHeight(),
+});
 
 /// The page's side margin: on a phone it is a phone's margin, on a wide page
 /// the text keeps a column and the margin takes the rest.
@@ -3742,6 +4157,19 @@ function segmentAt(markPos: number): { id: number; local: number } | null {
   return null;
 }
 
+/// The side of a task's checkbox, `w-4` in `NOTE_CLASSES`.
+const TASK_BOX = 16;
+
+/// A selection drawn as plates is not drawn a second time under the text.
+function platedStyles(
+  styles: ReturnType<typeof documentStyles>,
+  session: RichEditorSession | null,
+) {
+  return hasPlates(session)
+    ? { ...styles, selection: { backgroundColor: "transparent" } }
+    : styles;
+}
+
 function noteStyles(
   colors: ThemeColors,
   dark: boolean,
@@ -3749,12 +4177,13 @@ function noteStyles(
   piece = false,
   topPad = 2,
   empty = false,
+  tail = 0,
 ) {
-  const key = `${piece}|${dark}|${pad}|${topPad}|${empty}|${textSize()}|${codeSize()}|${colors.background}|${colors.foreground}|${colors.muted}|${colors.border}`;
+  const key = `${tail}|${piece}|${dark}|${pad}|${topPad}|${empty}|${textSize()}|${codeSize()}|${colors.background}|${colors.foreground}|${colors.muted}|${colors.border}`;
   if (documentStylesCache?.key !== key) {
     documentStylesCache = {
       key,
-      styles: documentStyles(colors, dark, pad, piece, topPad, empty),
+      styles: documentStyles(colors, dark, pad, piece, topPad, empty, tail),
     };
   }
   return documentStylesCache.styles as ReturnType<typeof documentStyles>;
@@ -3778,7 +4207,7 @@ function codeStyles(colors: ThemeColors, dark: boolean, pad: number) {
           minHeight: 0,
         },
         placeholder: { color: colors.muted },
-        caret: { backgroundColor: colors.accent },
+        caret: noteCaret(colors),
         nodes: {
           codeBlock: {
             fontFamily: MONO,
@@ -3816,6 +4245,7 @@ function documentStyles(
   piece = false,
   topPad = 2,
   empty = false,
+  tail = 0,
 ) {
   return {
     // The text is as tall as the note and no taller: the page's own box takes
@@ -3828,22 +4258,28 @@ function documentStyles(
       color: empty ? colors.muted : colors.foreground,
       backgroundColor: "transparent",
       paddingTop: piece ? 0 : topPad,
-      paddingBottom: piece ? 0 : 120,
-      paddingLeft: piece ? 0 : pad,
-      paddingRight: piece ? 0 : pad,
+      // What follows the text (the mentions) stands in this room, and the page
+      // ends below it.
+      paddingBottom: piece ? 0 : tail + 120,
+      paddingLeft: piece ? 0 : pad - BLOCK_BLEED,
+      paddingRight: piece ? 0 : pad - BLOCK_BLEED,
       minHeight: 0,
     },
     placeholder: { color: colors.muted },
-    caret: { backgroundColor: colors.accent },
+    // Beside the text, whose own padding is between them, and over the plate
+    // that reaches under it.
+    bulletMarker: { marginRight: -BLOCK_BLEED, marginTop: 2, zIndex: 1 },
+    orderedMarker: { marginRight: -BLOCK_BLEED, marginTop: 2, zIndex: 1 },
+    caret: noteCaret(colors),
     // The box a task's checkbox sits in: the editor keeps room for it, and the
     // box itself is the square — a `Checkbox` draws nothing of its own. Its
     // size, border and checked fill come from the `checked:` classes in
-    // `TASK_CLASSES`; only the room around it is a style here.
-    taskCheckbox: { marginRight: 8, marginTop: 3 },
+    // `NOTE_CLASSES`; only the room around it is a style here.
+    taskCheckbox: { marginLeft: BLOCK_BLEED, marginTop: 6, zIndex: 1 },
     nodes: {
       paragraph: {
         fontSize: textSize(),
-        fontWeight: 500,
+        fontWeight: NOTE_WEIGHT,
         lineHeight: Math.round(textSize() * 1.5),
         marginTop: 2,
         marginBottom: 4,
@@ -3891,7 +4327,8 @@ function documentStyles(
         marginBottom: 2,
       },
       blockquote: {
-        paddingLeft: 28,
+        marginLeft: BLOCK_BLEED,
+        paddingLeft: BLOCK_INDENT.blockquote - BLOCK_BLEED - 2,
         marginTop: 6,
         marginBottom: 6,
         borderLeftWidth: 2,
@@ -3901,16 +4338,16 @@ function documentStyles(
       bulletList: {
         marginTop: 2,
         marginBottom: 4,
-        paddingLeft: 24,
+        paddingLeft: BLOCK_INDENT.bulletList,
       },
       orderedList: {
         marginTop: 2,
         marginBottom: 4,
-        paddingLeft: 38,
+        paddingLeft: BLOCK_INDENT.orderedList,
       },
       listItem: {
         fontSize: textSize(),
-        fontWeight: 500,
+        fontWeight: NOTE_WEIGHT,
         lineHeight: Math.round(textSize() * 1.5),
       },
       // A task list is a list with a box instead of a marker, and the box sits
@@ -3920,11 +4357,11 @@ function documentStyles(
       taskList: {
         marginTop: 2,
         marginBottom: 4,
-        paddingLeft: piece ? 24 : 6,
+        paddingLeft: BLOCK_INDENT.taskList - TASK_BOX - BLOCK_BLEED,
       },
       taskItem: {
         fontSize: textSize(),
-        fontWeight: 500,
+        fontWeight: NOTE_WEIGHT,
         lineHeight: Math.round(textSize() * 1.5),
       },
       codeBlock: {
@@ -3936,12 +4373,17 @@ function documentStyles(
         paddingBottom: 12,
         paddingLeft: 14,
         paddingRight: 14,
+        marginLeft: BLOCK_BLEED,
+        marginRight: BLOCK_BLEED,
         marginTop: piece ? 0 : 6,
         marginBottom: piece ? 0 : 6,
         borderRadius: piece ? 0 : 8,
         backgroundColor: piece ? "transparent" : surfaceWash(dark, 0.08),
       },
+      image: { marginLeft: BLOCK_BLEED, marginRight: BLOCK_BLEED },
       horizontalRule: {
+        marginLeft: BLOCK_BLEED,
+        marginRight: BLOCK_BLEED,
         marginTop: 18,
         marginBottom: 18,
         borderColor: colors.border,
@@ -3950,13 +4392,21 @@ function documentStyles(
       tableCell: {
         fontSize: 16,
         lineHeight: 22,
-        padding: 8,
+        // The sides are the padding of the paragraph in it.
+        paddingTop: 8,
+        paddingBottom: 8,
+        paddingLeft: 0,
+        paddingRight: 0,
         borderColor: colors.border,
       },
       tableHeader: {
         fontSize: 16,
         lineHeight: 22,
-        padding: 8,
+        // The sides are the padding of the paragraph in it.
+        paddingTop: 8,
+        paddingBottom: 8,
+        paddingLeft: 0,
+        paddingRight: 0,
         fontWeight: "bold",
         backgroundColor: surfaceWash(dark, 0.05),
       },
@@ -3977,71 +4427,13 @@ function documentStyles(
         color: colors.foreground,
         backgroundColor: surfaceWash(dark, 0.08),
       },
-      link: { color: colors.accent, textDecorationLine: "underline" },
+      link: {
+        color: colors.foreground,
+        textDecorationLine: "underline",
+        textDecorationColor: colorAlpha(colors.foreground, LINK_LINE),
+      },
     },
   } as const;
-}
-
-type PreviewBlock = {
-  kind: "heading" | "text" | "item" | "code" | "quote" | "rule";
-  text: string;
-  level: number;
-};
-
-/// The first blocks of a note, small enough to stand for the page: the same
-/// order, the same kinds, taken far enough to fill the phone's list line.
-function previewOf(doc: unknown): PreviewBlock[] {
-  const body = documentOf(doc) as { content?: unknown };
-  const blocks = Array.isArray(body.content) ? body.content : [];
-  const out: PreviewBlock[] = [];
-  const push = (block: PreviewBlock) => {
-    if (out.length < PREVIEW_BLOCKS && (block.text || block.kind === "rule"))
-      out.push(block);
-  };
-  const walk = (node: unknown, depth: number) => {
-    if (out.length >= PREVIEW_BLOCKS || !node || typeof node !== "object")
-      return;
-    const value = node as {
-      type?: string;
-      attrs?: { level?: number };
-      content?: unknown[];
-    };
-    const nodes = Array.isArray(value.content) ? value.content : [];
-    for (const child of nodes) {
-      if (out.length >= PREVIEW_BLOCKS) return;
-      const type = String((child as { type?: string })?.type ?? "");
-      const text = inlineText(child);
-      if (type === "heading")
-        push({
-          kind: "heading",
-          text,
-          level: Number(
-            (child as { attrs?: { level?: number } }).attrs?.level ?? 1,
-          ),
-        });
-      else if (type === "paragraph")
-        push({ kind: depth > 0 ? "item" : "text", text, level: 0 });
-      else if (type === "codeBlock") push({ kind: "code", text, level: 0 });
-      else if (type === "blockquote") walk(child, depth + 1);
-      else if (type === "bulletList" || type === "orderedList")
-        walk(child, depth + 1);
-      else if (type === "listItem") walk(child, depth);
-      else if (type === "horizontalRule")
-        push({ kind: "rule", text: "", level: 0 });
-      else if (type === "table") push({ kind: "rule", text: "", level: 0 });
-      else if (Array.isArray((child as { content?: unknown[] }).content))
-        walk(child, depth);
-    }
-  };
-  walk(body, 0);
-  return out;
-}
-
-function inlineText(node: unknown): string {
-  const value = node as { text?: unknown; content?: unknown[] };
-  if (typeof value?.text === "string") return value.text;
-  if (!Array.isArray(value?.content)) return "";
-  return value.content.map((child) => inlineText(child)).join("");
 }
 
 /// A sheet's shadow: barely there in the light theme, a lifted edge in the dark.

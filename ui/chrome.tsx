@@ -5,7 +5,9 @@ import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
 import { accentMark, type ThemeColors } from "./themes";
 import { currentLayout } from "./interface-layout";
+import { shortcuts } from "./app-shortcuts";
 import { Glyph } from "./glyph";
+import { Hint } from "./hint";
 import type { GlyphName } from "./icons";
 import { interfaceSize, navLine, navSize } from "./reading-size";
 import { layoutGlide, tabsShown } from "./interface-layout";
@@ -96,15 +98,6 @@ export function animateTabs() {
     create: { type: "easeOut", duration: 160 },
     update: { type: "easeOut", duration: 160 },
     delete: { type: "easeIn", duration: 120 },
-  });
-}
-
-/// The search mini-button leaving as the bar closes: a quick fade so it never
-/// floats over the sliding page or catches a stray click.
-export function animateSearchLeave() {
-  LayoutAnimation.configureNext({
-    duration: 120,
-    delete: { type: "easeIn", duration: 100 },
   });
 }
 
@@ -365,6 +358,21 @@ export function titlebarControlTop(size: number) {
 /// the card's own gap from the window's edge in the other layouts.
 export function pageTopInset() {
   return tabsShown() || currentLayout() === "rail" ? TITLEBAR_HEIGHT : CARD_GAP;
+}
+
+/// Whether an open note's own bar shares the window's band: the sheet runs up
+/// to the window's top there, so the two bars are one line.
+export function noteBarInWindowBand() {
+  return !tabsShown() && currentLayout() !== "rail";
+}
+
+/// The air between that bar's last button and the sheet's right edge: the same
+/// as `top` above it, so the button sits in its corner the way the traffic
+/// lights sit in theirs, but clear of the window's own buttons where the two
+/// share a line.
+export function noteBarTrailing(top: number) {
+  const caption = noteBarInWindowBand() ? captionRoom() : 0;
+  return caption > TRAILING_INSET ? caption - CARD_GAP + CLUSTER_GAP : top;
 }
 
 /// What a tab stands for: a page, or one note beside the list it came from.
@@ -925,6 +933,9 @@ function WindowMenuSubmenu(props: {
 export function TitlebarOverlay(props: {
   colors: ThemeColors;
   dark: boolean;
+  /// An open note draws its own bar on this line: the window's drag area stops
+  /// at the sheet's edge, or it would take the presses meant for that bar.
+  noteBar?: boolean;
   showAddGame?: boolean;
   /// Benchmark checklist: no burger, no tabs.
   bare?: boolean;
@@ -954,9 +965,8 @@ export function TitlebarOverlay(props: {
   /// The sidebar's own toggle beside the burger; hidden where there is no
   /// sidebar (the tabs along the top).
   onToggleSidebar?: () => void;
-  /// Whether the bar is open, as a signal accessor so the JSX that reads it
-  /// re-evaluates the moment it flips: the search mini-button leaves with the
-  /// bar, quickly, instead of floating over the page while the bar slides shut.
+  /// Whether the bar is open, as a signal accessor so the toggle's hint names
+  /// what a press would do now.
   sidebarVisible?: () => boolean;
   /// Width of the left navigation rail when active, so the search button
   /// stays aligned with the sidebar's right edge.
@@ -977,6 +987,8 @@ export function TitlebarOverlay(props: {
     right: 0,
   };
   const menuOpen = signal(false);
+  const searchLabel = () =>
+    currentLayout() === "palette" ? "Командная палитра" : "Поиск";
   const os = hostOs();
   const macos = os === "macos";
   const drawsMenu = drawsWindowMenu(os);
@@ -1064,6 +1076,12 @@ export function TitlebarOverlay(props: {
             style={{
               left: stripRoom() ? stripRoom()!.end + TAB_GAP : dragLeft,
               right: stripRoom() ? stripRoom()!.inset : 0,
+              ...(props.noteBar && noteBarInWindowBand()
+                ? {
+                    right: undefined,
+                    width: Math.max(0, (props.pageInset ?? 0) - dragLeft),
+                  }
+                : {}),
             }}
           />
           {drawsMenu && (
@@ -1120,6 +1138,18 @@ export function TitlebarOverlay(props: {
               onPress={props.onToggleSidebar}
               role="button"
               accessibilityLabel="Боковая панель"
+              tooltip={
+                <Hint
+                  label={
+                    props.sidebarVisible?.() === false
+                      ? "Показать боковую панель"
+                      : "Скрыть боковую панель"
+                  }
+                  combo={shortcuts().sidebar}
+                  colors={props.colors}
+                  placement="bottom"
+                />
+              }
               class="absolute items-center justify-center"
               desktop={{ windowDrag: false }}
               hoverStyle={{ backgroundColor: wash }}
@@ -1135,42 +1165,47 @@ export function TitlebarOverlay(props: {
               <Glyph name="sidebar" size={16} color={props.colors.muted} />
             </View>
           )}
-          {!tabsShown() &&
-            sidebarInset() > 0 &&
-            props.sidebarVisible?.() !== false &&
-            props.onSearch && (
-              <View
-                onPress={props.onSearch}
-                role="button"
-                accessibilityLabel={
-                  currentLayout() === "palette" ? "Командная палитра" : "Поиск"
-                }
-                class="absolute items-center justify-center"
-                desktop={{ windowDrag: false }}
-                hoverStyle={{ backgroundColor: wash }}
-                style={{
-                  top: titlebarControlTop(TOGGLE_SIZE),
-                  // The bar's top right corner: the same row as the burger and
-                  // the toggle, against the bar's right edge, and it tracks the
-                  // bar's width when a drag resizes it.
-                  left:
-                    (props.railOffset ?? 0) +
+          {!tabsShown() && props.onSearch && (
+            <View
+              onPress={props.onSearch}
+              role="button"
+              accessibilityLabel={searchLabel()}
+              tooltip={
+                <Hint
+                  label={searchLabel()}
+                  combo={shortcuts().search}
+                  colors={props.colors}
+                  placement="bottom"
+                />
+              }
+              class="absolute items-center justify-center"
+              desktop={{ windowDrag: false }}
+              hoverStyle={{ backgroundColor: wash }}
+              style={{
+                top: titlebarControlTop(TOGGLE_SIZE),
+                // The bar's top right corner, tracking its edge: as the bar
+                // closes the button rides that edge in and stops beside the
+                // toggle, where it stays while the bar is hidden.
+                left: Math.max(
+                  sidebarLeft + menuSlot + TOGGLE_SIZE + CLUSTER_GAP,
+                  (props.railOffset ?? 0) +
                     sidebarInset() -
                     TOGGLE_SIZE -
                     CARD_GAP,
-                  width: TOGGLE_SIZE,
-                  height: TOGGLE_SIZE,
-                  borderRadius: TOGGLE_SIZE / 2,
-                  cursor: "pointer",
-                }}
-              >
-                <Glyph
-                  name={currentLayout() === "palette" ? "command" : "search"}
-                  size={16}
-                  color={props.colors.muted}
-                />
-              </View>
-            )}
+                ),
+                width: TOGGLE_SIZE,
+                height: TOGGLE_SIZE,
+                borderRadius: TOGGLE_SIZE / 2,
+                cursor: "pointer",
+              }}
+            >
+              <Glyph
+                name={currentLayout() === "palette" ? "command" : "search"}
+                size={16}
+                color={props.colors.muted}
+              />
+            </View>
+          )}
           {props.showAddGame && (
             <View
               onPress={() => props.onAddGame?.()}
@@ -1550,6 +1585,8 @@ export function SidebarRow(props: {
   dark: boolean;
   colors: ThemeColors;
   onPress: () => void;
+  /// The secondary button: the menu of what the row names.
+  onMenu?: (at: Point) => void;
   /// Sidebar rows match the recent list: shorter rows, same icon.
   compact?: boolean;
   /// Which surface the row sits on: outer shell sidebar or desktop card.
@@ -1565,6 +1602,7 @@ export function SidebarRow(props: {
         props.tabKey || props.sharedKey ? layoutGlide : undefined
       }
       onPress={props.onPress}
+      onContextMenu={(event) => props.onMenu?.(event.pagePosition)}
       role="button"
       accessibilityLabel={props.label}
       accessibilityState={{ selected: props.selected }}
@@ -1629,24 +1667,7 @@ export function SidebarFootButton(props: {
       desktop={{ windowDrag: false }}
       class="items-center justify-center"
       hoverStyle={{ backgroundColor: hoverWash(props.dark) }}
-      tooltip={
-        <View
-          class="rounded-md border px-2 py-1"
-          style={{
-            backgroundColor: props.colors.card,
-            borderColor: props.colors.border,
-          }}
-        >
-          <Text
-            style={{
-              color: props.colors.foreground,
-              fontSize: interfaceSize() - 1,
-            }}
-          >
-            {props.label}
-          </Text>
-        </View>
-      }
+      tooltip={<Hint label={props.label} colors={props.colors} />}
       style={{
         width: FOOT_BUTTON_SIZE,
         height: FOOT_BUTTON_SIZE,
