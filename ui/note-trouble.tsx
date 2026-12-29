@@ -1,6 +1,6 @@
 import { Scroll, Text, View } from "nsh";
 import type { KeptDraft } from "./note-save";
-import { NOTE_BAR_HEIGHT } from "./note-titlebar";
+import { PAGE_BAR_HEIGHT } from "./page-bar";
 import { noteLabel } from "./state";
 import type { ThemeColors } from "./themes";
 
@@ -90,7 +90,7 @@ export function NoteNotice(props: {
           class="mx-7 mt-3 flex-row items-center rounded-[10px] border px-3 py-2"
           style={{
             // Under the page's arrows, which lie over its top left corner.
-            marginTop: NOTE_BAR_HEIGHT,
+            marginTop: PAGE_BAR_HEIGHT,
             borderColor: props.colors.border,
             gap: 10,
           }}
@@ -125,7 +125,7 @@ export function UnreadableNote(props: {
     <Scroll
       class="min-h-0 flex-1"
       contentStyle={{
-        paddingTop: NOTE_BAR_HEIGHT + 24,
+        paddingTop: PAGE_BAR_HEIGHT + 24,
         paddingBottom: 120,
         paddingLeft: props.pad(),
         paddingRight: props.pad(),

@@ -135,7 +135,10 @@ impl GraphState {
                 match key.as_str() {
                     "=" | "+" => self.zoom_at(1.3, centre),
                     "-" | "_" => self.zoom_at(1.0 / 1.3, centre),
-                    "0" => self.model.camera.follows = true,
+                    "0" => {
+                        self.model.camera.follows = true;
+                        self.model.camera.closest = None;
+                    }
                     "escape" => self.selected = None,
                     "left" | "right" | "up" | "down" => {
                         let camera = &mut self.model.camera;

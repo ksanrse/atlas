@@ -99,12 +99,8 @@ import {
   forgetRecent,
   stageRecent,
 } from "./recent";
-import {
-  NOTE_BAR_HEIGHT,
-  noteScrollY,
-  NoteTitlebar,
-  resetNoteBar,
-} from "./note-titlebar";
+import { noteScrollY, NoteTitlebar, resetNoteBar } from "./note-titlebar";
+import { PAGE_BAR_HEIGHT } from "./page-bar";
 import {
   LINK_LINE,
   LINK_THICKNESS,
@@ -3856,7 +3852,7 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
                       }
                       placeholder={NOTE_PLACEHOLDER}
                       accessibilityLabel="Текст заметки"
-                      scrollMargin={{ top: NOTE_BAR_HEIGHT }}
+                      scrollMargin={{ top: PAGE_BAR_HEIGHT }}
                       onScroll={({ offset }) => noteScrollY.set(offset.y)}
                       onSelectionChange={({ selection }) => {
                         if (editor && !split) {

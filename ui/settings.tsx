@@ -143,8 +143,8 @@ export function SettingsRow(props: {
 /** The settings switch: the same pill `atlas.toggle` drew, on `nsh/base`'s
  * `Switch` (presses, keyboard, focus, disabled state and accessibility). */
 const SWITCH_WIDTH = 44.8;
-const SWITCH_HEIGHT = 28.8;
-const SWITCH_TRACK = 20.8;
+export const SWITCH_HEIGHT = 28.8;
+export const SWITCH_TRACK = 20.8;
 const SWITCH_INSET = 1.6;
 const SWITCH_THUMB = 24;
 

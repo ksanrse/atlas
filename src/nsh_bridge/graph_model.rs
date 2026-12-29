@@ -15,6 +15,9 @@ pub(crate) struct Camera {
     pub(crate) pan: (f32, f32),
     /// Still framing the whole graph: the person has not moved the view.
     pub(crate) follows: bool,
+    /// The closest it may frame the graph from: set where the person began to
+    /// change the forces, or a graph made smaller would look the same.
+    pub(crate) closest: Option<f32>,
 }
 
 impl Default for Camera {
@@ -23,6 +26,7 @@ impl Default for Camera {
             zoom: 1.0,
             pan: (0.0, 0.0),
             follows: true,
+            closest: None,
         }
     }
 }
@@ -55,6 +59,9 @@ pub(crate) struct Model {
     pub(crate) layout: Option<Layout>,
     /// The forces the person chose.
     params: Params,
+    /// Whether the screen has told the forces: the first ones told are those
+    /// the kept places already answer to.
+    told: bool,
     /// Counts the changes of the notes and links, and of the places.
     pub(crate) data_version: u64,
     pub(crate) places_version: u64,
@@ -96,10 +103,14 @@ impl Model {
     /// Takes the person's forces. `warm`: they have just changed, so the
     /// graph moves to them; otherwise the places already answer to them.
     pub(crate) fn tune(&mut self, params: Params, warm: bool) {
+        let warm = std::mem::replace(&mut self.told, true) && warm;
         if params == self.params {
             return;
         }
         self.params = params;
+        if warm && self.camera.follows {
+            self.camera.closest.get_or_insert(self.camera.zoom);
+        }
         if let Some(layout) = &self.layout {
             layout.tune(params, warm);
         }
@@ -280,6 +291,7 @@ mod tests {
             zoom: 2.0,
             pan: (10.0, 20.0),
             follows: false,
+            closest: None,
         };
         let left = model.positions.clone();
         drop(model);

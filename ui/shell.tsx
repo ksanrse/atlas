@@ -2280,7 +2280,9 @@ export function Shell(props: {
                 colors={snapshot().colors}
                 dark={dark()}
                 showAddGame={route() === "games"}
-                noteBar={route() === "notes" && hasOpenNote()}
+                pageBar={
+                  route() === "graph" || (route() === "notes" && hasOpenNote())
+                }
                 pageInset={
                   pageLeft() > 0
                     ? pageLeft()

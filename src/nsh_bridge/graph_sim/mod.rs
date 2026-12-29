@@ -11,6 +11,7 @@
 //! several threads and a multilevel start.
 
 pub(crate) mod coarse;
+mod cooling;
 mod forces;
 pub(crate) mod local;
 mod lone;
@@ -183,6 +184,13 @@ impl Sim {
         forces::Field::new(&self.tree, &self.pos, &self.mass, dots, &self.params, alpha)
             .repel(&mut self.vel);
         self.advance()
+    }
+
+    /// How far the nodes are from the origin, on average.
+    pub(crate) fn size(&self) -> f32 {
+        let far = |p: &[f32; 2]| f64::from(p[0].hypot(p[1]));
+        let sum: f64 = self.pos.par_iter().with_min_len(GRAIN).map(far).sum();
+        (sum / self.pos.len().max(1) as f64) as f32
     }
 
     /// Link springs and gravity. Each node gathers its own pull, so no two

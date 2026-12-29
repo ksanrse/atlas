@@ -7,11 +7,20 @@ import type {
   GraphSize,
   GraphSurfaceComponent,
 } from "./graph-view";
-import { Toggle } from "./settings";
-import { pageNavRoom } from "./chrome";
+import { noteBarTrailing } from "./chrome";
+import {
+  barControlTop,
+  PAGE_BAR_FADE,
+  PAGE_BAR_HEIGHT,
+  PageBarGround,
+} from "./page-bar";
+import { secondarySize } from "./reading-size";
+import { SWITCH_HEIGHT, SWITCH_TRACK, Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
 
 const STORE = "mundus.atlas.graph.links.v1";
+/// The line of the page's name.
+const LINE = 24;
 
 const linksOn = signal(true);
 let asked = false;
@@ -32,6 +41,65 @@ function toggleLinks() {
   const next = !linksOn();
   linksOn.set(next);
   if (typeof Storage !== "undefined") void Storage.setItem(STORE, String(next));
+}
+
+/// The page's name and the links' switch on the line of the window's buttons.
+/// The graph runs up under them and fades out there, as a note's text does.
+function GraphBar(props: { colors: ThemeColors }) {
+  return (
+    <View
+      testID="graph-bar"
+      class="absolute left-0 right-0 top-0"
+      style={{
+        height: PAGE_BAR_HEIGHT + PAGE_BAR_FADE,
+        pointerEvents: "box-none",
+      }}
+    >
+      <PageBarGround colors={props.colors} />
+      <View
+        class="absolute left-0 right-0 items-center justify-center"
+        style={{
+          top: barControlTop(LINE),
+          height: LINE,
+          pointerEvents: "none",
+        }}
+      >
+        <Text
+          class="font-medium"
+          style={{ color: props.colors.foreground, fontSize: secondarySize() }}
+        >
+          Граф
+        </Text>
+      </View>
+      {/* The window's top band moves the window and would keep the presses. */}
+      <View
+        class="absolute flex-row items-center"
+        desktop={{ windowDrag: false }}
+        style={{
+          top: barControlTop(SWITCH_HEIGHT),
+          right: noteBarTrailing(barControlTop(SWITCH_TRACK)),
+          height: SWITCH_HEIGHT,
+        }}
+      >
+        <View
+          onPress={toggleLinks}
+          role="none"
+          class="h-full justify-center"
+          style={{ paddingRight: 8, cursor: "pointer" }}
+        >
+          <Text class="text-[13px]" style={{ color: props.colors.muted }}>
+            Показывать связи
+          </Text>
+        </View>
+        <Toggle
+          colors={props.colors}
+          label="Показывать связи"
+          on={linksOn()}
+          onPress={toggleLinks}
+        />
+      </View>
+    </View>
+  );
 }
 
 /// Notes and the other records, with their links, as a graph. A press picks a note and lights up
@@ -66,28 +134,6 @@ export function GraphPage(props: {
       testID="graph-page"
       style={{ backgroundColor: props.colors.background }}
     >
-      <View
-        class="flex-row items-center justify-between py-3 pr-3"
-        style={{ gap: 12, paddingLeft: Math.max(24, pageNavRoom() + 8) }}
-      >
-        <Text
-          class="text-[15px] font-semibold"
-          style={{ color: props.colors.foreground }}
-        >
-          Граф
-        </Text>
-        <View class="flex-row items-center" style={{ gap: 8 }}>
-          <Text class="text-[13px]" style={{ color: props.colors.muted }}>
-            Показывать связи
-          </Text>
-          <Toggle
-            colors={props.colors}
-            label="Показывать связи"
-            on={linksOn()}
-            onPress={toggleLinks}
-          />
-        </View>
-      </View>
       <View
         class="min-h-0 flex-1"
         testID="note-graph-area"
@@ -130,6 +176,7 @@ export function GraphPage(props: {
         )}
         {known() && <GraphPhysics colors={props.colors} />}
       </View>
+      <GraphBar colors={props.colors} />
     </View>
   );
 }

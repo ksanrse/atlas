@@ -973,7 +973,7 @@ export function TitlebarOverlay(props: {
   dark: boolean;
   /// An open note draws its own bar on this line: the window's drag area stops
   /// at the sheet's edge, or it would take the presses meant for that bar.
-  noteBar?: boolean;
+  pageBar?: boolean;
   showAddGame?: boolean;
   pageInset?: number;
   /// The page's own width: the row of tabs fits itself into it.
@@ -1105,7 +1105,7 @@ export function TitlebarOverlay(props: {
           style={{
             left: stripRoom() ? stripRoom()!.end + TAB_GAP : dragLeft,
             right: stripRoom() ? stripRoom()!.inset : 0,
-            ...(props.noteBar && noteBarInWindowBand()
+            ...(props.pageBar && noteBarInWindowBand()
               ? {
                   right: undefined,
                   width: Math.max(0, (props.pageInset ?? 0) - dragLeft),

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use super::graph_sim::local::{neighbourhood, Local};
 use super::graph_sim::settle::settle_in;
-use super::graph_sim::solve::{Heat, Schedule, Solver};
+use super::graph_sim::solve::{Schedule, Solver};
 use super::graph_sim::Params;
 
 /// The shortest time between two ticks of a small graph, which would
@@ -21,12 +21,6 @@ const SMALL: usize = 2000;
 /// How often the places are handed over while the graph is still merged down:
 /// about once a frame.
 const SHOW: Duration = Duration::from_millis(16);
-/// How warm new forces make a layout: enough to be seen moving to its new
-/// shape, too little to start over.
-const REHEAT: Heat = Heat {
-    alpha: 0.3,
-    ticks: 200,
-};
 
 enum Message {
     Pin(usize, [f32; 2]),
@@ -174,9 +168,7 @@ impl Work {
             (Self::Whole(solver), &Message::Release(i)) => solver.release(i),
             (Self::Part(local), &Message::Pin(i, at)) => return local.pin(i, at),
             (Self::Part(local), &Message::Release(i)) => local.release(i),
-            (Self::Whole(solver), &Message::Tune { params, warm: true }) => {
-                solver.reheat(params, REHEAT);
-            }
+            (Self::Whole(solver), &Message::Tune { params, warm: true }) => solver.follow(params),
             (Self::Whole(solver), &Message::Tune { params, .. }) => solver.adopt(params),
             // The whole graph answers to the forces, not a part of it.
             (Self::Part(_), Message::Tune { .. }) => return false,
@@ -341,19 +333,15 @@ fn settle(start: Start, first: Option<Message>, inbox: Receiver<Message>, shared
                         Some(Work::Part(local)) => local.pos.clone(),
                         _ => lock(shared).places.clone(),
                     };
-                    let schedule = Schedule {
-                        full: REHEAT,
-                        ..Schedule::default()
-                    };
                     let mut solver = Solver::new(
                         params,
-                        schedule,
+                        Schedule::default(),
                         &places,
                         &radius,
                         links.clone(),
-                        REHEAT.alpha,
+                        0.0,
                     );
-                    solver.reheat(params, REHEAT);
+                    solver.follow(params);
                     work = Some(Work::Whole(Box::new(solver)));
                 }
             }

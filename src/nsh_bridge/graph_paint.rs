@@ -34,6 +34,11 @@ impl Default for Colors {
     }
 }
 
+/// The room left free around the framed graph: the page's own bar lies over the
+/// top of the view (`ui/page-bar.tsx`).
+const ABOVE: f32 = 64.0;
+const AROUND: f32 = 40.0;
+
 /// Where a place of the graph falls in the view.
 pub(crate) fn on_screen(model: &Model, size: (f32, f32), at: [f32; 2]) -> (f32, f32) {
     let camera = model.camera;
@@ -49,14 +54,14 @@ pub(crate) fn fit(model: &mut Model, size: (f32, f32)) {
         return;
     }
     let (low, high) = model.extent;
-    let room = |side: f32, span: f32| (side - 80.0).max(40.0) / span.max(1.0);
-    let zoom = room(size.0, high[0] - low[0])
-        .min(room(size.1, high[1] - low[1]))
-        .min(1.5);
+    let room = |side: f32, span: f32| side.max(40.0) / span.max(1.0);
+    let zoom = room(size.0 - AROUND * 2.0, high[0] - low[0])
+        .min(room(size.1 - ABOVE - AROUND, high[1] - low[1]))
+        .min(model.camera.closest.unwrap_or(1.5));
     model.camera.zoom = zoom;
     model.camera.pan = (
         -(low[0] + high[0]) / 2.0 * zoom,
-        -(low[1] + high[1]) / 2.0 * zoom,
+        (ABOVE - AROUND) / 2.0 - (low[1] + high[1]) / 2.0 * zoom,
     );
 }
 

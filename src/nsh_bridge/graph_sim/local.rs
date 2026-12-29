@@ -7,8 +7,9 @@ use std::sync::Arc;
 
 use rayon::prelude::*;
 
+use super::cooling::{Cooling, Heat};
 use super::forces::Field;
-use super::solve::{Cooling, Heat, Schedule};
+use super::solve::Schedule;
 use super::tree::Tree;
 use super::{spring, step, Params};
 

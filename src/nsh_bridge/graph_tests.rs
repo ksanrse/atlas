@@ -6,7 +6,7 @@ use super::super::graph_data::{GAME, JOURNAL, NOTE, PROJECT, TASK, TRAINING};
 use super::super::graph_feed::{Feed, Item};
 use super::super::graph_look::floor_radius;
 use super::super::graph_model::Camera;
-use super::super::graph_paint::{captioned, on_screen};
+use super::super::graph_paint::{captioned, fit, on_screen};
 use super::super::graph_widget::input::{parse, Heard, Input};
 use super::super::graph_widget::GraphState;
 use super::*;
@@ -56,6 +56,7 @@ fn scene() -> GraphState {
         zoom: 1.0,
         pan: (0.0, 0.0),
         follows: false,
+        closest: None,
     };
     state.size = (400.0, 400.0);
     state.floor = floor_radius(state.size, n);
@@ -448,4 +449,28 @@ fn input_reads_what_the_screen_sends_and_ignores_the_rest() {
     assert_eq!(parse(&json!({"type": "key"})), None);
     assert_eq!(parse(&json!({"type": "tap", "x": 1.0, "y": 2.0})), None);
     assert_eq!(parse(&json!({"x": 1.0, "y": 2.0})), None);
+}
+
+/// A graph the new forces made smaller is seen smaller; one that outgrew the
+/// view is framed whole, and the way back shows it as it was.
+#[test]
+fn new_forces_are_seen_and_not_zoomed_away() {
+    let mut state = scene();
+    let zoomed = |state: &mut GraphState, half: f32| {
+        state.model.extent = ([-half, 0.0], [half, 0.0]);
+        fit(&mut state.model, (400.0, 400.0));
+        state.model.camera.zoom
+    };
+    state.model.camera.follows = true;
+    let before = zoomed(&mut state, 150.0);
+    let forces = |repel: f32| Params::tuned(None, Some(repel), None, None);
+    // The first forces told are those the graph was left with.
+    state.model.tune(forces(400.0), false);
+    assert_eq!(state.model.camera.closest, None);
+    state.model.tune(forces(100.0), true);
+    assert_eq!(zoomed(&mut state, 75.0), before);
+    assert!(zoomed(&mut state, 300.0) < before);
+    assert_eq!(zoomed(&mut state, 150.0), before);
+    hear(&mut state, json!({"type": "key", "key": "0"}));
+    assert!(zoomed(&mut state, 75.0) > before);
 }

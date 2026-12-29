@@ -7,26 +7,19 @@ import {
   View,
 } from "nsh";
 import { Input } from "nsh/base";
-import {
-  colorAlpha,
-  hoverWash,
-  noteBarInWindowBand,
-  noteBarTrailing,
-  pageNavRoom,
-  pageTopInset,
-  TITLEBAR_HEIGHT,
-  titlebarControlTop,
-} from "./chrome";
+import { colorAlpha, hoverWash, noteBarTrailing, pageNavRoom } from "./chrome";
 import { Glyph } from "./glyph";
 import { type NativeMenuItem, popupNativeMenu } from "./native-menu";
+import {
+  barControlTop,
+  PAGE_BAR_FADE,
+  PAGE_BAR_HEIGHT,
+  PageBarGround,
+} from "./page-bar";
 import { secondarySize } from "./reading-size";
 import { noteLabel } from "./state";
 import type { ThemeColors } from "./themes";
 
-/// The bar's own height, and how far under it the page's tone still covers the
-/// text: a line that scrolls up fades out before it reaches a button.
-export const NOTE_BAR_HEIGHT = 40;
-const NOTE_BAR_FADE = 20;
 /// The sidebar's own buttons: a square of 24 with a 16 glyph.
 const BUTTON_SIZE = 24;
 const GLYPH_SIZE = 16;
@@ -62,7 +55,7 @@ export function resetNoteBar() {
 /// The big name's last line is under the bar: from here the small one stands
 /// in for it.
 export function nameIsAway(scrollY: number, top: number, height: number) {
-  return scrollY > 0 && scrollY >= top + height - NOTE_BAR_HEIGHT;
+  return scrollY > 0 && scrollY >= top + height - PAGE_BAR_HEIGHT;
 }
 
 export function NoteTitlebar(props: {
@@ -82,12 +75,6 @@ export function NoteTitlebar(props: {
       renaming() ||
       nameIsAway(noteScrollY(), props.nameTop(), props.nameHeight()),
   );
-  // On the window's own line where the sheet runs up to the window's top, in
-  // the middle of the bar where the sheet starts below it.
-  const top = (size: number) =>
-    noteBarInWindowBand()
-      ? titlebarControlTop(size) - pageTopInset() - 1
-      : (NOTE_BAR_HEIGHT - size) / 2;
   // A name on its way out is still the one that was read: the note opened in
   // its place has another, and it is not in the bar yet.
   let lastName = "";
@@ -119,34 +106,18 @@ export function NoteTitlebar(props: {
       testID="note-titlebar"
       class="absolute left-0 right-0 top-0"
       style={{
-        height: NOTE_BAR_HEIGHT + NOTE_BAR_FADE,
+        height: PAGE_BAR_HEIGHT + PAGE_BAR_FADE,
         zIndex: 5,
         pointerEvents: "box-none",
       }}
     >
-      {/* The page's own tone, solid behind the controls and gone below them:
-          over an empty page it is the page, and only a text that comes up
-          under it shows that it is there. */}
-      <View
-        class="absolute inset-0"
-        style={{
-          pointerEvents: "none",
-          backgroundImage: `linear-gradient(180deg, ${props.colors.background} 0%, ${props.colors.background} 62%, ${colorAlpha(props.colors.background, 0)} 100%)`,
-        }}
-      />
-      {noteBarInWindowBand() && (
-        <View
-          class="absolute left-0 right-0 top-0"
-          desktop={{ windowDrag: true }}
-          style={{ height: TITLEBAR_HEIGHT - pageTopInset() }}
-        />
-      )}
+      <PageBarGround colors={props.colors} />
       {/* The name rolls up into the line as the big one goes under the bar, and
           back down as it returns: the line is a window it moves through. */}
       <View
         class="absolute left-0 right-0 overflow-hidden"
         style={{
-          top: top(BUTTON_SIZE),
+          top: barControlTop(BUTTON_SIZE),
           height: BUTTON_SIZE,
           pointerEvents: named() ? "box-none" : "none",
         }}
@@ -256,8 +227,8 @@ export function NoteTitlebar(props: {
       <View
         class="absolute flex-row items-center"
         style={{
-          top: top(BUTTON_SIZE),
-          right: noteBarTrailing(top(BUTTON_SIZE)),
+          top: barControlTop(BUTTON_SIZE),
+          right: noteBarTrailing(barControlTop(BUTTON_SIZE)),
           height: BUTTON_SIZE,
           gap: 8,
           pointerEvents: "box-none",

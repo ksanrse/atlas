@@ -82,7 +82,27 @@ test("graph page: the switch is as far from the right edge as from the top", asy
   const toggle = app.layout("id:toggle:Показывать связи")!;
   const whole = app.layout("id:graph-page")!;
   const right = whole.x + whole.width - (toggle.x + toggle.width);
-  expect(Math.abs(right - (toggle.y - whole.y)) < 0.5).toBe(true);
+  // The pill is drawn four points inside the box that takes the press.
+  expect(Math.abs(right - (toggle.y + 4 - whole.y)) <= 1).toBe(true);
+});
+
+test("graph page: the name and the switch stand on one line, over the graph", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  await app.wait(100);
+  const whole = app.layout("id:graph-page")!;
+  const area = app.layout(graph)!;
+  expect([area.y, area.height]).toEqual([whole.y, whole.height]);
+  const middle = (box: Box) => [box.x + box.width / 2, box.y + box.height / 2];
+  const name = middle(app.layout("text:Граф")!);
+  const toggle = middle(app.layout("id:toggle:Показывать связи")!);
+  expect(Math.abs(name[0] - (whole.x + whole.width / 2)) <= 1).toBe(true);
+  expect(Math.abs(name[1] - toggle[1]) <= 1).toBe(true);
+});
+
+test("graph page: the words beside the switch turn it too", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  await app.press("text:Показывать связи");
+  expect(graphProps(app).links.on).toBe(false);
 });
 
 test("graph page: links are drawn until switched off", async () => {
