@@ -6,6 +6,7 @@ use gpui::{
     point, px, rgb, App, Bounds, Hsla, Pixels, Point, SharedString, TextAlign, TextRun, Window,
 };
 
+use super::graph_data::{KINDS, KIND_NAMES, NOTE};
 use super::graph_model::Model;
 
 /// The most characters of a title the graph shows.
@@ -18,6 +19,8 @@ pub(crate) struct Colors {
     pub(crate) foreground: u32,
     pub(crate) muted: u32,
     pub(crate) accent: u32,
+    /// A node's own colour, by its kind.
+    pub(crate) kinds: [u32; KINDS],
 }
 
 impl Default for Colors {
@@ -27,6 +30,7 @@ impl Default for Colors {
             foreground: 0xeeeeee,
             muted: 0x888888,
             accent: 0x7c8cf8,
+            kinds: [0x888888; KINDS],
         }
     }
 }
@@ -85,7 +89,7 @@ fn dot_radius(radius: f32, zoom: f32, floor: f32) -> f32 {
     (radius * zoom).max(least)
 }
 
-/// The name of the one note pointed at, on a ground of its own: it lies over
+/// The name and kind of the one node pointed at, on a ground of its own: it lies over
 /// the edges and the notes around.
 #[allow(clippy::too_many_arguments, reason = "one frame's worth of context")]
 pub(crate) fn caption_at(
@@ -99,10 +103,8 @@ pub(crate) fn caption_at(
     cx: &mut App,
 ) {
     let at = on_screen(model, bounds, model.positions[i]);
-    let text: SharedString = one_line(title).into();
-    if text.is_empty() {
-        return;
-    }
+    let kind = model.data.records().get(i).map_or(NOTE, |r| r.kind());
+    let text: SharedString = captioned(title, kind).into();
     let run = TextRun {
         len: text.len(),
         font: window.text_style().font(),
@@ -125,6 +127,15 @@ pub(crate) fn caption_at(
     let origin = point(left, top);
     let _ = line.paint_background(origin, LINE, TextAlign::Left, None, window, cx);
     let _ = line.paint(origin, LINE, TextAlign::Left, None, window, cx);
+}
+
+/// What is written under the node pointed at.
+pub(crate) fn captioned(title: &str, kind: u8) -> String {
+    let name = KIND_NAMES[usize::from(kind) % KINDS];
+    match one_line(title) {
+        title if title.is_empty() => name.to_owned(),
+        title => format!("{title} · {name}"),
+    }
 }
 
 /// A title as the graph can show it: on one line, and cut when very long.

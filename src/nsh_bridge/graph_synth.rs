@@ -60,7 +60,8 @@ pub(crate) fn build(count: usize) -> Synth {
         ids,
         records: (0..count as u32).map(|i| Record::new(i, NOTE)).collect(),
         links: links.into(),
-        linked: count,
+        standing: count,
+        titles: Default::default(),
     };
     Synth {
         data: GraphData::new(Arc::new(library), true),

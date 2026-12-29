@@ -7,6 +7,8 @@ struct View {
     muted: vec4f,
     foreground: vec4f,
     accent: vec4f,
+    // By kind; the first is the notes'.
+    kinds: array<vec4f, 6>,
     size: vec2f,
     pan: vec2f,
     zoom: f32,
@@ -254,6 +256,7 @@ struct Dot {
     @location(1) @interpolate(flat) radius: f32,
     @location(2) @interpolate(flat) flags: u32,
     @location(3) @interpolate(flat) seen: f32,
+    @location(4) @interpolate(flat) kind: u32,
 }
 
 fn dot_of(v: u32, i: u32, flags: u32) -> Dot {
@@ -261,9 +264,12 @@ fn dot_of(v: u32, i: u32, flags: u32) -> Dot {
     let model = f32(style >> 16u) / 256.0;
     var radius = max(model * view.zoom, view.floor_radius * sqrt(model / 6.0));
     var seen = 1.0;
+    let kind = style & 255u;
     if flags == HUB {
         // Apart by size, in a crowd that leaves room for no other dots.
-        radius = mix(radius, 1.0 + 3.0 * clamp((model - 6.0) / 14.0, 0.0, 1.0), view.dense);
+        // Records other than notes keep a size their colour can be seen at.
+        let least = select(1.0, 2.0, kind != 0u);
+        radius = mix(radius, least + 3.0 * clamp((model - 6.0) / 14.0, 0.0, 1.0), view.dense);
     } else if flags == 0u {
         seen = 1.0 - view.dense;
     }
@@ -275,6 +281,7 @@ fn dot_of(v: u32, i: u32, flags: u32) -> Dot {
     out.radius = radius;
     out.flags = flags;
     out.seen = seen;
+    out.kind = kind;
     return out;
 }
 
@@ -308,8 +315,8 @@ fn dot_of(v: u32, i: u32, flags: u32) -> Dot {
         ring = min(1.5, d.radius * 0.4);
         rim = view.accent.rgb;
     }
-    var body = view.muted.rgb;
-    if (d.flags & HUB) != 0u {
+    var body = view.kinds[d.kind].rgb;
+    if (d.flags & HUB) != 0u && d.kind == 0u {
         body = mix(body, view.foreground.rgb, 0.25 * view.dense);
     }
     if (d.flags & FOCUS) != 0u {

@@ -49,11 +49,7 @@ export function propertyValue(
   return dates[LANGUAGE](iso) || "—";
 }
 
-/// The colour of a type, the one the graph paints its notes with: the theme's
-/// `types`, and the muted ink the graph used before a theme had them.
-export function typeColor(
-  type: "note",
-  colors: ThemeColors & { types?: Record<"note", string> },
-): string {
-  return colors.types?.[type] ?? colors.muted;
+/// The colour of a type, the one the graph paints its notes with.
+export function typeColor(type: "note", colors: ThemeColors): string {
+  return colors.types[type];
 }

@@ -1,8 +1,9 @@
-//! `atlas.graph`: the notes and their links, drawn natively from the library
-//! the store thread holds (`graph_feed`). The screen hands over the theme's
-//! `colors` and `withUnlinked`; it hears `shown` (how much is drawn), `open`
-//! and `pointed` (the note to name), and answers the last with `named`: the
-//! titles stay where the screen already has them.
+//! `atlas.graph`: the records and their links, drawn natively from what the
+//! host holds (`graph_feed`). The screen hands over the theme's `colors`,
+//! `withUnlinked` and the `hidden` kinds; it hears `shown` (how much is drawn,
+//! and of which kinds), `open` and `pointed` (the note to name), and answers
+//! the last with `named`: the notes' titles stay where the screen already has
+//! them.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,7 +13,7 @@ use gpui::{AnyElement, App, FocusHandle, Task, Window};
 use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::{json, Value};
 
-use super::graph_data::GraphData;
+use super::graph_data::{record_id, GraphData, KINDS, KIND_KEYS};
 use super::graph_feed::Feed;
 use super::graph_widget::{element, GraphState};
 
@@ -25,8 +26,10 @@ pub(crate) struct NoteGraph {
     state: Rc<RefCell<GraphState>>,
     focus: Option<FocusHandle>,
     with_unlinked: bool,
-    /// The library version and the filter the graph on screen was built from.
-    built: Option<(u64, bool)>,
+    /// The kinds left out, a bit each.
+    hidden: u8,
+    /// The library version and the filters the graph on screen was built from.
+    built: Option<(u64, bool, u8)>,
     /// The note the screen was last asked to name, and its number.
     pointed: Option<(String, u32)>,
     /// Dropped with the component, and the watching stops.
@@ -41,6 +44,7 @@ impl NoteGraph {
             state: Rc::default(),
             focus: None,
             with_unlinked: false,
+            hidden: 0,
             built: None,
             pointed: None,
             watch: None,
@@ -48,7 +52,7 @@ impl NoteGraph {
     }
 
     fn rebuild(&mut self) {
-        let wanted = (self.feed.version(), self.with_unlinked);
+        let wanted = (self.feed.version(), self.with_unlinked, self.hidden);
         if wanted.0 == 0 || self.built == Some(wanted) {
             return;
         }
@@ -61,11 +65,10 @@ impl NoteGraph {
             self.built = Some(wanted);
             return;
         }
-        let data = GraphData::new(self.feed.library(), self.with_unlinked);
-        self.context.emit(
-            "shown",
-            json!({ "nodes": data.len(), "edges": data.links().len() }),
-        );
+        let library = self.feed.library();
+        let counts = library.counts(self.with_unlinked);
+        let data = GraphData::view(library, self.hidden, self.with_unlinked);
+        self.context.emit("shown", shown(&data, &counts));
         self.state.borrow_mut().set_data(data);
         self.built = Some(wanted);
     }
@@ -109,8 +112,8 @@ impl NativeComponent for NoteGraph {
         let context = self.context.clone();
         let state = self.state.clone();
         let open = Rc::new(move |i: usize| {
-            if let Some(id) = state.borrow().model.data.id(i) {
-                context.emit("open", json!({ "id": id }));
+            if let Some(record) = opened(&state.borrow().model.data, i) {
+                context.emit("open", record);
             }
         });
         Some(element(&self.state, &focus, open))
@@ -122,6 +125,7 @@ impl NativeComponent for NoteGraph {
         };
         match name {
             "withUnlinked" => self.with_unlinked = value.as_bool().unwrap_or(false),
+            "hidden" => self.hidden = hidden_bits(value),
             "named" => {
                 let part = |key: &str| value[key].as_str().map(str::to_owned);
                 self.state.borrow_mut().named = part("id").zip(part("title"));
@@ -140,6 +144,7 @@ impl NativeComponent for NoteGraph {
                 state.colors.foreground = color("foreground", old.foreground);
                 state.colors.muted = color("muted", old.muted);
                 state.colors.accent = color("accent", old.accent);
+                state.colors.kinds = kind_colors(value, state.colors.muted);
             }
             _ => return,
         }
@@ -150,3 +155,42 @@ impl NativeComponent for NoteGraph {
         self.focus.clone()
     }
 }
+
+/// How much is drawn, and of each kind there is: the legend's numbers.
+fn shown(data: &GraphData, counts: &[(u32, u32); KINDS]) -> Value {
+    let kinds: serde_json::Map<String, Value> = KIND_KEYS
+        .iter()
+        .zip(counts)
+        .filter(|(_, (all, _))| *all > 0)
+        .map(|(key, (_, drawn))| ((*key).to_owned(), json!(drawn)))
+        .collect();
+    json!({ "nodes": data.len(), "edges": data.links().len(), "kinds": kinds })
+}
+
+/// What the screen is told to open for node `i`.
+fn opened(data: &GraphData, i: usize) -> Option<Value> {
+    let kind = data.records().get(i)?.kind();
+    let id = record_id(kind, data.id(i)?);
+    Some(json!({ "kind": KIND_KEYS.get(usize::from(kind))?, "id": id }))
+}
+
+fn hidden_bits(value: &Value) -> u8 {
+    let named = value.as_array().into_iter().flatten();
+    named
+        .filter_map(|key| KIND_KEYS.iter().position(|k| Some(*k) == key.as_str()))
+        .fold(0, |bits, kind| bits | 1 << kind)
+}
+
+/// The theme's `types`; a kind it does not name takes the notes' colour.
+fn kind_colors(colors: &Value, muted: u32) -> [u32; KINDS] {
+    std::array::from_fn(|i| {
+        colors["types"][KIND_KEYS[i]]
+            .as_str()
+            .and_then(|text| u32::from_str_radix(text.trim_start_matches('#'), 16).ok())
+            .unwrap_or(muted)
+    })
+}
+
+#[cfg(test)]
+#[path = "graph_tests.rs"]
+mod tests;

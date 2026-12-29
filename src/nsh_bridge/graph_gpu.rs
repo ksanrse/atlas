@@ -139,7 +139,7 @@ impl Painter {
                 places: model.places_version,
                 place,
                 all,
-                hubs: Hubs::new(&self.device, &self.pipelines, &model.radius),
+                hubs: Hubs::new(&self.device, &self.pipelines, &model.radius, &styles),
                 count: (
                     model.positions.len() as u32,
                     model.data.links().len() as u32,

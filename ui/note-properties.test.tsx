@@ -68,6 +68,9 @@ test("note properties take the type's colour from the theme", () => {
   for (const { light, dark } of previewThemes)
     for (const colors of [light, dark])
       expect(
-        typeColor("note", { ...colors, types: { note: "#123456" } }),
+        typeColor("note", {
+          ...colors,
+          types: { ...colors.types, note: "#123456" },
+        }),
       ).toEqual("#123456");
 });

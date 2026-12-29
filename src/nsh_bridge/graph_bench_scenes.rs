@@ -47,7 +47,8 @@ fn data(count: usize, links: Vec<[u32; 2]>) -> GraphData {
         ids,
         records: (0..count as u32).map(|i| Record::new(i, NOTE)).collect(),
         links: links.into(),
-        linked: count,
+        standing: count,
+        titles: Default::default(),
     };
     GraphData::new(Arc::new(library), true)
 }

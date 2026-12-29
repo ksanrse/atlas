@@ -1,32 +1,41 @@
 import { nativeComponent, signal } from "nsh";
+import type { GraphKind, KindCounts } from "./graph-legend";
 import type { ThemeColors } from "./themes";
 
-export type GraphSize = { nodes: number; edges: number };
+export type GraphSize = { nodes: number; edges: number; kinds: KindCounts };
+export type GraphRecord = { kind: GraphKind; id: string };
 type NamedNote = { id: string; title: string };
 /// `number` is the note's place in the list the host sent; the list may have
 /// changed since.
 type PointedNote = { id: string; number: number };
 
 /// Built, laid out and drawn by the host (`src/nsh_bridge/graph.rs`) from the
-/// notes it already holds; it also keeps the places and the zoom between visits.
+/// records it already holds; it also keeps the places and the zoom between
+/// visits.
 const NativeGraph = nativeComponent<
-  { colors: ThemeColors; withUnlinked: boolean; named: NamedNote | null },
+  {
+    colors: ThemeColors;
+    withUnlinked: boolean;
+    hidden: GraphKind[];
+    named: NamedNote | null;
+  },
   {
     shown: GraphSize;
-    open: { id: string };
+    open: GraphRecord;
     pointed: { note: PointedNote | null };
   }
 >("atlas.graph", {
-  props: ["colors", "withUnlinked", "named"],
+  props: ["colors", "withUnlinked", "hidden", "named"],
   events: ["shown", "open", "pointed"],
 });
 
 export function NoteGraphView(props: {
   colors: ThemeColors;
   withUnlinked: boolean;
+  hidden: GraphKind[];
   titleOf: (id: string, number: number) => string;
   onShown: (size: GraphSize) => void;
-  onOpen: (id: string) => void;
+  onOpen: (record: GraphRecord) => void;
 }) {
   // The one note the graph names: under the pointer, or else the selected one.
   const pointed = signal<PointedNote | null>(null);
@@ -40,10 +49,11 @@ export function NoteGraphView(props: {
       testID="note-graph"
       colors={props.colors}
       withUnlinked={props.withUnlinked}
+      hidden={props.hidden}
       named={named()}
       onPointed={(event) => pointed.set(event.note)}
       onShown={(event) => props.onShown(event)}
-      onOpen={(event) => props.onOpen(event.id)}
+      onOpen={(event) => props.onOpen({ kind: event.kind, id: event.id })}
     />
   );
 }

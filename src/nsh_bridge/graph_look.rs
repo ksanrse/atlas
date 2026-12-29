@@ -1,6 +1,7 @@
 //! What a frame of the instanced graph looks like: the uniform the shader
 //! reads, worked out from the camera, the theme and the size of the graph.
 
+use super::graph_data::KINDS;
 use super::graph_model::Camera;
 use super::graph_paint::Colors;
 
@@ -12,6 +13,8 @@ pub(crate) struct View {
     muted: [f32; 4],
     foreground: [f32; 4],
     accent: [f32; 4],
+    /// A node's own colour, by its kind.
+    kinds: [[f32; 4]; KINDS],
     pub(crate) size: [f32; 2],
     pan: [f32; 2],
     zoom: f32,
@@ -98,6 +101,7 @@ impl View {
             muted: colour(colors.muted),
             foreground: colour(colors.foreground),
             accent: colour(colors.accent),
+            kinds: colors.kinds.map(colour),
             size: [sight.size.0, sight.size.1],
             pan: [camera.pan.0, camera.pan.1],
             zoom: camera.zoom,

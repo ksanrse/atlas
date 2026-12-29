@@ -163,6 +163,7 @@ import { Modal, ModalGhost } from "./modal";
 import { applyShellTheme } from "./shell-theme";
 import { showSite } from "./note-site";
 import type { SitePreview } from "./note-site";
+import { openGraphRecord } from "./graph-open";
 import { GraphPage } from "./graph-page";
 import { QuickSearch, type PaletteMode } from "./quick-search";
 import { interfaceSize } from "./reading-size";
@@ -2165,8 +2166,20 @@ function App() {
               <GraphPage
                 colors={snapshot().colors}
                 titleOf={noteName}
-                onOpen={(id) =>
-                  openRecentEntry({ kind: "note", id, title: "" })
+                onOpen={(record) =>
+                  openGraphRecord(record, {
+                    note: (id) =>
+                      openRecentEntry({ kind: "note", id, title: "" }),
+                    game: (id) =>
+                      openRecentEntry({ kind: "game", id, title: "" }),
+                    journal: (id) => {
+                      focusJournalEntry(id);
+                      changeRoute("journal");
+                    },
+                    page: (target) => {
+                      if (offersRoute(target)) changeRoute(target);
+                    },
+                  })
                 }
               />
             )}

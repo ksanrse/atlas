@@ -238,7 +238,7 @@ pub use capture::{parse_project_mention, parse_quick_entry_capture};
 #[cfg(test)]
 pub use lists::{filter_idx, SmartList};
 pub use seed::new_todo;
-pub use seed::seed_todos;
 #[cfg(test)]
 pub(crate) use seed::todo;
+pub use seed::{seed_projects, seed_todos};
 pub use seed_journal::seed_journal;

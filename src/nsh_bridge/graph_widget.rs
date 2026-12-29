@@ -6,22 +6,23 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-#[cfg(target_os = "macos")]
-use gpui::rgb;
 use gpui::{
     canvas, div, point, px, AnyElement, App, Bounds, CursorStyle, FocusHandle, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, PinchEvent, Pixels, Point, ScrollEvent, Window,
 };
 
-use super::graph_data::GraphData;
+use super::graph_data::{GraphData, NOTE};
 use super::graph_hit::hit;
 use super::graph_model::Model;
 use super::graph_paint::{caption_at, fit, Colors};
 #[cfg(not(target_os = "macos"))]
 use super::graph_paint_gpui::paint;
 use super::graph_profile as profile;
+
+#[path = "graph_widget_surface.rs"]
+mod backend;
 #[cfg(target_os = "macos")]
-use super::{graph_surface::Surface, graph_swap::Drawn};
+pub(crate) use backend::Backend;
 
 enum Drag {
     Node {
@@ -54,16 +55,6 @@ pub(crate) struct GraphState {
     retry: Option<gpui::Task<()>>,
 }
 
-/// Whether the graph has its own surface.
-#[cfg(target_os = "macos")]
-#[derive(Default)]
-pub(crate) enum Backend {
-    #[default]
-    Untried,
-    Surface(Box<Surface>),
-    Unavailable,
-}
-
 impl Default for GraphState {
     fn default() -> Self {
         Self {
@@ -89,10 +80,30 @@ impl GraphState {
         self.hovered.or(self.selected)
     }
 
-    /// The id of the note to name, and its number in the screen's list.
+    /// The id of the note to name, and its number in the screen's list. The
+    /// screen is asked about notes only.
     pub(crate) fn focus_note(&self) -> Option<(&str, u32)> {
         let (i, data) = (self.focus()?, &self.model.data);
-        Some((data.id(i)?, data.records().get(i)?.number()))
+        let record = data.records().get(i)?;
+        (record.kind() == NOTE).then(|| Some((data.id(i)?, record.number())))?
+    }
+
+    /// The node pointed at and its title: the screen's for a note, the
+    /// host's for the rest.
+    #[cfg(test)]
+    pub(crate) fn point_at(&mut self, i: usize) {
+        self.hovered = Some(i);
+    }
+
+    pub(crate) fn caption(&self) -> Option<(usize, &str)> {
+        let i = self.focus()?;
+        if let Some(title) = self.model.data.title(i) {
+            return Some((i, title));
+        }
+        // The screen answers a moment later: until then the name it gave is
+        // another note's.
+        let (id, title) = self.named.as_ref()?;
+        (self.focus_note()?.0 == id).then_some((i, title.as_str()))
     }
 
     /// Takes a new graph; the notes pointed at and selected stay the same
@@ -193,84 +204,6 @@ impl GraphState {
     }
 
     /// Opens the graph's own surface, once, where the platform has one.
-    #[cfg(target_os = "macos")]
-    pub(crate) fn open_surface(&mut self, window: &mut Window, cx: &mut App) {
-        if matches!(self.surface, Backend::Untried) {
-            self.surface = Surface::open(window, cx).map_or(Backend::Unavailable, |surface| {
-                Backend::Surface(Box::new(surface))
-            });
-        }
-    }
-
-    /// The element showing the surface, when the graph has one.
-    fn surface_element(&self) -> Option<AnyElement> {
-        #[cfg(target_os = "macos")]
-        {
-            let cover = div().absolute().size_full();
-            match &self.surface {
-                Backend::Surface(surface) => {
-                    return Some(cover.child(surface.element()).into_any_element());
-                }
-                Backend::Unavailable => {
-                    return Some(
-                        cover
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .text_color(rgb(self.colors.muted))
-                            .child("Не удалось нарисовать граф")
-                            .into_any_element(),
-                    );
-                }
-                Backend::Untried => {}
-            }
-        }
-        None
-    }
-
-    /// Draws the surface; false when there is none.
-    #[cfg(target_os = "macos")]
-    fn draw_surface(
-        &mut self,
-        bounds: Bounds<Pixels>,
-        window: &mut Window,
-        cx: &mut App,
-        again: &Rc<RefCell<GraphState>>,
-    ) -> bool {
-        let focus = self.focus();
-        let Backend::Surface(surface) = &mut self.surface else {
-            return false;
-        };
-        let (floor, drawn) = surface.draw(&self.model, focus, self.colors, bounds, window, cx);
-        self.floor = floor;
-        match drawn {
-            Drawn::Done => self.retry = None,
-            Drawn::More => {
-                self.retry = None;
-                window.request_animation_frame();
-            }
-            Drawn::Later => {
-                let state = Rc::downgrade(again);
-                self.retry = Some(window.spawn(cx, async move |cx| {
-                    cx.background_executor()
-                        .timer(std::time::Duration::from_millis(100))
-                        .await;
-                    if state.upgrade().is_some() {
-                        // The state is gone with the page: nothing to repaint.
-                        let _ = cx.update(|window, _| window.refresh());
-                    }
-                }));
-            }
-            Drawn::Failed(why) => {
-                eprintln!("[atlas-graph] drawing stopped: {why}");
-                self.surface = Backend::Unavailable;
-                self.floor = 0.0;
-                window.refresh();
-            }
-        }
-        true
-    }
-
     fn frame(
         &mut self,
         again: &Rc<RefCell<GraphState>>,
@@ -285,14 +218,7 @@ impl GraphState {
         if self.drag.is_none() {
             fit(&mut self.model, bounds);
         }
-        // The screen answers a moment later: until then the name it gave is
-        // another note's.
-        let title = self
-            .named
-            .as_ref()
-            .filter(|(id, _)| self.focus_note().is_some_and(|(focus, _)| focus == id))
-            .map(|(_, title)| title.as_str());
-        let title = title.map(str::to_owned);
+        let title = self.caption().map(|(_, title)| title.to_owned());
         profile::mark("fit");
         #[cfg(target_os = "macos")]
         let on_surface = self.draw_surface(bounds, window, cx, again);

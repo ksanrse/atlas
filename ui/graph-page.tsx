@@ -1,26 +1,32 @@
 import { signal, Text, View } from "nsh";
+import { GraphLegend, hiddenKinds, loadHiddenKinds } from "./graph-legend";
 import { NoteGraphView } from "./graph-view";
-import type { GraphSize } from "./graph-view";
+import type { GraphRecord, GraphSize } from "./graph-view";
 import { Toggle } from "./settings";
 import type { ThemeColors } from "./themes";
 
 const withUnlinked = signal(false);
 
-/// The notes and their links as a graph. A press picks a note and lights up
+/// Notes and the other records, with their links, as a graph. A press picks a note and lights up
 /// its neighbours; a double press (or Enter) opens it.
 export function GraphPage(props: {
   colors: ThemeColors;
   titleOf: (id: string, number: number) => string;
-  onOpen: (id: string) => void;
+  onOpen: (record: GraphRecord) => void;
 }) {
-  // Unknown until the host has read the notes.
+  loadHiddenKinds();
+  // Unknown until the host has read the records.
   const size = signal<GraphSize | null>(null);
   const summary = () => {
     const now = size();
-    return now
-      ? `Граф заметок: узлов ${now.nodes}, связей ${now.edges}`
-      : "Граф заметок";
+    return now ? `Граф: узлов ${now.nodes}, связей ${now.edges}` : "Граф";
   };
+  // Every kind there is was hidden.
+  const allHidden = () =>
+    Object.keys(size()?.kinds ?? {}).length > 0 &&
+    Object.keys(size()?.kinds ?? {}).every((kind) =>
+      hiddenKinds().includes(kind as GraphRecord["kind"]),
+    );
   return (
     <View
       class="min-h-0 flex-1"
@@ -48,6 +54,7 @@ export function GraphPage(props: {
           />
         </View>
       </View>
+      <GraphLegend colors={props.colors} counts={size()?.kinds ?? {}} />
       <View
         class="min-h-0 flex-1"
         testID="note-graph-area"
@@ -56,6 +63,7 @@ export function GraphPage(props: {
         <NoteGraphView
           colors={props.colors}
           withUnlinked={withUnlinked()}
+          hidden={hiddenKinds()}
           titleOf={props.titleOf}
           onShown={(next) => size.set(next)}
           onOpen={props.onOpen}
@@ -69,10 +77,14 @@ export function GraphPage(props: {
               class="text-[15px] font-medium"
               style={{ color: props.colors.foreground }}
             >
-              Пока нет ссылок между заметками
+              {allHidden()
+                ? "Все типы скрыты"
+                : "Пока нет ссылок между заметками"}
             </Text>
             <Text class="text-[13px]" style={{ color: props.colors.muted }}>
-              Наберите @ в заметке, чтобы сослаться на другую.
+              {allHidden()
+                ? "Нажмите на тип в легенде, чтобы показать его."
+                : "Наберите @ в заметке, чтобы сослаться на другую."}
             </Text>
           </View>
         )}

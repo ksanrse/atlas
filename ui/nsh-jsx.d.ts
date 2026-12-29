@@ -3,7 +3,8 @@ import "nsh/types";
 declare module "nsh/types" {
   namespace JSX {
     interface IntrinsicAttributes {
-      key?: string | number;
+      /// `Each` takes a function here, and its own type says so.
+      key?: unknown;
     }
   }
 }

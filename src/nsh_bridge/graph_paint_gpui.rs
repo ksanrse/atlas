@@ -60,7 +60,8 @@ pub(crate) fn paint(
             let body = if focus == Some(i) {
                 tint(colors.accent, 1.0)
             } else {
-                tint(colors.muted, if dimmed { 0.3 } else { 1.0 })
+                let kind = usize::from(model.data.records()[i].kind());
+                tint(colors.kinds[kind], if dimmed { 0.3 } else { 1.0 })
             };
             let border = if near.contains(&i) {
                 (px(1.5), tint(colors.accent, 1.0))

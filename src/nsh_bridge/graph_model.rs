@@ -253,7 +253,8 @@ mod tests {
                 .map(|i| Record::new(first + i, NOTE))
                 .collect(),
             links: links.into(),
-            linked: ids.len(),
+            standing: ids.len(),
+            titles: Default::default(),
         };
         GraphData::new(Arc::new(library), true)
     }

@@ -63,6 +63,24 @@ fn with_notes(mut t: Todo, notes: &str) -> Todo {
     t
 }
 
+/// The projects the demo tasks belong to.
+pub fn seed_projects() -> Vec<Project> {
+    [
+        ("dev-proj-release", "Релиз"),
+        ("dev-proj-home", "Дом"),
+        ("dev-proj-health", "Здоровье"),
+    ]
+    .into_iter()
+    .zip(0..)
+    .map(|((id, title), sort_order)| Project {
+        id: id.to_owned(),
+        title: title.to_owned(),
+        status: 0,
+        sort_order,
+    })
+    .collect()
+}
+
 pub fn seed_todos() -> Vec<Todo> {
     let mut v: Vec<Todo> = vec![
         // Inbox

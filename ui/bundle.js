@@ -160,8 +160,26 @@ var cssVars = {
 
 //#endregion
 //#region themes.ts
-function painted(tokens) {
+const KINDS_ON_LIGHT = {
+	journal: "#0f7b8a",
+	task: "#2563c9",
+	project: "#7c3aad",
+	game: "#2e7d32",
+	training: "#c2334d"
+};
+const KINDS_ON_DARK = {
+	journal: "#4cc3d3",
+	task: "#6ea8ff",
+	project: "#c08bf0",
+	game: "#6fcf6f",
+	training: "#ff7a8a"
+};
+function painted(kinds, tokens) {
 	return {
+		types: {
+			note: tokens["muted-foreground"],
+			...kinds
+		},
 		background: tokens.background,
 		foreground: tokens.foreground,
 		muted: tokens["muted-foreground"],
@@ -174,8 +192,8 @@ function painted(tokens) {
 const previewThemes = [{
 	key: "monoatlas",
 	name: "MonoAtlas",
-	light: painted(cssVars.light),
-	dark: painted(cssVars.dark)
+	light: painted(KINDS_ON_LIGHT, cssVars.light),
+	dark: painted(KINDS_ON_DARK, cssVars.dark)
 }, {
 	key: "nu-prosto-mundus",
 	name: "Mundus",
@@ -186,7 +204,11 @@ const previewThemes = [{
 		border: "#cbcecd",
 		accent: "#43464a",
 		card: "#f7f7f6",
-		sidebar: "#e2e3e2"
+		sidebar: "#e2e3e2",
+		types: {
+			note: "#65686a",
+			...KINDS_ON_LIGHT
+		}
 	},
 	dark: {
 		background: "#17181a",
@@ -195,7 +217,11 @@ const previewThemes = [{
 		border: "#34383c",
 		accent: "#d7d9da",
 		card: "#1f2124",
-		sidebar: "#121315"
+		sidebar: "#121315",
+		types: {
+			note: "#9a9d9f",
+			...KINDS_ON_DARK
+		}
 	}
 }];
 function accentMark(hex) {
@@ -212,11 +238,11 @@ const layoutGlide = {
 };
 const key = "mundus.atlas.layout.v1";
 const layout = signal("rail");
-let chosen = false;
+let chosen$1 = false;
 const currentLayout = () => layout();
 const tabsShown = () => false;
 function chooseLayout(next) {
-	chosen = true;
+	chosen$1 = true;
 	if (layout() !== next) {
 		LayoutAnimation.configureNext({
 			duration: layoutGlide.duration,
@@ -229,7 +255,7 @@ function chooseLayout(next) {
 }
 Storage.getItem(key).then((value) => {
 	const saved = value === "rail" || value === "spaces" || value === "palette" ? value : "rail";
-	if (!chosen) layout.set(saved);
+	if (!chosen$1) layout.set(saved);
 });
 
 //#endregion
@@ -4103,11 +4129,11 @@ function bindSites(next) {
 	host$1 = next;
 }
 const icons = signal({});
-const asked$1 = /* @__PURE__ */ new Set();
+const asked$2 = /* @__PURE__ */ new Set();
 const unnamed = /* @__PURE__ */ new Set();
 function ask(url) {
-	if (asked$1.has(url)) return;
-	asked$1.add(url);
+	if (asked$2.has(url)) return;
+	asked$2.add(url);
 	host$1.preview(url);
 }
 function eachNode(doc, visit) {
@@ -5575,7 +5601,7 @@ function propertyValue(key, note, dates) {
 	return dates["ru"](iso) || "—";
 }
 function typeColor(type, colors) {
-	return colors.types?.[type] ?? colors.muted;
+	return colors.types[type];
 }
 
 //#endregion
@@ -6683,7 +6709,7 @@ const pageRoom = signal(0);
 const pageTall = signal(0);
 let openingNew = false;
 let editor = null;
-let asked = false;
+let asked$1 = false;
 let segments = [];
 let segSerial = 0;
 let singlePainted = "";
@@ -6706,7 +6732,7 @@ let reshapeTimer = null;
 let reshapeRuns = 0;
 function bindNoteCommands(next) {
 	commands = next;
-	if (asked) commands.reload();
+	if (asked$1) commands.reload();
 }
 bindBodyReader((id, request) => commands.read(id, request));
 bindNoteSearcher((ask) => commands.search(ask));
@@ -7810,8 +7836,8 @@ function leaveOpenNote() {
 	if (current) commitRecent(current);
 }
 function askForNotes() {
-	if (asked) return;
-	asked = true;
+	if (asked$1) return;
+	asked$1 = true;
 	loading.set(true);
 	commands.reload();
 }
@@ -16342,11 +16368,125 @@ function applyShellTheme(theme) {
 }
 
 //#endregion
+//#region graph-open.ts
+function openGraphRecord(record, ports) {
+	switch (record.kind) {
+		case "note": return ports.note(record.id);
+		case "journal": return ports.journal(record.id);
+		case "game": return ports.game(record.id);
+		case "task":
+		case "project": return ports.page("tasks");
+		case "training": return ports.page("trainings");
+	}
+}
+
+//#endregion
+//#region graph-legend.tsx
+const KINDS = [
+	{
+		key: "note",
+		label: "Заметки"
+	},
+	{
+		key: "journal",
+		label: "Дневник"
+	},
+	{
+		key: "task",
+		label: "Задачи"
+	},
+	{
+		key: "project",
+		label: "Проекты"
+	},
+	{
+		key: "game",
+		label: "Игры"
+	},
+	{
+		key: "training",
+		label: "Тренировки"
+	}
+];
+const STORE = "mundus.atlas.graph.hidden.v1";
+const hiddenKinds = signal([]);
+let asked = false;
+let chosen = false;
+function loadHiddenKinds() {
+	if (asked || typeof Storage === "undefined") return;
+	asked = true;
+	Storage.getItem(STORE).then((raw) => {
+		if (!raw || chosen) return;
+		const kept = raw.split(",");
+		hiddenKinds.set(KINDS.map((kind) => kind.key).filter((key) => kept.includes(key)));
+	});
+}
+function toggleKind(key) {
+	chosen = true;
+	const hidden = hiddenKinds();
+	const next = hidden.includes(key) ? hidden.filter((other) => other !== key) : [...hidden, key];
+	hiddenKinds.set(next);
+	if (typeof Storage !== "undefined") Storage.setItem(STORE, next.join(","));
+}
+function GraphLegend(props) {
+	const present = () => KINDS.filter((kind) => props.counts[kind.key] !== void 0);
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "flex-row flex-wrap px-5 pb-2");
+		prop(__nsh_hv0, "style", { gap: 4 });
+		insert(__nsh_hv0, each(() => present(), (item) => {
+			const key = item().key;
+			const label = item().label;
+			const off = () => hiddenKinds().includes(key);
+			const count = () => props.counts[key] ?? 0;
+			return (() => {
+				const __nsh_hv1 = element("view");
+				prop(__nsh_hv1, "role", "button");
+				prop(__nsh_hv1, "focusable", true);
+				bindProp(__nsh_hv1, "accessibilityLabel", () => `${label}: ${count()}, ${off() ? "скрыты" : "показаны"}`);
+				bindProp(__nsh_hv1, "accessibilityState", () => ({ selected: !off() }));
+				prop(__nsh_hv1, "onPress", () => toggleKind(key));
+				prop(__nsh_hv1, "class", "h-7 flex-row items-center rounded-[8px] border px-2");
+				bindProp(__nsh_hv1, "hoverStyle", () => ({ backgroundColor: props.colors.card }));
+				bindProp(__nsh_hv1, "focusVisibleStyle", () => ({ borderColor: props.colors.accent }));
+				bindProp(__nsh_hv1, "style", () => ({
+					gap: 6,
+					cursor: "pointer",
+					borderColor: props.colors.background
+				}));
+				const __nsh_hv2 = element("view");
+				prop(__nsh_hv2, "class", "rounded-full border");
+				bindProp(__nsh_hv2, "style", () => ({
+					width: 9,
+					height: 9,
+					borderColor: props.colors.types[key],
+					backgroundColor: off() ? props.colors.background : props.colors.types[key]
+				}));
+				const __nsh_hv3 = element("text");
+				prop(__nsh_hv3, "class", "text-[13px]");
+				bindProp(__nsh_hv3, "style", () => ({ color: off() ? props.colors.muted : props.colors.foreground }));
+				insert(__nsh_hv3, label);
+				const __nsh_hv4 = element("text");
+				prop(__nsh_hv4, "class", "text-[13px]");
+				bindProp(__nsh_hv4, "style", () => ({ color: props.colors.muted }));
+				insert(__nsh_hv4, () => String(count()));
+				append(__nsh_hv1, __nsh_hv2);
+				append(__nsh_hv1, __nsh_hv3);
+				append(__nsh_hv1, __nsh_hv4);
+				return __nsh_hv1;
+			})();
+		}, (kind) => kind.key));
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
 //#region graph-view.tsx
 const NativeGraph = nativeComponent("atlas.graph", {
 	props: [
 		"colors",
 		"withUnlinked",
+		"hidden",
 		"named"
 	],
 	events: [
@@ -16373,12 +16513,18 @@ function NoteGraphView(props) {
 		get withUnlinked() {
 			return props.withUnlinked;
 		},
+		get hidden() {
+			return props.hidden;
+		},
 		get named() {
 			return named();
 		},
 		onPointed: (event) => pointed.set(event.note),
 		onShown: (event) => props.onShown(event),
-		onOpen: (event) => props.onOpen(event.id)
+		onOpen: (event) => props.onOpen({
+			kind: event.kind,
+			id: event.id
+		})
 	});
 }
 
@@ -16386,11 +16532,13 @@ function NoteGraphView(props) {
 //#region graph-page.tsx
 const withUnlinked = signal(false);
 function GraphPage(props) {
+	loadHiddenKinds();
 	const size = signal(null);
 	const summary = () => {
 		const now = size();
-		return now ? `Граф заметок: узлов ${now.nodes}, связей ${now.edges}` : "Граф заметок";
+		return now ? `Граф: узлов ${now.nodes}, связей ${now.edges}` : "Граф";
 	};
+	const allHidden = () => Object.keys(size()?.kinds ?? {}).length > 0 && Object.keys(size()?.kinds ?? {}).every((kind) => hiddenKinds().includes(kind));
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "class", "min-h-0 flex-1");
@@ -16435,6 +16583,9 @@ function GraphPage(props) {
 			get withUnlinked() {
 				return withUnlinked();
 			},
+			get hidden() {
+				return hiddenKinds();
+			},
 			get titleOf() {
 				return props.titleOf;
 			},
@@ -16449,19 +16600,25 @@ function GraphPage(props) {
 			const __nsh_hv9 = element("text");
 			prop(__nsh_hv9, "class", "text-[15px] font-medium");
 			bindProp(__nsh_hv9, "style", () => ({ color: props.colors.foreground }));
-			const __nsh_hv10 = text("Пока нет ссылок между заметками");
-			append(__nsh_hv9, __nsh_hv10);
-			const __nsh_hv11 = element("text");
-			prop(__nsh_hv11, "class", "text-[13px]");
-			bindProp(__nsh_hv11, "style", () => ({ color: props.colors.muted }));
-			const __nsh_hv12 = text("Наберите @ в заметке, чтобы сослаться на другую.");
-			append(__nsh_hv11, __nsh_hv12);
+			insert(__nsh_hv9, () => allHidden() ? "Все типы скрыты" : "Пока нет ссылок между заметками");
+			const __nsh_hv10 = element("text");
+			prop(__nsh_hv10, "class", "text-[13px]");
+			bindProp(__nsh_hv10, "style", () => ({ color: props.colors.muted }));
+			insert(__nsh_hv10, () => allHidden() ? "Нажмите на тип в легенде, чтобы показать его." : "Наберите @ в заметке, чтобы сослаться на другую.");
 			append(__nsh_hv8, __nsh_hv9);
-			append(__nsh_hv8, __nsh_hv11);
+			append(__nsh_hv8, __nsh_hv10);
 			return __nsh_hv8;
 		})()]);
 		append(__nsh_hv0, __nsh_hv1);
 		append(__nsh_hv0, __nsh_hv7);
+		insert(__nsh_hv0, component(GraphLegend, {
+			get colors() {
+				return props.colors;
+			},
+			get counts() {
+				return size()?.kinds ?? {};
+			}
+		}), __nsh_hv7);
 		return __nsh_hv0;
 	})();
 }
@@ -18289,10 +18446,24 @@ function App() {
 					return snapshot().colors;
 				},
 				titleOf: noteName,
-				onOpen: (id) => openRecentEntry({
-					kind: "note",
-					id,
-					title: ""
+				onOpen: (record) => openGraphRecord(record, {
+					note: (id) => openRecentEntry({
+						kind: "note",
+						id,
+						title: ""
+					}),
+					game: (id) => openRecentEntry({
+						kind: "game",
+						id,
+						title: ""
+					}),
+					journal: (id) => {
+						focusJournalEntry(id);
+						changeRoute("journal");
+					},
+					page: (target) => {
+						if (offersRoute(target)) changeRoute(target);
+					}
 				})
 			}),
 			() => !benchPanel() && route() === "notes" && component(NotesPage, {

@@ -1,4 +1,6 @@
 import { expect, open, test } from "nsh/test";
+import type { GraphKind } from "./graph-legend";
+import { openGraphRecord } from "./graph-open";
 
 const page = { width: 900, height: 700, platform: "macos" as const };
 const empty = "Пока нет ссылок между заметками";
@@ -11,7 +13,7 @@ test("graph page: says when nothing is linked, and what is drawn", async () => {
   expect(app.texts()).toContain(empty);
   await app.nativeEvent(graph, "shown", { nodes: 2, edges: 1 });
   expect(app.texts()).not.toContain(empty);
-  expect(app.count("label:Граф заметок: узлов 2, связей 1")).toEqual(1);
+  expect(app.count("label:Граф: узлов 2, связей 1")).toEqual(1);
 });
 
 const named = (app: Awaited<ReturnType<typeof open>>) =>
@@ -48,4 +50,60 @@ test("graph page: the sidebar leads to it", async () => {
   });
   await app.press("Граф");
   expect(app.texts()).toContain("Показывать без связей");
+});
+
+test("graph page: the legend names the kinds there are and hides them", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  const hidden = () =>
+    (app.nativeProps(graph)?.props as { hidden?: unknown }).hidden;
+  await app.nativeEvent(graph, "shown", {
+    nodes: 5,
+    edges: 0,
+    kinds: { note: 2, game: 3 },
+  });
+  expect(app.count("label:Заметки: 2, показаны")).toEqual(1);
+  expect(app.count("label:Игры: 3, показаны")).toEqual(1);
+  expect(app.texts()).not.toContain("Тренировки");
+  await app.press("Игры: 3, показаны");
+  expect(hidden()).toEqual(["game"]);
+  expect(app.count("label:Игры: 3, скрыты")).toEqual(1);
+  await app.press("Игры: 3, скрыты");
+  expect(hidden()).toEqual([]);
+});
+
+test("graph page: says when every kind is hidden", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  await app.nativeEvent(graph, "shown", {
+    nodes: 1,
+    edges: 0,
+    kinds: { training: 1 },
+  });
+  await app.press("Тренировки: 1, показаны");
+  await app.nativeEvent(graph, "shown", {
+    nodes: 0,
+    edges: 0,
+    kinds: { training: 1 },
+  });
+  expect(app.texts()).toContain("Все типы скрыты");
+});
+
+test("graph open: each kind goes to its own page", () => {
+  const went: string[] = [];
+  const ports = {
+    note: (id: string) => went.push(`note ${id}`),
+    journal: (id: string) => went.push(`journal ${id}`),
+    game: (id: string) => went.push(`game ${id}`),
+    page: (route: string) => went.push(route),
+  };
+  const kinds = ["note", "journal", "task", "project", "game", "training"];
+  for (const kind of kinds)
+    openGraphRecord({ kind: kind as GraphKind, id: "x" }, ports);
+  expect(went).toEqual([
+    "note x",
+    "journal x",
+    "tasks",
+    "tasks",
+    "game x",
+    "trainings",
+  ]);
 });

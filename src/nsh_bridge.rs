@@ -37,6 +37,7 @@ mod graph_profile;
 #[path = "nsh_bridge/graph_profile_off.rs"]
 mod graph_profile;
 mod graph_sim;
+mod graph_sources;
 mod graph_store;
 #[cfg(target_os = "macos")]
 mod graph_surface;
@@ -106,6 +107,7 @@ pub(crate) fn note_crash(message: &str) {
 pub(crate) struct AtlasBridge {
     context: ComponentContext,
     agenda: Entity<Atlas>,
+    feed: Feed,
     route: Rc<RefCell<String>>,
     journal_commands: mpsc::Sender<JournalRequest>,
     notes_commands: mpsc::Sender<NotesRequest>,
@@ -167,23 +169,37 @@ impl AtlasBridge {
         let (notes_commands, notes) = mpsc::channel();
         let search = note_search::Searcher::start(context.clone());
         let reading = if demo {
-            start_demo_journal(context.clone(), journal);
-            notes_thread::demo(context.clone(), feed, search.shown.clone(), notes);
+            start_demo_journal(context.clone(), feed.clone(), journal);
+            notes_thread::demo(context.clone(), feed.clone(), search.shown.clone(), notes);
             None
         } else {
             let clock = Clock::default();
             let reader =
                 notes_thread::read_engine(&clock, notes_commands.clone(), journal_commands.clone());
             let wake = &reader.wake;
-            start_journal(context.clone(), journal, clock.clone(), wake.clone());
+            start_journal(
+                context.clone(),
+                feed.clone(),
+                journal,
+                clock.clone(),
+                wake.clone(),
+            );
             let shown = search.shown.clone();
-            notes_thread::start(context.clone(), feed, shown, notes, clock, wake.clone());
+            notes_thread::start(
+                context.clone(),
+                feed.clone(),
+                shown,
+                notes,
+                clock,
+                wake.clone(),
+            );
             Some(reader)
         };
-        let games = games::Bridge::new(context.clone());
+        let games = games::Bridge::new(context.clone(), feed.clone());
         Self {
             context,
             agenda,
+            feed,
             route: Rc::new(RefCell::new(start_route())),
             traced_first_command: std::cell::Cell::new(false),
             journal_commands,
@@ -202,6 +218,7 @@ impl AtlasBridge {
 
     fn publish(&self, cx: &App) {
         let agenda = self.agenda.read(cx);
+        feed_agenda(&self.feed, agenda);
         let route = self.route.borrow().clone();
         self.context.emit("state", snapshot(agenda, &route));
     }
@@ -259,6 +276,15 @@ fn dev_pages() -> bool {
             std::env::var("ATLAS_DEV_PAGES").ok().as_deref(),
             Some("1") | Some("true") | Some("yes")
         )
+}
+
+/// The graph's tasks and projects, from what the window already holds.
+fn feed_agenda(feed: &Feed, agenda: &Atlas) {
+    feed.set(
+        graph_data::PROJECT,
+        graph_sources::projects(&agenda.projects),
+    );
+    feed.set(graph_data::TASK, graph_sources::tasks(&agenda.todos));
 }
 
 fn snapshot(agenda: &Atlas, route: &str) -> Value {
@@ -381,12 +407,17 @@ enum JournalRequest {
     },
 }
 
-fn start_demo_journal(context: ComponentContext, requests: mpsc::Receiver<JournalRequest>) {
+fn start_demo_journal(
+    context: ComponentContext,
+    feed: Feed,
+    requests: mpsc::Receiver<JournalRequest>,
+) {
     // The demo journal keeps its entries in memory: writing them is enough
     // to show how the page behaves with a few days of notes.
     let mut entries = crate::model::seed_journal();
     entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
     emit_journal_entries(&context, &entries);
+    feed.set(graph_data::JOURNAL, graph_sources::journal(&entries));
     let demo_context = context.clone();
     thread::spawn(move || {
         let mut made = 0usize;
@@ -425,12 +456,14 @@ fn start_demo_journal(context: ComponentContext, requests: mpsc::Receiver<Journa
             }
             entries.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
             emit_journal_entries(&demo_context, &entries);
+            feed.set(graph_data::JOURNAL, graph_sources::journal(&entries));
         }
     });
 }
 
 fn start_journal(
     context: ComponentContext,
+    feed: Feed,
     requests: mpsc::Receiver<JournalRequest>,
     clock: Clock,
     wake: mpsc::Sender<Wake>,
@@ -533,6 +566,7 @@ fn start_journal(
                 }
             }
             if told {
+                feed.set(graph_data::JOURNAL, graph_sources::journal(entries.items()));
                 context.emit("journal", unsaved.listing(entries.items()));
             }
         }
@@ -982,8 +1016,10 @@ impl NativeComponent for AtlasBridge {
             let _ = self.journal_commands.send(JournalRequest::Reload);
             let context = self.context.clone();
             let route = self.route.clone();
+            let feed = self.feed.clone();
             self.subscription = Some(cx.observe(&self.agenda, move |agenda, cx| {
                 let state = agenda.read(cx);
+                feed_agenda(&feed, state);
                 context.emit("state", snapshot(state, &route.borrow()));
             }));
             self.publish(cx);
@@ -1208,7 +1244,11 @@ impl NativeComponent for AtlasBridge {
                 self.agenda.update(cx, |agenda, _| agenda.toggle_sidebar());
             }
             // The trainings screen's read: its own thread, like the games bridge.
-            "trainings.load" => trainings::load(self.context.clone(), self.agenda.read(cx).demo),
+            "trainings.load" => trainings::load(
+                self.context.clone(),
+                self.feed.clone(),
+                self.agenda.read(cx).demo,
+            ),
             "games.pick"
             | "games.browse"
             | "games.browse-folder"

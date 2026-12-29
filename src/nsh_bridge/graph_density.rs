@@ -24,7 +24,14 @@ pub(crate) struct Hubs {
 impl Hubs {
     /// Picks them by the radius of every node, `radius * 256`. Nodes of one
     /// size are taken all or none, so no order of theirs shows.
-    pub(crate) fn new(device: &wgpu::Device, pipelines: &Pipelines, radius: &[u16]) -> Self {
+    /// `styles` are the nodes' packed words: those of records other than
+    /// notes are drawn among the biggest, so their colours show in a crowd.
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        pipelines: &Pipelines,
+        radius: &[u16],
+        styles: &[u32],
+    ) -> Self {
         let mut of_size = vec![0u32; 1 << 16];
         let mut over = 0u64;
         for &size in radius {
@@ -39,9 +46,11 @@ impl Hubs {
             least -= 1;
             picked += of_size[least] as usize;
         }
+        let big = |i: usize| usize::from(radius[i]) >= least;
         let mut list: Vec<u32> = (0..radius.len() as u32)
-            .filter(|&i| usize::from(radius[i as usize]) >= least)
+            .filter(|&i| big(i as usize))
             .collect();
+        list.extend(coloured(styles, big));
         let count = list.len() as u32;
         // A binding cannot be empty.
         list.resize(list.len().max(4), 0);
@@ -63,6 +72,18 @@ impl Hubs {
             radius: least as u32,
         }
     }
+}
+
+/// The nodes of another colour than the notes', an even part of them when
+/// there are more than the list of the biggest may hold.
+fn coloured<'a>(
+    styles: &'a [u32],
+    big: impl Fn(usize) -> bool + Copy + 'a,
+) -> impl Iterator<Item = u32> + 'a {
+    let wanted = move |i: &u32| styles[*i as usize] & 255 != 0 && !big(*i as usize);
+    let all = move || (0..styles.len() as u32).filter(wanted);
+    let step = all().count().div_ceil(HUBS).max(1);
+    all().step_by(step)
 }
 
 /// The sums gathered so far, and for which view of which graph.

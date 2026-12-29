@@ -139,6 +139,39 @@ pub fn choices_json() -> Vec<Value> {
         .collect()
 }
 
+/// The colour of each kind of record besides notes, for a light page and for a
+/// dark one. `ui/themes.ts` carries the same two sets.
+const KINDS_ON_LIGHT: [(&str, u32); 5] = [
+    ("journal", 0x0f7b8a),
+    ("task", 0x2563c9),
+    ("project", 0x7c3aad),
+    ("game", 0x2e7d32),
+    ("training", 0xc2334d),
+];
+const KINDS_ON_DARK: [(&str, u32); 5] = [
+    ("journal", 0x4cc3d3),
+    ("task", 0x6ea8ff),
+    ("project", 0xc08bf0),
+    ("game", 0x6fcf6f),
+    ("training", 0xff7a8a),
+];
+
+/// One colour a kind; notes keep the colour their nodes always had.
+fn kind_colors(palette: &Palette) -> Value {
+    let light = [16, 8, 0]
+        .map(|shift| (palette.bg >> shift) & 255)
+        .iter()
+        .sum::<u32>()
+        > 3 * 127;
+    let set = if light { KINDS_ON_LIGHT } else { KINDS_ON_DARK };
+    let colors = [("note", palette.muted_fg)].into_iter().chain(set);
+    Value::Object(
+        colors
+            .map(|(kind, value)| (kind.to_owned(), json!(format!("#{value:06x}"))))
+            .collect(),
+    )
+}
+
 pub(crate) fn palette_json(palette: &Palette) -> Value {
     let color = |value: u32| format!("#{value:06x}");
     json!({
@@ -151,6 +184,7 @@ pub(crate) fn palette_json(palette: &Palette) -> Value {
         // The ground the page lies on: the shell and the sidebar wear it, as a
         // colour of the palette rather than a mix the screens work out.
         "sidebar": color(palette.sidebar_bg),
+        "types": kind_colors(palette),
     })
 }
 
@@ -206,6 +240,24 @@ pub fn nsh_theme(light: &Palette, dark: &Palette, accent: Option<u32>) -> Value 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_kind_has_its_own_colour_and_notes_keep_theirs() {
+        let themes = include_str!("../ui/themes.ts");
+        for palette in [&THEMES[0].light, &THEMES[0].dark] {
+            let types = palette_json(palette)["types"].clone();
+            assert_eq!(types["note"], palette_json(palette)["muted"]);
+            let types = types.as_object().unwrap();
+            let colors: std::collections::HashSet<_> =
+                types.values().map(|v| v.as_str().unwrap()).collect();
+            assert_eq!((types.len(), colors.len()), (6, 6));
+        }
+        // The preview's copy says the same.
+        for (kind, value) in KINDS_ON_LIGHT.iter().chain(&KINDS_ON_DARK) {
+            let line = format!("{kind}: \"#{value:06x}\"");
+            assert!(themes.contains(&line), "{line} is not in ui/themes.ts");
+        }
+    }
 
     #[test]
     fn palette_json_carries_every_color_the_ui_guard_requires() {

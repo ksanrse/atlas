@@ -37,6 +37,7 @@ fn view(model: &Model, focus: Option<usize>) -> View {
             foreground: 0xf0_eee6,
             muted: 0x8f_8a80,
             accent: 0xc9_962f,
+            kinds: [0x8f_8a80; 6],
         },
         size: BOX,
         scale: SCALE,
