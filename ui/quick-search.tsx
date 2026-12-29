@@ -207,6 +207,7 @@ export function QuickSearch(props: {
   return (
     <Modal
       flush
+      frosted
       topInset={110}
       colors={props.colors}
       onDismiss={props.onDismiss}

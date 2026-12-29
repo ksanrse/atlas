@@ -1,15 +1,19 @@
-import { Text, View } from "nsh";
+import { createMotion, Text, View, type MotionOptions } from "nsh";
 import { Button } from "./kit";
 import { useOverlay } from "./overlay";
 import type { ThemeColors } from "./themes";
+
+const APPEAR: MotionOptions = { duration: 180, easing: [0.22, 1, 0.36, 1] };
+/// Opaque all over: on macOS a blur under a mask keeps its own radius, and one
+/// without takes a system material that tints the page grey.
+const WHOLE = "linear-gradient(#000, #000)";
 
 /// The one modal shell of the app, after MonoCode's GPUI `modal.rs`: a dimmed
 /// page, a 16px card with a hairline rule, a 15/600 title, an optional back
 /// step, and a footer rule. A press anywhere outside the card closes it.
 ///
-/// The page behind goes out almost completely (the window colour at 94%):
-/// GPUI draws no `backdropFilter` on the desktop, so the scrim alone has to
-/// hide the app rather than blur it.
+/// The page behind goes out almost completely (the window colour at 94%), or
+/// blurs under a light tint when `frosted`.
 export function Modal(props: {
   /// A palette-style modal passes no title: its own field is the header.
   title?: string;
@@ -26,9 +30,20 @@ export function Modal(props: {
   /// The ✕ over the title. A dialog whose footer carries its own «Закрыть»
   /// turns it off: one way out is enough, and two read as two different ones.
   closeIcon?: boolean;
+  /// Blur the page instead of hiding it, and fade in over it.
+  frosted?: boolean;
 }) {
   const closeIcon = props.closeIcon ?? true;
   useOverlay();
+  const scrim = props.frosted && createMotion({ enter: "fadeIn", ...APPEAR });
+  const card =
+    props.frosted &&
+    createMotion({
+      enter: {
+        keyframes: { opacity: [0, 1], translateY: [-8, 0], scale: [0.98, 1] },
+      },
+      ...APPEAR,
+    });
   return (
     <View
       class={`inset-0 items-center px-6 ${props.topInset !== undefined ? "justify-start" : "justify-center"}`}
@@ -43,7 +58,16 @@ export function Modal(props: {
         accessibilityLabel="Закрыть диалог"
         role="button"
         class="absolute inset-0"
-        style={{ backgroundColor: props.colors.background + "F0" }}
+        style={
+          scrim
+            ? {
+                backgroundColor: props.colors.background + "59",
+                backdropFilter: "blur(12px)",
+                maskImage: WHOLE,
+                ...scrim.style,
+              }
+            : { backgroundColor: props.colors.background + "F0" }
+        }
       />
       <View
         class="z-10 flex-col rounded-[16px] border"
@@ -54,6 +78,7 @@ export function Modal(props: {
           // The scrim is the window's own colour, so on light the card needs
           // the shadow to lift off it; on dark it only deepens the edge.
           boxShadow: "0 12px 32px rgba(0,0,0,0.28)",
+          ...(card ? card.style : {}),
         }}
         role="none"
       >
