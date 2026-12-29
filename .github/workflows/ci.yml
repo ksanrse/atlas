@@ -197,7 +197,8 @@ jobs:
       - name: Package
         run: |
           if [ "$BUILD_TARGET" = "aarch64-apple-darwin" ]; then
-            nsh package ui --target macos --arch arm64 --sign - -o dist
+            # Absolute: `actool` reads a relative `.icon` from a folder of its own.
+            nsh package "$PWD/ui" --target macos --arch arm64 --sign - -o dist
           else
             nsh package ui --target windows -o dist
           fi

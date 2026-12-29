@@ -30,7 +30,7 @@ run:
 
 # Готовое приложение в target/package.
 package:
-    cd ui && ~/.nsh/bin/nsh package --sign - -o ../target/package
+    ~/.nsh/bin/nsh package "$PWD/ui" --target macos --sign - -o target/package
 
 # Полный прогон Rust-тестов, с пределом 15 минут (первый прогон собирает раннер).
 [unix]
