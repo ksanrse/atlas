@@ -377,6 +377,12 @@ let routeReady = false;
 const addTaskOpen = signal(false);
 /// The palette over the window, and which of its two lists it shows.
 const searchOpen = signal<PaletteMode | null>(null);
+/// Where its button was pressed; none when a key opened it.
+let searchFrom: Point | undefined;
+const openSearch = (mode: PaletteMode, from?: Point) => {
+  searchFrom = from;
+  searchOpen.set(mode);
+};
 effect(() => {
   if (searchOpen())
     return keymap.bind("escape", () => searchOpen.set(null), {
@@ -968,11 +974,11 @@ effect(() => {
       active.search,
       () => {
         // Over selected words of a note the same key gives them a link.
-        if (route() !== "notes" || !linkSelection()) searchOpen.set("search");
+        if (route() !== "notes" || !linkSelection()) openSearch("search");
       },
       { overFocused: true },
     ),
-    keymap.bind(active.commands, () => searchOpen.set("commands"), {
+    keymap.bind(active.commands, () => openSearch("commands"), {
       overFocused: true,
     }),
     keymap.bind(
@@ -1464,7 +1470,7 @@ export function Shell(props: {
   const stripIcon = (id: string): GlyphName =>
     id === "search" ? "search" : iconForNavigation(id);
   const openStripPage = (id: string) => {
-    if (id === "search") searchOpen.set("search");
+    if (id === "search") openSearch("search");
     else selectSidebarPage(id);
   };
   /// The doors the bar keeps along its bottom edge, in the bar's own order: a
@@ -2285,7 +2291,7 @@ export function Shell(props: {
                 onWindowMenuAction={runWindowMenuAction}
                 onToggleSidebar={toggleSidebar}
                 sidebarVisible={sidebarVisible}
-                onSearch={() => searchOpen.set("search")}
+                onSearch={(event) => openSearch("search", event.pagePosition)}
                 onAddGame={gameLibrary.openAddDialog}
                 onChrome={(command) => windowAction(command)}
               />
@@ -2593,6 +2599,7 @@ export function Shell(props: {
             {searchOpen() && (
               <QuickSearch
                 mode={searchOpen() ?? "search"}
+                from={searchFrom}
                 colors={snapshot().colors}
                 notes={notes()}
                 loading={notesLoading()}

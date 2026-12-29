@@ -1,9 +1,10 @@
-import { createMotion, Text, View, type MotionOptions } from "nsh";
+import { createMotion, Text, View, type MotionOptions, type Point } from "nsh";
+import { windows } from "nsh/desktop";
 import { Button } from "./kit";
 import { useOverlay } from "./overlay";
 import type { ThemeColors } from "./themes";
 
-const APPEAR: MotionOptions = { duration: 180, easing: [0.22, 1, 0.36, 1] };
+const GROW: MotionOptions = { duration: 320, easing: [0.3, 0.8, 0.2, 1] };
 /// Opaque all over: on macOS a blur under a mask keeps its own radius, and one
 /// without takes a system material that tints the page grey.
 const WHOLE = "linear-gradient(#000, #000)";
@@ -30,20 +31,30 @@ export function Modal(props: {
   /// The ✕ over the title. A dialog whose footer carries its own «Закрыть»
   /// turns it off: one way out is enough, and two read as two different ones.
   closeIcon?: boolean;
-  /// Blur the page instead of hiding it, and fade in over it.
+  /// Blur the page instead of hiding it.
   frosted?: boolean;
+  /// The press that opened it, in window points: the card grows out of there.
+  /// Without one (a key) it is simply open. Needs `topInset`.
+  from?: Point;
 }) {
   const closeIcon = props.closeIcon ?? true;
   useOverlay();
-  const scrim = props.frosted && createMotion({ enter: "fadeIn", ...APPEAR });
+  const width = props.width ?? 420;
+  const from = props.from;
+  const scrim = from && createMotion({ enter: "fadeIn", ...GROW });
   const card =
-    props.frosted &&
+    from &&
     createMotion({
-      enter: {
-        keyframes: { opacity: [0, 1], translateY: [-8, 0], scale: [0.98, 1] },
-      },
-      ...APPEAR,
+      enter: { keyframes: { opacity: [0, 1], scale: [0.04, 1] } },
+      ...GROW,
     });
+  /// The press in the card's own box: the card stands in the window's middle.
+  const origin = from && [
+    from.x -
+      (windows()[0]?.state()?.contentBounds.size.width ?? 0) / 2 +
+      width / 2,
+    from.y - (props.topInset ?? 0),
+  ];
   return (
     <View
       class={`inset-0 items-center px-6 ${props.topInset !== undefined ? "justify-start" : "justify-center"}`}
@@ -59,12 +70,12 @@ export function Modal(props: {
         role="button"
         class="absolute inset-0"
         style={
-          scrim
+          props.frosted
             ? {
                 backgroundColor: props.colors.background + "59",
                 backdropFilter: "blur(12px)",
                 maskImage: WHOLE,
-                ...scrim.style,
+                ...scrim?.style,
               }
             : { backgroundColor: props.colors.background + "F0" }
         }
@@ -72,13 +83,13 @@ export function Modal(props: {
       <View
         class="z-10 flex-col rounded-[16px] border"
         style={{
-          width: props.width ?? 420,
+          width,
           borderColor: props.colors.border,
           backgroundColor: props.colors.card,
           // The scrim is the window's own colour, so on light the card needs
           // the shadow to lift off it; on dark it only deepens the edge.
           boxShadow: "0 12px 32px rgba(0,0,0,0.28)",
-          ...(card ? card.style : {}),
+          ...(card && { ...card.style, transformOrigin: origin }),
         }}
         role="none"
       >

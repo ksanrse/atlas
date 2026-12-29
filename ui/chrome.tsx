@@ -1,6 +1,6 @@
 import { LayoutAnimation, Storage, Text, View, platform, signal } from "nsh";
 import { Popover } from "nsh/base";
-import type { Point } from "nsh";
+import type { Point, PressEvent } from "nsh";
 import { windows } from "nsh/desktop";
 import type { TitleBarArea } from "nsh/desktop";
 import { accentMark, type ThemeColors } from "./themes";
@@ -1009,7 +1009,7 @@ export function TitlebarOverlay(props: {
   railOffset?: number;
   /// The search as one mini icon at the bar's top right, in the burger's row;
   /// hidden where the strip carries its own search (the tabs along the top).
-  onSearch?: () => void;
+  onSearch?: (event: PressEvent) => void;
   onAddGame?: () => void;
   onChrome: (command: string) => void;
 }) {

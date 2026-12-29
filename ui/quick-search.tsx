@@ -7,6 +7,7 @@ import {
   effect,
   keymap,
   signal,
+  type Point,
 } from "nsh";
 import { Input } from "nsh/base";
 import { Glyph } from "./glyph";
@@ -84,6 +85,8 @@ export function QuickSearch(props: {
   onNote: (id: string) => void;
   onJournal: (entryId: string) => void;
   onDismiss: () => void;
+  /// The press on its button, when that is what opened it.
+  from?: Point;
 }) {
   const query = signal("");
   const selectedIndex = signal(0);
@@ -208,6 +211,7 @@ export function QuickSearch(props: {
     <Modal
       flush
       frosted
+      from={props.from}
       topInset={110}
       colors={props.colors}
       onDismiss={props.onDismiss}
