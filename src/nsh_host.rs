@@ -1,4 +1,7 @@
-use gpui::{div, Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, Window};
+use gpui::{
+    div, Context, Focusable as _, InteractiveElement, IntoElement, ParentElement, Render, Styled,
+    Subscription, Window,
+};
 use nsh_platform_gpui::AppView;
 use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use std::{
@@ -10,10 +13,38 @@ use crate::app::Atlas;
 use crate::leave;
 
 pub(crate) struct AtlasShell {
-    pub(crate) recorder: Recorder,
-    pub(crate) agenda: gpui::Entity<Atlas>,
-    pub(crate) nsh: gpui::Entity<AppView>,
-    pub(crate) close_handler_installed: bool,
+    recorder: Recorder,
+    agenda: gpui::Entity<Atlas>,
+    nsh: gpui::Entity<AppView>,
+    close_handler_installed: bool,
+    _focus_lost: Subscription,
+}
+
+impl AtlasShell {
+    /// GPUI gives a key to the path of the focus alone, and the screens' keymap
+    /// sits on the screens' own path: they have the focus from the start, and
+    /// again when the widget that had it leaves (the graph, once a note is
+    /// opened from it). Otherwise ⌘P stays dead until the next click.
+    pub(crate) fn new(
+        recorder: Recorder,
+        agenda: gpui::Entity<Atlas>,
+        nsh: gpui::Entity<AppView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        window.focus(&nsh.focus_handle(cx), cx);
+        Self {
+            recorder,
+            agenda,
+            nsh,
+            close_handler_installed: false,
+            _focus_lost: cx.on_focus_lost(window, |shell, window, cx| {
+                window.focus(&shell.nsh.focus_handle(cx), cx);
+                // GPUI draws nothing for a focus moved by this listener.
+                window.defer(cx, |window, _| window.refresh());
+            }),
+        }
+    }
 }
 
 impl Render for AtlasShell {
@@ -95,3 +126,7 @@ impl NativeComponent for ShortcutListener {
         false
     }
 }
+
+#[cfg(all(test, feature = "e2e"))]
+#[path = "nsh_host_tests.rs"]
+mod tests;

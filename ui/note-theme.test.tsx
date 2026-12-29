@@ -1,5 +1,7 @@
 import { expect, open, test } from "nsh/test";
+import { mixHex } from "./chrome";
 import { tokenColors } from "./highlight";
+import { fallback } from "./state";
 
 /// The theme changes while a note is open: the page follows at once, not when
 /// the note is opened again.
@@ -11,12 +13,14 @@ for (const title of ["Текст", "Код"])
     const app = await open("./note-theme-fixture.tsx", page);
     await app.press(`label:${title}`);
     await app.wait(200);
-    // The properties take the page's colours by the same way as its title.
+    // A date is written in the page's ink, quietened with its muted one.
+    const quiet = (page: string) =>
+      `${mixHex(fallback.colors.muted, page, 0.6)}ff`;
     const ink = () => app.spanStyle("text:9 ноя 2026").color;
-    expect(ink()).toBe("#fefefeff");
+    expect(ink()).toBe(quiet("#fefefe"));
     await app.press("label:Сменить тему");
     await app.wait(200);
-    expect(ink()).toBe("#010101ff");
+    expect(ink()).toBe(quiet("#010101"));
   });
 
 test("an open note's code is recoloured for the theme", async () => {

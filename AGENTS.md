@@ -10,6 +10,8 @@ Releases этого репо.
 - `src/main.rs` — окно и его окружение: размер и место из `ATLAS_WINDOW` или
   `ATLAS_OFFSCREEN`, горячие клавиши, меню macOS (`src/macos_menu.rs`), рамка
   окна на Windows (`src/win_chrome.rs`).
+- `src/background.rs` — запуск в фоне (`ATLAS_OFFSCREEN` или сценарий e2e): на
+  macOS такой процесс не попадает в Dock и не может стать активным.
 - `src/app.rs`, `src/app/` — состояние приложения и связь с хранилищем:
   `engine.rs` (загрузка, ошибки, подписка на события), `actions.rs`,
   `appearance.rs` (тема), `engine_tests.rs` (единственные тесты

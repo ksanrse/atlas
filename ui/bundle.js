@@ -401,6 +401,7 @@ function Glyph(props) {
 const textSize = signal(16);
 const codeSize = signal(15);
 const interfaceSize = signal(15);
+const captionSize = () => interfaceSize() - 2;
 const secondarySize = () => interfaceSize() - 1;
 const contentSize = () => interfaceSize() + 1;
 const navSize = contentSize;
@@ -5573,6 +5574,9 @@ function propertyValue(key, note, dates) {
 	if (key === "updatedAt" && saved && saved > iso) iso = saved;
 	return dates["ru"](iso) || "—";
 }
+function typeColor(type, colors) {
+	return colors.types?.[type] ?? colors.muted;
+}
 
 //#endregion
 //#region skeleton.tsx
@@ -5613,6 +5617,7 @@ function SkeletonBar(props) {
 //#region note-wait.tsx
 const READ_FAILED = "Не удалось прочитать заметку";
 const READING = "Загрузка заметки";
+const NAMES$1 = 132;
 const PARAGRAPH_TOP = 2;
 const LINES = [
 	96,
@@ -5683,37 +5688,48 @@ function NoteWait(props) {
 			bindProp(__nsh_hv6, "style", () => ({
 				height: props.shape().properties || void 0,
 				paddingTop: 12,
-				paddingBottom: 8,
-				borderBottomWidth: 1,
-				borderColor: props.colors.border
+				gap: 6
 			}));
 			insert(__nsh_hv6, () => NOTE_PROPERTY_KEYS.map((_, row) => (() => {
 				const __nsh_hv7 = element("view");
-				prop(__nsh_hv7, "style", {
-					paddingTop: 3,
-					paddingBottom: 3
-				});
-				insert(__nsh_hv7, component(SkeletonBar, {
+				prop(__nsh_hv7, "testID", `skeleton-property-${row}`);
+				prop(__nsh_hv7, "class", "flex-row items-center");
+				const __nsh_hv8 = element("view");
+				prop(__nsh_hv8, "class", "shrink-0");
+				prop(__nsh_hv8, "style", { width: NAMES$1 });
+				insert(__nsh_hv8, component(SkeletonBar, {
 					get dark() {
 						return props.dark;
 					},
-					get width() {
-						return [
-							168,
-							214,
-							214
-						][row] ?? 190;
+					width: 64,
+					get size() {
+						return captionSize();
+					}
+				}));
+				const __nsh_hv9 = element("view");
+				prop(__nsh_hv9, "class", "min-w-0 flex-1");
+				prop(__nsh_hv9, "style", {
+					paddingTop: 3,
+					paddingBottom: 3,
+					paddingLeft: 8
+				});
+				insert(__nsh_hv9, component(SkeletonBar, {
+					get dark() {
+						return props.dark;
 					},
+					width: 86,
 					get size() {
 						return secondarySize();
 					}
 				}));
+				append(__nsh_hv7, __nsh_hv8);
+				append(__nsh_hv7, __nsh_hv9);
 				return __nsh_hv7;
 			})()));
-			const __nsh_hv8 = element("view");
-			prop(__nsh_hv8, "testID", "skeleton-text");
-			bindProp(__nsh_hv8, "style", () => ({ marginTop: props.shape().titleGap + PARAGRAPH_TOP }));
-			insert(__nsh_hv8, () => LINES.map((width) => component(SkeletonBar, {
+			const __nsh_hv10 = element("view");
+			prop(__nsh_hv10, "testID", "skeleton-text");
+			bindProp(__nsh_hv10, "style", () => ({ marginTop: props.shape().titleGap + PARAGRAPH_TOP }));
+			insert(__nsh_hv10, () => LINES.map((width) => component(SkeletonBar, {
 				get dark() {
 					return props.dark;
 				},
@@ -5726,7 +5742,7 @@ function NoteWait(props) {
 				}
 			})));
 			append(__nsh_hv5, __nsh_hv6);
-			append(__nsh_hv5, __nsh_hv8);
+			append(__nsh_hv5, __nsh_hv10);
 			return __nsh_hv5;
 		})());
 		return __nsh_hv0;
@@ -6344,7 +6360,8 @@ function NotesOutlineRail(props) {
 
 //#endregion
 //#region note-properties.tsx
-const NAME_WIDTH = 120;
+const NAME_WIDTH = 132;
+const BLOCK_PAD = 8;
 const propertiesHeight = signal(0);
 const TOP_GAP = 12;
 function NoteProperties(props) {
@@ -6357,41 +6374,74 @@ function NoteProperties(props) {
 		prop(__nsh_hv0, "class", "shrink-0 flex-col");
 		prop(__nsh_hv0, "onLayout", (event) => propertiesHeight.set(event.bounds.size.height + TOP_GAP));
 		prop(__nsh_hv0, "accessibilityLabel", "Свойства заметки");
-		bindProp(__nsh_hv0, "style", () => ({
+		prop(__nsh_hv0, "style", {
 			marginTop: TOP_GAP,
-			paddingBottom: 8,
-			borderBottomWidth: 1,
-			borderColor: props.colors.border
-		}));
+			gap: 6
+		});
 		insert(__nsh_hv0, () => NOTE_PROPERTY_KEYS.map((key) => (() => {
 			const __nsh_hv1 = element("view");
 			prop(__nsh_hv1, "class", "flex-row items-center");
 			bindProp(__nsh_hv1, "accessibilityLabel", () => `${propertyLabel(key)}: ${value(key)}`);
-			prop(__nsh_hv1, "style", {
-				gap: 12,
-				paddingTop: 3,
-				paddingBottom: 3
-			});
 			const __nsh_hv2 = element("text");
-			prop(__nsh_hv2, "class", "shrink-0");
+			prop(__nsh_hv2, "class", "shrink-0 truncate");
 			bindProp(__nsh_hv2, "style", () => ({
 				width: NAME_WIDTH,
 				color: props.colors.muted,
-				fontSize: secondarySize()
+				fontSize: captionSize()
 			}));
 			insert(__nsh_hv2, () => propertyLabel(key));
-			const __nsh_hv3 = element("text");
-			prop(__nsh_hv3, "class", "min-w-0 flex-1 truncate");
-			bindProp(__nsh_hv3, "style", () => ({
-				color: props.colors.foreground,
-				fontSize: secondarySize()
+			const __nsh_hv3 = element("view");
+			prop(__nsh_hv3, "class", "min-w-0 flex-1 flex-row");
+			insert(__nsh_hv3, component(Block, {
+				typed: key === "type",
+				get text() {
+					return value(key);
+				},
+				get colors() {
+					return props.colors;
+				}
 			}));
-			insert(__nsh_hv3, () => value(key));
 			append(__nsh_hv1, __nsh_hv2);
 			append(__nsh_hv1, __nsh_hv3);
 			return __nsh_hv1;
 		})()));
 		return __nsh_hv0;
+	})();
+}
+function Block(props) {
+	const tint = () => props.typed ? typeColor("note", props.colors) : props.colors.foreground;
+	const ink = () => props.typed ? mixHex(tint(), props.colors.foreground, .35) : mixHex(props.colors.muted, props.colors.foreground, .6);
+	return (() => {
+		const __nsh_hv4 = element("view");
+		prop(__nsh_hv4, "class", "min-w-0 flex-row items-center");
+		bindProp(__nsh_hv4, "hoverStyle", () => ({ backgroundColor: colorAlpha(tint(), props.typed ? .26 : .1) }));
+		bindProp(__nsh_hv4, "style", () => ({
+			backgroundColor: colorAlpha(tint(), props.typed ? .16 : .05),
+			gap: 5,
+			paddingLeft: BLOCK_PAD,
+			paddingRight: BLOCK_PAD,
+			paddingTop: 3,
+			paddingBottom: 3,
+			borderRadius: 8,
+			transitionProperty: "background-color",
+			transitionDuration: "120ms"
+		}));
+		const __nsh_hv5 = element("text");
+		prop(__nsh_hv5, "class", "min-w-0 truncate");
+		bindProp(__nsh_hv5, "style", () => ({
+			color: ink(),
+			fontSize: secondarySize()
+		}));
+		insert(__nsh_hv5, () => props.text);
+		append(__nsh_hv4, __nsh_hv5);
+		insert(__nsh_hv4, () => props.typed && component(Glyph, {
+			name: "note",
+			get color() {
+				return ink();
+			},
+			size: 14
+		}), __nsh_hv5);
+		return __nsh_hv4;
 	})();
 }
 

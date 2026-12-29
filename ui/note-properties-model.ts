@@ -2,6 +2,7 @@
 // looked up by the interface language. Russian is the only language so far.
 import { signal } from "nsh";
 import type { NoteRow } from "./state";
+import type { ThemeColors } from "./themes";
 
 export type Language = "ru";
 export const LANGUAGE: Language = "ru";
@@ -46,4 +47,13 @@ export function propertyValue(
   const saved = savedAt()[note.id];
   if (key === "updatedAt" && saved && saved > iso) iso = saved;
   return dates[LANGUAGE](iso) || "—";
+}
+
+/// The colour of a type, the one the graph paints its notes with: the theme's
+/// `types`, and the muted ink the graph used before a theme had them.
+export function typeColor(
+  type: "note",
+  colors: ThemeColors & { types?: Record<"note", string> },
+): string {
+  return colors.types?.[type] ?? colors.muted;
 }

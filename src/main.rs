@@ -3,6 +3,7 @@ mod app;
 mod appearance;
 mod assets;
 mod audio;
+mod background;
 mod bench_cli;
 mod brand;
 #[cfg(feature = "e2e")]
@@ -40,7 +41,7 @@ const SCRIPT_MEMORY: usize = 1 << 30;
 /// never takes the focus either: the person keeps the keyboard and the front
 /// window while an agent drives the app behind them.
 fn window_bounds(cx: &mut App) -> Bounds<gpui::Pixels> {
-    if offscreen() {
+    if background::requested() {
         gpui::bounds(
             gpui::point(px(-20000.), px(-20000.)),
             size(px(1440.), px(900.)),
@@ -67,14 +68,6 @@ fn placed_bounds() -> Option<Bounds<gpui::Pixels>> {
         gpui::point(px(values[0]), px(values[1])),
         size(px(values[2]), px(values[3])),
     ))
-}
-
-fn offscreen() -> bool {
-    #[cfg(feature = "e2e")]
-    if e2e::requested() {
-        return true;
-    }
-    std::env::var("ATLAS_OFFSCREEN").is_ok()
 }
 
 use app::Atlas;
@@ -114,7 +107,7 @@ fn atlas_window_options(cx: &mut App) -> WindowOptions {
         // The page is a rounded card with a sidebar beside it: squeezed past
         // this, it stops being a page and becomes a stripe.
         window_min_size: Some(size(px(800.), px(600.))),
-        focus: !offscreen() && std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_none(),
+        focus: !background::requested() && std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_none(),
         // Windows adaptive pacing owns the background cap and input wakeup.
         // A second focus-only cap would throttle unfocused interaction.
         inactive_frame_interval: if cfg!(target_os = "windows")
@@ -270,12 +263,7 @@ fn open_atlas_window(
             win_chrome::trace("bundle loaded");
             view
         });
-        let view = cx.new(|_| nsh_host::AtlasShell {
-            recorder,
-            agenda,
-            nsh,
-            close_handler_installed: false,
-        });
+        let view = cx.new(|cx| nsh_host::AtlasShell::new(recorder, agenda, nsh, window, cx));
         // gpui-component widgets (Input, menus) require a ui::Root window layer.
         let root = cx.new(|cx| gpui_component::Root::new(view, window, cx));
         // Root paints an opaque theme background over the whole window;
@@ -340,6 +328,8 @@ fn main() {
     #[cfg(target_os = "macos")]
     leave::macos::install();
     let app = gpui::application();
+    #[cfg(target_os = "macos")]
+    let app = background::macos::before_launch(app);
     app.on_reopen(|cx: &mut App| {
         if cx.windows().is_empty() {
             open_atlas_window(cx, |_, _, _| {});
@@ -347,6 +337,8 @@ fn main() {
         cx.activate(true);
     });
     app.run(|cx: &mut App| {
+        #[cfg(target_os = "macos")]
+        background::macos::launched();
         // A quit ends the process inside AppKit on macOS, before `run` returns:
         // the update staged for the way out installs here, while the app still
         // has a host to do it. The subscription lives as long as the app.
@@ -363,7 +355,7 @@ fn main() {
         win_chrome::trace("fonts loaded");
 
         install_window_keys(cx);
-        let offscreen = offscreen();
+        let background = background::requested();
         let no_focus = std::env::var_os("ATLAS_BENCH_NO_FOCUS").is_some();
         open_atlas_window(cx, move |cx, window, agenda| {
             win_chrome::trace("window opened");
@@ -377,7 +369,7 @@ fn main() {
             }
             #[cfg(not(feature = "e2e"))]
             let _ = (window, agenda);
-            if !offscreen && !no_focus {
+            if !background && !no_focus {
                 cx.activate(true);
             }
         });

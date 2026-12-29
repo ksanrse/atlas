@@ -171,14 +171,14 @@ fn show(app: &AsyncApp, window: AnyWindowHandle, turn: Turn) -> bool {
     let page = app.update(|cx| {
         let page = window
             .update(cx, |_, window, _| {
-                if !crate::offscreen() {
+                if !crate::background::requested() {
                     window.activate_window();
                 }
                 macos::ns_window(window)
             })
             .ok()
             .flatten();
-        if !crate::offscreen() {
+        if !crate::background::requested() {
             cx.activate(true);
         }
         page

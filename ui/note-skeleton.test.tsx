@@ -55,6 +55,9 @@ test("skeleton: a note's text and properties come where their shapes stood", asy
   const name = screen.layout("text:Заметка 1")!;
   const table = screen.layout("id:skeleton-properties")!;
   const words = screen.layout("id:skeleton-text")!;
+  const lines = [0, 1].map((row) =>
+    screen.layout(`id:skeleton-property-${row}`)!,
+  );
   await screen.press("label:ответ");
   await screen.wait(50);
   expect(screen.shows("label:Загрузка заметки")).toBe(false);
@@ -64,6 +67,11 @@ test("skeleton: a note's text and properties come where their shapes stood", asy
   near(title.y + title.height, name.y + name.height);
   const properties = screen.layout("label:Свойства заметки")!;
   near(properties.y + properties.height, table.y + table.height);
+  ["Тип: Заметка", "Создана: 1 ноя 2026"].forEach((name, row) => {
+    const line = screen.layout(`label:${name}`)!;
+    near(line.y, lines[row]!.y);
+    near(line.height, lines[row]!.height);
+  });
   near(screen.layout("text:Текст заметки 1")!.y, words.y);
 });
 

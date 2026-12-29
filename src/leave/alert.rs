@@ -44,7 +44,7 @@ impl Alert {
         });
         let parked = page.frame().origin;
         alert.beginSheetModalForWindow_completionHandler(page, Some(&done));
-        if crate::offscreen() {
+        if crate::background::requested() {
             // AppKit pulls the window onto the desktop to show its sheet.
             page.setFrameOrigin(parked);
         }

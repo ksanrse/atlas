@@ -1,7 +1,7 @@
 import { Text, View } from "nsh";
 import { NOTE_PROPERTY_KEYS } from "./note-properties-model";
 import { Action } from "./note-trouble";
-import { secondarySize, textSize } from "./reading-size";
+import { captionSize, secondarySize, textSize } from "./reading-size";
 import { SkeletonBar } from "./skeleton";
 import { noteLabel } from "./state";
 import type { ThemeColors } from "./themes";
@@ -19,6 +19,8 @@ export type PageShape = {
   properties: number;
 };
 
+/// The column of the properties' names.
+const NAMES = 132;
 /// What a paragraph keeps over its first line.
 const PARAGRAPH_TOP = 2;
 const LINES = [96, 88, 93, 61, 0, 91, 97, 84, 42] as const;
@@ -87,18 +89,31 @@ export function NoteWait(props: {
             style={{
               height: props.shape().properties || undefined,
               paddingTop: 12,
-              paddingBottom: 8,
-              borderBottomWidth: 1,
-              borderColor: props.colors.border,
+              gap: 6,
             }}
           >
             {NOTE_PROPERTY_KEYS.map((_, row) => (
-              <View style={{ paddingTop: 3, paddingBottom: 3 }}>
-                <SkeletonBar
-                  dark={props.dark}
-                  width={[168, 214, 214][row] ?? 190}
-                  size={secondarySize()}
-                />
+              <View
+                testID={`skeleton-property-${row}`}
+                class="flex-row items-center"
+              >
+                <View class="shrink-0" style={{ width: NAMES }}>
+                  <SkeletonBar
+                    dark={props.dark}
+                    width={64}
+                    size={captionSize()}
+                  />
+                </View>
+                <View
+                  class="min-w-0 flex-1"
+                  style={{ paddingTop: 3, paddingBottom: 3, paddingLeft: 8 }}
+                >
+                  <SkeletonBar
+                    dark={props.dark}
+                    width={86}
+                    size={secondarySize()}
+                  />
+                </View>
               </View>
             ))}
           </View>
