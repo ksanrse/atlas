@@ -6,12 +6,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{
-    canvas, div, point, px, AnyElement, App, Bounds, CursorStyle, FocusHandle, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, PinchEvent, Pixels, Point, ScrollEvent, Window,
-};
+use gpui::{canvas, div, AnyElement, App, Bounds, FocusHandle, Pixels, Point, Window};
 
-use super::graph_cover::Untouchable;
+use super::graph_cover::{Around, Untouchable};
 use super::graph_data::{GraphData, NOTE};
 use super::graph_hit::hit;
 use super::graph_model::Model;
@@ -22,6 +19,8 @@ use super::graph_profile as profile;
 
 #[path = "graph_widget_surface.rs"]
 mod backend;
+#[path = "graph_widget_input.rs"]
+mod input;
 #[cfg(target_os = "macos")]
 pub(crate) use backend::Backend;
 
@@ -267,16 +266,24 @@ impl GraphState {
 
 /// The graph as an element filling its box. `open` gets the index of a note
 /// asked to be opened. `covered`: something is over the graph, and it takes no
-/// input.
+/// input. `under`: the box of a card over it, which keeps the pointer there.
 pub(crate) fn element(
     state: &Rc<RefCell<GraphState>>,
     focus: &FocusHandle,
     covered: bool,
+    under: Option<Bounds<Pixels>>,
     open: Rc<dyn Fn(usize)>,
 ) -> AnyElement {
     let painted = state.clone();
-    let hovering = state.borrow().hovered.is_some();
     let surface = state.borrow().surface_element();
+    // All input lands on the layer above, so the surface's view only shows.
+    let surface = surface.map(|surface| {
+        if covered || under.is_some() {
+            Untouchable(surface).into_any_element()
+        } else {
+            surface
+        }
+    });
     let background = canvas(
         |_, _, _| {},
         move |bounds, _, window, cx| {
@@ -286,127 +293,16 @@ pub(crate) fn element(
         },
     )
     .size_full();
+    let input = (!covered).then(|| Around {
+        hole: under,
+        piece: input::layer(state, focus, under, open),
+    });
 
-    if covered {
-        return div()
-            .relative()
-            .size_full()
-            .children(surface.map(|surface| Untouchable(surface.into_any_element())))
-            .child(div().absolute().size_full().child(background))
-            .into_any_element();
-    }
-
-    let down = (state.clone(), focus.clone(), open.clone());
-    let moving = state.clone();
-    let left = state.clone();
-    let up = state.clone();
-    let out = state.clone();
-    let wheel = state.clone();
-    let pinch = state.clone();
-    let keys = (state.clone(), open);
-    // All input lands on this layer. It blocks the mouse for what lies under
-    // it, so the surface's view does not take moves and the wheel for itself.
-    let input = div()
-        .id("atlas.graph")
-        .absolute()
-        .size_full()
-        .occlude()
-        .track_focus(focus)
-        .cursor(if hovering {
-            CursorStyle::PointingHand
-        } else {
-            CursorStyle::Arrow
-        })
-        .on_mouse_down(
-            MouseButton::Left,
-            move |event: &MouseDownEvent, window, cx| {
-                let (state, focus, open) = &down;
-                focus.focus(window, cx);
-                let pressed = {
-                    let mut state = state.borrow_mut();
-                    state.down(event.position);
-                    state.node_at(event.position)
-                };
-                if let Some(i) = pressed.filter(|_| event.click_count == 2) {
-                    state.borrow_mut().drag = None;
-                    open(i);
-                }
-                window.refresh();
-            },
-        )
-        .on_mouse_move(move |event: &MouseMoveEvent, window, _| {
-            if moving.borrow_mut().moved(event.position) {
-                window.refresh();
-            }
-        })
-        .on_hover(move |inside, window, _| {
-            let mut state = left.borrow_mut();
-            if !inside && state.drag.is_none() && state.hovered.take().is_some() {
-                window.refresh();
-            }
-        })
-        .on_mouse_up(MouseButton::Left, move |event, window, _| {
-            up.borrow_mut().up(event.position);
-            window.refresh();
-        })
-        .on_mouse_up_out(MouseButton::Left, move |event, window, _| {
-            out.borrow_mut().up(event.position);
-            window.refresh();
-        })
-        .on_scroll(move |event: &ScrollEvent, window, cx| {
-            let dy = f32::from(event.delta.pixel_delta(px(20.0)).y);
-            wheel
-                .borrow_mut()
-                .zoom_at((dy * 0.006).exp(), event.position);
-            cx.stop_propagation();
-            window.refresh();
-        })
-        .on_pinch(move |event: &PinchEvent, window, _| {
-            pinch
-                .borrow_mut()
-                .zoom_at((1.0 + event.delta).max(0.1), event.position);
-            window.refresh();
-        })
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            let (state, open) = &keys;
-            let key = event.keystroke.key.as_str();
-            if event.keystroke.modifiers.platform || event.keystroke.modifiers.control {
-                return;
-            }
-            let selected = state.borrow().selected;
-            if key == "enter" {
-                if let Some(i) = selected {
-                    cx.stop_propagation();
-                    open(i);
-                }
-                return;
-            }
-            let mut state = state.borrow_mut();
-            let centre = state.bounds.center();
-            let pan = point(px(40.0), px(40.0));
-            match key {
-                "=" | "+" => state.zoom_at(1.3, centre),
-                "-" | "_" => state.zoom_at(1.0 / 1.3, centre),
-                "0" => state.model.camera.follows = true,
-                "escape" => state.selected = None,
-                "left" | "right" | "up" | "down" => {
-                    let camera = &mut state.model.camera;
-                    camera.pan.0 += f32::from(pan.x)
-                        * f32::from(i8::from(key == "left") - i8::from(key == "right"));
-                    camera.pan.1 += f32::from(pan.y)
-                        * f32::from(i8::from(key == "up") - i8::from(key == "down"));
-                    camera.follows = false;
-                }
-                _ => return,
-            }
-            cx.stop_propagation();
-            window.refresh();
-        })
-        .child(background);
     div()
         .relative()
         .size_full()
         .children(surface)
-        .child(input)
+        .child(div().absolute().size_full().child(background))
+        .children(input.map(|input| div().absolute().size_full().child(input)))
         .into_any_element()
 }

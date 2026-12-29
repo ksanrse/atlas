@@ -1,6 +1,7 @@
 import { nativeComponent, signal } from "nsh";
 import type { GraphKind, KindCounts } from "./graph-legend";
-import { overlayOpen } from "./overlay";
+import { floating, overlayOpen, useBox } from "./overlay";
+import type { Rect } from "./overlay";
 import type { ThemeColors } from "./themes";
 
 export type GraphSize = { nodes: number; edges: number; kinds: KindCounts };
@@ -19,6 +20,7 @@ const NativeGraph = nativeComponent<
     withUnlinked: boolean;
     hidden: GraphKind[];
     covered: boolean;
+    under: Rect | null;
     named: NamedNote | null;
   },
   {
@@ -27,7 +29,7 @@ const NativeGraph = nativeComponent<
     pointed: { note: PointedNote | null };
   }
 >("atlas.graph", {
-  props: ["colors", "withUnlinked", "hidden", "covered", "named"],
+  props: ["colors", "withUnlinked", "hidden", "covered", "under", "named"],
   events: ["shown", "open", "pointed"],
 });
 
@@ -45,14 +47,24 @@ export function NoteGraphView(props: {
     const note = pointed();
     return note && { id: note.id, title: props.titleOf(note.id, note.number) };
   };
+  // Where the floating card is over the graph, from the graph's own corner.
+  const corner = signal<Rect | null>(null);
+  const box = useBox((next) => corner.set(next));
+  const under = () => {
+    const card = floating();
+    const own = corner();
+    return card && own && { ...card, x: card.x - own.x, y: card.y - own.y };
+  };
   return (
     <NativeGraph
+      {...box}
       style={{ flex: 1 }}
       testID="note-graph"
       colors={props.colors}
       withUnlinked={props.withUnlinked}
       hidden={props.hidden}
       covered={overlayOpen()}
+      under={under()}
       named={named()}
       onPointed={(event) => pointed.set(event.note)}
       onShown={(event) => props.onShown(event)}

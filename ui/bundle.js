@@ -1,5 +1,5 @@
 import * as rt from "nsh:rt";
-import { append, bindProp, clone, component, each, element, insert, list, prop, setup, spread, template, text } from "nsh:rt";
+import { append, bindProp, clone, component, each, element, insert, list, merge, prop, setup, spread, template, text } from "nsh:rt";
 import { Canvas, Clipboard, Easing, LayoutAnimation, Path2D, Storage, batch, cleanup, colorScheme, computed, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, platform, reduceMotion, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, Window, windows } from "nsh/desktop";
 import { Popover, RichEditor, RichEditorPlugin, Scrollbar, StarterKit, TableKit, Tooltip, chain, command, createRichEditor, defineExtension, deleteRange, insertContent, insertContentAt, insertTable, link, markdown, selectAll, setMeta, setNodeAttribute, setNodeSelection } from "nsh/base";
@@ -527,6 +527,27 @@ function useOverlay() {
 function CoversPage() {
 	useOverlay();
 	return null;
+}
+const floating = signal(null);
+function useBox(tell) {
+	let node;
+	return {
+		ref: (next) => node = next,
+		onLayout: () => void node?.measure().then((box) => {
+			if (box) tell({
+				...box.pagePosition,
+				...box.bounds.size
+			});
+		})
+	};
+}
+function useFloating() {
+	let gone = false;
+	cleanup(() => {
+		gone = true;
+		floating.set(null);
+	});
+	return useBox((box) => gone || floating.set(box));
 }
 
 //#endregion
@@ -12035,9 +12056,15 @@ function UpdateNotice(props) {
 	const colors = props.colors;
 	const model = () => noticeModel();
 	if (!model()) return null;
+	const box = useFloating();
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "testID", "update-notice");
+		spread(__nsh_hv0, box, {
+			"accessibilityLiveRegion": 1,
+			"class": 1,
+			"style": 1
+		});
 		prop(__nsh_hv0, "accessibilityLiveRegion", "polite");
 		prop(__nsh_hv0, "class", "absolute");
 		bindProp(__nsh_hv0, "style", () => ({
@@ -16500,6 +16527,7 @@ const NativeGraph = nativeComponent("atlas.graph", {
 		"withUnlinked",
 		"hidden",
 		"covered",
+		"under",
 		"named"
 	],
 	events: [
@@ -16517,7 +16545,18 @@ function NoteGraphView(props) {
 			title: props.titleOf(note.id, note.number)
 		};
 	};
-	return component(NativeGraph, {
+	const corner = signal(null);
+	const box = useBox((next) => corner.set(next));
+	const under = () => {
+		const card = floating();
+		const own = corner();
+		return card && own && {
+			...card,
+			x: card.x - own.x,
+			y: card.y - own.y
+		};
+	};
+	return component(NativeGraph, merge(box, {
 		style: { flex: 1 },
 		testID: "note-graph",
 		get colors() {
@@ -16532,6 +16571,9 @@ function NoteGraphView(props) {
 		get covered() {
 			return overlayOpen();
 		},
+		get under() {
+			return under();
+		},
 		get named() {
 			return named();
 		},
@@ -16541,7 +16583,7 @@ function NoteGraphView(props) {
 			kind: event.kind,
 			id: event.id
 		})
-	});
+	}));
 }
 
 //#endregion

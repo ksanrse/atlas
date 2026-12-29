@@ -1,6 +1,7 @@
 //! `atlas.graph`: the records and their links, drawn natively from what the
 //! host holds (`graph_feed`). The screen hands over the theme's `colors`,
-//! `withUnlinked`, the `hidden` kinds and whether something `covered` it; it hears `shown` (how much is drawn,
+//! `withUnlinked`, the `hidden` kinds, whether something `covered` it and the box
+//! of a card it lies `under`; it hears `shown` (how much is drawn,
 //! and of which kinds), `open` and `pointed` (the note to name), and answers
 //! the last with `named`: the notes' titles stay where the screen already has
 //! them.
@@ -9,7 +10,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{AnyElement, App, FocusHandle, Task, Window};
+use gpui::{point, px, size, AnyElement, App, Bounds, FocusHandle, Pixels, Task, Window};
 use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::{json, Value};
 
@@ -27,6 +28,8 @@ pub(crate) struct NoteGraph {
     state: Rc<RefCell<GraphState>>,
     focus: Option<FocusHandle>,
     cover: Cover,
+    /// The floating card over the graph, from the graph's corner.
+    under: Option<Bounds<Pixels>>,
     with_unlinked: bool,
     /// The kinds left out, a bit each.
     hidden: u8,
@@ -46,6 +49,7 @@ impl NoteGraph {
             state: Rc::default(),
             focus: None,
             cover: Cover::default(),
+            under: None,
             with_unlinked: true,
             hidden: 0,
             built: None,
@@ -102,6 +106,15 @@ impl NoteGraph {
     }
 }
 
+/// The `under` prop: a box from the graph's corner.
+fn card_box(value: &Value) -> Option<Bounds<Pixels>> {
+    let number = |name| Some(px(value.get(name)?.as_f64()? as f32));
+    Some(Bounds::new(
+        point(number("x")?, number("y")?),
+        size(number("width")?, number("height")?),
+    ))
+}
+
 impl NativeComponent for NoteGraph {
     fn render(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
         if self.watch.is_none() {
@@ -120,10 +133,21 @@ impl NativeComponent for NoteGraph {
                 context.emit("open", record);
             }
         });
-        Some(element(&self.state, &focus, self.cover.covered, open))
+        Some(element(
+            &self.state,
+            &focus,
+            self.cover.covered,
+            self.under,
+            open,
+        ))
     }
 
     fn set_prop(&mut self, name: &str, value: Option<&Value>, window: &mut Window, _cx: &mut App) {
+        // Gone with the card: an absent value counts.
+        if name == "under" {
+            self.under = value.and_then(card_box);
+            return;
+        }
         let Some(value) = value else {
             return;
         };
@@ -162,7 +186,7 @@ impl NativeComponent for NoteGraph {
     }
 
     fn takes_pointer(&self) -> bool {
-        !self.cover.covered
+        !self.cover.covered && self.under.is_none()
     }
 
     fn focus_handle(&self) -> Option<FocusHandle> {

@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import { CARD_GAP, CARD_RADIUS, colorAlpha } from "./chrome";
 import { Glyph } from "./glyph";
+import { useFloating } from "./overlay";
 import { interfaceSize } from "./reading-size";
 import type { ThemeColors } from "./themes";
 import type { UpdatePorts } from "./update-settings";
@@ -25,9 +26,11 @@ export function UpdateNotice(props: {
   const colors = props.colors;
   const model = () => noticeModel();
   if (!model()) return null;
+  const box = useFloating();
   return (
     <View
       testID="update-notice"
+      {...box}
       accessibilityLiveRegion="polite"
       class="absolute"
       style={{

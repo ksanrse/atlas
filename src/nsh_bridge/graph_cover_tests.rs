@@ -6,8 +6,9 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    canvas, div, point, px, Context, HitboxBehavior, Modifiers, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Render, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
+    canvas, div, point, px, size, Bounds, Context, HitboxBehavior, Modifiers, MouseButton,
+    MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, ScrollDelta, ScrollEvent,
+    TestAppContext, VisualTestContext,
 };
 
 use super::*;
@@ -26,6 +27,7 @@ struct Page {
     state: Rc<RefCell<GraphState>>,
     focus: FocusHandle,
     cover: Cover,
+    card: Option<Bounds<Pixels>>,
     heard: Rc<Heard>,
 }
 
@@ -65,7 +67,7 @@ impl Render for Page {
         .absolute()
         .size_full();
         let view = view.into_any_element();
-        let view = if self.cover.covered {
+        let view = if self.cover.covered || self.card.is_some() {
             Untouchable(view).into_any_element()
         } else {
             view
@@ -79,6 +81,7 @@ impl Render for Page {
                 &self.state,
                 &self.focus,
                 self.cover.covered,
+                self.card,
                 Rc::new(|_| {}),
             )))
     }
@@ -108,6 +111,7 @@ fn a_covered_graph_takes_nothing_and_what_covers_it_does(cx: &mut TestAppContext
         state: Rc::default(),
         focus: cx.focus_handle(),
         cover: Cover::default(),
+        card: None,
         heard: kept,
     });
     let state = page.read_with(cx, |page, _| page.state.clone());
@@ -146,4 +150,73 @@ fn a_covered_graph_takes_nothing_and_what_covers_it_does(cx: &mut TestAppContext
     assert!(cx.update(|window, _| focus.is_focused(window)));
     use_the_mouse(cx);
     assert_eq!((heard.pressed.get(), heard.wheeled.get()), (1, 1));
+}
+
+#[gpui::test]
+fn a_floating_card_keeps_the_pointer_and_the_graph_works_around_it(cx: &mut TestAppContext) {
+    let heard = Rc::<Heard>::default();
+    let kept = heard.clone();
+    let card = Bounds::new(point(px(400.0), px(300.0)), size(px(120.0), px(80.0)));
+    let (page, cx) = cx.add_window_view(move |_, cx| Page {
+        state: Rc::default(),
+        focus: cx.focus_handle(),
+        cover: Cover::default(),
+        card: Some(card),
+        heard: kept,
+    });
+    let state = page.read_with(cx, |page, _| page.state.clone());
+    let zoom = || state.borrow().model.camera.zoom;
+    cx.run_until_parked();
+
+    let turn = |at: Point<Pixels>, cx: &mut VisualTestContext| {
+        cx.simulate_mouse_move(at, None, Modifiers::default());
+        cx.simulate_click(at, Modifiers::default());
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.0), px(10.0))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    };
+
+    let (before, seen) = (zoom(), heard.view.get());
+    turn(card.center(), cx);
+    assert_eq!(zoom(), before);
+    assert_eq!((heard.pressed.get(), heard.wheeled.get()), (1, 1));
+    assert_eq!(heard.view.get(), seen);
+
+    // Above, to the left, to the right and below.
+    for at in [
+        (460.0, 250.0),
+        (340.0, 340.0),
+        (580.0, 340.0),
+        (460.0, 430.0),
+    ] {
+        let before = zoom();
+        turn(point(px(at.0), px(at.1)), cx);
+        assert_ne!(zoom(), before, "{at:?}");
+    }
+    assert_eq!((heard.pressed.get(), heard.wheeled.get()), (1, 1));
+
+    // The keys still go to the graph.
+    cx.simulate_click(point(px(340.0), px(340.0)), Modifiers::default());
+    let before = zoom();
+    cx.simulate_keystrokes("-");
+    assert!(zoom() < before);
+}
+
+#[test]
+fn the_parts_around_a_hole_in_a_corner_are_two() {
+    let whole = Bounds::new(point(px(0.0), px(0.0)), size(px(100.0), px(80.0)));
+    let corner = Bounds::new(point(px(60.0), px(50.0)), size(px(60.0), px(60.0)));
+    let parts = around(whole, corner);
+    assert_eq!(
+        parts,
+        [
+            Bounds::new(point(px(0.0), px(0.0)), size(px(100.0), px(50.0))),
+            Bounds::new(point(px(0.0), px(50.0)), size(px(60.0), px(30.0))),
+        ]
+    );
+    let outside = Bounds::new(point(px(200.0), px(0.0)), size(px(10.0), px(10.0)));
+    assert_eq!(around(whole, outside), [whole]);
 }
