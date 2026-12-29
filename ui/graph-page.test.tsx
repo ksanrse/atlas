@@ -31,6 +31,12 @@ test("graph page: a drag is told to the end, not only its first step", async () 
   expect(up).toEqual(move);
 });
 
+test("graph page: the wheel is told where it turned and how far", async () => {
+  const app = await open("./graph-drag-fixture.tsx", page);
+  await app.wheel(graph, { y: -60 });
+  expect(app.texts("id:told").join("")).toMatch(/wheel [\d.]+ [\d.]+/);
+});
+
 const named = (app: Awaited<ReturnType<typeof open>>) =>
   (app.nativeProps(graph)?.props as { named?: unknown }).named ?? null;
 
