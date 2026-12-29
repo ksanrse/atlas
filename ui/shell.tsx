@@ -383,6 +383,9 @@ const openSearch = (mode: PaletteMode, from?: Point) => {
   searchFrom = from;
   searchOpen.set(mode);
 };
+/// Its key closes what it opened; the other one's key turns to that list.
+const toggleSearch = (mode: PaletteMode) =>
+  searchOpen() === mode ? searchOpen.set(null) : openSearch(mode);
 effect(() => {
   // Opened from its button, the palette takes Escape itself to go back there.
   if (searchOpen() && !searchFrom)
@@ -975,11 +978,12 @@ effect(() => {
       active.search,
       () => {
         // Over selected words of a note the same key gives them a link.
-        if (route() !== "notes" || !linkSelection()) openSearch("search");
+        if (searchOpen() || route() !== "notes" || !linkSelection())
+          toggleSearch("search");
       },
       { overFocused: true },
     ),
-    keymap.bind(active.commands, () => openSearch("commands"), {
+    keymap.bind(active.commands, () => toggleSearch("commands"), {
       overFocused: true,
     }),
     keymap.bind(
@@ -993,6 +997,14 @@ effect(() => {
     ),
   ];
   return () => unbind.forEach((remove) => remove());
+});
+// The new task's key closes its dialog too, though the field has the keyboard.
+effect(() => {
+  if (addTaskOpen() && !recording())
+    return keymap.bind(shortcuts().create, () => addTaskOpen.set(false), {
+      when: "always",
+      overFocused: true,
+    });
 });
 
 function SettingsPage(props: { onBack?: () => void }) {

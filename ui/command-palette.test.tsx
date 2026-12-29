@@ -77,3 +77,25 @@ test("command palette: its key keeps clear of the saved ones", async () => {
   await app.keyboard.press("mod+shift+p");
   await app.waitFor(field);
 });
+
+test("a second press of its key closes what the key opened", async () => {
+  const app = await open("./test-app.tsx", page);
+  const search = "label:Поисковый запрос";
+  for (const [key, own] of [
+    ["mod+k", search],
+    ["mod+p", field],
+    ["mod+n", "label:Закрыть диалог"],
+  ]) {
+    for (let time = 0; time < 2; time++) {
+      await app.keyboard.press(key);
+      await app.waitFor(own);
+      await app.keyboard.press(key);
+      expect(app.shows(own)).toBe(false);
+    }
+  }
+  // The other list's key turns to that list instead.
+  await app.keyboard.press("mod+k");
+  await app.waitFor(search);
+  await app.keyboard.press("mod+p");
+  await app.waitFor(field);
+});
