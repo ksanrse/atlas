@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 
 const BODY = "label:Текст заметки";
-const WAITS = "Загрузка…";
+const WAITS = "label:Загрузка заметки";
 const FAILED = "Не удалось прочитать заметку";
 const TAKE = "Взять новую";
 const SAVE = 900;
@@ -38,7 +38,7 @@ test("текст заметки: старый ответ после перехо
   const screen = await start();
   await act(screen, "156");
   await screen.wait(SLOW);
-  expect(page(screen)).toContain(WAITS);
+  expect(screen.shows(WAITS)).toBe(true);
   await act(screen, "3");
   await screen.wait(20);
   expect(page(screen)).toContain("текст второй");
@@ -75,7 +75,7 @@ test("текст заметки: пока текста нет, сохранят�
   const screen = await start();
   await act(screen, "15");
   await screen.wait(SLOW);
-  expect(page(screen)).toContain(WAITS);
+  expect(screen.shows(WAITS)).toBe(true);
   expect(screen.shows(BODY)).toBe(false);
   expect(screen.shows("label:Название заметки")).toBe(false);
   await screen.keyboard.press("z");
@@ -94,7 +94,7 @@ test("текст заметки: набранное, пока читается �
   await act(screen, "6");
   await screen.keyboard.press("z");
   await screen.wait(SLOW);
-  expect(page(screen)).toContain(WAITS);
+  expect(screen.shows(WAITS)).toBe(true);
   await act(screen, "2");
   await screen.wait(SAVE);
   expect(page(screen)).toContain("текст второй");
@@ -116,7 +116,7 @@ test("текст заметки: имя, набранное на страниц�
   await screen.press("label:Переименовать заметку");
   await act(screen, "16");
   await screen.wait(SLOW);
-  expect(page(screen)).toContain(WAITS);
+  expect(screen.shows(WAITS)).toBe(true);
   for (const key of ["z", "enter"]) await screen.keyboard.press(key);
   await screen.wait(SAVE);
   await act(screen, "8");
@@ -151,7 +151,7 @@ test("текст заметки: возврат к странице, котор�
   await act(screen, "2");
   await screen.wait(SLOW);
   expect(page(screen)).toContain("текст первой");
-  expect(page(screen)).not.toContain(WAITS);
+  expect(screen.shows(WAITS)).toBe(false);
 });
 
 test("текст заметки: закрытая во время чтения не открывается сама", async () => {

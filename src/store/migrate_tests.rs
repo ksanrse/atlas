@@ -194,6 +194,20 @@ fn current_notes_are_not_read_one_by_one() {
     fake.stop();
 }
 
+/// The pass looks at versions, so it asks for no documents: they are most of
+/// what a library weighs.
+#[test]
+fn the_pass_asks_for_no_documents() {
+    let fake = super::note_fake::FakeEngine::start(vec![current_note("n1")]);
+    super::migrate::legacy(&fake.client());
+    let asked = fake.asked();
+    assert!(asked.iter().any(|one| one["typeId"] == types::NOTE_TYPE));
+    assert!(
+        asked.iter().all(|one| one["summaries"] == true),
+        "{asked:?}"
+    );
+}
+
 /// Among current notes only the old ones are read and rewritten, a deleted one
 /// included, and their text stays.
 #[test]

@@ -47,10 +47,12 @@ export function noteSearch(answered: () => void = () => {}) {
       });
       send({ request: last, needle, ...(limit !== undefined && { limit }) });
     },
-    /// Tells the notes found from the others; before an answer all of them are.
-    found(): (id: string) => boolean {
+    /// Tells the notes found from the others; `null` when all of them are, as
+    /// they are before an answer.
+    found(): ((id: string) => boolean) | null {
       const now = answer();
-      return (id) => !now || now.ids.has(id) !== now.except;
+      if (!now || (now.except && now.ids.size === 0)) return null;
+      return (id) => now.ids.has(id) !== now.except;
     },
     /// The palette's few, in the order of the library.
     ids: () => [...(answer()?.ids ?? [])],

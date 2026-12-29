@@ -10,12 +10,14 @@ use serde_json::Value;
 
 use super::note_search::Shown;
 use super::note_write::Kept;
-use super::notes_feed::{send_list, Sent};
+use super::notes_feed::{send_first, send_list, send_unread, Sent};
 use super::{
     demo_notes, demo_store, emit_storage, graph_profile, note_body, note_json, note_write,
-    stress_notes, Feed,
+    stress_notes, Feed, JournalRequest,
 };
-use crate::store::{Clock, Engine, EngineError, News, NoteEdits, NoteRow, NoteShelf, Wake};
+use crate::store::{
+    Clock, Engine, EngineError, News, NoteEdits, NoteReader, NoteRow, NoteShelf, Wake,
+};
 
 pub(super) enum NotesRequest {
     Create(String, Value),
@@ -25,12 +27,35 @@ pub(super) enum NotesRequest {
     Body(note_body::BodyAsk),
     /// The screen asks for the list: it gets one, whatever it was sent before.
     Reload,
+    /// The top of a library still being read, for the screen to show meanwhile.
+    First(Vec<Arc<NoteRow>>),
     /// The Engine was read.
     Read(Result<News<Arc<NoteRow>>, EngineError>),
     /// Fills the demo store with `count` small notes, for the load tests.
     Stress(usize),
     /// Empties the demo store back to its demo notes.
     Reset,
+}
+
+/// One reading answers for the notes and the journal: they share a type.
+pub(super) fn read_engine(
+    clock: &Clock,
+    notes: Sender<NotesRequest>,
+    journal: Sender<JournalRequest>,
+) -> NoteReader {
+    let top = notes.clone();
+    let first = move |rows: &[Arc<NoteRow>]| {
+        let _ = top.send(NotesRequest::First(rows.to_vec()));
+    };
+    NoteReader::start(Engine::default, clock.clone(), first, move |told| {
+        let (rows, news) = match told.reading {
+            Ok(reading) => (Ok(reading.notes), Ok(reading.entries)),
+            Err(error) => (Err(error.clone()), Err(error)),
+        };
+        let _ = notes.send(NotesRequest::Read(rows));
+        let check = told.check;
+        let _ = journal.send(JournalRequest::Read { check, news });
+    })
 }
 
 /// No Engine in the demo: the notes stay in memory, so the screen reacts to its
@@ -78,7 +103,7 @@ pub(super) fn demo(
                     send_list(&context, store.rows());
                     continue;
                 }
-                NotesRequest::Read(_) => continue,
+                NotesRequest::First(_) | NotesRequest::Read(_) => continue,
                 NotesRequest::Stress(count) => {
                     store.replace_all(stress_notes::stress_notes(count).chain(demo_notes()));
                 }
@@ -114,6 +139,7 @@ pub(super) fn start(
         edits: NoteEdits::default(),
         // The first reading is always told, even one that failed.
         asked: true,
+        first: Vec::new(),
     };
     std::thread::spawn(move || {
         while let Ok(request) = requests.recv() {
@@ -132,6 +158,8 @@ struct Library {
     edits: NoteEdits,
     /// The screen waits for a list that has not been read yet.
     asked: bool,
+    /// Kept only until the library is read: it goes to a page that asks before.
+    first: Vec<Arc<NoteRow>>,
 }
 
 impl Library {
@@ -166,15 +194,24 @@ impl Library {
                     self.sent.send(context, self.notes.shelf.items());
                 } else {
                     self.asked = true;
+                    send_first(context, &self.first);
                 }
                 let _ = self.wake.send(Wake::Check);
             }
-            NotesRequest::Read(Ok(news)) => self.take(news),
+            NotesRequest::First(rows) => {
+                self.first = rows;
+                send_first(context, &self.first);
+            }
+            NotesRequest::Read(Ok(news)) => {
+                self.first = Vec::new();
+                self.take(news);
+            }
             NotesRequest::Read(Err(error)) => {
+                self.first = Vec::new();
                 eprintln!("[atlas-notes] list failed: {error}");
                 emit_storage(context, "notes", Some(&error));
                 if std::mem::take(&mut self.asked) {
-                    self.sent.send(context, self.notes.shelf.items());
+                    send_unread(context, self.notes.shelf.items());
                 }
             }
             NotesRequest::Stress(_) | NotesRequest::Reset | NotesRequest::Body(_) => {

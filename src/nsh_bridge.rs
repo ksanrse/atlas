@@ -172,7 +172,8 @@ impl AtlasBridge {
             None
         } else {
             let clock = Clock::default();
-            let reader = read_engine(&clock, notes_commands.clone(), journal_commands.clone());
+            let reader =
+                notes_thread::read_engine(&clock, notes_commands.clone(), journal_commands.clone());
             let wake = &reader.wake;
             start_journal(context.clone(), journal, clock.clone(), wake.clone());
             let shown = search.shown.clone();
@@ -378,23 +379,6 @@ enum JournalRequest {
         check: bool,
         news: Result<News<JournalEntry>, EngineError>,
     },
-}
-
-/// One reading answers for the notes and the journal: they share a type.
-fn read_engine(
-    clock: &Clock,
-    notes: mpsc::Sender<NotesRequest>,
-    journal: mpsc::Sender<JournalRequest>,
-) -> NoteReader {
-    NoteReader::start(Engine::default, clock.clone(), move |told| {
-        let (rows, news) = match told.reading {
-            Ok(reading) => (Ok(reading.notes), Ok(reading.entries)),
-            Err(error) => (Err(error.clone()), Err(error)),
-        };
-        let _ = notes.send(NotesRequest::Read(rows));
-        let check = told.check;
-        let _ = journal.send(JournalRequest::Read { check, news });
-    })
 }
 
 fn start_demo_journal(context: ComponentContext, requests: mpsc::Receiver<JournalRequest>) {

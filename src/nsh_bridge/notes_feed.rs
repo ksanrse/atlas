@@ -66,6 +66,20 @@ pub(super) fn send_list(context: &ComponentContext, notes: &[Arc<NoteRow>]) {
     context.emit("notes", list_json(notes));
 }
 
+/// What there is when the library could not be read, under a name of its own:
+/// the screen must not take what is missing here for deleted.
+pub(super) fn send_unread(context: &ComponentContext, notes: &[Arc<NoteRow>]) {
+    context.emit("notesUnread", list_json(notes));
+}
+
+/// The top of a library still being read, under a name of its own: the screen
+/// must not take it for the library.
+pub(super) fn send_first(context: &ComponentContext, notes: &[Arc<NoteRow>]) {
+    if !notes.is_empty() {
+        context.emit("notesFirst", list_json(notes));
+    }
+}
+
 fn list_json(notes: &[Arc<NoteRow>]) -> Value {
     notes.iter().map(|note| row_json(note)).collect()
 }

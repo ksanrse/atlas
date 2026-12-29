@@ -234,3 +234,43 @@ fn a_note_turned_into_an_entry_changes_lists() {
         reader.holds(&["a: 1", "b: 1"], &[]);
     }
 }
+
+/// The library's top as it was told, and what the whole reading came to.
+fn first_of(fake: &FakeEngine) -> (Vec<Vec<String>>, Result<Reading, EngineError>, NoteSync) {
+    let mut told = Vec::new();
+    let mut sync = NoteSync::default();
+    let reading = sync.load(&fake.client(), 0, |rows| {
+        told.push(rows.iter().map(|row| row.id.clone()).collect());
+    });
+    (told, reading, sync)
+}
+
+fn many(count: usize) -> Vec<Value> {
+    (0..count).map(|n| note(&format!("n{n}"), "1")).collect()
+}
+
+#[test]
+fn the_top_of_a_long_library_is_told_first_and_once() {
+    let fake = FakeEngine::start(many(FIRST * 3));
+    let (told, reading, _) = first_of(&fake);
+    let top: Vec<String> = (0..FIRST).map(|n| format!("n{n}")).collect();
+    assert_eq!(told, [top]);
+    assert_eq!(reading.unwrap().notes.now.len(), FIRST * 3);
+}
+
+#[test]
+fn a_short_library_comes_only_whole() {
+    let (told, reading, _) = first_of(&FakeEngine::start(many(FIRST - 1)));
+    assert!(told.is_empty());
+    assert_eq!(reading.unwrap().notes.now.len(), FIRST - 1);
+}
+
+#[test]
+fn the_top_of_a_broken_answer_is_no_library() {
+    let fake = FakeEngine::start(many(FIRST * 3));
+    fake.trick(0, Trick::Cut);
+    let (told, reading, sync) = first_of(&fake);
+    assert_eq!(told.len(), 1);
+    assert!(reading.is_err());
+    assert!(!sync.is_loaded());
+}

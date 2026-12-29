@@ -26,6 +26,7 @@ impl Rig {
         let reader = NoteReader::start(
             || fake.client(),
             clock.clone(),
+            |_| (),
             move |one| {
                 let _ = sender.send(one);
             },
@@ -202,6 +203,7 @@ fn a_library_that_did_not_come_is_read_whole_later() {
     let _reader = NoteReader::start(
         || fake.client(),
         Clock::default(),
+        |_| (),
         move |one| {
             let _ = sender.send(one);
         },

@@ -79,6 +79,8 @@ import {
   refuseNoteWrite,
   requestNoteTitleFocus,
   setNotes,
+  takeFirstNotes,
+  takeUnreadNotes,
 } from "./notes";
 import type { NotesChange } from "./note-row";
 import { receiveNoteBody } from "./note-body";
@@ -474,6 +476,8 @@ const Bridge = nativeComponent<
     journalUpdated: { id: string; text: string; version: string };
     journalConflict: { id: string; version: string; message: string };
     notes: NoteRow[];
+    notesFirst: NoteRow[];
+    notesUnread: NoteRow[];
     notesChanged: NotesChange;
     notesCreated: NoteBody;
     noteSaved: {
@@ -519,6 +523,8 @@ const Bridge = nativeComponent<
     "journalConflict",
     "journalUpdated",
     "notes",
+    "notesFirst",
+    "notesUnread",
     "notesChanged",
     "notesCreated",
     "noteSaved",
@@ -1883,6 +1889,8 @@ function App() {
             });
           }
         }}
+        onNotesFirst={takeFirstNotes}
+        onNotesUnread={takeUnreadNotes}
         onNotesChanged={changeNotes}
         onNotesCreated={(note) => addNote(note as NoteBody)}
         // The games bridge answers `games.load`, the scan, an import and a

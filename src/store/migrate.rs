@@ -121,14 +121,16 @@ fn ids(engine: &Engine, type_id: &str) -> Result<Vec<String>, EngineError> {
     ids_where(engine, type_id, |_| true)
 }
 
-/// The ids of the listed objects `wanted` picks.
+/// The ids of the listed objects `wanted` picks by their summaries: the documents
+/// of a whole library are not read to look at its versions.
 fn ids_where(
     engine: &Engine,
     type_id: &str,
     wanted: impl Fn(&Value) -> bool,
 ) -> Result<Vec<String>, EngineError> {
     let mut ids = Vec::new();
-    engine.list(type_id, |object| {
+    let params = json!({"typeId": type_id, "summaries": true});
+    engine.list_where(params, |object| {
         if let Some(id) = object["id"].as_str().filter(|_| wanted(&object)) {
             ids.push(id.to_owned());
         }

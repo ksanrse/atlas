@@ -1,50 +1,121 @@
 import { Text, View } from "nsh";
-import { NOTE_BAR_HEIGHT } from "./note-titlebar";
+import { NOTE_PROPERTY_KEYS } from "./note-properties-model";
 import { Action } from "./note-trouble";
+import { secondarySize, textSize } from "./reading-size";
+import { SkeletonBar } from "./skeleton";
 import { noteLabel } from "./state";
 import type { ThemeColors } from "./themes";
 
 export const READ_FAILED = "Не удалось прочитать заметку";
+export const READING = "Загрузка заметки";
+
+/// Where the note's page has its parts.
+export type PageShape = {
+  top: number;
+  pad: number;
+  titleBlock: number;
+  titleGap: number;
+  /// The table of properties with the gap over it; none before one was laid out.
+  properties: number;
+};
+
+/// What a paragraph keeps over its first line.
+const PARAGRAPH_TOP = 2;
+const LINES = [96, 88, 93, 61, 0, 91, 97, 84, 42] as const;
 
 /// The page of a note whose text is not here: on its way, or not read at all.
-/// There is nothing on it to type into.
+/// There is nothing on it to type into. The name stands where the note's own
+/// will, and shapes stand for what is still to come.
 export function NoteWait(props: {
   at: () => "loading" | "failed" | null;
   title: () => string;
-  pad: () => number;
+  shape: () => PageShape;
   colors: ThemeColors;
+  dark: boolean;
   onRetry: () => void;
 }) {
+  const failed = () => props.at() === "failed";
   return (
     <View
-      class="min-h-0 flex-1 items-start"
+      class="min-h-0 flex-1 flex-col overflow-hidden"
       style={{
-        paddingTop: NOTE_BAR_HEIGHT + 24,
-        paddingLeft: props.pad(),
-        paddingRight: props.pad(),
-        gap: 12,
+        paddingTop: props.shape().top,
+        paddingLeft: props.shape().pad,
+        paddingRight: props.shape().pad,
       }}
     >
-      <Text
-        role="header"
-        class="text-[28px] font-bold"
-        style={{ color: props.colors.foreground }}
+      <View
+        class="shrink-0 justify-end"
+        style={{ minHeight: props.shape().titleBlock }}
       >
-        {noteLabel(props.title())}
-      </Text>
-      <Text
-        role={props.at() === "failed" ? "alert" : undefined}
-        class="text-[14px]"
-        style={{ color: props.colors.muted }}
-      >
-        {props.at() === "failed" ? READ_FAILED : "Загрузка…"}
-      </Text>
-      {props.at() === "failed" && (
-        <Action
-          label="Повторить"
-          colors={props.colors}
-          onPress={props.onRetry}
-        />
+        <Text
+          role="header"
+          class="text-center"
+          style={{
+            color: props.colors.foreground,
+            fontSize: 32,
+            fontWeight: 600,
+            lineHeight: 40,
+          }}
+        >
+          {noteLabel(props.title())}
+        </Text>
+      </View>
+      {failed() ? (
+        <View
+          class="items-center"
+          style={{ paddingTop: props.shape().titleGap, gap: 12 }}
+        >
+          <Text
+            role="alert"
+            class="text-[14px]"
+            style={{ color: props.colors.muted }}
+          >
+            {READ_FAILED}
+          </Text>
+          <Action
+            label="Повторить"
+            colors={props.colors}
+            onPress={props.onRetry}
+          />
+        </View>
+      ) : (
+        <View class="flex-col" accessibilityLabel={READING}>
+          <View
+            testID="skeleton-properties"
+            class="shrink-0"
+            style={{
+              height: props.shape().properties || undefined,
+              paddingTop: 12,
+              paddingBottom: 8,
+              borderBottomWidth: 1,
+              borderColor: props.colors.border,
+            }}
+          >
+            {NOTE_PROPERTY_KEYS.map((_, row) => (
+              <View style={{ paddingTop: 3, paddingBottom: 3 }}>
+                <SkeletonBar
+                  dark={props.dark}
+                  width={[168, 214, 214][row] ?? 190}
+                  size={secondarySize()}
+                />
+              </View>
+            ))}
+          </View>
+          <View
+            testID="skeleton-text"
+            style={{ marginTop: props.shape().titleGap + PARAGRAPH_TOP }}
+          >
+            {LINES.map((width) => (
+              <SkeletonBar
+                dark={props.dark}
+                width={`${width}%`}
+                size={textSize()}
+                lineHeight={Math.round(textSize() * 1.5)}
+              />
+            ))}
+          </View>
+        </View>
       )}
     </View>
   );

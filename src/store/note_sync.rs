@@ -21,6 +21,10 @@ use std::sync::Arc;
 /// How many ids one request names.
 const BATCH: usize = 200;
 
+/// How many notes are shown before the rest: more than a tall window holds. The
+/// Engine lists the last changed first, as the page does.
+pub(super) const FIRST: usize = 60;
+
 /// The fields a summary has. The document is not among them.
 const SUMMARY: [&str; 8] = [
     "id",
@@ -118,7 +122,7 @@ impl NoteSync {
     /// Goes over everything: in full the first time, by summaries after that.
     pub fn check(&mut self, engine: &Engine, since: u64) -> Result<Reading, EngineError> {
         let Some(seen) = &self.seen else {
-            return self.load(engine, since);
+            return self.load(engine, since, |_| ());
         };
         let mut listed = HashMap::with_capacity(seen.len());
         let mut moved = Vec::new();
@@ -150,7 +154,15 @@ impl NoteSync {
         Ok(reading)
     }
 
-    fn load(&mut self, engine: &Engine, since: u64) -> Result<Reading, EngineError> {
+    /// Reads the library in full. `first` is told its top while the rest is on
+    /// its way: something to look at, and no list to judge anything by.
+    pub fn load(
+        &mut self,
+        engine: &Engine,
+        since: u64,
+        first: impl FnOnce(&[Arc<NoteRow>]),
+    ) -> Result<Reading, EngineError> {
+        let mut first = Some(first);
         let mut seen = HashMap::new();
         let mut reading = Reading::new(since, true);
         for type_id in journal::NOTE_TYPES {
@@ -160,7 +172,14 @@ impl NoteSync {
                     return Ok(());
                 }
                 match engine.kept(&object)? {
-                    Kept::Note(note) => reading.notes.now.push(note),
+                    Kept::Note(note) => {
+                        reading.notes.now.push(note);
+                        if reading.notes.now.len() == FIRST {
+                            if let Some(first) = first.take() {
+                                first(&reading.notes.now);
+                            }
+                        }
+                    }
                     Kept::Entry(entry) => reading.entries.now.push(entry),
                     Kept::Neither => {}
                 }

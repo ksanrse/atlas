@@ -4,9 +4,10 @@
 
 use super::live::{self, Signal};
 use super::note_sync::{NoteSync, Reading};
-use super::{journal, Clock, Engine, EngineError};
+use super::{journal, Clock, Engine, EngineError, NoteRow};
 use std::collections::BTreeSet;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// How long events are gathered into one request. A sync or an import sends
@@ -40,9 +41,11 @@ pub(crate) struct Told {
 }
 
 impl NoteReader {
+    /// `first` gets the top of the library before the first reading is told.
     pub(crate) fn start(
         engine: impl Fn() -> Engine,
         clock: Clock,
+        first: impl FnMut(&[Arc<NoteRow>]) + Send + 'static,
         tell: impl FnMut(Told) + Send + 'static,
     ) -> Self {
         let (wake, woken) = mpsc::channel();
@@ -56,7 +59,7 @@ impl NoteReader {
             };
         });
         let engine = engine();
-        std::thread::spawn(move || run(&engine, &clock, &woken, tell));
+        std::thread::spawn(move || run(&engine, &clock, &woken, first, tell));
         Self {
             wake,
             _events: subscription,
@@ -93,7 +96,13 @@ impl Asked {
     }
 }
 
-fn run(engine: &Engine, clock: &Clock, woken: &Receiver<Wake>, mut tell: impl FnMut(Told)) {
+fn run(
+    engine: &Engine,
+    clock: &Clock,
+    woken: &Receiver<Wake>,
+    mut first: impl FnMut(&[Arc<NoteRow>]),
+    mut tell: impl FnMut(Told),
+) {
     let mut sync = NoteSync::default();
     let mut asked = Asked {
         check: true,
@@ -117,7 +126,11 @@ fn run(engine: &Engine, clock: &Clock, woken: &Receiver<Wake>, mut tell: impl Fn
             });
         }
         if std::mem::take(&mut asked.check) {
-            let reading = sync.check(engine, clock.now());
+            let reading = if sync.is_loaded() {
+                sync.check(engine, clock.now())
+            } else {
+                sync.load(engine, clock.now(), &mut first)
+            };
             tell(Told {
                 check: true,
                 reading,

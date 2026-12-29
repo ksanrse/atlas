@@ -133,6 +133,24 @@ import {
   pageWait,
   readyVersion,
 } from "./note-body";
+import {
+  LIBRARY_LIST_PAD,
+  LIST_ROW_H,
+  ListSkeleton,
+  TABLE_DATE_W,
+  TABLE_GAP,
+  TABLE_PAD_X,
+  TABLE_ROW_H,
+  TableHead,
+  TableSkeleton,
+} from "./library-frame";
+import {
+  libraryRows,
+  type LibraryFilter,
+  type LibrarySort,
+} from "./library-rows";
+import { firstRows, showFirstNotes } from "./library-first";
+import { forgetAhead, hoverRow, leaveRow, readAhead } from "./note-ahead";
 import { cancelOpening, openBody, opening } from "./note-opening";
 import { changedRows } from "./note-row";
 import { bindNoteSearcher, NOTES_LOADING, noteSearch } from "./note-search";
@@ -230,8 +248,6 @@ const COMPACT_LIBRARY = 560;
 const LIBRARY_BOTTOM = 104;
 /// Code is read by its columns, in the face the host registers at start: the
 /// medium cut is the same family, picked with `fontWeight: 500`.
-
-const LIBRARY_LIST_PAD = 12;
 /// The note itself opens as one column, not as a pane: the text keeps a
 /// readable measure however wide the window is.
 const PAGE_MAX = 720;
@@ -619,7 +635,6 @@ bindNoteSearcher((ask) => commands.search(ask));
 /// A note the host made: the library gains it, and the request that asked for
 /// it opens it. A created note comes back alone, so the library is not resent.
 export function addNote(note: NoteBody) {
-  loading.set(false);
   const id = text(note.id);
   const { doc: _, text: __, ...row } = note;
   notes.set([row, ...notes().filter((item) => text(item.id) !== id)]);
@@ -632,20 +647,35 @@ export function addNote(note: NoteBody) {
 
 /// Whether the library has come: a change to one that has not is no library.
 let listed = false;
+/// Whether it was read: a reading that failed brings a list as well.
+let whole = false;
 
 /// What changed in the library since the screen was last told.
 export function changeNotes(change: NotesChange) {
-  if (listed) setNotes(changedRows(notes(), change));
+  if (listed) takeNotes(changedRows(notes(), change));
 }
 
 export function setNotes(next: NoteRow[]) {
+  whole = true;
+  takeNotes(next);
+}
+
+/// What the host has when it could not read the library. A note missing from it
+/// is not a deleted one.
+export function takeUnreadNotes(next: NoteRow[]) {
+  takeNotes(next);
+}
+
+function takeNotes(next: NoteRow[]) {
+  forgetAhead();
   listed = true;
   loading.set(false);
+  showFirstNotes([]);
   // The sidebar's memory is checked against the library it just received: a
   // note deleted elsewhere leaves it here, and its row would open nothing.
-  forgetMissingNotes(new Set(next.map((note) => text(note.id))));
-  const before = new Set(notes().map((note) => text(note.id)));
+  if (whole) forgetMissingNotes(new Set(next.map((note) => text(note.id))));
   if (openingNew) {
+    const before = new Set(notes().map((note) => text(note.id)));
     notes.set(next);
     const fresh = next.find((note) => !before.has(text(note.id)));
     if (fresh) {
@@ -663,6 +693,11 @@ export function setNotes(next: NoteRow[]) {
   }
   // The Engine answers again: what did not reach it goes out now.
   sendKeptDrafts();
+}
+
+/// The top of a library still being read. Once it has come, it knows better.
+export function takeFirstNotes(rows: NoteRow[]) {
+  if (loading()) showFirstNotes(rows);
 }
 
 /// The open note against the library just read. Text of the person's own is
@@ -2148,9 +2183,10 @@ const openNote = signal<NoteRow | null>(null);
 /// The text of an open note no editor can hold; `null` for every other note.
 const unreadableText = signal<string | null>(null);
 
-bindNoteSender((draft) =>
-  commands.save(draft.id, draft.title, draft.doc, draft.version),
-);
+bindNoteSender((draft) => {
+  forgetAhead(draft.id);
+  commands.save(draft.id, draft.title, draft.doc, draft.version);
+});
 
 /// Whether text exists that the Engine has not stored. `dirty` is the open
 /// page's, and stays true until the bridge confirms the write.
@@ -2616,9 +2652,6 @@ export function NotesPage(props: {
 /// end of the breadcrumb row. The pipeline they feed is one function: the
 /// notes the page shows are the host's notes after the query, the filter and
 /// the sort have had their say.
-type LibrarySort = "updated-desc" | "updated-asc" | "title-asc" | "title-desc";
-type LibraryFilter = "all" | "recent" | "empty";
-
 const libraryQuery = signal("");
 const libraryNeedle = () => libraryQuery().trim().toLowerCase();
 const librarySearch = noteSearch();
@@ -2626,39 +2659,15 @@ const librarySearchOpen = signal(false);
 const librarySort = signal<LibrarySort>("updated-desc");
 const libraryFilter = signal<LibraryFilter>("all");
 
-/// «Недавние» means a week: a note touched on any day of the last one still
-/// shows, and the filter still says something.
-const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
-
-function libraryItems(source: readonly NoteRow[]): NoteRow[] {
-  let out = source.slice();
-  const filter = libraryFilter();
-  if (filter === "recent") {
-    const cutoff = Date.now() - RECENT_MS;
-    out = out.filter((note) => Date.parse(note.updatedAt) >= cutoff);
-  } else if (filter === "empty") {
-    out = out.filter((note) => note.wordless === "empty");
-  }
-  if (libraryNeedle()) {
-    const found = librarySearch.found();
-    out = out.filter((note) => found(text(note.id)));
-  }
-  const sort = librarySort();
-  if (sort === "updated-asc") {
-    out.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-  } else if (sort === "updated-desc") {
-    out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  } else if (sort === "title-asc") {
-    out.sort((a, b) =>
-      noteLabel(a.title).localeCompare(noteLabel(b.title), "ru"),
-    );
-  } else {
-    out.sort((a, b) =>
-      noteLabel(b.title).localeCompare(noteLabel(a.title), "ru"),
-    );
-  }
-  return out;
-}
+const library = libraryRows({
+  notes,
+  sort: librarySort,
+  filter: libraryFilter,
+  found: librarySearch.found,
+});
+const firstOnes = firstRows(notes);
+/// A search or a filter picks from the whole library, so it waits for it.
+const narrowed = () => libraryNeedle() !== "" || libraryFilter() !== "all";
 
 function openSortMenu(event: { pagePosition: Point }) {
   const choose = (sort: LibrarySort) => () => librarySort.set(sort);
@@ -2781,7 +2790,22 @@ function LibraryView(props: {
   engineError?: () => string | null;
 }) {
   const colors = props.colors;
-  const items = () => props.benchmarkNotes ?? libraryItems(notes());
+  const waits = () => loading() && !props.benchmarkNotes;
+  /// Only the usual order can be told from the top of the library.
+  const early = () =>
+    librarySort() === "updated-desc" && firstOnes().length > 0;
+  const items = () =>
+    props.benchmarkNotes ?? (loading() ? firstOnes() : library.rows());
+  /// What the page is, as a value of its own: the rows change under a list that
+  /// stays, and with it the place it was scrolled to.
+  const face = computed(() => {
+    if (waits() && narrowed()) return "wait";
+    if (waits() && !early()) return "skeleton";
+    if (items().length === 0) return "empty";
+    // Another search, filter or order starts a list from its top.
+    return `rows ${librarySort()} ${libraryFilter()} ${libraryNeedle()}`;
+  });
+  library.open();
   // Asked again when the library changes: the answer is about the notes it had.
   effect(() => {
     notes();
@@ -2919,18 +2943,20 @@ function LibraryView(props: {
           if (compactGrid() !== next) compactGrid.set(next);
         }}
       >
-        {loading() && !props.benchmarkNotes ? (
-          libraryNeedle() ? (
-            <Text
-              class="text-center text-[14px]"
-              style={{ color: colors.muted, paddingTop: 96 }}
-            >
-              {NOTES_LOADING}
-            </Text>
+        {face() === "wait" ? (
+          <Text
+            class="text-center text-[14px]"
+            style={{ color: colors.muted, paddingTop: 96 }}
+          >
+            {NOTES_LOADING}
+          </Text>
+        ) : face() === "skeleton" ? (
+          compact() ? (
+            <ListSkeleton colors={colors} dark={props.dark} />
           ) : (
-            skeletonLibrary(colors, props.dark)
+            <TableSkeleton colors={colors} dark={props.dark} />
           )
-        ) : items().length === 0 ? (
+        ) : face() === "empty" ? (
           // An unreadable library is not an empty one: the banner above says
           // what happened, and a "create your first note" card would lie. A
           // library the tools filtered to nothing offers the way back instead.
@@ -2941,19 +2967,9 @@ function LibraryView(props: {
             <EmptyLibrary colors={colors} />
           )
         ) : compact() ? (
-          libraryList(
-            items(),
-            colors,
-            props.dark,
-            Boolean(props.benchmarkNotes),
-          )
+          libraryList(items, colors, props.dark, Boolean(props.benchmarkNotes))
         ) : (
-          libraryTable(
-            items(),
-            colors,
-            props.dark,
-            Boolean(props.benchmarkNotes),
-          )
+          libraryTable(items, colors, props.dark, Boolean(props.benchmarkNotes))
         )}
       </View>
       {/* Out of the header and over the page: the one thing the library always
@@ -2994,20 +3010,14 @@ function LibraryView(props: {
   );
 }
 
-/// The library as a table, the way Notion shows a database: a header of column
-/// names that stays put, then one row per note. The name column takes the
-/// room that is left; the dates are properties of a fixed width.
-const TABLE_DATE_W = 118;
-const TABLE_ROW_H = 40;
-const TABLE_GAP = 10;
-const TABLE_PAD_X = LIBRARY_LIST_PAD + 4;
-
 /// The row's own menu: what a note offers anywhere, and its name, without
 /// opening it first.
 function openNoteMenu(
   note: NoteRow,
   event: { pagePosition: { x: number; y: number } },
 ) {
+  // Until the library has come its rows only open.
+  if (loading()) return;
   popupNativeMenu(
     [
       {
@@ -3039,10 +3049,27 @@ export function jumpBenchmarkLibrary(fraction: number) {
   return true;
 }
 
-/// The table's rows go through a virtualized list, as the cards did: a library
+/// A row the pointer rests on, or goes down on, is read before it is opened.
+/// The open note and one with text of the person's own have nothing to read.
+const readsAhead = (note: () => NoteRow) => {
+  const wanted = (then: (id: string) => void) => () => {
+    const id = text(note().id);
+    if (id !== selectedId() && !unsavedDraft(id)) then(id);
+  };
+  return {
+    onMouseEnter: wanted(hoverRow),
+    onMouseLeave: leaveRow,
+    onPressDown: wanted(readAhead),
+  };
+};
+
+/// The library as a table, the way Notion shows a database: a header of column
+/// names that stays put, then one row per note. The name column takes the
+/// room that is left; the dates are properties of a fixed width.
+/// The rows go through a virtualized list, as the cards did: a library
 /// of ten thousand notes draws the rows that are in view and no others.
 function libraryTable(
-  items: readonly NoteRow[],
+  items: () => readonly NoteRow[],
   colors: ThemeColors,
   dark: boolean,
   benchmark = false,
@@ -3050,19 +3077,6 @@ function libraryTable(
   const wash = surfaceWash(dark, 0.07);
   /// No icons anywhere in the table: the header's labels and the rows' texts
   /// start on one clean left line, and each date sits under its column's name.
-  const headerCell = (label: string, width?: number) => (
-    <Text
-      class={width ? "shrink-0 truncate" : "min-w-0 flex-1 truncate"}
-      style={{
-        width,
-        color: colors.muted,
-        fontSize: contentSize(),
-        fontWeight: 500,
-      }}
-    >
-      {label}
-    </Text>
-  );
   const dateCell = (value: string | undefined) => (
     <Text
       class="shrink-0"
@@ -3077,32 +3091,16 @@ function libraryTable(
   );
   return (
     <View class="min-h-0 flex-1 flex-col">
-      {/* The header does not scroll: the columns keep their names while the
-        rows move under them. */}
-      <View
-        class="flex-row items-center"
-        style={{
-          height: 32,
-          gap: TABLE_GAP,
-          paddingLeft: TABLE_PAD_X,
-          paddingRight: LIBRARY_LIST_PAD,
-          borderBottomWidth: 1,
-          borderColor: colors.border,
-        }}
-      >
-        {headerCell("Название")}
-        {headerCell("Изменена", TABLE_DATE_W)}
-        {headerCell("Создана", TABLE_DATE_W)}
-      </View>
+      <TableHead colors={colors} />
       <List
         ref={
           benchmark
             ? (ref) => {
-                benchmarkList = ref ? { ref, count: items.length } : null;
+                benchmarkList = ref ? { ref, count: items().length } : null;
               }
             : undefined
         }
-        each={items}
+        each={items()}
         keyExtractor={(note: NoteRow) => "note:" + text(note.id)}
         estimatedItemSize={TABLE_ROW_H}
         testID="notes-table"
@@ -3115,6 +3113,7 @@ function libraryTable(
           const title = () => noteLabel(note().title);
           return (
             <View
+              {...readsAhead(note)}
               onPress={() => select(note())}
               onContextMenu={(event: {
                 pagePosition: { x: number; y: number };
@@ -3153,52 +3152,10 @@ function libraryTable(
   );
 }
 
-/// While the host answers with the notes, the library shows the shape of the
-/// page it is about to draw: the header and the rows without text, pulsing
-/// quietly.
-function skeletonLibrary(colors: ThemeColors, dark: boolean) {
-  const fill = surfaceWash(dark, 0.06);
-  const line = (width: number) => (
-    <View
-      style={{ width, height: 5, borderRadius: 3, backgroundColor: fill }}
-    />
-  );
-  const widths = [0.5, 0.72, 0.64, 0.8, 0.58, 0.7, 0.66, 0.74];
-  return (
-    <View class="min-h-0 flex-1 flex-col">
-      <View
-        class="justify-center"
-        style={{
-          height: 32,
-          paddingLeft: TABLE_PAD_X,
-          borderBottomWidth: 1,
-          borderColor: colors.border,
-        }}
-      >
-        {line(72)}
-      </View>
-      {widths.map((fraction, index) => (
-        <View
-          key={index}
-          class="justify-center"
-          style={{
-            height: TABLE_ROW_H,
-            paddingLeft: TABLE_PAD_X,
-            borderBottomWidth: 1,
-            borderColor: colors.border,
-          }}
-        >
-          {line(Math.round(300 * fraction))}
-        </View>
-      ))}
-    </View>
-  );
-}
-
 /// The library on a phone: one row per note, its title and the first line of
 /// the text. Rows go through the same virtualized list as the table.
 function libraryList(
-  items: readonly NoteRow[],
+  items: () => readonly NoteRow[],
   colors: ThemeColors,
   dark: boolean,
   benchmark = false,
@@ -3209,13 +3166,13 @@ function libraryList(
       ref={
         benchmark
           ? (ref) => {
-              benchmarkList = ref ? { ref, count: items.length } : null;
+              benchmarkList = ref ? { ref, count: items().length } : null;
             }
           : undefined
       }
-      each={items}
+      each={items()}
       keyExtractor={(note: NoteRow) => "note:" + text(note.id)}
-      estimatedItemSize={78}
+      estimatedItemSize={LIST_ROW_H}
       class="min-h-0 flex-1"
       contentStyle={{
         paddingLeft: LIBRARY_LIST_PAD,
@@ -3228,6 +3185,7 @@ function libraryList(
         const title = () => noteLabel(note().title);
         return (
           <View
+            {...readsAhead(note)}
             onPress={() => select(note())}
             role="button"
             accessibilityLabel={title()}
@@ -3855,8 +3813,9 @@ function NoteView(props: {
               <NoteWait
                 at={pageWait}
                 title={draftTitle}
-                pad={pagePad}
+                shape={pageShape}
                 colors={props.colors}
+                dark={props.dark}
                 onRetry={rereadPage}
               />
             ) : unreadableText() !== null ? (
@@ -4108,6 +4067,15 @@ function titleStyles(colors: ThemeColors, empty: boolean) {
   }
   return titleStylesCache.styles as RichEditorStyles;
 }
+
+/// Where a note's page has its parts, for the page shown before the text comes.
+const pageShape = () => ({
+  top: noteTopPad(),
+  pad: pagePad(),
+  titleBlock: NOTE_TITLE_BLOCK,
+  titleGap: NOTE_TITLE_GAP + NOTE_TOP_PAD,
+  properties: propertiesHeight(),
+});
 
 /// The page's side margin: on a phone it is a phone's margin, on a wide page
 /// the text keeps a column and the margin takes the rest.

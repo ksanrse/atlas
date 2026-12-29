@@ -2,7 +2,7 @@
 // text is read, so a quick answer changes one page for the next with no blank
 // one between them; a slow one gives way to a page that says it is waiting.
 import { batch, signal } from "nsh";
-import { askBody } from "./note-body";
+import { readBody } from "./note-ahead";
 import type { NoteBody, NoteRow } from "./state";
 
 export const HOLD_MS = 100;
@@ -39,7 +39,7 @@ export function openBody(row: NoteRow, faces: Faces) {
   };
   current = mine;
   opening.set(row);
-  askBody(row.id, ({ note, failed }) => {
+  readBody(row.id, ({ note, failed }) => {
     if (current !== mine) return;
     batch(() => {
       cancelOpening();
