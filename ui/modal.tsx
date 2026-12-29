@@ -4,7 +4,10 @@ import { Button } from "./kit";
 import { useOverlay } from "./overlay";
 import type { ThemeColors } from "./themes";
 
-const GROW: MotionOptions = { duration: 320, easing: [0.3, 0.8, 0.2, 1] };
+/// Critically damped: it gathers speed and settles without a jump at either
+/// end, where an ease-out spends half the way in its first three frames.
+const GROW = { stiffness: 700, damping: 53 };
+const FADE_MS = 120;
 /// Opaque all over: on macOS a blur under a mask keeps its own radius, and one
 /// without takes a system material that tints the page grey.
 const WHOLE = "linear-gradient(#000, #000)";
@@ -41,13 +44,12 @@ export function Modal(props: {
   useOverlay();
   const width = props.width ?? 420;
   const from = props.from;
-  const scrim = from && createMotion({ enter: "fadeIn", ...GROW });
-  const card =
+  const shown =
     from &&
-    createMotion({
-      enter: { keyframes: { opacity: [0, 1], scale: [0.04, 1] } },
-      ...GROW,
-    });
+    createMotion({ enter: "fadeIn", duration: FADE_MS, easing: "linear" });
+  const grown =
+    from &&
+    createMotion({ enter: { keyframes: { scale: [0.3, 1] } }, spring: GROW });
   /// The press in the card's own box: the card stands in the window's middle.
   const origin = from && [
     from.x -
@@ -75,7 +77,7 @@ export function Modal(props: {
                 backgroundColor: props.colors.background + "59",
                 backdropFilter: "blur(12px)",
                 maskImage: WHOLE,
-                ...scrim?.style,
+                ...(shown && { opacity: shown.opacity }),
               }
             : { backgroundColor: props.colors.background + "F0" }
         }
@@ -89,7 +91,12 @@ export function Modal(props: {
           // The scrim is the window's own colour, so on light the card needs
           // the shadow to lift off it; on dark it only deepens the edge.
           boxShadow: "0 12px 32px rgba(0,0,0,0.28)",
-          ...(card && { ...card.style, transformOrigin: origin }),
+          ...(shown &&
+            grown && {
+              opacity: shown.opacity,
+              transform: grown.transform,
+              transformOrigin: origin,
+            }),
         }}
         role="none"
       >
