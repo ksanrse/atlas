@@ -10,6 +10,9 @@
 //                             # а человек продолжает работать за своими окнами
 //   node scripts/demo-dev.mjs --watch         # правки в src/, assets/, windows/ и манифестах
 //                             # пересобирают и перезапускают окно
+//   node scripts/demo-dev.mjs --engine        # вместо ATLAS_DEMO настоящий Engine на своей
+//                             # наполненной папке .dev/engine (scripts/demo-engine.mjs)
+//   node scripts/demo-dev.mjs --engine --reset  # наполнить эту папку заново
 //
 // Правки в ui/ сам скрипт замечает опросом раз в 2 с и перезапускает
 // dev-сервер: его собственный watcher на Windows теряет события под нагрузкой,
@@ -41,6 +44,7 @@ import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { ENGINE_DIR, startEngine } from "./demo-engine.mjs";
 import { watchSources } from "./demo-watch.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -49,7 +53,7 @@ const uiDir = join(root, "ui");
 const logsDir = join(root, ".dev-logs");
 const isWindows = process.platform === "win32";
 const usage =
-  "использование: node scripts/demo-dev.mjs [--restart] [--no-server] [--port N] [--release] [--offscreen] [--watch]";
+  "использование: node scripts/demo-dev.mjs [--restart] [--no-server] [--port N] [--release] [--offscreen] [--watch] [--engine [--reset]]";
 
 function parseArgs(argv) {
   const options = {
@@ -59,6 +63,8 @@ function parseArgs(argv) {
     release: false,
     offscreen: false,
     watch: false,
+    engine: false,
+    reset: false,
   };
   // Менеджеры пакетов передают разделитель `--` как обычный аргумент.
   const args = argv[0] === "--" ? argv.slice(1) : argv;
@@ -69,6 +75,8 @@ function parseArgs(argv) {
     else if (arg === "--release") options.release = true;
     else if (arg === "--offscreen") options.offscreen = true;
     else if (arg === "--watch" || arg === "-w") options.watch = true;
+    else if (arg === "--engine") options.engine = true;
+    else if (arg === "--reset") options.reset = true;
     else if (arg === "--port") options.port = Number(args[++index]);
     else if (arg.startsWith("--port=")) options.port = Number(arg.slice(7));
     else if (arg === "--help" || arg === "-h") throw new Error(usage);
@@ -76,6 +84,8 @@ function parseArgs(argv) {
   }
   if (!Number.isInteger(options.port) || options.port <= 0)
     throw new Error("--port ждёт число");
+  if (options.reset && !options.engine)
+    throw new Error("--reset нужен только вместе с --engine");
   return options;
 }
 
@@ -227,7 +237,11 @@ let closeWatch = () => {};
 
 function spawnAtlas(options) {
   const env = childEnv();
-  env.ATLAS_DEMO = "1";
+  if (options.engine) {
+    delete env.ATLAS_DEMO;
+    delete env.ATLAS_DEVTASKS;
+    env.MUNDUS_DATA_DIR = ENGINE_DIR;
+  } else env.ATLAS_DEMO = "1";
   // Окно в стороне от рабочего стола: фокус, клавиатура и мышь остаются
   // у человека. Снимок окна при этом настоящий (`screencapture -l`).
   if (options.offscreen) env.ATLAS_OFFSCREEN = "1";
@@ -237,7 +251,7 @@ function spawnAtlas(options) {
   const args = ["run", "--bin", "atlas", "--features", "dev"];
   if (options.release) args.push("--release");
   log(
-    `Atlas: ATLAS_DEMO=1 ATLAS_NSH_DEV_SERVER=${env.ATLAS_NSH_DEV_SERVER}${options.offscreen ? " ATLAS_OFFSCREEN=1" : ""}`,
+    `Atlas: ${options.engine ? `MUNDUS_DATA_DIR=${ENGINE_DIR}` : "ATLAS_DEMO=1"} ATLAS_NSH_DEV_SERVER=${env.ATLAS_NSH_DEV_SERVER}${options.offscreen ? " ATLAS_OFFSCREEN=1" : ""}`,
   );
   const startedAt = Date.now();
   const child = spawn("cargo", args, {
@@ -332,6 +346,7 @@ try {
   process.exit(2);
 }
 let server = null;
+let stopEngine = () => {};
 process.on("SIGINT", () => {
   closeWatch();
   stopDevServer(server);
@@ -349,6 +364,7 @@ process.on("SIGTERM", () => {
 process.on("exit", () => {
   killChildTree(atlas);
   killChildTree(server);
+  stopEngine();
 });
 
 if (options.restart && (await portOpen(options.port))) {
@@ -375,6 +391,15 @@ if (options.server) {
     `ошибка: порт ${options.port} закрыт, а --no-server запрещает поднимать сервер`,
   );
   process.exit(1);
+}
+
+if (options.engine) {
+  try {
+    stopEngine = await startEngine({ reset: options.reset, log });
+  } catch (error) {
+    log(`ошибка: ${error.message}`);
+    process.exit(1);
+  }
 }
 
 atlas = spawnAtlas(options);

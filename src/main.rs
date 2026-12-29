@@ -219,12 +219,6 @@ fn open_atlas_window(
                 }),
             );
             view.register_component(
-                "atlas.graph.legend",
-                std::rc::Rc::new(|context| {
-                    Box::new(nsh_bridge::graph_legend::GraphLegend::new(context))
-                }),
-            );
-            view.register_component(
                 "atlas.shortcut",
                 std::rc::Rc::new({
                     let recorder = recorder.clone();
@@ -290,6 +284,9 @@ fn open_atlas_window(
         };
         let agenda = created.borrow_mut().take().expect("window builder ran");
         cx.update(|cx| opened(cx, window.into(), agenda));
+        // Off the start's way: the graph opens with its GPU already made.
+        #[cfg(target_os = "macos")]
+        nsh_bridge::graph_warm::warm();
     })
     .detach();
 }

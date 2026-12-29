@@ -1,6 +1,9 @@
 //! Engine is the only owner of task persistence. No database or local task mirror.
 #[cfg(test)]
 mod engine_e2e_tests;
+mod files;
+#[cfg(test)]
+mod files_tests;
 mod journal;
 mod journal_edits;
 mod list_stream;
@@ -31,6 +34,7 @@ mod object_version;
 mod ops;
 #[cfg(test)]
 mod payload_fixtures;
+pub(crate) use files::{address, describe, PictureError, MAX_PICTURE_BYTES};
 pub use journal::{now_iso, JournalEntry};
 pub use journal_edits::JournalEdits;
 pub use note_content::NoteContent;

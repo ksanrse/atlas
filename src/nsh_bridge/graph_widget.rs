@@ -4,12 +4,14 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Instant;
 
 use gpui::prelude::*;
 use gpui::{canvas, div, AnyElement, App, Bounds, FocusHandle, Pixels, Point, Window};
 
 use super::graph_cover::{Around, Untouchable};
 use super::graph_data::{GraphData, NOTE};
+use super::graph_fade::Fade;
 use super::graph_hit::hit;
 use super::graph_model::Model;
 use super::graph_paint::{caption_at, fit, Colors};
@@ -39,6 +41,8 @@ enum Drag {
 pub(crate) struct GraphState {
     pub(crate) model: Model,
     pub(crate) colors: Colors,
+    /// How strongly the links are drawn.
+    pub(crate) links: Fade,
     pub(crate) bounds: Bounds<Pixels>,
     drag: Option<Drag>,
     hovered: Option<usize>,
@@ -60,6 +64,7 @@ impl Default for GraphState {
         Self {
             model: Model::new(),
             colors: Colors::default(),
+            links: Fade::default(),
             bounds: Bounds::default(),
             drag: None,
             hovered: None,
@@ -230,8 +235,9 @@ impl GraphState {
         }
         let title = self.caption().map(|(_, title)| title.to_owned());
         profile::mark("fit");
+        let (links, fading) = self.links.at(Instant::now());
         #[cfg(target_os = "macos")]
-        let on_surface = self.draw_surface(bounds, window, cx, again);
+        let on_surface = self.draw_surface(links, bounds, window, cx, again);
         #[cfg(not(target_os = "macos"))]
         let on_surface = {
             let _ = again;
@@ -254,31 +260,34 @@ impl GraphState {
             self.focus(),
             title.as_deref(),
             colors,
+            links,
             bounds,
             window,
             cx,
         );
-        if !profile::end(self, running, window) && running {
+        if !profile::end(self, running, window) && running || fading {
             window.request_animation_frame();
         }
     }
 }
 
 /// The graph as an element filling its box. `open` gets the index of a note
-/// asked to be opened. `covered`: something is over the graph, and it takes no
-/// input. `under`: the box of a card over it, which keeps the pointer there.
+/// asked to be opened, `pressed` hears every press on the graph. `covered`:
+/// something is over the whole graph, and it takes no input. `under`: the boxes
+/// of what lies over parts of it, which keeps the pointer there.
 pub(crate) fn element(
     state: &Rc<RefCell<GraphState>>,
     focus: &FocusHandle,
     covered: bool,
-    under: Option<Bounds<Pixels>>,
+    under: &[Bounds<Pixels>],
     open: Rc<dyn Fn(usize)>,
+    pressed: Rc<dyn Fn()>,
 ) -> AnyElement {
     let painted = state.clone();
     let surface = state.borrow().surface_element();
     // All input lands on the layer above, so the surface's view only shows.
     let surface = surface.map(|surface| {
-        if covered || under.is_some() {
+        if covered || !under.is_empty() {
             Untouchable(surface).into_any_element()
         } else {
             surface
@@ -293,9 +302,12 @@ pub(crate) fn element(
         },
     )
     .size_full();
-    let input = (!covered).then(|| Around {
-        hole: under,
-        piece: input::layer(state, focus, under, open),
+    let input = (!covered).then(|| {
+        let holes: Rc<[Bounds<Pixels>]> = under.into();
+        Around {
+            piece: input::layer(state, focus, holes.clone(), open, pressed),
+            holes,
+        }
     });
 
     div()

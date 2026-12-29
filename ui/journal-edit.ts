@@ -1,8 +1,9 @@
 // The one inline editor of the journal: which entry it holds and what is typed.
 import { signal } from "nsh";
+import { createLinkedText } from "./journal-links";
 
 export const editingJournalId = signal<string | null>(null);
-export const editingJournalText = signal("");
+export const editingJournal = createLinkedText();
 // What the entry said when the editor opened, or was last stored.
 let storedText = "";
 // Which stored entry that text belongs to. A list read while the editor is open
@@ -30,12 +31,12 @@ export function refuseJournalUpdate(
 /// Opens the editor, unless another entry's editor holds text that is not
 /// stored: that one stays, and `false` says so.
 export function openJournalEditor(id: string, text: string, version?: string) {
-  if (editingJournalId() && editingJournalText() !== storedText) return false;
+  if (editingJournalId() && editingJournal.raw() !== storedText) return false;
   storedText = text;
   storedVersion = version;
   conflict.set(null);
   editingJournalId.set(id);
-  editingJournalText.set(text);
+  editingJournal.set(text);
   return true;
 }
 
@@ -54,5 +55,5 @@ export function confirmJournalUpdate(
   storedText = text;
   storedVersion = version;
   conflict.set(null);
-  if (editingJournalText() === text) editingJournalId.set(null);
+  if (editingJournal.raw() === text) editingJournalId.set(null);
 }

@@ -29,7 +29,14 @@ fn tree(n: u32) -> Arc<[[u32; 2]]> {
 }
 
 fn lay(start: &[[f32; 2]], links: &Arc<[[u32; 2]]>, alpha: f32) -> Layout {
-    Layout::start(start, &vec![6.0; start.len()], links.clone(), &[], alpha)
+    Layout::start(
+        Params::default(),
+        start,
+        &vec![6.0; start.len()],
+        links.clone(),
+        &[],
+        alpha,
+    )
 }
 
 /// Two linked notes end up a link apart, and a known layout stays put.
@@ -181,4 +188,25 @@ fn a_few_strays_close_an_even_ring() {
         .map(|i| (turns[(i + 1) % 20] - turns[i]).rem_euclid(round))
         .fold(0.0, f32::max);
     assert!(widest < round / 10.0, "{widest}: {turns:?}");
+}
+
+/// Longer links move a resting layout from where it stands.
+#[test]
+fn new_forces_warm_a_known_layout() {
+    let links: Arc<[[u32; 2]]> = vec![[0, 1]].into();
+    let settled = wait(&lay(&[[0.0, 0.0], [1.0, 0.0]], &links, 1.0));
+    let known = lay(&settled, &links, 0.0);
+    let longer = Params::tuned(Some(250.0), None, None, None);
+    known.tune(longer, true);
+    let moved = wait(&known);
+    assert!(apart(moved[0], moved[1]) > apart(settled[0], settled[1]) + 40.0);
+}
+
+#[test]
+fn forces_are_held_to_their_bounds() {
+    let held = Params::tuned(Some(f32::NAN), Some(1e9), Some(-1.0), None);
+    let usual = Params::default();
+    assert_eq!(held.link_distance, usual.link_distance);
+    assert_eq!((held.charge, held.gravity), (1500.0, 0.005));
+    assert_eq!(held.padding, usual.padding);
 }

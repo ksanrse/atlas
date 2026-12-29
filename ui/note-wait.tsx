@@ -1,7 +1,16 @@
 import { Text, View } from "nsh";
-import { NOTE_PROPERTY_KEYS } from "./note-properties-model";
+import {
+  LINE_PAD,
+  LINE_ROW,
+  LIST_GAP,
+  LIST_ROW,
+  NAMES,
+  PROPERTIES_TOP,
+  VALUE_PAD,
+} from "./note-properties";
+import { NOTE_PROPERTY_KEYS, propertyView } from "./note-properties-model";
 import { Action } from "./note-trouble";
-import { captionSize, secondarySize, textSize } from "./reading-size";
+import { secondarySize, textSize } from "./reading-size";
 import { SkeletonBar } from "./skeleton";
 import { noteLabel } from "./state";
 import type { ThemeColors } from "./themes";
@@ -15,12 +24,12 @@ export type PageShape = {
   pad: number;
   titleBlock: number;
   titleGap: number;
-  /// The table of properties with the gap over it; none before one was laid out.
+  /// The properties with the gap over it; none before one was laid out.
   properties: number;
 };
 
-/// The column of the properties' names.
-const NAMES = 132;
+/// The words of the line, as wide as they usually are.
+const WORDS = [52, 128, 134] as const;
 /// What a paragraph keeps over its first line.
 const PARAGRAPH_TOP = 2;
 const LINES = [96, 88, 93, 61, 0, 91, 97, 84, 42] as const;
@@ -88,34 +97,58 @@ export function NoteWait(props: {
             class="shrink-0"
             style={{
               height: props.shape().properties || undefined,
-              paddingTop: 12,
-              gap: 6,
+              paddingTop: PROPERTIES_TOP,
             }}
           >
-            {NOTE_PROPERTY_KEYS.map((_, row) => (
-              <View
-                testID={`skeleton-property-${row}`}
-                class="flex-row items-center"
-              >
-                <View class="shrink-0" style={{ width: NAMES }}>
-                  <SkeletonBar
-                    dark={props.dark}
-                    width={64}
-                    size={captionSize()}
-                  />
-                </View>
-                <View
-                  class="min-w-0 flex-1"
-                  style={{ paddingTop: 3, paddingBottom: 3, paddingLeft: 8 }}
-                >
-                  <SkeletonBar
-                    dark={props.dark}
-                    width={86}
-                    size={secondarySize()}
-                  />
-                </View>
+            {propertyView() === "list" ? (
+              <View class="flex-col" style={{ gap: LIST_GAP }}>
+                {NOTE_PROPERTY_KEYS.map((_, row) => (
+                  <View
+                    testID={`skeleton-property-${row}`}
+                    class="flex-row items-center"
+                    style={{ height: LIST_ROW }}
+                  >
+                    <View class="shrink-0" style={{ width: NAMES }}>
+                      <SkeletonBar
+                        dark={props.dark}
+                        width={64}
+                        size={secondarySize()}
+                      />
+                    </View>
+                    <View
+                      class="min-w-0 flex-1"
+                      style={{ paddingLeft: VALUE_PAD }}
+                    >
+                      <SkeletonBar
+                        dark={props.dark}
+                        width={86}
+                        size={secondarySize()}
+                      />
+                    </View>
+                  </View>
+                ))}
               </View>
-            ))}
+            ) : (
+              <View class="flex-row flex-wrap items-center justify-center">
+                {WORDS.map((width, at) => (
+                  <View
+                    testID={`skeleton-property-${at}`}
+                    class="flex-row items-center"
+                    style={{
+                      height: LINE_ROW,
+                      paddingLeft: LINE_PAD,
+                      paddingRight: LINE_PAD,
+                    }}
+                  >
+                    <SkeletonBar
+                      dark={props.dark}
+                      width={width}
+                      size={secondarySize()}
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
           <View
             testID="skeleton-text"

@@ -43,6 +43,7 @@ impl Stand {
             edges: self.model.data.links().len(),
             seen: self.model.in_sight(BOX),
             spacing: self.model.spacing,
+            links: 1.0,
         })
     }
 

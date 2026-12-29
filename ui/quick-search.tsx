@@ -15,6 +15,7 @@ import type { ThemeColors } from "./themes";
 import { mixHex } from "./chrome";
 import { Modal } from "./modal";
 import { noteLabel, type NoteRow, type JournalEntry } from "./state";
+import { journalWords } from "./journal-links";
 import { NOTES_LOADING, noteSearch } from "./note-search";
 import { apple, keyLabel } from "./app-shortcuts";
 
@@ -166,9 +167,10 @@ export function QuickSearch(props: {
     let count = 0;
     // The journal arrives oldest first; a capped list has to start at today.
     for (const entry of [...props.journal].reverse()) {
-      if (!entry.text.toLocaleLowerCase().includes(needle())) continue;
+      const words = journalWords(entry.text);
+      if (!words.toLocaleLowerCase().includes(needle())) continue;
       list.push({
-        label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
+        label: words.replace(/\s+/g, " ").trim().slice(0, 140),
         icon: "journal",
         group: "Дневник",
         select: () => props.onJournal(String(entry.id)),

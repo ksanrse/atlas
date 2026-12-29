@@ -75,7 +75,7 @@ test("window history walks across pages and truncates forward after a new visit"
       ]),
     },
   });
-  // The trail is walked from the burger's menu now that the bar has no arrows.
+  // With the tabs along the top the trail is walked from the burger's menu.
   const back = async () => {
     await app.press("label:Меню");
     await app.press("label:Назад");

@@ -25,16 +25,14 @@ fn one_edge_per_linked_pair_and_none_to_a_missing_note_or_itself() {
         note("a:1", &["b", "b", "gone", "a%3A1"], "1"),
         note("b", &[], "1"),
     ]);
-    let linked = GraphData::new(feed.library(), false);
-    let ids: Vec<_> = (0..linked.len()).filter_map(|i| linked.id(i)).collect();
-    assert_eq!(ids, ["a:1", "b"]);
-    assert_eq!(**linked.links(), [[0, 1]]);
-    // Their numbers are those of the whole list, unlinked notes included.
+    let data = GraphData::new(feed.library());
+    let ids: Vec<_> = (0..data.len()).filter_map(|i| data.id(i)).collect();
+    assert_eq!(ids, ["c", "a:1", "b"]);
+    assert_eq!(**data.links(), [[1, 2]]);
     assert_eq!(
-        linked.records(),
-        [Record::new(1, NOTE), Record::new(2, NOTE)]
+        data.records(),
+        [0, 1, 2].map(|number| Record::new(number, NOTE))
     );
-    assert_eq!(GraphData::new(feed.library(), true).len(), 3);
 }
 
 #[test]

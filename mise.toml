@@ -2,6 +2,10 @@
 description = "Демо с горячей перезагрузкой экранов, без Engine"
 run = "node scripts/demo-dev.mjs"
 
+[tasks."demo:engine"]
+description = "Демо на настоящем Engine с тестовой наполненной базой; --reset наполняет её заново"
+run = "node scripts/demo-dev.mjs --engine"
+
 [tasks.demo-off]
 description = "Демо вне экрана и без фокуса"
 run = "node scripts/demo-dev.mjs --offscreen"

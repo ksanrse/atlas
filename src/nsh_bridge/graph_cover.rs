@@ -1,8 +1,9 @@
-//! While something nsh draws is over the graph, the graph and its legend take
-//! no pointer. nsh hears the mouse through one hitbox under its whole surface,
-//! so nothing of a native component may block it then, the graph's own view
-//! included, though it stays on screen. Under a floating card the graph blocks
-//! it around the card only.
+//! While something nsh draws is over the graph, the graph takes no pointer
+//! there. nsh hears the mouse through one hitbox under its whole surface, so
+//! nothing of a native component may block it then, the graph's own view
+//! included, though it stays on screen. Under a window the graph lets go
+//! altogether; under its legend or a floating card it blocks the mouse around
+//! their boxes only.
 
 use std::rc::Rc;
 
@@ -89,13 +90,23 @@ pub(crate) fn around(whole: Bounds<Pixels>, hole: Bounds<Pixels>) -> Vec<Bounds<
     .collect()
 }
 
+/// What of `whole` lies outside every one of `holes`.
+pub(crate) fn outside(whole: Bounds<Pixels>, holes: &[Bounds<Pixels>]) -> Vec<Bounds<Pixels>> {
+    holes.iter().fold(vec![whole], |parts, &hole| {
+        parts
+            .into_iter()
+            .flat_map(|part| around(part, hole))
+            .collect()
+    })
+}
+
 /// A piece of [`Around`], by its number and size.
 pub(crate) type Piece = Rc<dyn Fn(usize, Size<Pixels>) -> AnyElement>;
 
-/// Fills its box with pieces that leave `hole`, counted from the box's corner,
+/// Fills its box with pieces that leave `holes`, counted from the box's corner,
 /// to whatever lies under.
 pub(crate) struct Around {
-    pub(crate) hole: Option<Bounds<Pixels>>,
+    pub(crate) holes: Rc<[Bounds<Pixels>]>,
     pub(crate) piece: Piece,
 }
 
@@ -134,14 +145,12 @@ impl Element for Around {
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        let parts = match self.hole {
-            Some(mut hole) => {
-                hole.origin += bounds.origin;
-                around(bounds, hole)
-            }
-            None => vec![bounds],
-        };
-        parts
+        let holes: Vec<_> = self
+            .holes
+            .iter()
+            .map(|&hole| hole + bounds.origin)
+            .collect();
+        outside(bounds, &holes)
             .into_iter()
             .enumerate()
             .map(|(i, part)| {

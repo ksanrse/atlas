@@ -4,6 +4,7 @@
 use super::graph_gpu::{pixels, Painter};
 use super::graph_look::View;
 use super::graph_model::Model;
+use super::graph_warm::{Gear, FORMAT};
 
 pub(crate) enum Drawn {
     Done,
@@ -23,23 +24,14 @@ pub(crate) struct Swap {
 }
 
 impl Swap {
-    pub(crate) fn new(
-        instance: &wgpu::Instance,
-        surface: wgpu::Surface<'static>,
-    ) -> Result<Self, String> {
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            compatible_surface: Some(&surface),
-            ..Default::default()
-        }))
-        .map_err(|error| error.to_string())?;
+    pub(crate) fn new(gear: Gear, surface: wgpu::Surface<'static>) -> Result<Self, String> {
         let mut config = surface
-            .get_default_config(&adapter, 1, 1)
+            .get_default_config(&gear.adapter, 1, 1)
             .ok_or("the adapter cannot draw on the surface")?;
-        // The theme's colours are written as they are, the way GPUI writes them.
-        config.format = wgpu::TextureFormat::Bgra8Unorm;
+        config.format = FORMAT;
         config.desired_maximum_frame_latency = 1;
         Ok(Self {
-            painter: Painter::new(&adapter, config.format)?,
+            painter: gear.painter,
             surface,
             config,
             configured: false,

@@ -48,12 +48,38 @@ pub(crate) fn journal(entries: &[JournalEntry]) -> Vec<Item> {
         .map(|entry| {
             let first = entry.text.lines().map(str::trim).find(|l| !l.is_empty());
             let title = match first {
-                Some(line) => line.to_owned(),
+                Some(line) => without_addresses(line),
                 None => entry.created_at.chars().take(10).collect(),
             };
             item(&entry.id, &title, named_notes(&entry.text))
         })
         .collect()
+}
+
+/// `[name](atlas://note/<id>)` as it is read (`ui/journal-links.ts`): the name.
+fn without_addresses(line: &str) -> String {
+    let mut words = String::new();
+    let mut rest = line;
+    while let Some(at) = rest.find("](atlas://note/") {
+        let Some(end) = rest[at..].find(')') else {
+            break;
+        };
+        let before = &rest[..at];
+        let opened = before
+            .rmatch_indices('[')
+            .map(|(open, _)| open)
+            .find(|open| !before[..*open].ends_with('\\'));
+        match opened {
+            Some(open) => {
+                words.push_str(&before[..open]);
+                let name = before[open + 1..].replace("\\[", "[").replace("\\]", "]");
+                words.push_str(&name.replace("\\\\", "\\"));
+            }
+            None => words.push_str(&rest[..at + end + 1]),
+        }
+        rest = &rest[at + end + 1..];
+    }
+    words + rest
 }
 
 fn named_notes(text: &str) -> Vec<(u8, String)> {

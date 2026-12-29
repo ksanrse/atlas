@@ -1,12 +1,13 @@
 import { expect, open, test } from "nsh/test";
+import { arrowed } from "./graph-legend";
 import type { GraphKind } from "./graph-legend";
 import { openGraphRecord } from "./graph-open";
 
 const page = { width: 900, height: 700, platform: "macos" as const };
-const empty = "Пока нет связей";
+const empty = "Пока нет записей";
 const graph = "id:note-graph";
 
-test("graph page: says when nothing is linked, and what is drawn", async () => {
+test("graph page: says when there is nothing, and what is drawn", async () => {
   const app = await open("./graph-page-fixture.tsx", page);
   expect(app.texts()).not.toContain(empty);
   await app.nativeEvent(graph, "shown", { nodes: 0, edges: 0 });
@@ -43,43 +44,36 @@ test("graph page: names the right note after the list has changed", async () => 
 });
 
 const legend = "id:graph-legend";
-type Legend = {
-  open: boolean;
-  rows: { kind: GraphKind; label: string; count: number; shown: boolean }[];
-};
-const listed = (app: Awaited<ReturnType<typeof open>>) =>
-  app.nativeProps(legend)?.props as Legend;
+const rowOf = (kind: GraphKind) => `id:graph-legend-${kind}`;
+type App = Awaited<ReturnType<typeof open>>;
+type Box = { x: number; y: number; width: number; height: number };
+/// What the graph leaves the mouse in: the button, and the list while open.
+const holes = (app: App) =>
+  (app.nativeProps(graph)?.props as { under: Box[] }).under;
 const graphProps = (app: Awaited<ReturnType<typeof open>>) =>
   app.nativeProps(graph)?.props as {
     hidden: GraphKind[];
-    withUnlinked: boolean;
+    links: { on: boolean; fade: boolean };
+    physics: Record<string, number | boolean>;
   };
 
 test("graph page: the switch is as far from the right edge as from the top", async () => {
   const app = await open("./graph-page-fixture.tsx", page);
-  const toggle = app.layout("id:toggle:Показывать без связей")!;
+  const toggle = app.layout("id:toggle:Показывать связи")!;
   const whole = app.layout("id:graph-page")!;
   const right = whole.x + whole.width - (toggle.x + toggle.width);
   expect(Math.abs(right - (toggle.y - whole.y)) < 0.5).toBe(true);
 });
 
-test("graph page: records without links are shown until switched off", async () => {
+test("graph page: links are drawn until switched off", async () => {
   const app = await open("./graph-page-fixture.tsx", page);
-  expect(graphProps(app).withUnlinked).toBe(true);
-  await app.nativeEvent("id:toggle:Показывать без связей", "change", {
-    checked: false,
-  });
-  expect(graphProps(app).withUnlinked).toBe(false);
-  await app.nativeEvent(graph, "shown", {
-    nodes: 0,
-    edges: 0,
-    kinds: { game: 0 },
-  });
-  expect(app.texts()).toContain("Пока нет связей");
-  expect(app.texts()).not.toContain("Все типы скрыты");
-  expect(listed(app).rows.map((row) => [row.label, row.count])).toEqual([
-    ["Игры", 0],
-  ]);
+  expect(graphProps(app).links.on).toBe(true);
+  const press = (checked: boolean) =>
+    app.nativeEvent("id:toggle:Показывать связи", "change", { checked });
+  await press(false);
+  expect(graphProps(app).links).toEqual({ on: false, fade: true });
+  await press(true);
+  expect(graphProps(app).links).toEqual({ on: true, fade: true });
 });
 
 test("graph page: the legend lists the kinds there are and hides them", async () => {
@@ -89,22 +83,86 @@ test("graph page: the legend lists the kinds there are and hides them", async ()
     edges: 0,
     kinds: { note: 2, game: 3 },
   });
-  const rows = () =>
-    listed(app).rows.map((row) => [row.label, row.count, row.shown]);
-  expect(rows()).toEqual([
-    ["Заметки", 2, true],
-    ["Игры", 3, true],
-  ]);
-  expect(listed(app).open).toBe(false);
-  await app.nativeEvent(legend, "open", { open: true });
-  await app.nativeEvent(legend, "toggle", { kind: "game" });
+  expect(app.count(rowOf("note"))).toEqual(1);
+  expect(app.count(rowOf("game"))).toEqual(1);
+  expect(app.count(rowOf("task"))).toEqual(0);
+  await app.press(legend);
+  await app.press(rowOf("game"));
   expect(graphProps(app).hidden).toEqual(["game"]);
-  expect(rows()[1]).toEqual(["Игры", 3, false]);
-  expect(listed(app).open).toBe(true);
-  await app.nativeEvent(legend, "toggle", { kind: "game" });
+  // The list stays open over the graph.
+  expect(holes(app).length).toBe(3);
+  await app.press(rowOf("game"));
   expect(graphProps(app).hidden).toEqual([]);
-  await app.nativeEvent(legend, "open", { open: false });
-  expect(listed(app).open).toBe(false);
+  await app.press(legend);
+  await app.wait(100);
+  expect(holes(app).length).toBe(2);
+});
+
+test("graph page: the graph leaves the mouse in the legend's boxes only", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  await app.nativeEvent(graph, "shown", {
+    nodes: 1,
+    edges: 0,
+    kinds: { note: 1, game: 1 },
+  });
+  await app.wait(100);
+  const own = app.layout(graph)!;
+  const button = app.layout(legend)!;
+  const corner = {
+    x: button.x - own.x,
+    y: button.y - own.y,
+    width: button.width,
+    height: button.height,
+  };
+  const sliders = app.layout("id:graph-physics")!;
+  const beside = { ...corner, x: sliders.x - own.x };
+  expect(holes(app)).toEqual([corner, beside]);
+  await app.press(legend);
+  await app.wait(300);
+  const list = app.layout("id:graph-legend-list")!;
+  expect(holes(app)).toEqual([
+    corner,
+    {
+      x: list.x - own.x,
+      y: list.y - own.y,
+      width: list.width,
+      height: list.height,
+    },
+    beside,
+  ]);
+  // It follows the window.
+  await app.setViewport(page.width, page.height - 100);
+  await app.wait(100);
+  expect(holes(app)[0].y).toBe(app.layout(legend)!.y - app.layout(graph)!.y);
+  // A press on the graph, which nsh does not hear, closes the list.
+  await app.nativeEvent(graph, "pressed", {});
+  await app.wait(100);
+  expect(holes(app).length).toBe(2);
+});
+
+// A headless test sends no keys to a plain view: the choice is checked alone.
+test("graph page: the arrows walk the legend and open it upwards", () => {
+  expect(arrowed("ArrowUp", undefined, 2)).toBe(2);
+  expect(arrowed("ArrowDown", undefined, 2)).toBe(null);
+  expect(arrowed("ArrowUp", null, 2)).toBe(2);
+  expect(arrowed("ArrowDown", null, 2)).toBe(0);
+  expect(arrowed("ArrowUp", 0, 2)).toBe(0);
+  expect(arrowed("ArrowDown", 2, 2)).toBe(2);
+  expect(arrowed("a", 1, 2)).toBe(null);
+});
+
+test("graph page: Escape closes the legend", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  await app.nativeEvent(graph, "shown", {
+    nodes: 1,
+    edges: 0,
+    kinds: { note: 1 },
+  });
+  await app.press(legend);
+  expect(holes(app).length).toBe(3);
+  await app.keyboard.press("escape");
+  await app.wait(100);
+  expect(holes(app).length).toBe(2);
 });
 
 test("graph page: the legend's button is as far from the left as from the bottom", async () => {
@@ -127,13 +185,48 @@ test("graph page: says when every kind is hidden", async () => {
     edges: 0,
     kinds: { training: 1 },
   });
-  await app.nativeEvent(legend, "toggle", { kind: "training" });
+  await app.press(legend);
+  await app.press(rowOf("training"));
   await app.nativeEvent(graph, "shown", {
     nodes: 0,
     edges: 0,
     kinds: { training: 1 },
   });
   expect(app.texts()).toContain("Все типы скрыты");
+});
+
+const forces = { length: 90, repel: 320, pull: 0.04, gap: 22 };
+
+test("graph page: the sliders change the layout's forces and reset them", async () => {
+  const app = await open("./graph-page-fixture.tsx", page);
+  await app.nativeEvent(graph, "shown", {
+    nodes: 1,
+    edges: 0,
+    kinds: { note: 1 },
+  });
+  expect(graphProps(app).physics).toEqual({ ...forces, warm: false });
+  await app.press("id:graph-physics");
+  await app.wait(300);
+  await app.keyboard.press("right");
+  expect(graphProps(app).physics).toEqual({
+    ...forces,
+    length: 95,
+    warm: true,
+  });
+  // The panel is as tall as what the graph leaves the mouse in.
+  const panel = app.layout("id:graph-physics-panel")!;
+  const own = app.layout(graph)!;
+  expect(holes(app)[2]).toEqual({
+    x: panel.x - own.x,
+    y: panel.y - own.y,
+    width: panel.width,
+    height: panel.height,
+  });
+  await app.press("id:graph-physics-reset");
+  expect(graphProps(app).physics).toEqual({ ...forces, warm: true });
+  await app.keyboard.press("escape");
+  await app.wait(100);
+  expect(holes(app).length).toBe(2);
 });
 
 test("graph open: each kind goes to its own page", () => {

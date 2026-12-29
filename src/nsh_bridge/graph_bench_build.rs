@@ -51,7 +51,7 @@ fn build_peak() {
     feed.publish(&notes);
     peak(nodes, "2 links read and numbered");
     let mut model = Model::default();
-    model.set_data(GraphData::new(feed.library(), true));
+    model.set_data(GraphData::new(feed.library()));
     peak(nodes, "3 model filled, layout started");
     while model.sync() {
         std::thread::sleep(Duration::from_millis(100));

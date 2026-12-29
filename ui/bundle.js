@@ -1,8 +1,11 @@
 import * as rt from "nsh:rt";
 import { append, bindProp, clone, component, each, element, insert, list, merge, prop, setup, spread, template, text } from "nsh:rt";
-import { Canvas, Clipboard, Easing, LayoutAnimation, Path2D, Storage, batch, cleanup, colorScheme, computed, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, platform, reduceMotion, setColorScheme, setTheme, signal, untracked } from "nsh";
+import { Canvas, Clipboard, Easing, Image, LayoutAnimation, Path2D, Storage, batch, cleanup, colorScheme, computed, createMotion, effect, host, keymap, mount, nativeComponent, openUrl, pixelRatio, platform, reduceMotion, setColorScheme, setTheme, signal, untracked } from "nsh";
 import { Menu, Window, windows } from "nsh/desktop";
-import { Popover, RichEditor, RichEditorPlugin, Scrollbar, StarterKit, TableKit, Tooltip, chain, command, createRichEditor, defineExtension, deleteRange, insertContent, insertContentAt, insertTable, link, markdown, selectAll, setMeta, setNodeAttribute, setNodeSelection } from "nsh/base";
+import { Popover, RichEditor, RichEditorPlugin, RichImage, Scrollbar, Slider, StarterKit, TableKit, Tooltip, chain, command, createRichEditor, defineExtension, deleteRange, insertContent, insertContentAt, insertTable, link, markdown, selectAll, setMeta, setNodeAttribute, setNodeSelection, setTextSelection } from "nsh/base";
+import { createHash } from "crypto";
+import { readFile } from "fs/promises";
+import { fileURLToPath } from "url";
 import { checkForUpdate, downloadUpdate, installOnQuit, shellInfo } from "nsh/updater";
 
 //#region \0nsh-app
@@ -238,11 +241,11 @@ const layoutGlide = {
 };
 const key = "mundus.atlas.layout.v1";
 const layout = signal("rail");
-let chosen$2 = false;
+let chosen$4 = false;
 const currentLayout = () => layout();
 const tabsShown = () => false;
 function chooseLayout(next) {
-	chosen$2 = true;
+	chosen$4 = true;
 	if (layout() !== next) {
 		LayoutAnimation.configureNext({
 			duration: layoutGlide.duration,
@@ -255,7 +258,7 @@ function chooseLayout(next) {
 }
 Storage.getItem(key).then((value) => {
 	const saved = value === "rail" || value === "spaces" || value === "palette" ? value : "rail";
-	if (!chosen$2) layout.set(saved);
+	if (!chosen$4) layout.set(saved);
 });
 
 //#endregion
@@ -427,7 +430,6 @@ function Glyph(props) {
 const textSize = signal(16);
 const codeSize = signal(15);
 const interfaceSize = signal(15);
-const captionSize = () => interfaceSize() - 2;
 const secondarySize = () => interfaceSize() - 1;
 const contentSize = () => interfaceSize() + 1;
 const navSize = contentSize;
@@ -528,26 +530,41 @@ function CoversPage() {
 	useOverlay();
 	return null;
 }
-const floating = signal(null);
+const taken = signal([]);
+const floating = () => taken().flatMap((boxes) => boxes());
+const pageMoved = signal(0);
+const pagePressed = signal(0);
 function useBox(tell) {
 	let node;
+	const measure = () => void node?.measure().then((box) => {
+		if (box) tell({
+			...box.pagePosition,
+			...box.bounds.size
+		});
+	});
 	return {
 		ref: (next) => node = next,
-		onLayout: () => void node?.measure().then((box) => {
-			if (box) tell({
-				...box.pagePosition,
-				...box.bounds.size
-			});
-		})
+		onLayout: measure
 	};
 }
-function useFloating() {
+function useFloating(reach = (box) => [box]) {
+	const own = signal(null);
+	const boxes = () => {
+		const box = own();
+		return box ? reach(box) : [];
+	};
+	taken.set([...untracked(taken), boxes]);
 	let gone = false;
 	cleanup(() => {
 		gone = true;
-		floating.set(null);
+		taken.set(untracked(taken).filter((other) => other !== boxes));
 	});
-	return useBox((box) => gone || floating.set(box));
+	const view = useBox((box) => gone || own.set(box));
+	effect(() => {
+		pageMoved();
+		untracked(view.onLayout);
+	});
+	return view;
 }
 
 //#endregion
@@ -771,6 +788,22 @@ function noteBarInWindowBand() {
 function noteBarTrailing(top) {
 	const caption = noteBarInWindowBand() ? captionRoom() : 0;
 	return caption > TRAILING_INSET ? caption - 8 + CLUSTER_GAP : top;
+}
+function searchLeft(railOffset) {
+	const os = hostOs();
+	return Math.max(leadingClusterLeft(os, barLeft()) + (drawsWindowMenu(os) ? 32 : 0) + TOGGLE_SIZE + CLUSTER_GAP, railOffset + sidebarInset() - TOGGLE_SIZE - 8);
+}
+function pageNavLeft(railOffset) {
+	const corner = titlebarControlTop(TOGGLE_SIZE) - 8;
+	return Math.max(searchLeft(railOffset) + TOGGLE_SIZE + CLUSTER_GAP, railOffset + sidebarInset() + 8 + corner);
+}
+function pageNavBand() {
+	if (!noteBarInWindowBand()) return 0;
+	return titlebarControlTop(TOGGLE_SIZE) + TOGGLE_SIZE - pageTopInset();
+}
+function pageNavRoom() {
+	if (!noteBarInWindowBand()) return 0;
+	return pageNavLeft(0) + 48 - sidebarInset() - 8;
 }
 const TAB_HEIGHT = 32;
 const TAB_TILE_WIDTH = 28;
@@ -1416,7 +1449,7 @@ function TitlebarOverlay(props) {
 						prop(__nsh_hv23, "hoverStyle", { backgroundColor: wash });
 						bindProp(__nsh_hv23, "style", () => ({
 							top: titlebarControlTop(TOGGLE_SIZE),
-							left: Math.max(sidebarLeft + menuSlot + TOGGLE_SIZE + CLUSTER_GAP, (props.railOffset ?? 0) + sidebarInset() - TOGGLE_SIZE - 8),
+							left: searchLeft(props.railOffset ?? 0),
 							width: TOGGLE_SIZE,
 							height: TOGGLE_SIZE,
 							borderRadius: TOGGLE_SIZE / 2,
@@ -2336,9 +2369,455 @@ function voiceFailureLine(reason) {
 }
 
 //#endregion
+//#region note-picture-store.ts
+const WIDTH$3 = /\|(\d+)$/;
+const isPicture = (node) => node?.type === "image";
+function pictureToStore(node) {
+	const { src, alt, title, width } = node.attrs ?? {};
+	const wide = Math.round(Number(width));
+	return {
+		...node,
+		attrs: {
+			src: src ?? null,
+			alt: wide > 0 ? `${alt ?? ""}|${wide}` : alt ?? null,
+			title: title ?? null
+		}
+	};
+}
+function pictureFromStore(node) {
+	const alt = String(node.attrs?.alt ?? "");
+	const width = WIDTH$3.exec(alt);
+	if (!width) return node;
+	return {
+		...node,
+		attrs: {
+			...node.attrs,
+			alt: alt.slice(0, width.index) || null,
+			width: Number(width[1])
+		}
+	};
+}
+
+//#endregion
+//#region note-look.ts
+const LINK_LINE = .35;
+const LINK_THICKNESS = 1.5;
+const NOTE_CARET_WIDTH = 2.5;
+const noteCaret = (colors) => ({
+	backgroundColor: colors.accent,
+	width: NOTE_CARET_WIDTH,
+	marginLeft: -.5,
+	borderRadius: NOTE_CARET_WIDTH / 2
+});
+function useHiddenScrollbar() {
+	Scrollbar.setTheme({ vertical: {
+		thumbStyle: { opacity: 0 },
+		style: { width: 0 }
+	} });
+	cleanup(() => Scrollbar.setTheme(null));
+}
+
+//#endregion
+//#region note-mention.tsx
+const MENTION = "noteMention";
+const SITE = "siteLink";
+const ADDRESS$2 = "atlas://note/";
+let library$1;
+let palette;
+let onDark;
+const pageColors = () => palette();
+function bindMentionColors(next, dark) {
+	palette = next;
+	onDark = dark;
+}
+function bindMentionLibrary(next) {
+	library$1 = next;
+}
+const noteTitle = (id) => library$1.title(id);
+const mentionLabel = (node) => (node.type === MENTION ? library$1.title(String(node.attrs?.id)) : null) ?? String(node.attrs?.label ?? "");
+const isSite = (node) => node.type === SITE;
+const isMention = (node) => {
+	const type = node?.type;
+	return type === MENTION || type === "siteLink";
+};
+function wordsOf$2(node) {
+	return isMention(node) ? mentionLabel(node) : node?.text ?? "";
+}
+const linkOf = (node) => node?.marks?.find((mark) => mark.type === "link");
+function mapNodes(node, map) {
+	if (!Array.isArray(node.content)) return map(node);
+	return {
+		...node,
+		content: node.content.map((child, at, all) => Array.isArray(child.content) ? mapNodes(child, map) : map(child, all[at - 1], all[at + 1]))
+	};
+}
+const noteAddress = (node) => {
+	const href = String(linkOf(node)?.attrs?.href);
+	return href.startsWith(ADDRESS$2) ? href : null;
+};
+function joinNames(node) {
+	if (!Array.isArray(node.content)) return node;
+	const content = [];
+	for (const child of node.content) {
+		const last = content[content.length - 1];
+		const address = noteAddress(child);
+		if (address && address === noteAddress(last)) content[content.length - 1] = {
+			...last,
+			text: `${last.text}${child.text}`
+		};
+		else content.push(joinNames(child));
+	}
+	return {
+		...node,
+		content
+	};
+}
+function mentionsFromLinks(doc) {
+	return mapNodes(joinNames(doc), (leaf, before, after) => {
+		if (isPicture(leaf)) return pictureFromStore(leaf);
+		const link = linkOf(leaf);
+		if (!link) return leaf;
+		const href = String(link.attrs?.href);
+		const marks = leaf.marks?.filter((mark) => mark !== link) ?? [];
+		if (/^https?:/i.test(href)) {
+			if ([before, after].some((near) => linkOf(near)?.attrs?.href === href) || !leaf.text?.trim()) return leaf;
+			return {
+				type: SITE,
+				attrs: {
+					href,
+					label: leaf.text
+				},
+				...marks.length ? { marks } : {}
+			};
+		}
+		if (!href.startsWith(ADDRESS$2)) return leaf;
+		const id = decodeURIComponent(href.slice(13));
+		return {
+			type: MENTION,
+			attrs: {
+				id,
+				label: library$1.title(id) ?? leaf.text ?? ""
+			},
+			...marks.length ? { marks } : {}
+		};
+	});
+}
+function mentionsToLinks(doc) {
+	return mapNodes(doc, (leaf) => {
+		if (isPicture(leaf)) return pictureToStore(leaf);
+		if (!isMention(leaf)) return leaf;
+		const href = isSite(leaf) ? String(leaf.attrs?.href) : `${ADDRESS$2}${encodeURIComponent(String(leaf.attrs?.id))}`;
+		return {
+			type: "text",
+			text: mentionLabel(leaf) || "Без названия",
+			marks: [...leaf.marks ?? [], {
+				type: "link",
+				attrs: { href }
+			}]
+		};
+	});
+}
+function mentionsToWords(doc) {
+	return mapNodes(doc, (leaf) => isSite(leaf) ? mentionsToLinks(leaf) : isMention(leaf) ? {
+		type: "text",
+		text: mentionLabel(leaf) || "Без названия",
+		...leaf.marks?.length ? { marks: leaf.marks } : {}
+	} : leaf);
+}
+function hasMention(doc) {
+	const node = doc;
+	return isMention(node) || (node?.content ?? []).some(hasMention);
+}
+const hasMentionAddress = (text) => text.includes(ADDRESS$2);
+function sizeAround(props) {
+	library$1.revision();
+	const pos = props.getPos();
+	if (pos != null) {
+		const around = props.editor.resolve(pos);
+		if (around.parent === "heading") {
+			const heading = props.editor.nodeAt(around.start - 1);
+			const level = Number(heading?.attrs?.level ?? 1);
+			return {
+				fontSize: headingFontSize(level),
+				lineHeight: headingLineHeight(level),
+				fontWeight: "700"
+			};
+		}
+	}
+	return {
+		fontSize: textSize(),
+		lineHeight: Math.round(textSize() * 1.5),
+		fontWeight: 450
+	};
+}
+const NAME_MAX$1 = 400;
+function MentionLink(props) {
+	const ink = () => {
+		if (props.lit) return palette().accent;
+		return props.gone ? palette().muted : palette().foreground;
+	};
+	const iconSize = () => Math.round(props.size.fontSize * .875);
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "flex-row items-center");
+		bindProp(__nsh_hv0, "style", () => ({
+			height: props.size.lineHeight,
+			gap: 4,
+			borderRadius: 4,
+			backgroundColor: props.selected ? colorAlpha(palette().accent, .25) : "transparent"
+		}));
+		const __nsh_hv3 = element("text");
+		prop(__nsh_hv3, "class", "truncate");
+		bindProp(__nsh_hv3, "style", () => ({
+			...props.size,
+			maxWidth: NAME_MAX$1,
+			color: ink(),
+			textDecorationLine: props.gone ? "none" : "underline",
+			textDecorationColor: props.lit ? ink() : colorAlpha(ink(), LINK_LINE),
+			textDecorationThickness: LINK_THICKNESS
+		}));
+		insert(__nsh_hv3, () => props.label);
+		append(__nsh_hv0, __nsh_hv3);
+		insert(__nsh_hv0, () => props.picture ? (() => {
+			const __nsh_hv1 = element("view");
+			prop(__nsh_hv1, "class", "items-center justify-center");
+			bindProp(__nsh_hv1, "style", () => ({
+				width: iconSize() + 2,
+				height: iconSize() + 2,
+				borderRadius: 4,
+				backgroundColor: props.picture.dark && onDark() ? palette().foreground : "transparent"
+			}));
+			const __nsh_hv2 = element("image");
+			bindProp(__nsh_hv2, "src", () => props.picture.src);
+			bindProp(__nsh_hv2, "style", () => ({
+				width: iconSize(),
+				height: iconSize(),
+				borderRadius: 3
+			}));
+			append(__nsh_hv1, __nsh_hv2);
+			return __nsh_hv1;
+		})() : component(Glyph, {
+			get name() {
+				return props.icon;
+			},
+			get size() {
+				return iconSize();
+			},
+			get color() {
+				return props.lit ? palette().accent : palette().muted;
+			}
+		}), __nsh_hv3);
+		return __nsh_hv0;
+	})();
+}
+function MentionView(props) {
+	const id = () => String(props.node.attrs?.id);
+	const gone = () => library$1.title(id()) === null;
+	const label = () => mentionLabel(props.node) || "Без названия";
+	const over = signal(false);
+	return (() => {
+		const __nsh_hv4 = element("view");
+		prop(__nsh_hv4, "role", "link");
+		prop(__nsh_hv4, "onMouseEnter", () => over.set(true));
+		prop(__nsh_hv4, "onMouseLeave", () => over.set(false));
+		bindProp(__nsh_hv4, "accessibilityLabel", () => `Заметка «${label()}»`);
+		prop(__nsh_hv4, "onPress", () => {
+			if (!gone()) library$1.open(id());
+		});
+		bindProp(__nsh_hv4, "style", () => ({ cursor: gone() ? "default" : "pointer" }));
+		insert(__nsh_hv4, component(MentionLink, {
+			icon: "noteSolid",
+			get label() {
+				return label();
+			},
+			get gone() {
+				return gone();
+			},
+			get selected() {
+				return props.selected;
+			},
+			get lit() {
+				return over() && !gone();
+			},
+			get size() {
+				return sizeAround(props);
+			}
+		}));
+		return __nsh_hv4;
+	})();
+}
+const noteMention = defineExtension({
+	name: MENTION,
+	node: {
+		group: "inline",
+		inline: true,
+		atom: true,
+		selectable: true,
+		attrs: {
+			id: {},
+			label: { default: "" }
+		},
+		renderText: "{label}"
+	},
+	addNodeView: () => MentionView
+});
+const ROWS$1 = 50;
+function mentionRows(query) {
+	const wanted = query.trim().toLowerCase();
+	return library$1.targets().filter((note) => note.title.toLowerCase().includes(wanted)).slice(0, ROWS$1).map((note) => ({
+		label: note.title,
+		spoken: `Сослаться на «${note.title}»`,
+		icon: "note",
+		note,
+		make: () => insertContent([{
+			type: MENTION,
+			attrs: {
+				id: note.id,
+				label: note.title
+			}
+		}, {
+			type: "text",
+			text: " "
+		}])
+	}));
+}
+
+//#endregion
+//#region journal-links.ts
+const ADDRESS$1 = "atlas://note/";
+const LINK = /\[((?:\\.|[^\\[\]])*)\]\(atlas:\/\/note\/([^\s()<>]+)\)/g;
+const addressOf = (id) => ADDRESS$1 + encodeURIComponent(id).replace(/[!'()*.]/g, (mark) => `%${mark.charCodeAt(0).toString(16).toUpperCase()}`);
+function idOf(address) {
+	try {
+		return decodeURIComponent(address);
+	} catch {
+		return address;
+	}
+}
+function journalPieces(text) {
+	if (!text.includes(ADDRESS$1)) return text ? [text] : [];
+	const pieces = [];
+	let read = 0;
+	for (const found of text.matchAll(LINK)) {
+		const at = found.index ?? 0;
+		if (at > read) pieces.push(text.slice(read, at));
+		pieces.push({
+			id: idOf(found[2]),
+			label: found[1].replace(/\\(.)/g, "$1"),
+			raw: found[0]
+		});
+		read = at + found[0].length;
+	}
+	if (read < text.length) pieces.push(text.slice(read));
+	return pieces;
+}
+const namedAs = (note) => noteTitle(note.id) ?? (note.label || "Без названия");
+const journalWords = (text) => journalPieces(text).map((piece) => typeof piece === "string" ? piece : namedAs(piece)).join("");
+const oneLine = (name) => name.replace(/\s+/g, " ").trim();
+const endOf = (link) => link.from + link.words.length;
+function createLinkedText() {
+	const text = signal("");
+	const links = signal([]);
+	let known = [];
+	const remember = ({ words, raw }) => {
+		known = [{
+			words,
+			raw
+		}, ...known.filter((one) => one.raw !== raw)];
+	};
+	function change(next) {
+		const old = text();
+		const shorter = Math.min(old.length, next.length);
+		let from = 0;
+		while (from < shorter && old[from] === next[from]) from += 1;
+		let same = 0;
+		while (same < shorter - from && old[old.length - 1 - same] === next[next.length - 1 - same]) same += 1;
+		const to = old.length - same;
+		const caret = next.length - same;
+		const kept = [];
+		for (const link of links()) if (endOf(link) <= from) kept.push(link);
+		else if (link.from >= to) kept.push({
+			...link,
+			from: link.from + caret - to
+		});
+		const names = [...known].sort((a, b) => b.words.length - a.words.length);
+		for (const { words, raw } of names) {
+			let at = next.indexOf(words, Math.max(0, from - words.length));
+			for (; at >= 0 && at <= caret; at = next.indexOf(words, at + 1)) {
+				const end = at + words.length;
+				if (!kept.some((link) => link.from < end && endOf(link) > at)) kept.push({
+					from: at,
+					words,
+					raw
+				});
+			}
+		}
+		links.set(kept);
+		text.set(next);
+		return caret;
+	}
+	function pieces() {
+		const shown = text();
+		const cut = [];
+		let read = 0;
+		for (const link of [...links()].sort((a, b) => a.from - b.from)) {
+			if (link.from > read) cut.push(shown.slice(read, link.from));
+			cut.push(link);
+			read = endOf(link);
+		}
+		if (read < shown.length) cut.push(shown.slice(read));
+		return cut;
+	}
+	return {
+		text,
+		change,
+		set(stored) {
+			const found = [];
+			known = [];
+			let shown = "";
+			for (const piece of journalPieces(stored)) {
+				if (typeof piece === "string") {
+					shown += piece;
+					continue;
+				}
+				const words = `@${oneLine(namedAs(piece))}`;
+				const link = {
+					from: shown.length,
+					words,
+					raw: piece.raw
+				};
+				found.push(link);
+				remember(link);
+				shown += words;
+			}
+			links.set(found);
+			text.set(shown);
+		},
+		put(from, to, note) {
+			const title = oneLine(note.title);
+			const words = `@${title}`;
+			const rest = text().slice(to);
+			const space = /^\s/.test(rest) ? "" : " ";
+			change(text().slice(0, from) + words + space + rest);
+			const end = from + words.length;
+			const link = {
+				from,
+				words,
+				raw: `[${title.replace(/[\\[\]]/g, "\\$&")}](${addressOf(note.id)})`
+			};
+			links.set([...links().filter((one) => endOf(one) <= from || one.from >= end), link]);
+			remember(link);
+			return end + 1;
+		},
+		pieces,
+		raw: () => pieces().map((piece) => typeof piece === "string" ? piece : piece.raw).join("")
+	};
+}
+
+//#endregion
 //#region journal-edit.ts
 const editingJournalId = signal(null);
-const editingJournalText = signal("");
+const editingJournal = createLinkedText();
 let storedText = "";
 let storedVersion;
 const conflict = signal(null);
@@ -2350,12 +2829,12 @@ function refuseJournalUpdate(id, version, message) {
 	conflict.set(message);
 }
 function openJournalEditor(id, text, version) {
-	if (editingJournalId() && editingJournalText() !== storedText) return false;
+	if (editingJournalId() && editingJournal.raw() !== storedText) return false;
 	storedText = text;
 	storedVersion = version;
 	conflict.set(null);
 	editingJournalId.set(id);
-	editingJournalText.set(text);
+	editingJournal.set(text);
 	return true;
 }
 function editedJournalVersion() {
@@ -2366,7 +2845,442 @@ function confirmJournalUpdate(id, text, version) {
 	storedText = text;
 	storedVersion = version;
 	conflict.set(null);
-	if (editingJournalText() === text) editingJournalId.set(null);
+	if (editingJournal.raw() === text) editingJournalId.set(null);
+}
+
+//#endregion
+//#region note-picker.tsx
+const WIDTH$2 = 280;
+const FIELD = 38;
+const ROW$3 = 32;
+const PAD = 4;
+const LIST_MAX = 260;
+const PLACEHOLDER = {
+	"/": "Найти блок",
+	"@": "Найти заметку"
+};
+const open$1 = signal(null);
+const query = signal("");
+const index = signal(0);
+const spot$1 = signal(null);
+let page$2;
+let typed = null;
+let source = null;
+let owner = null;
+let left = null;
+function bindPicker(next) {
+	page$2 = next;
+}
+const pickerOpen = () => open$1() !== null;
+const placePicker = (next) => spot$1.set(next);
+function typedAt(live) {
+	if (live.findParentNode("codeBlock")) return null;
+	const selection = live.selection;
+	const at = selection?.anchor;
+	if (selection?.type !== "text" || typeof at !== "number") return null;
+	if ((selection.head ?? at) !== at) return null;
+	return typedIn(live.textBetween(0, at, "\n"), at);
+}
+function typedIn(before, at) {
+	const found = /(?:^|\s)([/@])([^\s/@]*)$/.exec(before);
+	if (!found) return null;
+	const tail = found[2] ?? "";
+	return {
+		mark: found[1],
+		from: at - tail.length - 1,
+		to: at,
+		tail
+	};
+}
+function syncPicker(live) {
+	followPicker(live, typedAt(live), {
+		...page$2,
+		insert: (words) => live.run({
+			command: "insertText",
+			text: words
+		}),
+		replace: (range, row) => live.run(row ? chain([deleteRange(range), row.make()]) : deleteRange(range))
+	});
+}
+function followPicker(key, next, text) {
+	if (owner && owner !== key) return;
+	if (owner) {
+		if (!next || next.from !== typed?.from) {
+			closePicker();
+			return;
+		}
+		const late = next.tail.slice(typed.tail.length);
+		typed = next;
+		if (late) query.set(late + query());
+		return;
+	}
+	if (!next) left = null;
+	if (!next || next.tail) return;
+	if (left?.owner === key && left.from === next.from) return;
+	if (!text.rows(next.mark, "").length) return;
+	typed = next;
+	owner = key;
+	source = text;
+	query.set("");
+	index.set(0);
+	spot$1.set(null);
+	open$1.set(next.mark);
+	text.place(next.from);
+}
+function closePicker() {
+	if (owner && typed) left = {
+		owner,
+		from: typed.from
+	};
+	typed = null;
+	owner = null;
+	source = null;
+	if (pickerOpen()) open$1.set(null);
+}
+function leaveAsText() {
+	const text = source;
+	const range = typed;
+	if (!text || !range) return;
+	const words = query().slice(range.tail.length);
+	closePicker();
+	text.focusCaret();
+	if (words) text.insert(words, range.to);
+}
+function erase() {
+	const text = source;
+	const range = typed;
+	if (!text || !range) return;
+	closePicker();
+	text.focusCaret();
+	text.replace(range);
+}
+const cancel = () => typed?.mark === "@" ? leaveAsText() : erase();
+function pick(row) {
+	const text = source;
+	const range = typed;
+	if (!text || !range) return;
+	if (!row) return leaveAsText();
+	closePicker();
+	text.focusCaret();
+	text.replace(range, row);
+	setTimeout(() => text.focusCaret(), 0);
+}
+function NotePicker(props) {
+	const mark = open$1() ?? "/";
+	const rows = () => source?.rows(mark, query()) ?? [];
+	const ink = (amount) => mixHex(props.colors.card, props.colors.foreground, amount);
+	let list = null;
+	let scrolled = 0;
+	let held = false;
+	let leaving = null;
+	cleanup(() => {
+		if (leaving) clearTimeout(leaving);
+	});
+	const hold = () => {
+		held = true;
+	};
+	const show = (row) => {
+		index.set(row);
+		const top = row * ROW$3;
+		if (top < scrolled) scrolled = top;
+		else if (top + ROW$3 > scrolled + LIST_MAX - PAD) scrolled = top + ROW$3 - LIST_MAX + PAD;
+		else return;
+		list?.scrollTo({
+			y: scrolled,
+			animated: false
+		});
+	};
+	const move = (step) => {
+		const count = rows().length;
+		if (count) show((index() + step + count) % count);
+	};
+	effect(() => keymap.bind({
+		up: () => move(-1),
+		down: () => move(1),
+		tab: () => pick(rows()[index()]),
+		escape: cancel
+	}, {
+		when: "always",
+		overFocused: true,
+		repeat: true
+	}));
+	effect(() => {
+		if (query()) return;
+		return keymap.bind("backspace", erase, {
+			when: "always",
+			overFocused: true
+		});
+	});
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "testID", "note-picker");
+		prop(__nsh_hv0, "class", "absolute flex-col border");
+		prop(__nsh_hv0, "onPressDown", hold);
+		prop(__nsh_hv0, "onPress", () => {});
+		bindProp(__nsh_hv0, "style", () => ({
+			...spot$1() ?? {
+				left: 0,
+				top: 0
+			},
+			opacity: spot$1() ? 1 : 0,
+			width: WIDTH$2,
+			borderRadius: 12,
+			borderColor: props.colors.border,
+			backgroundColor: props.colors.card,
+			boxShadow: "0 8px 24px rgba(0,0,0,0.24)"
+		}));
+		const __nsh_hv1 = element("input");
+		prop(__nsh_hv1, "autoFocus", true);
+		bindProp(__nsh_hv1, "value", () => query());
+		bindProp(__nsh_hv1, "accessibilityLabel", () => PLACEHOLDER[mark]);
+		bindProp(__nsh_hv1, "placeholder", () => PLACEHOLDER[mark]);
+		prop(__nsh_hv1, "onChange", (event) => {
+			if (event.value.startsWith(" ")) {
+				query.set(event.value);
+				leaveAsText();
+				return;
+			}
+			LayoutAnimation.configureNext({
+				duration: 120,
+				update: {
+					type: "easeOut",
+					duration: 120
+				}
+			});
+			query.set(event.value);
+			show(0);
+		});
+		prop(__nsh_hv1, "onSubmit", () => pick(rows()[index()]));
+		prop(__nsh_hv1, "onFocus", () => {
+			held = false;
+		});
+		prop(__nsh_hv1, "onBlur", () => {
+			leaving = setTimeout(() => {
+				if (!held) closePicker();
+			}, 50);
+		});
+		bindProp(__nsh_hv1, "style", () => ({
+			height: FIELD,
+			paddingHorizontal: 14,
+			fontSize: 14,
+			backgroundColor: "transparent",
+			borderWidth: 0,
+			color: props.colors.foreground,
+			placeholderColor: props.colors.muted
+		}));
+		const __nsh_hv2 = element("scroll");
+		prop(__nsh_hv2, "ref", (node) => {
+			list = node;
+		});
+		prop(__nsh_hv2, "onScroll", (event) => {
+			scrolled = event.offset.y;
+		});
+		prop(__nsh_hv2, "style", {
+			maxHeight: LIST_MAX,
+			paddingBottom: PAD
+		});
+		prop(__nsh_hv2, "scrollbar", false);
+		insert(__nsh_hv2, [() => rows().length === 0 && (() => {
+			const __nsh_hv3 = element("text");
+			bindProp(__nsh_hv3, "style", () => ({
+				color: props.colors.muted,
+				fontSize: 13,
+				paddingHorizontal: 14,
+				paddingVertical: 7
+			}));
+			const __nsh_hv4 = text("Ничего не найдено");
+			append(__nsh_hv3, __nsh_hv4);
+			return __nsh_hv3;
+		})(), () => rows().map((row, at) => (() => {
+			const __nsh_hv5 = element("view");
+			prop(__nsh_hv5, "class", "flex-row items-center");
+			prop(__nsh_hv5, "role", "button");
+			bindProp(__nsh_hv5, "accessibilityLabel", () => row.spoken ?? row.label);
+			bindProp(__nsh_hv5, "accessibilityState", () => ({ selected: at === index() }));
+			prop(__nsh_hv5, "onPressDown", hold);
+			prop(__nsh_hv5, "onPress", () => pick(row));
+			bindProp(__nsh_hv5, "hoverStyle", () => at === index() ? void 0 : { backgroundColor: ink(.05) });
+			bindProp(__nsh_hv5, "style", () => ({
+				height: ROW$3,
+				marginHorizontal: PAD,
+				paddingHorizontal: 10,
+				borderRadius: 8,
+				gap: 8,
+				cursor: "pointer",
+				backgroundColor: at === index() ? ink(.09) : "transparent"
+			}));
+			const __nsh_hv6 = element("text");
+			prop(__nsh_hv6, "class", "min-w-0 flex-1 truncate");
+			bindProp(__nsh_hv6, "style", () => ({
+				color: props.colors.foreground,
+				fontSize: 14
+			}));
+			insert(__nsh_hv6, () => row.label);
+			append(__nsh_hv5, __nsh_hv6);
+			insert(__nsh_hv5, () => row.icon ? component(Glyph, {
+				get name() {
+					return row.icon;
+				},
+				size: 15,
+				get color() {
+					return at === index() ? props.colors.foreground : props.colors.muted;
+				}
+			}) : null, __nsh_hv6);
+			return __nsh_hv5;
+		})())]);
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv2);
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
+//#region journal-mention.tsx
+const caretAt = signal(null);
+function createMentionField(linked) {
+	let node;
+	const caretTo = (at) => void setTimeout(() => node?.setSelection(at), 0);
+	const source = {
+		rows: (mark, query) => mark === "@" ? mentionRows(query) : [],
+		place() {},
+		focusCaret: () => node?.focus(),
+		insert(words, at) {
+			const text = linked.text();
+			linked.change(text.slice(0, at) + words + text.slice(at));
+			caretTo(at + words.length);
+		},
+		replace({ from, to }, row) {
+			if (row?.note) {
+				caretTo(linked.put(from, to, row.note));
+				return;
+			}
+			linked.change(linked.text().slice(0, from) + linked.text().slice(to));
+			caretTo(from);
+		}
+	};
+	return {
+		bind(next) {
+			node = next;
+		},
+		focus: () => node?.focus(),
+		changed(text) {
+			const caret = linked.change(text);
+			followPicker(linked, typedIn(text.slice(0, caret), caret), source);
+		},
+		caretMoved: (bounds) => caretAt.set(bounds)
+	};
+}
+function JournalPicker(props) {
+	let page;
+	effect(() => {
+		const caret = caretAt();
+		if (!pickerOpen() || !caret) return;
+		page?.measure().then((box) => {
+			if (!box) return;
+			const { width, height } = box.bounds.size;
+			const x = caret.origin.x - box.pagePosition.x;
+			const y = caret.origin.y - box.pagePosition.y;
+			const left = Math.max(0, Math.min(x, width - 280 - 8));
+			const below = y + caret.size.height + 4;
+			if (below + 302 <= height || y < 302) placePicker({
+				left,
+				top: below
+			});
+			else placePicker({
+				left,
+				bottom: height - y + 6
+			});
+		});
+	});
+	cleanup(closePicker);
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "ref", (node) => {
+			page = node;
+		});
+		prop(__nsh_hv0, "class", "absolute left-0 right-0 top-0 bottom-0");
+		prop(__nsh_hv0, "style", { pointerEvents: "box-none" });
+		insert(__nsh_hv0, () => pickerOpen() && component(NotePicker, { get colors() {
+			return props.colors;
+		} }));
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
+//#region journal-text.tsx
+const CHIP_RADIUS = 6;
+const ICON_LIFT = .09;
+function JournalText(props) {
+	return [() => journalPieces(props.text).map((piece) => {
+		if (typeof piece === "string") return piece;
+		if (noteTitle(piece.id) === null) return namedAs(piece);
+		return (() => {
+			const __nsh_hv0 = element("text");
+			prop(__nsh_hv0, "role", "link");
+			prop(__nsh_hv0, "onPress", () => props.onOpenNote(piece.id));
+			bindProp(__nsh_hv0, "hoverStyle", () => ({ backgroundColor: colorAlpha(props.ink, .24) }));
+			bindProp(__nsh_hv0, "style", () => ({
+				backgroundColor: colorAlpha(props.ink, .14),
+				borderRadius: CHIP_RADIUS,
+				paddingHorizontal: 5,
+				paddingVertical: 1,
+				cursor: "pointer"
+			}));
+			const __nsh_hv1 = element("view");
+			prop(__nsh_hv1, "testID", "journal-chip");
+			prop(__nsh_hv1, "onPress", () => props.onOpenNote(piece.id));
+			bindProp(__nsh_hv1, "style", () => ({
+				verticalAlign: "middle",
+				cursor: "pointer",
+				transform: [{ translateY: -Math.round(props.size * ICON_LIFT * 2) / 2 }]
+			}));
+			insert(__nsh_hv1, component(Glyph, {
+				name: "noteSolid",
+				get size() {
+					return Math.round(props.size * .875);
+				},
+				get color() {
+					return props.ink;
+				}
+			}));
+			const __nsh_hv2 = element("text");
+			insert(__nsh_hv2, () => namedAs(piece));
+			append(__nsh_hv0, __nsh_hv1);
+			append(__nsh_hv0, __nsh_hv2);
+			insert(__nsh_hv0, "\xA0", __nsh_hv2);
+			return __nsh_hv0;
+		})();
+	})];
+}
+function JournalPlates(props) {
+	const named = () => props.linked.pieces().some((piece) => typeof piece !== "string");
+	return [() => named() && (() => {
+		const __nsh_hv3 = element("text");
+		prop(__nsh_hv3, "testID", "journal-plates");
+		prop(__nsh_hv3, "accessibilityElementsHidden", true);
+		prop(__nsh_hv3, "class", "absolute left-0 right-0 top-0");
+		bindProp(__nsh_hv3, "style", () => ({
+			pointerEvents: "none",
+			color: "transparent",
+			fontSize: props.fontSize,
+			lineHeight: props.lineHeight,
+			paddingLeft: props.padding.left,
+			paddingRight: props.padding.right,
+			paddingTop: props.padding.y
+		}));
+		insert(__nsh_hv3, () => props.linked.pieces().map((piece) => typeof piece === "string" ? piece : (() => {
+			const __nsh_hv4 = element("text");
+			bindProp(__nsh_hv4, "style", () => ({
+				backgroundColor: colorAlpha(props.accent, .28),
+				borderRadius: CHIP_RADIUS,
+				paddingVertical: 1
+			}));
+			insert(__nsh_hv4, () => piece.words);
+			return __nsh_hv4;
+		})()));
+		return __nsh_hv3;
+	})()];
 }
 
 //#endregion
@@ -2577,7 +3491,10 @@ function createCaretState(initial) {
 		reset
 	};
 }
-const journalDraft = signal("");
+const draft$1 = createLinkedText();
+const journalDraft = draft$1.text;
+const draftField = createMentionField(draft$1);
+const editField = createMentionField(editingJournal);
 const journalDraftContentHeight = signal(composerLine());
 const composerCaret = createCaretState({
 	x: COMPOSER_PAD_X,
@@ -2920,7 +3837,7 @@ function JournalBubble(props) {
 			{
 				label: "Копировать",
 				icon: "copy",
-				onSelect: () => void Clipboard.writeText(props.entry.text)
+				onSelect: () => void Clipboard.writeText(journalWords(props.entry.text))
 			},
 			{
 				label: "Изменить",
@@ -2963,17 +3880,22 @@ function JournalBubble(props) {
 			const __nsh_hv10 = element("view");
 			const __nsh_hv11 = element("view");
 			prop(__nsh_hv11, "class", "relative w-full overflow-hidden rounded-lg");
+			bindProp(__nsh_hv11, "style", () => ({ backgroundColor: props.colors.background }));
 			const __nsh_hv12 = element("input");
 			prop(__nsh_hv12, "ref", (node) => {
 				editFocus = node;
+				editField.bind(node);
 			});
 			prop(__nsh_hv12, "autoFocus", true);
-			bindProp(__nsh_hv12, "value", () => editingJournalText());
+			bindProp(__nsh_hv12, "value", () => editingJournal.text());
 			prop(__nsh_hv12, "onChange", (e) => {
-				editingJournalText.set(e.value);
+				editField.changed(e.value);
 				editCaret.bump();
 			});
-			prop(__nsh_hv12, "onCaretMove", (event) => editCaret.place(event.bounds));
+			prop(__nsh_hv12, "onCaretMove", (event) => {
+				editCaret.place(event.bounds);
+				editField.caretMoved(event.pageBounds);
+			});
 			prop(__nsh_hv12, "onSelectionChange", (range) => editCaret.selection.set(range));
 			prop(__nsh_hv12, "onCompositionChange", (event) => editCaret.composing.set(event.composing));
 			bindProp(__nsh_hv12, "onFocus", () => editCaret.focus);
@@ -2987,10 +3909,27 @@ function JournalBubble(props) {
 				fontSize: composerFont(),
 				lineHeight: composerLine(),
 				color: props.colors.foreground,
-				backgroundColor: props.colors.background,
+				backgroundColor: "transparent",
 				selectionColor: props.colors.accent
 			}));
 			append(__nsh_hv11, __nsh_hv12);
+			insert(__nsh_hv11, component(JournalPlates, {
+				linked: editingJournal,
+				get accent() {
+					return props.colors.accent;
+				},
+				get fontSize() {
+					return composerFont();
+				},
+				get lineHeight() {
+					return composerLine();
+				},
+				padding: {
+					left: 8,
+					right: 8,
+					y: 4
+				}
+			}), __nsh_hv12);
 			insert(__nsh_hv11, component(EditorCaret, {
 				caret: editCaret,
 				get color() {
@@ -3017,7 +3956,7 @@ function JournalBubble(props) {
 				get foreground() {
 					return props.colors.background;
 				},
-				onPress: () => props.onUpdate(props.entry.id, editingJournalText(), editedJournalVersion())
+				onPress: () => props.onUpdate(props.entry.id, editingJournal.raw(), editedJournalVersion())
 			})]);
 			append(__nsh_hv10, __nsh_hv11);
 			append(__nsh_hv10, __nsh_hv13);
@@ -3046,7 +3985,20 @@ function JournalBubble(props) {
 				fontWeight: 500,
 				selectionColor: bubbleInk()
 			}));
-			insert(__nsh_hv14, () => props.entry.text);
+			insert(__nsh_hv14, component(JournalText, {
+				get text() {
+					return props.entry.text;
+				},
+				get ink() {
+					return bubbleInk();
+				},
+				get size() {
+					return composerFont();
+				},
+				get onOpenNote() {
+					return props.onOpenNote;
+				}
+			}));
 			return __nsh_hv14;
 		})());
 		append(__nsh_hv7, __nsh_hv9);
@@ -3136,9 +4088,9 @@ function JournalPage(props) {
 	effect(() => {
 		const id = editingJournalId();
 		if (!id || props.entries().some((entry) => entry.id === id)) return;
-		const typed = editingJournalText();
-		const draft = journalDraft();
-		journalDraft.set(draft ? `${draft}\n${typed}` : typed);
+		const typed = editingJournal.raw();
+		const written = draft$1.raw();
+		draft$1.set(written ? `${written}\n${typed}` : typed);
 		editingJournalId.set(null);
 	});
 	let prevEditing = editingJournalId();
@@ -3167,7 +4119,7 @@ function JournalPage(props) {
 		runScopeExit();
 	});
 	const clearComposer = () => {
-		journalDraft.set("");
+		draft$1.set("");
 		journalDraftContentHeight.set(composerLine());
 		journalScrollY.set(0);
 		composerScrollRef?.scrollTo({
@@ -3185,11 +4137,11 @@ function JournalPage(props) {
 		if (!pending) return;
 		if (done.requestId && done.requestId !== pending.requestId) return;
 		pendingCreate.set(null);
-		if (journalDraft().trim() !== pending.text) return;
+		if (draft$1.raw().trim() !== pending.text) return;
 		clearComposer();
 	});
-	const send = (text) => {
-		const value = text.trim();
+	const send = () => {
+		const value = draft$1.raw().trim();
 		if (!value) return;
 		if (pendingCreate()?.text === value) return;
 		const id = nextEntryId();
@@ -3279,6 +4231,9 @@ function JournalPage(props) {
 				get onRetrySave() {
 					return props.onRetrySave;
 				},
+				get onOpenNote() {
+					return props.onOpenNote;
+				},
 				onLayout: (y, height) => {
 					entryBoxes.set(entry().id, {
 						groupKey: group().key,
@@ -3349,11 +4304,12 @@ function JournalPage(props) {
 				const __nsh_hv37 = element("input");
 				prop(__nsh_hv37, "ref", (node) => {
 					composerRef = node;
+					draftField.bind(node);
 				});
 				prop(__nsh_hv37, "autoFocus", true);
 				bindProp(__nsh_hv37, "value", () => journalDraft());
 				prop(__nsh_hv37, "onChange", (e) => {
-					journalDraft.set(e.value);
+					draftField.changed(e.value);
 					composerCaret.bump();
 				});
 				prop(__nsh_hv37, "onContentSizeChange", ({ size }) => {
@@ -3364,13 +4320,14 @@ function JournalPage(props) {
 				});
 				prop(__nsh_hv37, "onCaretMove", (event) => {
 					composerCaret.place(event.bounds);
+					draftField.caretMoved(event.pageBounds);
 					revealComposer(composerCaret.rect());
 				});
 				prop(__nsh_hv37, "onSelectionChange", (range) => composerCaret.selection.set(range));
 				prop(__nsh_hv37, "onCompositionChange", (event) => composerCaret.composing.set(event.composing));
 				bindProp(__nsh_hv37, "onFocus", () => composerCaret.focus);
 				bindProp(__nsh_hv37, "onBlur", () => composerCaret.blur);
-				prop(__nsh_hv37, "onSubmit", (event) => send(event.text));
+				prop(__nsh_hv37, "onSubmit", send);
 				prop(__nsh_hv37, "multiline", true);
 				prop(__nsh_hv37, "submitBehavior", "submit");
 				prop(__nsh_hv37, "caret", false);
@@ -3392,6 +4349,23 @@ function JournalPage(props) {
 					color: props.colors.foreground
 				}));
 				append(__nsh_hv36, __nsh_hv37);
+				insert(__nsh_hv36, component(JournalPlates, {
+					linked: draft$1,
+					get accent() {
+						return props.colors.accent;
+					},
+					get fontSize() {
+						return composerFont();
+					},
+					get lineHeight() {
+						return composerLine();
+					},
+					padding: {
+						left: COMPOSER_PAD_X,
+						right: 8,
+						y: COMPOSER_PAD_Y
+					}
+				}), __nsh_hv37);
 				insert(__nsh_hv36, component(EditorCaret, {
 					caret: composerCaret,
 					get color() {
@@ -3444,7 +4418,7 @@ function JournalPage(props) {
 			})(),
 			() => journalDraft().trim() ? (() => {
 				const __nsh_hv43 = element("view");
-				prop(__nsh_hv43, "onPress", () => send(journalDraft()));
+				prop(__nsh_hv43, "onPress", send);
 				prop(__nsh_hv43, "role", "button");
 				prop(__nsh_hv43, "accessibilityLabel", "Отправить запись");
 				prop(__nsh_hv43, "class", "shrink-0 items-center justify-center");
@@ -3587,6 +4561,9 @@ function JournalPage(props) {
 			},
 			retryLabel: "Повторить загрузку дневника"
 		}), __nsh_hv17);
+		insert(__nsh_hv16, component(JournalPicker, { get colors() {
+			return props.colors;
+		} }));
 		append(__nsh_hv15, __nsh_hv16);
 		return __nsh_hv15;
 	})();
@@ -3595,283 +4572,6 @@ function JournalPage(props) {
 //#endregion
 //#region fonts.ts
 const MONO = "Geist Mono";
-
-//#endregion
-//#region note-look.ts
-const LINK_LINE = .35;
-const NOTE_CARET_WIDTH = 2.5;
-const noteCaret = (colors) => ({
-	backgroundColor: colors.accent,
-	width: NOTE_CARET_WIDTH,
-	marginLeft: -.5,
-	borderRadius: NOTE_CARET_WIDTH / 2
-});
-function useHiddenScrollbar() {
-	Scrollbar.setTheme({ vertical: {
-		thumbStyle: { opacity: 0 },
-		style: { width: 0 }
-	} });
-	cleanup(() => Scrollbar.setTheme(null));
-}
-
-//#endregion
-//#region note-mention.tsx
-const MENTION = "noteMention";
-const SITE = "siteLink";
-const ADDRESS = "atlas://note/";
-let library$1;
-let palette;
-let onDark;
-function bindMentionColors(next, dark) {
-	palette = next;
-	onDark = dark;
-}
-function bindMentionLibrary(next) {
-	library$1 = next;
-}
-const mentionLabel = (node) => (node.type === MENTION ? library$1.title(String(node.attrs?.id)) : null) ?? String(node.attrs?.label ?? "");
-const isSite = (node) => node.type === SITE;
-const isMention = (node) => {
-	const type = node?.type;
-	return type === MENTION || type === "siteLink";
-};
-function wordsOf$2(node) {
-	return isMention(node) ? mentionLabel(node) : node?.text ?? "";
-}
-const linkOf = (node) => node?.marks?.find((mark) => mark.type === "link");
-function mapNodes(node, map) {
-	if (!Array.isArray(node.content)) return map(node);
-	return {
-		...node,
-		content: node.content.map((child, at, all) => Array.isArray(child.content) ? mapNodes(child, map) : map(child, all[at - 1], all[at + 1]))
-	};
-}
-const noteAddress = (node) => {
-	const href = String(linkOf(node)?.attrs?.href);
-	return href.startsWith(ADDRESS) ? href : null;
-};
-function joinNames(node) {
-	if (!Array.isArray(node.content)) return node;
-	const content = [];
-	for (const child of node.content) {
-		const last = content[content.length - 1];
-		const address = noteAddress(child);
-		if (address && address === noteAddress(last)) content[content.length - 1] = {
-			...last,
-			text: `${last.text}${child.text}`
-		};
-		else content.push(joinNames(child));
-	}
-	return {
-		...node,
-		content
-	};
-}
-function mentionsFromLinks(doc) {
-	return mapNodes(joinNames(doc), (leaf, before, after) => {
-		const link = linkOf(leaf);
-		if (!link) return leaf;
-		const href = String(link.attrs?.href);
-		const marks = leaf.marks?.filter((mark) => mark !== link) ?? [];
-		if (/^https?:/i.test(href)) {
-			if ([before, after].some((near) => linkOf(near)?.attrs?.href === href) || !leaf.text?.trim()) return leaf;
-			return {
-				type: SITE,
-				attrs: {
-					href,
-					label: leaf.text
-				},
-				...marks.length ? { marks } : {}
-			};
-		}
-		if (!href.startsWith(ADDRESS)) return leaf;
-		const id = decodeURIComponent(href.slice(13));
-		return {
-			type: MENTION,
-			attrs: {
-				id,
-				label: library$1.title(id) ?? leaf.text ?? ""
-			},
-			...marks.length ? { marks } : {}
-		};
-	});
-}
-function mentionsToLinks(doc) {
-	return mapNodes(doc, (leaf) => {
-		if (!isMention(leaf)) return leaf;
-		const href = isSite(leaf) ? String(leaf.attrs?.href) : `${ADDRESS}${encodeURIComponent(String(leaf.attrs?.id))}`;
-		return {
-			type: "text",
-			text: mentionLabel(leaf) || "Без названия",
-			marks: [...leaf.marks ?? [], {
-				type: "link",
-				attrs: { href }
-			}]
-		};
-	});
-}
-function mentionsToWords(doc) {
-	return mapNodes(doc, (leaf) => isSite(leaf) ? mentionsToLinks(leaf) : isMention(leaf) ? {
-		type: "text",
-		text: mentionLabel(leaf) || "Без названия",
-		...leaf.marks?.length ? { marks: leaf.marks } : {}
-	} : leaf);
-}
-function hasMention(doc) {
-	const node = doc;
-	return isMention(node) || (node?.content ?? []).some(hasMention);
-}
-const hasMentionAddress = (text) => text.includes(ADDRESS);
-function sizeAround(props) {
-	library$1.revision();
-	const pos = props.getPos();
-	if (pos != null) {
-		const around = props.editor.resolve(pos);
-		if (around.parent === "heading") {
-			const heading = props.editor.nodeAt(around.start - 1);
-			const level = Number(heading?.attrs?.level ?? 1);
-			return {
-				fontSize: headingFontSize(level),
-				lineHeight: headingLineHeight(level),
-				fontWeight: "700"
-			};
-		}
-	}
-	return {
-		fontSize: textSize(),
-		lineHeight: Math.round(textSize() * 1.5),
-		fontWeight: 450
-	};
-}
-const NAME_MAX$1 = 400;
-function MentionLink(props) {
-	const ink = () => {
-		if (props.lit) return palette().accent;
-		return props.gone ? palette().muted : palette().foreground;
-	};
-	const iconSize = () => Math.round(props.size.fontSize * .875);
-	return (() => {
-		const __nsh_hv0 = element("view");
-		prop(__nsh_hv0, "class", "flex-row items-center");
-		bindProp(__nsh_hv0, "style", () => ({
-			height: props.size.lineHeight,
-			gap: 4,
-			borderRadius: 4,
-			backgroundColor: props.selected ? colorAlpha(palette().accent, .25) : "transparent"
-		}));
-		const __nsh_hv3 = element("text");
-		prop(__nsh_hv3, "class", "truncate");
-		bindProp(__nsh_hv3, "style", () => ({
-			...props.size,
-			maxWidth: NAME_MAX$1,
-			color: ink(),
-			textDecorationLine: props.gone ? "none" : "underline",
-			textDecorationColor: props.lit ? ink() : colorAlpha(ink(), LINK_LINE)
-		}));
-		insert(__nsh_hv3, () => props.label);
-		append(__nsh_hv0, __nsh_hv3);
-		insert(__nsh_hv0, () => props.picture ? (() => {
-			const __nsh_hv1 = element("view");
-			prop(__nsh_hv1, "class", "items-center justify-center");
-			bindProp(__nsh_hv1, "style", () => ({
-				width: iconSize() + 2,
-				height: iconSize() + 2,
-				borderRadius: 4,
-				backgroundColor: props.picture.dark && onDark() ? palette().foreground : "transparent"
-			}));
-			const __nsh_hv2 = element("image");
-			bindProp(__nsh_hv2, "src", () => props.picture.src);
-			bindProp(__nsh_hv2, "style", () => ({
-				width: iconSize(),
-				height: iconSize(),
-				borderRadius: 3
-			}));
-			append(__nsh_hv1, __nsh_hv2);
-			return __nsh_hv1;
-		})() : component(Glyph, {
-			get name() {
-				return props.icon;
-			},
-			get size() {
-				return iconSize();
-			},
-			get color() {
-				return props.lit ? palette().accent : palette().muted;
-			}
-		}), __nsh_hv3);
-		return __nsh_hv0;
-	})();
-}
-function MentionView(props) {
-	const id = () => String(props.node.attrs?.id);
-	const gone = () => library$1.title(id()) === null;
-	const label = () => mentionLabel(props.node) || "Без названия";
-	const over = signal(false);
-	return (() => {
-		const __nsh_hv4 = element("view");
-		prop(__nsh_hv4, "role", "link");
-		prop(__nsh_hv4, "onMouseEnter", () => over.set(true));
-		prop(__nsh_hv4, "onMouseLeave", () => over.set(false));
-		bindProp(__nsh_hv4, "accessibilityLabel", () => `Заметка «${label()}»`);
-		prop(__nsh_hv4, "onPress", () => {
-			if (!gone()) library$1.open(id());
-		});
-		bindProp(__nsh_hv4, "style", () => ({ cursor: gone() ? "default" : "pointer" }));
-		insert(__nsh_hv4, component(MentionLink, {
-			icon: "noteSolid",
-			get label() {
-				return label();
-			},
-			get gone() {
-				return gone();
-			},
-			get selected() {
-				return props.selected;
-			},
-			get lit() {
-				return over() && !gone();
-			},
-			get size() {
-				return sizeAround(props);
-			}
-		}));
-		return __nsh_hv4;
-	})();
-}
-const noteMention = defineExtension({
-	name: MENTION,
-	node: {
-		group: "inline",
-		inline: true,
-		atom: true,
-		selectable: true,
-		attrs: {
-			id: {},
-			label: { default: "" }
-		},
-		renderText: "{label}"
-	},
-	addNodeView: () => MentionView
-});
-const ROWS$1 = 50;
-function mentionRows(query) {
-	const wanted = query.trim().toLowerCase();
-	return library$1.targets().filter((note) => note.title.toLowerCase().includes(wanted)).slice(0, ROWS$1).map((note) => ({
-		label: note.title,
-		spoken: `Сослаться на «${note.title}»`,
-		icon: "note",
-		make: () => insertContent([{
-			type: MENTION,
-			attrs: {
-				id: note.id,
-				label: note.title
-			}
-		}, {
-			type: "text",
-			text: " "
-		}])
-	}));
-}
 
 //#endregion
 //#region note-blocks.ts
@@ -4007,26 +4707,149 @@ function copiesAsWords(doc, from, to) {
 	if (!whole) return true;
 	return node.type === "paragraph" && !indent && (node.content ?? []).every((child) => typeof child.text === "string" && !child.marks?.length);
 }
-function blockCopy(session, markdownOf) {
+const hasPicture = (node) => node.type === "image" || !!node.content?.some(hasPicture);
+const withoutPictures = (node) => node.content ? {
+	...node,
+	content: node.content.filter((child) => child.type !== "image").map(withoutPictures)
+} : node;
+function selected$1(live) {
+	const selection = live.selection;
+	const { type, anchor } = selection;
+	const whole = type === "all";
+	const picked = type === "node";
+	const head = picked ? (anchor ?? 0) + 1 : selection.head;
+	const from = whole ? 0 : Math.min(anchor ?? NaN, head ?? NaN);
+	const to = whole ? Number.MAX_SAFE_INTEGER : Math.max(anchor, head);
+	if (Number.isNaN(from) || from === to) return null;
+	const doc = live.getJSON();
+	return {
+		doc,
+		from,
+		to,
+		whole,
+		picked,
+		cut: cutOf(doc, from, to)
+	};
+}
+function selectsPicture(live) {
+	const part = selected$1(live);
+	return !!part && hasPicture(part.cut);
+}
+function copySelection(live, remove, markdownOf, htmlOf) {
+	const part = selected$1(live);
+	if (!part) return false;
+	const { doc, from, to, whole, picked, cut } = part;
+	if ((whole || picked) && !hasPicture(cut)) return false;
+	if (hasPicture(cut)) Clipboard.write({
+		text: markdownOf(withoutPictures(cut)).trim(),
+		html: htmlOf(cut)
+	});
+	else if (hasMention(cut)) Clipboard.writeText(markdownOf(cut).trim());
+	else if (copiesAsWords(doc, from, to)) Clipboard.writeText(live.textBetween(from, to, "\n"));
+	else return false;
+	if (remove) live.run({ command: "deleteSelection" });
+	return true;
+}
+function blockCopy(session, markdownOf, htmlOf) {
 	const plugin = new RichEditorPlugin("note-block-copy");
 	plugin.captureKeys(["Mod-c", "Mod-x"], (key) => {
 		const live = session();
-		if (!live) return false;
-		const { anchor, head } = live.selection;
-		if (typeof anchor !== "number" || typeof head !== "number") return false;
-		const from = Math.min(anchor, head);
-		const to = Math.max(anchor, head);
-		if (from === to) return false;
-		const doc = live.getJSON();
-		const cut = cutOf(doc, from, to);
-		if (hasMention(cut)) Clipboard.writeText(markdownOf(cut).trim());
-		else if (copiesAsWords(doc, from, to)) Clipboard.writeText(live.textBetween(from, to, "\n"));
-		else return false;
-		if (key === "Mod-x") live.run({ command: "deleteSelection" });
-		return true;
+		return !!live && copySelection(live, key === "Mod-x", markdownOf, htmlOf);
 	});
 	plugin.capturing = true;
 	return plugin;
+}
+
+//#endregion
+//#region note-body.ts
+const notePage = signal(null);
+function readyVersion(id) {
+	const page = notePage();
+	return page?.at === "ready" && page.id === id ? page.version : null;
+}
+const pageWait = computed(() => {
+	const page = notePage();
+	return page && page.at !== "ready" ? page.at : null;
+});
+let read$1 = () => {};
+let requests$2 = 0;
+const waiting$2 = /* @__PURE__ */ new Map();
+const bindBodyReader = (next) => {
+	read$1 = next;
+};
+function askBody(id, then) {
+	requests$2 += 1;
+	waiting$2.set(requests$2, then);
+	read$1(id, requests$2);
+}
+function receiveNoteBody(answer) {
+	const then = waiting$2.get(answer.request);
+	waiting$2.delete(answer.request);
+	then?.(answer);
+}
+
+//#endregion
+//#region note-row.ts
+const BEFORE = 40;
+const AFTER = 60;
+const head = (text, units) => text.slice(0, units).replace(/[\uD800-\uDBFF]$/, "");
+const tail = (text, units) => text.slice(-units).replace(/^[\uDC00-\uDFFF]/, "");
+const wordsBefore = (words) => words.length > BEFORE ? `…${tail(words, BEFORE).replace(/^\S*\s+/, "")}` : words;
+const wordsAfter = (words) => words.length > AFTER ? `${head(words, AFTER).replace(/\s+\S*$/, "")}…` : words;
+function changedRows(rows, { upsert, remove }) {
+	const out = new Set([...remove, ...upsert.map((row) => row.id)].map(String));
+	const next = [];
+	let laid = 0;
+	for (const row of rows) {
+		if (out.has(String(row.id))) continue;
+		while (laid < upsert.length && goesBefore(upsert[laid], row)) next.push(upsert[laid++]);
+		next.push(row);
+	}
+	return next.concat(upsert.slice(laid));
+}
+function goesBefore(left, right) {
+	const [a, b] = [String(left.updatedAt), String(right.updatedAt)];
+	return a === b ? String(left.id) < String(right.id) : a > b;
+}
+
+//#endregion
+//#region journal-mentions.ts
+let journal = null;
+function bindJournalMentions(next) {
+	journal = next;
+}
+const openJournalMention = (id) => journal?.open(id);
+function journalMentions(id) {
+	return [...journal?.entries() ?? []].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).flatMap((entry) => {
+		const named = entryNames(entry.text, id);
+		return named ? [{
+			...named,
+			id: entry.id,
+			day: dayOf(entry)
+		}] : [];
+	});
+}
+function dayOf({ createdAt }) {
+	const date = new Date(createdAt);
+	return Number.isNaN(date.valueOf()) ? createdAt : formatJournalDay({
+		kind: "dated",
+		key: "",
+		date,
+		entries: []
+	});
+}
+function entryNames(text, id) {
+	for (const line of text.split("\n")) {
+		const pieces = journalPieces(line);
+		const at = pieces.findIndex((one) => typeof one !== "string" && one.id === id);
+		if (at < 0) continue;
+		const words = (part) => journalWords(part.map((one) => typeof one === "string" ? one : one.raw).join(""));
+		return {
+			before: wordsBefore(words(pieces.slice(0, at))),
+			after: wordsAfter(words(pieces.slice(at + 1)))
+		};
+	}
+	return null;
 }
 
 //#endregion
@@ -4078,81 +4901,103 @@ function createBacklinks() {
 
 //#endregion
 //#region note-backlinks-view.tsx
-const ROW$1 = 46;
-const backlinksHeight = (count) => 59 + ROW$1 * count;
+const LINE = 32;
+const GAP$2 = 4;
+const FOOT = 16;
+const ROW$2 = 36;
+const BORDER = 1;
+const tableHeight = (count) => count * ROW$2 + 2;
+const backlinksHeight = (count, open) => LINE + (open ? GAP$2 + tableHeight(count) : 0) + FOOT;
 function NoteBacklinks(props) {
+	const title = (item) => item.day ? `Дневник, ${item.day}` : props.title(item.id);
 	return (() => {
 		const __nsh_hv0 = element("view");
 		prop(__nsh_hv0, "testID", "note-backlinks");
-		prop(__nsh_hv0, "class", "flex-col");
 		bindProp(__nsh_hv0, "style", () => ({
-			height: backlinksHeight(props.items.length),
-			paddingTop: 16,
+			height: backlinksHeight(props.items.length, props.open),
 			paddingHorizontal: props.pad
 		}));
 		const __nsh_hv1 = element("view");
-		prop(__nsh_hv1, "class", "border-t");
-		bindProp(__nsh_hv1, "style", () => ({
-			borderColor: props.colors.border,
-			paddingTop: 10
-		}));
+		prop(__nsh_hv1, "role", "button");
+		prop(__nsh_hv1, "focusable", true);
+		bindProp(__nsh_hv1, "accessibilityLabel", () => `Где упоминается: ${props.items.length}`);
+		bindProp(__nsh_hv1, "accessibilityState", () => ({ expanded: props.open }));
+		prop(__nsh_hv1, "onPress", () => props.onToggle());
+		prop(__nsh_hv1, "class", "flex-row items-center justify-between");
+		bindProp(__nsh_hv1, "hoverStyle", () => ({ backgroundColor: props.hover }));
+		prop(__nsh_hv1, "style", {
+			height: LINE,
+			marginHorizontal: -8,
+			paddingHorizontal: 8,
+			borderRadius: 8,
+			cursor: "pointer"
+		});
 		const __nsh_hv2 = element("text");
 		bindProp(__nsh_hv2, "style", () => ({
-			fontSize: 12,
-			lineHeight: 16,
-			marginBottom: 4,
+			fontSize: 13,
 			color: props.colors.muted
 		}));
-		insert(__nsh_hv2, () => `Где упоминается · ${props.items.length}`);
+		const __nsh_hv3 = text("Где упоминается");
+		append(__nsh_hv2, __nsh_hv3);
+		const __nsh_hv4 = element("text");
+		bindProp(__nsh_hv4, "style", () => ({
+			fontSize: 13,
+			color: props.colors.muted
+		}));
+		insert(__nsh_hv4, () => String(props.items.length));
 		append(__nsh_hv1, __nsh_hv2);
-		insert(__nsh_hv1, each(() => props.items, (item) => (() => {
-			const __nsh_hv3 = element("view");
-			prop(__nsh_hv3, "role", "button");
-			prop(__nsh_hv3, "focusable", true);
-			bindProp(__nsh_hv3, "accessibilityLabel", () => `Открыть «${props.title(item().id)}»`);
-			prop(__nsh_hv3, "onPress", () => props.onOpen(item().id));
-			prop(__nsh_hv3, "class", "flex-col justify-center");
-			bindProp(__nsh_hv3, "hoverStyle", () => ({ backgroundColor: props.hover }));
-			prop(__nsh_hv3, "style", {
-				height: ROW$1,
-				marginHorizontal: -8,
-				paddingHorizontal: 8,
-				borderRadius: 8,
-				cursor: "pointer"
-			});
-			const __nsh_hv4 = element("view");
-			prop(__nsh_hv4, "class", "flex-row items-center");
-			prop(__nsh_hv4, "style", { gap: 6 });
-			const __nsh_hv5 = element("text");
-			prop(__nsh_hv5, "class", "min-w-0 flex-1 truncate");
-			bindProp(__nsh_hv5, "style", () => ({
-				fontSize: 14,
-				lineHeight: 20,
-				color: props.colors.foreground
-			}));
-			insert(__nsh_hv5, () => props.title(item().id));
-			append(__nsh_hv4, __nsh_hv5);
-			insert(__nsh_hv4, component(Glyph, {
-				name: "note",
-				size: 14,
-				get color() {
-					return props.colors.muted;
-				}
-			}), __nsh_hv5);
-			const __nsh_hv6 = element("text");
-			prop(__nsh_hv6, "class", "truncate");
-			bindProp(__nsh_hv6, "style", () => ({
-				fontSize: 12,
-				lineHeight: 18,
-				paddingLeft: 20,
-				color: props.colors.muted
-			}));
-			insert(__nsh_hv6, () => `${item().before}${props.name}${item().after}`);
-			append(__nsh_hv3, __nsh_hv4);
-			append(__nsh_hv3, __nsh_hv6);
-			return __nsh_hv3;
-		})(), (item) => item.id));
+		append(__nsh_hv1, __nsh_hv4);
 		append(__nsh_hv0, __nsh_hv1);
+		insert(__nsh_hv0, () => props.open && (() => {
+			const __nsh_hv5 = element("view");
+			prop(__nsh_hv5, "testID", "note-backlinks-list");
+			bindProp(__nsh_hv5, "style", () => ({
+				height: tableHeight(props.items.length),
+				marginTop: GAP$2,
+				marginHorizontal: -8,
+				borderWidth: BORDER,
+				borderColor: props.colors.border,
+				borderRadius: 8,
+				backgroundColor: props.colors.card,
+				overflow: "hidden"
+			}));
+			insert(__nsh_hv5, each(() => props.items, (item, index) => (() => {
+				const __nsh_hv6 = element("view");
+				prop(__nsh_hv6, "role", "button");
+				prop(__nsh_hv6, "focusable", true);
+				bindProp(__nsh_hv6, "accessibilityLabel", () => `Открыть «${title(item())}»`);
+				prop(__nsh_hv6, "onPress", () => props.onOpen(item()));
+				prop(__nsh_hv6, "class", "flex-row items-center");
+				bindProp(__nsh_hv6, "hoverStyle", () => ({ backgroundColor: props.hover }));
+				bindProp(__nsh_hv6, "style", () => ({
+					height: ROW$2,
+					gap: 8,
+					paddingHorizontal: 7,
+					borderTopWidth: index() > 0 ? 1 : 0,
+					borderColor: props.colors.border,
+					cursor: "pointer"
+				}));
+				const __nsh_hv7 = element("text");
+				prop(__nsh_hv7, "class", "min-w-0 flex-1 truncate");
+				bindProp(__nsh_hv7, "style", () => ({
+					fontSize: 14,
+					color: props.colors.foreground
+				}));
+				insert(__nsh_hv7, () => title(item()));
+				append(__nsh_hv6, __nsh_hv7);
+				insert(__nsh_hv6, component(Glyph, {
+					get name() {
+						return item().day ? "journal" : "note";
+					},
+					size: 16,
+					get color() {
+						return props.colors.muted;
+					}
+				}));
+				return __nsh_hv6;
+			})(), (item) => item.id));
+			return __nsh_hv5;
+		})());
 		return __nsh_hv0;
 	})();
 }
@@ -4164,11 +5009,11 @@ function bindSites(next) {
 	host$1 = next;
 }
 const icons = signal({});
-const asked$3 = /* @__PURE__ */ new Set();
+const asked$4 = /* @__PURE__ */ new Set();
 const unnamed = /* @__PURE__ */ new Set();
-function ask(url) {
-	if (asked$3.has(url)) return;
-	asked$3.add(url);
+function ask$1(url) {
+	if (asked$4.has(url)) return;
+	asked$4.add(url);
 	host$1.preview(url);
 }
 function eachNode(doc, visit) {
@@ -4240,7 +5085,7 @@ function SiteView(props) {
 	const href = () => String(props.node.attrs?.href);
 	const label = () => String(props.node.attrs?.label);
 	const over = signal(false);
-	effect(() => ask(href()));
+	effect(() => ask$1(href()));
 	const menu = (at) => {
 		const pos = props.getPos();
 		if (pos == null) return;
@@ -4323,7 +5168,7 @@ const siteLink = defineExtension({
 //#region note-link-field.tsx
 const LINK_FIELD_WIDTH = 400;
 const target = signal(null);
-const spot$1 = signal(null);
+const spot = signal(null);
 const wrong = signal(false);
 let page$1;
 function bindLinkField(next) {
@@ -4331,10 +5176,10 @@ function bindLinkField(next) {
 }
 const linkFieldOpen = () => target() !== null;
 function show(next) {
-	spot$1.set(null);
+	spot.set(null);
 	wrong.set(false);
 	target.set(next);
-	page$1.place(next.from, (at) => spot$1.set(at));
+	page$1.place(next.from, (at) => spot.set(at));
 }
 function editLink(session, pos) {
 	const node = session.nodeAt(pos);
@@ -4432,11 +5277,11 @@ function LinkField(props) {
 		prop(__nsh_hv1, "class", "absolute flex-col border");
 		prop(__nsh_hv1, "onPress", () => {});
 		bindProp(__nsh_hv1, "style", () => ({
-			...spot$1() ?? {
+			...spot() ?? {
 				left: 0,
 				top: 0
 			},
-			opacity: spot$1() ? 1 : 0,
+			opacity: spot() ? 1 : 0,
 			width: 400,
 			borderRadius: 12,
 			borderColor: props.colors.border,
@@ -4496,294 +5341,48 @@ function LinkField(props) {
 }
 
 //#endregion
-//#region note-picker.tsx
-const WIDTH = 280;
-const FIELD = 38;
-const ROW = 32;
-const PAD = 4;
-const LIST_MAX = 260;
-const PLACEHOLDER = {
-	"/": "Найти блок",
-	"@": "Найти заметку"
-};
-const open$1 = signal(null);
-const query = signal("");
-const index = signal(0);
-const spot = signal(null);
-let page;
-let typed = null;
-let session = null;
-let left = null;
-function bindPicker(next) {
-	page = next;
-}
-const pickerOpen = () => open$1() !== null;
-const placePicker = (next) => spot.set(next);
-function typedAt(live) {
-	if (live.findParentNode("codeBlock")) return null;
-	const selection = live.selection;
-	const at = selection?.anchor;
-	if (selection?.type !== "text" || typeof at !== "number") return null;
-	if ((selection.head ?? at) !== at) return null;
-	const found = /(?:^|\s)([/@])([^\s/@]*)$/.exec(live.textBetween(0, at, "\n"));
-	if (!found) return null;
-	const tail = found[2] ?? "";
-	return {
-		mark: found[1],
-		from: at - tail.length - 1,
-		to: at,
-		tail
-	};
-}
-function syncPicker(live) {
-	if (session && session !== live) return;
-	const next = typedAt(live);
-	if (session) {
-		if (!next || next.from !== typed?.from) {
-			closePicker();
+//#region page-swipe.ts
+const REACH = 80;
+const ACROSS = 2;
+const QUIET = 150;
+const STILL = 4;
+const PUSH = 10;
+function createSwipe(walk, now = Date.now) {
+	let x = 0;
+	let y = 0;
+	let last = -Infinity;
+	let glide = null;
+	return (event) => {
+		if (event.deltaMode !== "points") return;
+		const at = now();
+		const step = Math.abs(event.delta.x);
+		const pushed = glide !== null && glide < STILL && step > glide + PUSH;
+		if (at - last > QUIET || pushed) {
+			x = 0;
+			y = 0;
+			glide = null;
+		}
+		last = at;
+		if (glide !== null) {
+			glide = Math.min(glide, step);
 			return;
 		}
-		const late = next.tail.slice(typed.tail.length);
-		typed = next;
-		if (late) query.set(late + query());
-		return;
-	}
-	if (!next) left = null;
-	if (!next || next.tail) return;
-	if (left?.session === live && left.from === next.from) return;
-	if (!page.rows(next.mark, "").length) return;
-	typed = next;
-	session = live;
-	query.set("");
-	index.set(0);
-	spot.set(null);
-	open$1.set(next.mark);
-	page.place(next.from);
-}
-function closePicker() {
-	if (session && typed) left = {
-		session,
-		from: typed.from
+		x += event.delta.x;
+		y += event.delta.y;
+		if (Math.abs(x) < REACH || Math.abs(x) < Math.abs(y) * ACROSS) return;
+		glide = step;
+		walk(x > 0 ? -1 : 1);
 	};
-	typed = null;
-	session = null;
-	if (pickerOpen()) open$1.set(null);
 }
-function leaveAsText() {
-	const live = session;
-	const words = query().slice(typed?.tail.length ?? 0);
-	closePicker();
-	page.focusCaret();
-	if (live && words) live.run({
-		command: "insertText",
-		text: words
-	});
+let swipe = null;
+function bindSwipe(walk) {
+	swipe = createSwipe(walk);
 }
-function cancel() {
-	const live = session;
-	const range = typed;
-	if (range?.mark === "@") return leaveAsText();
-	closePicker();
-	page.focusCaret();
-	if (live && range) live.run(deleteRange({
-		from: range.from,
-		to: range.to
-	}));
-}
-function pick(row) {
-	const live = session;
-	const range = typed;
-	if (!live || !range) return;
-	if (!row) return leaveAsText();
-	closePicker();
-	page.focusCaret();
-	live.run(chain([deleteRange({
-		from: range.from,
-		to: range.to
-	}), row.make()]));
-	setTimeout(() => page.focusCaret(), 0);
-}
-function NotePicker(props) {
-	const mark = open$1() ?? "/";
-	const rows = () => page.rows(mark, query());
-	const ink = (amount) => mixHex(props.colors.card, props.colors.foreground, amount);
-	let list = null;
-	let scrolled = 0;
-	let held = false;
-	let leaving = null;
-	cleanup(() => {
-		if (leaving) clearTimeout(leaving);
-	});
-	const hold = () => {
-		held = true;
-	};
-	const show = (row) => {
-		index.set(row);
-		const top = row * ROW;
-		if (top < scrolled) scrolled = top;
-		else if (top + ROW > scrolled + LIST_MAX - PAD) scrolled = top + ROW - LIST_MAX + PAD;
-		else return;
-		list?.scrollTo({
-			y: scrolled,
-			animated: false
-		});
-	};
-	const move = (step) => {
-		const count = rows().length;
-		if (count) show((index() + step + count) % count);
-	};
-	effect(() => keymap.bind({
-		up: () => move(-1),
-		down: () => move(1),
-		tab: () => pick(rows()[index()]),
-		escape: cancel
-	}, {
-		when: "always",
-		overFocused: true,
-		repeat: true
-	}));
-	effect(() => {
-		if (query()) return;
-		return keymap.bind("backspace", () => {
-			const live = session;
-			const range = typed;
-			closePicker();
-			page.focusCaret();
-			if (live && range) live.run(deleteRange({
-				from: range.from,
-				to: range.to
-			}));
-		}, {
-			when: "always",
-			overFocused: true
-		});
-	});
-	return (() => {
-		const __nsh_hv0 = element("view");
-		prop(__nsh_hv0, "testID", "note-picker");
-		prop(__nsh_hv0, "class", "absolute flex-col border");
-		prop(__nsh_hv0, "onPressDown", hold);
-		prop(__nsh_hv0, "onPress", () => {});
-		bindProp(__nsh_hv0, "style", () => ({
-			...spot() ?? {
-				left: 0,
-				top: 0
-			},
-			opacity: spot() ? 1 : 0,
-			width: WIDTH,
-			borderRadius: 12,
-			borderColor: props.colors.border,
-			backgroundColor: props.colors.card,
-			boxShadow: "0 8px 24px rgba(0,0,0,0.24)"
-		}));
-		const __nsh_hv1 = element("input");
-		prop(__nsh_hv1, "autoFocus", true);
-		bindProp(__nsh_hv1, "value", () => query());
-		bindProp(__nsh_hv1, "accessibilityLabel", () => PLACEHOLDER[mark]);
-		bindProp(__nsh_hv1, "placeholder", () => PLACEHOLDER[mark]);
-		prop(__nsh_hv1, "onChange", (event) => {
-			if (event.value.startsWith(" ")) {
-				query.set(event.value);
-				leaveAsText();
-				return;
-			}
-			LayoutAnimation.configureNext({
-				duration: 120,
-				update: {
-					type: "easeOut",
-					duration: 120
-				}
-			});
-			query.set(event.value);
-			show(0);
-		});
-		prop(__nsh_hv1, "onSubmit", () => pick(rows()[index()]));
-		prop(__nsh_hv1, "onFocus", () => {
-			held = false;
-		});
-		prop(__nsh_hv1, "onBlur", () => {
-			leaving = setTimeout(() => {
-				if (!held) closePicker();
-			}, 50);
-		});
-		bindProp(__nsh_hv1, "style", () => ({
-			height: FIELD,
-			paddingHorizontal: 14,
-			fontSize: 14,
-			backgroundColor: "transparent",
-			borderWidth: 0,
-			color: props.colors.foreground,
-			placeholderColor: props.colors.muted
-		}));
-		const __nsh_hv2 = element("scroll");
-		prop(__nsh_hv2, "ref", (node) => {
-			list = node;
-		});
-		prop(__nsh_hv2, "onScroll", (event) => {
-			scrolled = event.offset.y;
-		});
-		prop(__nsh_hv2, "style", {
-			maxHeight: LIST_MAX,
-			paddingBottom: PAD
-		});
-		prop(__nsh_hv2, "scrollbar", false);
-		insert(__nsh_hv2, [() => rows().length === 0 && (() => {
-			const __nsh_hv3 = element("text");
-			bindProp(__nsh_hv3, "style", () => ({
-				color: props.colors.muted,
-				fontSize: 13,
-				paddingHorizontal: 14,
-				paddingVertical: 7
-			}));
-			const __nsh_hv4 = text("Ничего не найдено");
-			append(__nsh_hv3, __nsh_hv4);
-			return __nsh_hv3;
-		})(), () => rows().map((row, at) => (() => {
-			const __nsh_hv5 = element("view");
-			prop(__nsh_hv5, "class", "flex-row items-center");
-			prop(__nsh_hv5, "role", "button");
-			bindProp(__nsh_hv5, "accessibilityLabel", () => row.spoken ?? row.label);
-			bindProp(__nsh_hv5, "accessibilityState", () => ({ selected: at === index() }));
-			prop(__nsh_hv5, "onPressDown", hold);
-			prop(__nsh_hv5, "onPress", () => pick(row));
-			bindProp(__nsh_hv5, "hoverStyle", () => at === index() ? void 0 : { backgroundColor: ink(.05) });
-			bindProp(__nsh_hv5, "style", () => ({
-				height: ROW,
-				marginHorizontal: PAD,
-				paddingHorizontal: 10,
-				borderRadius: 8,
-				gap: 8,
-				cursor: "pointer",
-				backgroundColor: at === index() ? ink(.09) : "transparent"
-			}));
-			const __nsh_hv6 = element("text");
-			prop(__nsh_hv6, "class", "min-w-0 flex-1 truncate");
-			bindProp(__nsh_hv6, "style", () => ({
-				color: props.colors.foreground,
-				fontSize: 14
-			}));
-			insert(__nsh_hv6, () => row.label);
-			append(__nsh_hv5, __nsh_hv6);
-			insert(__nsh_hv5, () => row.icon ? component(Glyph, {
-				get name() {
-					return row.icon;
-				},
-				size: 15,
-				get color() {
-					return at === index() ? props.colors.foreground : props.colors.muted;
-				}
-			}) : null, __nsh_hv6);
-			return __nsh_hv5;
-		})())]);
-		append(__nsh_hv0, __nsh_hv1);
-		append(__nsh_hv0, __nsh_hv2);
-		return __nsh_hv0;
-	})();
-}
+const swipeWheel = (event) => swipe?.(event);
 
 //#endregion
 //#region highlight.ts
-const WORDS = {
+const WORDS$1 = {
 	rust: "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while",
 	ts: "abstract as async await break case catch class const continue debugger declare default delete do else enum export extends false finally for from function get if implements import in instanceof interface let new null of private protected public readonly return set static super switch this throw true try type typeof undefined var void while yield",
 	js: "async await break case catch class const continue debugger default delete do else export extends false finally for function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while yield",
@@ -4798,7 +5397,7 @@ const WORDS = {
 };
 const WORD_SET = {};
 function wordsOf$1(language) {
-	if (!WORD_SET[language]) WORD_SET[language] = new Set((WORDS[language] ?? "").split(/\s+/).filter(Boolean));
+	if (!WORD_SET[language]) WORD_SET[language] = new Set((WORDS$1[language] ?? "").split(/\s+/).filter(Boolean));
 	return WORD_SET[language];
 }
 const ALIASES = {
@@ -4838,7 +5437,7 @@ function languageOf(name) {
 	const mapped = ALIASES[key] ?? key;
 	if (!mapped) return "";
 	if (mapped === "html" || mapped === "css" || mapped === "markdown" || mapped === "yaml") return mapped;
-	return WORDS[mapped] ? mapped : "";
+	return WORDS$1[mapped] ? mapped : "";
 }
 const lineComment = {
 	rust: ["//"],
@@ -5246,8 +5845,8 @@ function NoteTitlebar(props) {
 		const __nsh_hv4 = element("view");
 		prop(__nsh_hv4, "class", "h-full flex-row items-center justify-center");
 		bindProp(__nsh_hv4, "style", () => ({
-			paddingLeft: NAME_CLEARANCE,
-			paddingRight: NAME_CLEARANCE,
+			paddingLeft: Math.max(NAME_CLEARANCE, pageNavRoom() + 8),
+			paddingRight: Math.max(NAME_CLEARANCE, pageNavRoom() + 8),
 			pointerEvents: "box-none",
 			opacity: named() ? 1 : 0,
 			transform: [{ translateY: named() ? 0 : BUTTON_SIZE }],
@@ -5389,25 +5988,26 @@ function NoteTitlebar(props) {
 //#endregion
 //#region note-save.ts
 const sending = signal(null);
-const kept = signal([]);
+const kept$1 = signal([]);
 let send$1 = () => {};
 const bindNoteSender = (next) => {
 	send$1 = next;
 };
-const hasUnsavedDrafts = computed(() => sending() !== null || kept().length > 0);
-const keptDraft = (id) => kept().find((draft) => draft.id === id) ?? null;
+const hasUnsavedDrafts = computed(() => sending() !== null || kept$1().length > 0);
+const keptDraft = (id) => kept$1().find((draft) => draft.id === id) ?? null;
+const isSending = (draft) => untracked(sending) === draft;
 function unsavedDraft(id) {
 	const away = sending();
 	return keptDraft(id) ?? (away?.id === id ? away : null);
 }
 function troubledDraft(id) {
-	return kept().find((draft) => draft.trouble && (!id || draft.id === id)) ?? null;
+	return kept$1().find((draft) => draft.trouble && (!id || draft.id === id)) ?? null;
 }
 function dropDraft(id) {
-	if (keptDraft(id)) kept.set(kept().filter((draft) => draft.id !== id));
+	if (keptDraft(id)) kept$1.set(kept$1().filter((draft) => draft.id !== id));
 }
 function keep(draft, trouble) {
-	kept.set([...kept().filter((other) => other.id !== draft.id), {
+	kept$1.set([...kept$1().filter((other) => other.id !== draft.id), {
 		...draft,
 		trouble
 	}]);
@@ -5432,7 +6032,7 @@ function submitDraft(from) {
 }
 function sendKeptDrafts() {
 	if (sending()) return;
-	const next = kept().find((draft) => !draft.trouble);
+	const next = kept$1().find((draft) => !draft.trouble);
 	if (next) submitDraft(next);
 }
 function draftStored(id, version) {
@@ -5459,11 +6059,609 @@ function draftRefused(id, theirs) {
 	if (draft) keep(draft, { theirs });
 }
 function refreshTroubles(library) {
-	if (!kept().some((draft) => draft.trouble)) return;
-	kept.set(kept().map((draft) => draft.trouble ? {
+	if (!kept$1().some((draft) => draft.trouble)) return;
+	kept$1.set(kept$1().map((draft) => draft.trouble ? {
 		...draft,
 		trouble: { theirs: library.find((note) => note.id === draft.id) ?? null }
 	} : draft));
+}
+
+//#endregion
+//#region note-picture-files.ts
+const ADDRESS = "mundus://image/";
+const MAX_PICTURE = 67108864;
+const PICTURES_KEPT = 67108864;
+let commands$1 = null;
+function bindPictureFiles(next) {
+	commands$1 = next;
+}
+const held = /* @__PURE__ */ new Map();
+const waiting$1 = /* @__PURE__ */ new Map();
+let requests$1 = 0;
+function entry(sha256) {
+	const found = held.get(sha256) ?? {
+		data: signal(null),
+		failed: signal(false),
+		users: 0,
+		asked: false,
+		again: false
+	};
+	held.delete(sha256);
+	held.set(sha256, found);
+	return found;
+}
+function ask(sha256, one, news = false) {
+	if (untracked(one.data) !== null || !commands$1) return;
+	if (one.asked) {
+		one.again ||= news;
+		return;
+	}
+	one.asked = true;
+	commands$1.read(sha256);
+}
+function trim() {
+	let size = 0;
+	for (const one of held.values()) size += untracked(one.data)?.length ?? 0;
+	for (const [sha256, one] of held) {
+		if (one.users || one.asked) continue;
+		const length = untracked(one.data)?.length ?? 0;
+		if (length && size <= 67108864) continue;
+		held.delete(sha256);
+		size -= length;
+	}
+}
+function holdPicture(src) {
+	if (!src.startsWith(ADDRESS)) return {
+		data: () => src || null,
+		failed: () => false,
+		release() {}
+	};
+	const sha256 = src.slice(15);
+	const one = entry(sha256);
+	one.users += 1;
+	ask(sha256, one);
+	return {
+		data: () => one.data(),
+		failed: () => one.failed(),
+		release() {
+			one.users -= 1;
+			trim();
+		}
+	};
+}
+function pictureRead({ sha256, data, failed }) {
+	const one = held.get(sha256);
+	if (!one) return;
+	one.asked = false;
+	one.data.set(data);
+	one.failed.set(!!failed);
+	const again = one.again;
+	one.again = false;
+	if (again) ask(sha256, one);
+	trim();
+}
+function pictureArrived(sha256) {
+	const one = held.get(sha256);
+	if (one) ask(sha256, one, true);
+}
+function retryPictures() {
+	for (const [sha256, one] of held) if (one.users) ask(sha256, one, true);
+}
+function storePicture(name, mime, bytes) {
+	if (!commands$1) return Promise.resolve({ error: "failed" });
+	const data = Buffer.from(bytes).toString("base64");
+	const request = ++requests$1;
+	return new Promise((done) => {
+		waiting$1.set(request, ({ sha256, error }) => {
+			if (!sha256) return done({ error: error ?? "failed" });
+			entry(sha256).data.set(`data:${mime};base64,${data}`);
+			done({ src: ADDRESS + sha256 });
+			setTimeout(trim, 0);
+		});
+		commands$1.store(request, name, mime, data);
+	});
+}
+function pictureStored(answer) {
+	waiting$1.get(answer.request)?.(answer);
+	waiting$1.delete(answer.request);
+}
+
+//#endregion
+//#region note-picture-layout.ts
+const ALBUM_GAP = 8;
+const ROW_MAX = 3;
+const ROW_TALL = 420;
+const PICTURE_MIN = 80;
+const WIDER = 1.5;
+const widestPicture = (column, page) => Math.max(column, Math.min(column * WIDER, page - 32));
+function albumRows(count) {
+	const rows = Math.ceil(count / ROW_MAX);
+	return Array.from({ length: rows }, (_, row) => Math.floor(count / rows) + (row < count % rows ? 1 : 0));
+}
+function pictureBoxes(aspects, room, wanted = room, most = room) {
+	if (aspects.length === 1) {
+		const width = Math.min(Math.max(wanted, 80), most);
+		const side = (room - width) / 2;
+		return [{
+			width,
+			height: width / aspects[0],
+			before: side,
+			after: side
+		}];
+	}
+	const boxes = [];
+	for (const count of albumRows(aspects.length)) {
+		const row = aspects.slice(boxes.length, boxes.length + count);
+		const gaps = 8 * (count - 1);
+		const sum = row.reduce((all, one) => all + one, 0);
+		const height = Math.min((room - gaps) / sum, ROW_TALL);
+		const side = (room - gaps - height * sum) / 2;
+		row.forEach((aspect, at) => boxes.push({
+			width: height * aspect,
+			height,
+			before: at ? 0 : side,
+			after: at === count - 1 ? side : 8
+		}));
+	}
+	return boxes;
+}
+
+//#endregion
+//#region note-picture.tsx
+let column = () => 0;
+let page = () => 0;
+function bindPictureRoom(text, whole) {
+	column = text;
+	page = whole;
+}
+const pictures = signal([]);
+function albumOf(mine) {
+	const near = /* @__PURE__ */ new Map();
+	for (const one of pictures()) {
+		const at = one.group === mine.group ? one.pos() : null;
+		if (at !== null) near.set(at, one);
+	}
+	const at = mine.pos();
+	if (at === null) return [mine];
+	let from = at;
+	while (near.has(from - 1)) from -= 1;
+	const album = [];
+	for (let next = from; near.has(next); next += 1) album.push(near.get(next));
+	return album.length ? album : [mine];
+}
+function PictureView(props, group) {
+	const src = () => String(props.node.attrs.src ?? "");
+	const aspect = signal(0);
+	const dragged = signal(null);
+	const over = signal(false);
+	let start = 0;
+	let grabbed = 0;
+	const mine = {
+		group,
+		pos: () => props.getPos() ?? null,
+		aspect: () => aspect() || 1.5
+	};
+	pictures.set([...untracked(pictures), mine]);
+	cleanup(() => pictures.set(untracked(pictures).filter((one) => one !== mine)));
+	const picture = signal(null);
+	effect(() => {
+		const asked = src();
+		const next = untracked(() => holdPicture(asked));
+		picture.set(next);
+		cleanup(next.release);
+	});
+	const shown = () => picture()?.data() ?? null;
+	const natural = signal(0);
+	effect(() => {
+		const asked = shown();
+		if (!asked) return;
+		Image.getSize(asked).then((size) => {
+			if (asked !== untracked(shown) || !size.width || !size.height) return;
+			natural.set(size.width);
+			aspect.set(size.width / size.height);
+		}, () => {});
+	});
+	const depth = () => {
+		const pos = props.getPos();
+		return pos == null ? 1 : props.editor.resolve(pos).depth;
+	};
+	const room = () => {
+		const inset = Math.ceil((depth() - 1) / 2) * BLOCK_INDENT.orderedList;
+		return Math.max(80, column() - inset - 1);
+	};
+	const most = () => depth() > 1 ? room() : widestPicture(room(), page());
+	const alone = () => albumOf(mine).length === 1;
+	const box = () => {
+		const album = albumOf(mine);
+		const wanted = dragged() ?? (Number(props.node.attrs.width) || Math.min(natural() || room(), room()));
+		return pictureBoxes(album.map((one) => one.aspect()), room(), wanted, most())[album.indexOf(mine)];
+	};
+	const setWidth = (width) => props.updateAttributes({ width });
+	const pick = () => {
+		const pos = props.getPos();
+		if (pos != null) props.editor.run(setNodeSelection(pos));
+	};
+	const part = () => {
+		const pos = props.getPos();
+		if (pos == null) return;
+		const { end } = props.editor.resolve(pos);
+		const attrs = { ...props.node.attrs };
+		props.editor.run(insertContentAt(end + 1, {
+			type: "paragraph",
+			content: [{
+				type: "image",
+				attrs
+			}]
+		}));
+		props.deleteNode();
+	};
+	const menu = (at) => popupNativeMenu([...alone() ? [
+		{
+			label: "По ширине текста",
+			onSelect: () => setWidth(Math.round(room()))
+		},
+		...most() > room() + 1 ? [{
+			label: "Шире текста",
+			onSelect: () => setWidth(Math.round(most()))
+		}] : [],
+		{
+			label: "Исходный размер",
+			onSelect: () => setWidth(null)
+		}
+	] : [{
+		label: "Вынести из альбома",
+		onSelect: part
+	}], {
+		label: "Удалить картинку",
+		icon: "trash",
+		destructive: true,
+		onSelect: () => props.deleteNode()
+	}], at);
+	const handle = (side) => (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "accessibilityLabel", side > 0 ? "Ширина картинки справа" : "Ширина картинки слева");
+		prop(__nsh_hv0, "class", "absolute top-0 bottom-0 items-center justify-center");
+		prop(__nsh_hv0, "onStartShouldSetResponder", () => true);
+		prop(__nsh_hv0, "onResponderTerminationRequest", () => false);
+		prop(__nsh_hv0, "onResponderGrant", (event) => {
+			start = box().width;
+			grabbed = event.pageX;
+		});
+		prop(__nsh_hv0, "onResponderMove", (event) => dragged.set(Math.min(most(), Math.max(80, start + (event.pageX - grabbed) * side * 2))));
+		prop(__nsh_hv0, "onResponderRelease", () => {
+			const width = dragged();
+			if (width !== null) setWidth(Math.round(width));
+			dragged.set(null);
+		});
+		prop(__nsh_hv0, "onResponderTerminate", () => dragged.set(null));
+		prop(__nsh_hv0, "style", {
+			width: 16,
+			[side > 0 ? "right" : "left"]: 0,
+			cursor: "ew-resize"
+		});
+		const __nsh_hv1 = element("view");
+		bindProp(__nsh_hv1, "style", () => ({
+			width: 5,
+			height: 44,
+			borderRadius: 3,
+			borderWidth: 1,
+			borderColor: colorAlpha("#000000", .35),
+			backgroundColor: "#ffffff",
+			opacity: over() || props.selected || dragged() !== null ? .95 : 0
+		}));
+		append(__nsh_hv0, __nsh_hv1);
+		return __nsh_hv0;
+	})();
+	return (() => {
+		const __nsh_hv2 = element("view");
+		bindProp(__nsh_hv2, "style", () => ({
+			width: box().before + box().width + box().after,
+			height: box().height + 8
+		}));
+		const __nsh_hv3 = element("view");
+		prop(__nsh_hv3, "role", "image");
+		bindProp(__nsh_hv3, "accessibilityLabel", () => String(props.node.attrs.alt ?? "") || "Картинка");
+		prop(__nsh_hv3, "onMouseEnter", () => over.set(true));
+		prop(__nsh_hv3, "onMouseLeave", () => over.set(false));
+		prop(__nsh_hv3, "onPress", pick);
+		prop(__nsh_hv3, "onContextMenu", (event) => {
+			pick();
+			menu(event.pagePosition);
+		});
+		bindProp(__nsh_hv3, "style", () => ({
+			marginTop: 4,
+			marginLeft: box().before,
+			flexShrink: 0,
+			width: box().width,
+			height: box().height,
+			cursor: "default"
+		}));
+		insert(__nsh_hv3, [
+			() => shown() ? (() => {
+				const __nsh_hv4 = element("image");
+				bindProp(__nsh_hv4, "src", () => shown());
+				bindProp(__nsh_hv4, "style", () => ({
+					width: box().width,
+					height: box().height,
+					borderRadius: 6,
+					opacity: aspect() ? 1 : 0
+				}));
+				return __nsh_hv4;
+			})() : (() => {
+				const __nsh_hv5 = element("view");
+				prop(__nsh_hv5, "class", "items-center justify-center overflow-hidden");
+				bindProp(__nsh_hv5, "style", () => ({
+					width: box().width,
+					height: box().height,
+					borderRadius: 6,
+					borderWidth: 1,
+					borderColor: pageColors().border
+				}));
+				const __nsh_hv6 = element("text");
+				bindProp(__nsh_hv6, "style", () => ({
+					fontSize: 13,
+					color: pageColors().muted
+				}));
+				insert(__nsh_hv6, () => picture()?.failed() ? "Не удалось прочитать картинку" : "Картинка ещё не получена");
+				append(__nsh_hv5, __nsh_hv6);
+				return __nsh_hv5;
+			})(),
+			() => props.selected && (() => {
+				const __nsh_hv7 = element("view");
+				prop(__nsh_hv7, "class", "absolute left-0 right-0 top-0 bottom-0");
+				bindProp(__nsh_hv7, "style", () => ({
+					borderRadius: 6,
+					borderWidth: 2,
+					borderColor: pageColors().accent,
+					pointerEvents: "none"
+				}));
+				return __nsh_hv7;
+			})(),
+			() => alone() && handle(-1),
+			() => alone() && handle(1)
+		]);
+		append(__nsh_hv2, __nsh_hv3);
+		return __nsh_hv2;
+	})();
+}
+const notePicture = RichImage.extend({ addNodeView: () => {
+	const group = {};
+	return (props) => PictureView(props, group);
+} });
+
+//#endregion
+//#region note-data-pictures.ts
+const EMBEDDED = /^data:(image\/[\w.+-]+)((?:;[^;,]*)*),/i;
+const WHY = {
+	"old-engine": "Обновите Mundus: эта версия не умеет хранить картинки.",
+	"too-large": "Картинка больше 64 МБ и осталась внутри заметки.",
+	failed: "Картинка осталась внутри заметки: сохранить её файлом не удалось. Проверьте, что Mundus запущен."
+};
+const digest = (uri) => createHash("sha256").update(uri).digest("hex");
+const addresses = /* @__PURE__ */ new Map();
+const refused = /* @__PURE__ */ new Map();
+const told = /* @__PURE__ */ new Set();
+const embedded = (node) => isPicture(node) && EMBEDDED.test(String(node.attrs?.src));
+function collect(node, found) {
+	if (embedded(node)) found.add(String(node.attrs.src));
+	node.content?.forEach((child) => collect(child, found));
+	return found;
+}
+function addressed(node, keys) {
+	const src = embedded(node) && addresses.get(keys.get(String(node.attrs.src)));
+	if (src) return {
+		...node,
+		attrs: {
+			...node.attrs,
+			src
+		}
+	};
+	return node.content ? {
+		...node,
+		content: node.content.map((one) => addressed(one, keys))
+	} : node;
+}
+async function store(uri, key) {
+	const [head, mime, flags] = EMBEDDED.exec(uri);
+	const body = uri.slice(head.length);
+	let bytes;
+	try {
+		bytes = /;base64$/i.test(flags) ? Buffer.from(body, "base64") : Buffer.from(decodeURIComponent(body), "utf8");
+	} catch {
+		return "failed";
+	}
+	if (!bytes.length) return "failed";
+	if (bytes.length > 67108864) return "too-large";
+	const name = `picture.${mime.split("/")[1].split("+")[0]}`;
+	const kept = await storePicture(name, mime.toLowerCase(), bytes);
+	if ("error" in kept) return kept.error;
+	addresses.set(key, kept.src);
+	return null;
+}
+function sendAddressed(doc, send, say) {
+	const found = [...collect(doc, /* @__PURE__ */ new Set())];
+	if (!found.length) return send(doc);
+	const keys = new Map(found.map((uri) => [uri, digest(uri)]));
+	const fresh = [...keys].filter(([, key]) => !addresses.has(key) && !refused.has(key));
+	const finish = () => send(addressed(doc, keys));
+	if (!fresh.length) return finish();
+	(async () => {
+		for (const [uri, key] of fresh) {
+			const why = await store(uri, key);
+			if (!why) continue;
+			if (why !== "failed") refused.set(key, why);
+			if (!told.has(key)) say(WHY[why]);
+			told.add(key);
+		}
+	})().catch((error) => {
+		console.log("[atlas-notes] a picture stayed in the note:", error);
+	}).then(finish);
+}
+function retryNotePictures() {
+	for (const [key, why] of refused) if (why === "old-engine") refused.delete(key);
+	retryPictures();
+}
+
+//#endregion
+//#region note-picture-copy.ts
+const holder = signal(null);
+function watchPictureCopy(session) {
+	holder.set(selectsPicture(session) ? session : null);
+}
+function pictureCopyMenu(open, markdownOf, htmlOf) {
+	const live = holder();
+	if (!live || !open(live)) return void 0;
+	return (event) => {
+		const copy = (remove) => () => void copySelection(live, remove, markdownOf, htmlOf);
+		popupNativeMenu([
+			{
+				label: "Вырезать",
+				onSelect: copy(true)
+			},
+			{
+				label: "Скопировать",
+				icon: "copy",
+				onSelect: copy(false)
+			},
+			{
+				label: "Выбрать всё",
+				onSelect: () => void live.run(selectAll())
+			}
+		], event.pagePosition);
+	};
+}
+
+//#endregion
+//#region note-pictures.ts
+const PICTURE_TYPES = {
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	gif: "image/gif",
+	webp: "image/webp",
+	heic: "image/heic",
+	avif: "image/avif"
+};
+const typeOf = (uri) => PICTURE_TYPES[uri.split(".").pop()?.toLowerCase() ?? ""];
+const TOO_LARGE = "Картинка больше 64 МБ и не вставлена.";
+const REFUSED = {
+	"too-large": TOO_LARGE,
+	"old-engine": "Обновите Mundus: эта версия не умеет хранить картинки.",
+	failed: "Не удалось сохранить картинку. Проверьте, что Mundus запущен, и вставьте ещё раз."
+};
+const MOVED = "Картинка не вставлена: пока она сохранялась, заметку закрыли. Вставьте ещё раз.";
+async function pastedPictures(pasted) {
+	const pictures = [];
+	let trouble = null;
+	if (pasted.tooLarge?.length) trouble = TOO_LARGE;
+	const take = (name, mime, data) => {
+		if (data.byteLength > 67108864) trouble = TOO_LARGE;
+		else pictures.push({
+			name,
+			mime,
+			data
+		});
+	};
+	for (const file of pasted.files) if (file.mime.startsWith("image/")) take(file.name, file.mime, file.data);
+	for (const uri of pasted.uris) {
+		const mime = typeOf(uri);
+		if (!mime) continue;
+		try {
+			const path = fileURLToPath(uri);
+			take(path.split(/[\\/]/).pop(), mime, await readFile(path));
+		} catch (error) {
+			console.log("[atlas-notes] pasted picture was not read:", error);
+			trouble = "Не удалось прочитать файл картинки.";
+		}
+	}
+	return {
+		pictures,
+		trouble
+	};
+}
+const placeOf = (session, pos) => session.resolve(pos);
+function onlyPictures(session, { start, end }) {
+	if (start >= end) return false;
+	for (let at = start; at < end; at += 1) if (!isPicture(session.nodeAt(at))) return false;
+	return true;
+}
+function insertPictures(session, sources) {
+	const pictures = sources.map((src) => ({
+		type: "image",
+		attrs: { src }
+	}));
+	const { type, anchor, head } = session.selection;
+	const here = placeOf(session, head ?? anchor ?? 0);
+	const line = {
+		type: "paragraph",
+		content: pictures
+	};
+	const put = (where, what) => session.run(insertContentAt(where, what, { updateSelection: false }));
+	const caretAt = (pos) => session.run(setTextSelection(pos));
+	if (type === "node" && onlyPictures(session, here)) {
+		put(here.end, pictures);
+		return;
+	}
+	if (!(here.parent === "paragraph" && here.start === here.end)) {
+		put(here.end + 1, [line, { type: "paragraph" }]);
+		caretAt(here.end + 1 + pictures.length + 3);
+		return;
+	}
+	const above = here.start - 2;
+	if (above > 0) {
+		const album = placeOf(session, above);
+		if (album.end === above && onlyPictures(session, album)) {
+			put(album.end, pictures);
+			caretAt(here.start + pictures.length);
+			return;
+		}
+	}
+	put(here.start - 1, line);
+	caretAt(here.start + pictures.length + 2);
+}
+async function paste(pasted, target, say) {
+	const read = await pastedPictures(pasted);
+	let trouble = read.trouble;
+	const sources = [];
+	for (const { name, mime, data } of read.pictures) {
+		const kept = await storePicture(name, mime, data);
+		if ("src" in kept) sources.push(kept.src);
+		else trouble = REFUSED[kept.error];
+	}
+	if (sources.length) {
+		const session = target();
+		if (session) insertPictures(session, sources);
+		else trouble = MOVED;
+	}
+	if (trouble) say(trouble);
+}
+let last = Promise.resolve();
+function pastePictures(pasted, target, say) {
+	last = last.then(() => paste(pasted, target, say)).catch((error) => {
+		console.log("[atlas-notes] pictures were not pasted:", error);
+		say(REFUSED.failed);
+	});
+	return last;
+}
+const chosen$3 = /* @__PURE__ */ new WeakMap();
+function keepOffPictures(session, now) {
+	const { from: at } = now;
+	const was = chosen$3.get(session);
+	chosen$3.delete(session);
+	if (now.kind === "node") {
+		chosen$3.set(session, at);
+		return;
+	}
+	if (now.kind !== "text" || at !== now.to) return;
+	const current = session.selection;
+	if (current.anchor !== at || current.head !== at) return;
+	const line = placeOf(session, at);
+	if (!onlyPictures(session, line)) return;
+	const pick = (pos) => session.run(setNodeSelection(pos));
+	if (was === at - 1 && at === line.end) session.run(setTextSelection(line.end + 2));
+	else if (was === at && at > line.start) pick(at - 1);
+	else if (was === at && line.start > 1) session.run(setTextSelection(line.start - 2));
+	else pick(at < line.end ? at : at - 1);
 }
 
 //#endregion
@@ -5502,7 +6700,7 @@ function NoteTroubleBanner(props) {
 		prop(__nsh_hv2, "class", "w-full");
 		insert(__nsh_hv2, () => props.draft() && (() => {
 			const __nsh_hv3 = element("view");
-			prop(__nsh_hv3, "class", "mx-7 mt-3 flex-row flex-wrap items-center rounded-[10px] border px-3 py-2");
+			prop(__nsh_hv3, "class", "mx-7 flex-row flex-wrap items-center rounded-[10px] border px-3 py-2");
 			bindProp(__nsh_hv3, "style", () => ({
 				borderColor: props.colors.border,
 				gap: 10
@@ -5548,6 +6746,7 @@ function NoteNotice(props) {
 			const __nsh_hv6 = element("view");
 			prop(__nsh_hv6, "class", "mx-7 mt-3 flex-row items-center rounded-[10px] border px-3 py-2");
 			bindProp(__nsh_hv6, "style", () => ({
+				marginTop: 40,
 				borderColor: props.colors.border,
 				gap: 10
 			}));
@@ -5635,8 +6834,122 @@ function propertyValue(key, note, dates) {
 	if (key === "updatedAt" && saved && saved > iso) iso = saved;
 	return dates["ru"](iso) || "—";
 }
-function typeColor(type, colors) {
-	return colors.types[type];
+const VIEW_KEY = "mundus.atlas.notes.properties.v1";
+const propertyView = signal("line");
+let viewChosen = false;
+Storage.getItem(VIEW_KEY).then((stored) => {
+	if (stored === "list" && !viewChosen) propertyView.set(stored);
+});
+function setPropertyView(view) {
+	viewChosen = true;
+	propertyView.set(view);
+	Storage.setItem(VIEW_KEY, view);
+}
+
+//#endregion
+//#region note-properties.tsx
+const propertiesHeight = signal(0);
+const PROPERTIES_TOP = 8;
+const LINE_ROW = 28;
+const LIST_ROW = 32;
+const LIST_GAP = 2;
+const NAMES$1 = "30%";
+const LINE_PAD = 7;
+const VALUE_PAD = 8;
+const wordsStyle = (color) => ({
+	color,
+	fontSize: secondarySize(),
+	lineHeight: secondarySize() + 8,
+	fontWeight: 400,
+	letterSpacing: -.12
+});
+function NoteProperties(props) {
+	const value = (key) => {
+		const note = props.note();
+		return note ? propertyValue(key, note, props.dates) : "";
+	};
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "class", "shrink-0 flex-col");
+		prop(__nsh_hv0, "onLayout", (event) => propertiesHeight.set(event.bounds.size.height + 8));
+		prop(__nsh_hv0, "accessibilityLabel", "Свойства заметки");
+		prop(__nsh_hv0, "style", { marginTop: 8 });
+		insert(__nsh_hv0, () => propertyView() === "list" ? component(List, {
+			value,
+			get colors() {
+				return props.colors;
+			}
+		}) : component(Line, {
+			value,
+			get colors() {
+				return props.colors;
+			}
+		}));
+		return __nsh_hv0;
+	})();
+}
+function Line(props) {
+	return (() => {
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "class", "flex-row flex-wrap items-center justify-center");
+		insert(__nsh_hv1, () => NOTE_PROPERTY_KEYS.map((key, index) => (() => {
+			const __nsh_hv2 = element("view");
+			prop(__nsh_hv2, "class", "flex-row items-center");
+			bindProp(__nsh_hv2, "accessibilityLabel", () => `${propertyLabel(key)}: ${props.value(key)}`);
+			prop(__nsh_hv2, "style", { minHeight: 28 });
+			const __nsh_hv4 = element("text");
+			bindProp(__nsh_hv4, "style", () => ({
+				...wordsStyle(props.colors.muted),
+				paddingLeft: 7,
+				paddingRight: 7
+			}));
+			insert(__nsh_hv4, () => key === "type" ? props.value(key) : `${propertyLabel(key)} ${props.value(key)}`);
+			append(__nsh_hv2, __nsh_hv4);
+			insert(__nsh_hv2, () => index > 0 && (() => {
+				const __nsh_hv3 = element("view");
+				bindProp(__nsh_hv3, "style", () => ({
+					width: 2,
+					height: 2,
+					borderRadius: 1,
+					backgroundColor: props.colors.muted
+				}));
+				return __nsh_hv3;
+			})(), __nsh_hv4);
+			return __nsh_hv2;
+		})()));
+		return __nsh_hv1;
+	})();
+}
+function List(props) {
+	return (() => {
+		const __nsh_hv5 = element("view");
+		prop(__nsh_hv5, "class", "flex-col");
+		prop(__nsh_hv5, "style", { gap: 2 });
+		insert(__nsh_hv5, () => NOTE_PROPERTY_KEYS.map((key) => (() => {
+			const __nsh_hv6 = element("view");
+			prop(__nsh_hv6, "class", "flex-row items-center");
+			bindProp(__nsh_hv6, "accessibilityLabel", () => `${propertyLabel(key)}: ${props.value(key)}`);
+			prop(__nsh_hv6, "style", { minHeight: 32 });
+			const __nsh_hv7 = element("text");
+			prop(__nsh_hv7, "class", "shrink-0 truncate");
+			bindProp(__nsh_hv7, "style", () => ({
+				...wordsStyle(props.colors.muted),
+				width: "30%"
+			}));
+			insert(__nsh_hv7, () => propertyLabel(key));
+			const __nsh_hv8 = element("text");
+			prop(__nsh_hv8, "class", "min-w-0 flex-1 truncate");
+			bindProp(__nsh_hv8, "style", () => ({
+				...wordsStyle(props.colors.foreground),
+				paddingLeft: 8
+			}));
+			insert(__nsh_hv8, () => props.value(key));
+			append(__nsh_hv6, __nsh_hv7);
+			append(__nsh_hv6, __nsh_hv8);
+			return __nsh_hv6;
+		})()));
+		return __nsh_hv5;
+	})();
 }
 
 //#endregion
@@ -5678,7 +6991,11 @@ function SkeletonBar(props) {
 //#region note-wait.tsx
 const READ_FAILED = "Не удалось прочитать заметку";
 const READING = "Загрузка заметки";
-const NAMES$1 = 132;
+const WORDS = [
+	52,
+	128,
+	134
+];
 const PARAGRAPH_TOP = 2;
 const LINES = [
 	96,
@@ -5748,49 +7065,75 @@ function NoteWait(props) {
 			prop(__nsh_hv6, "class", "shrink-0");
 			bindProp(__nsh_hv6, "style", () => ({
 				height: props.shape().properties || void 0,
-				paddingTop: 12,
-				gap: 6
+				paddingTop: 8
 			}));
-			insert(__nsh_hv6, () => NOTE_PROPERTY_KEYS.map((_, row) => (() => {
+			insert(__nsh_hv6, () => propertyView() === "list" ? (() => {
 				const __nsh_hv7 = element("view");
-				prop(__nsh_hv7, "testID", `skeleton-property-${row}`);
-				prop(__nsh_hv7, "class", "flex-row items-center");
-				const __nsh_hv8 = element("view");
-				prop(__nsh_hv8, "class", "shrink-0");
-				prop(__nsh_hv8, "style", { width: NAMES$1 });
-				insert(__nsh_hv8, component(SkeletonBar, {
-					get dark() {
-						return props.dark;
-					},
-					width: 64,
-					get size() {
-						return captionSize();
-					}
-				}));
-				const __nsh_hv9 = element("view");
-				prop(__nsh_hv9, "class", "min-w-0 flex-1");
-				prop(__nsh_hv9, "style", {
-					paddingTop: 3,
-					paddingBottom: 3,
-					paddingLeft: 8
-				});
-				insert(__nsh_hv9, component(SkeletonBar, {
-					get dark() {
-						return props.dark;
-					},
-					width: 86,
-					get size() {
-						return secondarySize();
-					}
-				}));
-				append(__nsh_hv7, __nsh_hv8);
-				append(__nsh_hv7, __nsh_hv9);
+				prop(__nsh_hv7, "class", "flex-col");
+				prop(__nsh_hv7, "style", { gap: 2 });
+				insert(__nsh_hv7, () => NOTE_PROPERTY_KEYS.map((_, row) => (() => {
+					const __nsh_hv8 = element("view");
+					prop(__nsh_hv8, "testID", `skeleton-property-${row}`);
+					prop(__nsh_hv8, "class", "flex-row items-center");
+					prop(__nsh_hv8, "style", { height: 32 });
+					const __nsh_hv9 = element("view");
+					prop(__nsh_hv9, "class", "shrink-0");
+					prop(__nsh_hv9, "style", { width: "30%" });
+					insert(__nsh_hv9, component(SkeletonBar, {
+						get dark() {
+							return props.dark;
+						},
+						width: 64,
+						get size() {
+							return secondarySize();
+						}
+					}));
+					const __nsh_hv10 = element("view");
+					prop(__nsh_hv10, "class", "min-w-0 flex-1");
+					prop(__nsh_hv10, "style", { paddingLeft: 8 });
+					insert(__nsh_hv10, component(SkeletonBar, {
+						get dark() {
+							return props.dark;
+						},
+						width: 86,
+						get size() {
+							return secondarySize();
+						}
+					}));
+					append(__nsh_hv8, __nsh_hv9);
+					append(__nsh_hv8, __nsh_hv10);
+					return __nsh_hv8;
+				})()));
 				return __nsh_hv7;
-			})()));
-			const __nsh_hv10 = element("view");
-			prop(__nsh_hv10, "testID", "skeleton-text");
-			bindProp(__nsh_hv10, "style", () => ({ marginTop: props.shape().titleGap + PARAGRAPH_TOP }));
-			insert(__nsh_hv10, () => LINES.map((width) => component(SkeletonBar, {
+			})() : (() => {
+				const __nsh_hv11 = element("view");
+				prop(__nsh_hv11, "class", "flex-row flex-wrap items-center justify-center");
+				insert(__nsh_hv11, () => WORDS.map((width, at) => (() => {
+					const __nsh_hv12 = element("view");
+					prop(__nsh_hv12, "testID", `skeleton-property-${at}`);
+					prop(__nsh_hv12, "class", "flex-row items-center");
+					prop(__nsh_hv12, "style", {
+						height: 28,
+						paddingLeft: 7,
+						paddingRight: 7
+					});
+					insert(__nsh_hv12, component(SkeletonBar, {
+						get dark() {
+							return props.dark;
+						},
+						width,
+						get size() {
+							return secondarySize();
+						}
+					}));
+					return __nsh_hv12;
+				})()));
+				return __nsh_hv11;
+			})());
+			const __nsh_hv13 = element("view");
+			prop(__nsh_hv13, "testID", "skeleton-text");
+			bindProp(__nsh_hv13, "style", () => ({ marginTop: props.shape().titleGap + PARAGRAPH_TOP }));
+			insert(__nsh_hv13, () => LINES.map((width) => component(SkeletonBar, {
 				get dark() {
 					return props.dark;
 				},
@@ -5803,39 +7146,11 @@ function NoteWait(props) {
 				}
 			})));
 			append(__nsh_hv5, __nsh_hv6);
-			append(__nsh_hv5, __nsh_hv10);
+			append(__nsh_hv5, __nsh_hv13);
 			return __nsh_hv5;
 		})());
 		return __nsh_hv0;
 	})();
-}
-
-//#endregion
-//#region note-body.ts
-const notePage = signal(null);
-function readyVersion(id) {
-	const page = notePage();
-	return page?.at === "ready" && page.id === id ? page.version : null;
-}
-const pageWait = computed(() => {
-	const page = notePage();
-	return page && page.at !== "ready" ? page.at : null;
-});
-let read$1 = () => {};
-let requests$1 = 0;
-const waiting$1 = /* @__PURE__ */ new Map();
-const bindBodyReader = (next) => {
-	read$1 = next;
-};
-function askBody(id, then) {
-	requests$1 += 1;
-	waiting$1.set(requests$1, then);
-	read$1(id, requests$1);
-}
-function receiveNoteBody(answer) {
-	const then = waiting$1.get(answer.request);
-	waiting$1.delete(answer.request);
-	then?.(answer);
 }
 
 //#endregion
@@ -6117,24 +7432,6 @@ function openBody(row, faces) {
 			else faces.gone();
 		});
 	});
-}
-
-//#endregion
-//#region note-row.ts
-function changedRows(rows, { upsert, remove }) {
-	const out = new Set([...remove, ...upsert.map((row) => row.id)].map(String));
-	const next = [];
-	let laid = 0;
-	for (const row of rows) {
-		if (out.has(String(row.id))) continue;
-		while (laid < upsert.length && goesBefore(upsert[laid], row)) next.push(upsert[laid++]);
-		next.push(row);
-	}
-	return next.concat(upsert.slice(laid));
-}
-function goesBefore(left, right) {
-	const [a, b] = [String(left.updatedAt), String(right.updatedAt)];
-	return a === b ? String(left.id) < String(right.id) : a > b;
 }
 
 //#endregion
@@ -6420,93 +7717,6 @@ function NotesOutlineRail(props) {
 }
 
 //#endregion
-//#region note-properties.tsx
-const NAME_WIDTH = 132;
-const BLOCK_PAD = 8;
-const propertiesHeight = signal(0);
-const TOP_GAP = 12;
-function NoteProperties(props) {
-	const value = (key) => {
-		const note = props.note();
-		return note ? propertyValue(key, note, props.dates) : "";
-	};
-	return (() => {
-		const __nsh_hv0 = element("view");
-		prop(__nsh_hv0, "class", "shrink-0 flex-col");
-		prop(__nsh_hv0, "onLayout", (event) => propertiesHeight.set(event.bounds.size.height + TOP_GAP));
-		prop(__nsh_hv0, "accessibilityLabel", "Свойства заметки");
-		prop(__nsh_hv0, "style", {
-			marginTop: TOP_GAP,
-			gap: 6
-		});
-		insert(__nsh_hv0, () => NOTE_PROPERTY_KEYS.map((key) => (() => {
-			const __nsh_hv1 = element("view");
-			prop(__nsh_hv1, "class", "flex-row items-center");
-			bindProp(__nsh_hv1, "accessibilityLabel", () => `${propertyLabel(key)}: ${value(key)}`);
-			const __nsh_hv2 = element("text");
-			prop(__nsh_hv2, "class", "shrink-0 truncate");
-			bindProp(__nsh_hv2, "style", () => ({
-				width: NAME_WIDTH,
-				color: props.colors.muted,
-				fontSize: captionSize()
-			}));
-			insert(__nsh_hv2, () => propertyLabel(key));
-			const __nsh_hv3 = element("view");
-			prop(__nsh_hv3, "class", "min-w-0 flex-1 flex-row");
-			insert(__nsh_hv3, component(Block, {
-				typed: key === "type",
-				get text() {
-					return value(key);
-				},
-				get colors() {
-					return props.colors;
-				}
-			}));
-			append(__nsh_hv1, __nsh_hv2);
-			append(__nsh_hv1, __nsh_hv3);
-			return __nsh_hv1;
-		})()));
-		return __nsh_hv0;
-	})();
-}
-function Block(props) {
-	const tint = () => props.typed ? typeColor("note", props.colors) : props.colors.foreground;
-	const ink = () => props.typed ? mixHex(tint(), props.colors.foreground, .35) : mixHex(props.colors.muted, props.colors.foreground, .6);
-	return (() => {
-		const __nsh_hv4 = element("view");
-		prop(__nsh_hv4, "class", "min-w-0 flex-row items-center");
-		bindProp(__nsh_hv4, "hoverStyle", () => ({ backgroundColor: colorAlpha(tint(), props.typed ? .26 : .1) }));
-		bindProp(__nsh_hv4, "style", () => ({
-			backgroundColor: colorAlpha(tint(), props.typed ? .16 : .05),
-			gap: 5,
-			paddingLeft: BLOCK_PAD,
-			paddingRight: BLOCK_PAD,
-			paddingTop: 3,
-			paddingBottom: 3,
-			borderRadius: 8,
-			transitionProperty: "background-color",
-			transitionDuration: "120ms"
-		}));
-		const __nsh_hv5 = element("text");
-		prop(__nsh_hv5, "class", "min-w-0 truncate");
-		bindProp(__nsh_hv5, "style", () => ({
-			color: ink(),
-			fontSize: secondarySize()
-		}));
-		insert(__nsh_hv5, () => props.text);
-		append(__nsh_hv4, __nsh_hv5);
-		insert(__nsh_hv4, () => props.typed && component(Glyph, {
-			name: "note",
-			get color() {
-				return ink();
-			},
-			size: 14
-		}), __nsh_hv5);
-		return __nsh_hv4;
-	})();
-}
-
-//#endregion
 //#region notes.tsx
 const __nsh_ht0$2 = template(["view", { class: "h-full" }]);
 let commands = {
@@ -6635,36 +7845,6 @@ function languageLabel(name) {
 	const found = codeLanguages.find(([value]) => value === name);
 	return found ? found[1] : name || "Простой текст";
 }
-const PICTURE_LIMIT = 4194304;
-const PICTURE_FILE = /\.(png|jpe?g|gif|webp|heic|avif)$/i;
-function pictureUri(file) {
-	if (file.data.byteLength > PICTURE_LIMIT) {
-		console.log("[atlas-notes] picture is larger than 4 MiB:", file.name);
-		return null;
-	}
-	return `data:${file.mime && file.mime.startsWith("image/") ? file.mime : "image/png"};base64,${Buffer.from(file.data).toString("base64")}`;
-}
-const PICTURE_WIDTH = 520;
-function insertPicture(session, src) {
-	session.run(command("setImage", { src }));
-	try {
-		const found = session.findParentNode("image");
-		if (typeof found?.pos === "number") session.run(setNodeAttribute(found.pos, "width", PICTURE_WIDTH));
-	} catch {}
-}
-function pictureSources(pasted) {
-	const sources = [];
-	for (const file of pasted.files) {
-		if (!file.mime || !file.mime.startsWith("image/")) continue;
-		const src = pictureUri(file);
-		if (src) sources.push(src);
-	}
-	for (const uri of pasted.uris) if (PICTURE_FILE.test(uri)) sources.push(uri);
-	return sources;
-}
-function pastePictures(pasted, session) {
-	for (const src of pictureSources(pasted)) insertPicture(session, src);
-}
 const copiedId = signal(null);
 let copiedTimer = null;
 function copyBlock(text, id) {
@@ -6708,7 +7888,7 @@ const mentionedIn = computed(() => {
 	const id = selectedId();
 	if (!id) return [];
 	backlinks.sync(notes());
-	return backlinks.of(id);
+	return [...backlinks.of(id), ...journalMentions(id)];
 });
 const noteName = (id, number = -1) => {
 	const all = notes();
@@ -6716,9 +7896,15 @@ const noteName = (id, number = -1) => {
 	const note = there && text$1(there.id) === id ? there : all.find((item) => text$1(item.id) === id);
 	return noteLabel(note?.title);
 };
-const mentionsRoom = () => mentionedIn().length > 0 ? backlinksHeight(mentionedIn().length) : 0;
+const mentionsOpenOn = signal(null);
+const mentionsOpen = () => mentionsOpenOn() !== null && mentionsOpenOn() === openNoteId();
+const mentionsRoom = (open = mentionsOpen()) => mentionedIn().length > 0 ? backlinksHeight(mentionedIn().length, open) : 0;
+const mentionsTop = () => Math.max(textTop() + textTall() + NOTE_TAIL, pageTall() - mentionsRoom(false));
+const mentionsTail = () => mentionsOpen() ? mentionsTop() + mentionsRoom() - textTop() - textTall() - NOTE_TAIL : mentionsRoom();
+const toggleMentions = () => mentionsOpenOn.set(mentionsOpen() ? null : openNoteId());
 const textTop = () => noteTopPad() + titleHeight() + 20 + NOTE_TOP_PAD;
 const textTall = signal(0);
+const NOTE_TAIL = 120;
 function Mentions(props) {
 	return component(NoteBacklinks, {
 		get colors() {
@@ -6727,9 +7913,6 @@ function Mentions(props) {
 		get items() {
 			return mentionedIn();
 		},
-		get name() {
-			return noteLabel(openNoteTitle());
-		},
 		title: noteName,
 		get hover() {
 			return surfaceWash(props.dark, .05);
@@ -6737,14 +7920,18 @@ function Mentions(props) {
 		get pad() {
 			return props.pad;
 		},
-		onOpen: openNoteById
+		get open() {
+			return mentionsOpen();
+		},
+		onToggle: toggleMentions,
+		onOpen: (item) => item.day ? openJournalMention(item.id) : openNoteById(item.id)
 	});
 }
 const pageRoom = signal(0);
 const pageTall = signal(0);
 let openingNew = false;
 let editor = null;
-let asked$2 = false;
+let asked$3 = false;
 let segments = [];
 let segSerial = 0;
 let singlePainted = "";
@@ -6767,7 +7954,7 @@ let reshapeTimer = null;
 let reshapeRuns = 0;
 function bindNoteCommands(next) {
 	commands = next;
-	if (asked$2) commands.reload();
+	if (asked$3) commands.reload();
 }
 bindBodyReader((id, request) => commands.read(id, request));
 bindNoteSearcher((ask) => commands.search(ask));
@@ -6966,11 +8153,13 @@ function editorExtensions(trailing = true) {
 			superscript: false,
 			textStyle: false,
 			textAlign: false,
+			image: false,
 			...trailing ? {} : { trailingNode: false }
 		}),
 		TableKit.configure({ table: { resizable: false } }),
 		noteMention,
-		siteLink
+		siteLink,
+		notePicture
 	];
 }
 function docOf(nodes) {
@@ -7021,6 +8210,15 @@ function currentDoc() {
 		content.push(...doc.content ?? []);
 	}
 	return docOf(content);
+}
+function pictureTarget(session) {
+	const note = selectedId();
+	return () => {
+		if (!note || selectedId() !== note) return null;
+		if (liveSessions().includes(session)) return session;
+		if (!split) return editor;
+		return segments.findLast((seg) => seg.kind === "prose")?.session ?? null;
+	};
 }
 function codeOrdinal(doc, pos) {
 	const content = doc.content ?? [];
@@ -7085,7 +8283,7 @@ function createSeg(group) {
 	const epochAt = epoch;
 	const make = (body) => {
 		const paste = paint ? null : new RichEditorPlugin("note-markdown-paste");
-		const copy = blockCopy(() => session, markdownOf);
+		const copy = blockCopy(() => session, markdownOf, htmlOf);
 		const session = createRichEditor({
 			extensions: editorExtensions(false),
 			plugins: paste ? [
@@ -7391,7 +8589,7 @@ function makeEditor(doc, paste) {
 		plugins: paste ? [
 			highlight,
 			blockPlates(),
-			blockCopy(() => editor, markdownOf),
+			blockCopy(() => editor, markdownOf, htmlOf),
 			siteLinks(),
 			markdownPaste(),
 			paste
@@ -7417,13 +8615,19 @@ function documentOf(doc) {
 	}
 }
 function markdownOf(doc) {
+	return written(doc, (session) => session.getMarkdown());
+}
+function htmlOf(doc) {
+	return written(doc, (session) => session.getHTML());
+}
+function written(doc, take) {
 	const session = createRichEditor({
 		extensions: editorExtensions(),
 		content: mentionsToLinks(documentOf(doc)),
 		format: "json"
 	});
 	try {
-		return session.getMarkdown();
+		return take(session);
 	} finally {
 		session.dispose();
 	}
@@ -7629,7 +8833,8 @@ function onSplitScroll(y) {
 	if (pinnedOutlinePos !== null && !outlineSettleTimer && Math.abs(y - pinnedScrollY) > 24) pinnedOutlinePos = null;
 	scheduleOutlineSync();
 }
-function onSingleWheel() {
+function onSingleWheel(event) {
+	swipeWheel(event);
 	if (split || outline().length < 2) return;
 	pinnedOutlinePos = null;
 	syncOutlineFromViewport();
@@ -7871,8 +9076,8 @@ function leaveOpenNote() {
 	if (current) commitRecent(current);
 }
 function askForNotes() {
-	if (asked$2) return;
-	asked$2 = true;
+	if (asked$3) return;
+	asked$3 = true;
 	loading.set(true);
 	commands.reload();
 }
@@ -7902,7 +9107,9 @@ const openNote = signal(null);
 const unreadableText = signal(null);
 bindNoteSender((draft) => {
 	forgetAhead(draft.id);
-	commands.save(draft.id, draft.title, draft.doc, draft.version);
+	sendAddressed(draft.doc, (doc) => {
+		if (isSending(draft)) commands.save(draft.id, draft.title, doc, draft.version);
+	}, notice.set);
 });
 const noteUnsaved = computed(() => dirty() || hasUnsavedDrafts());
 function flushNotes() {
@@ -8028,7 +9235,7 @@ function keepMine(id) {
 		body: draft.body,
 		title: draft.title
 	};
-	commands.create(draft.title, draft.doc);
+	sendAddressed(draft.doc, (doc) => commands.create(draft.title, doc), notice.set);
 }
 function settleSeparate(note) {
 	const from = separate;
@@ -9066,7 +10273,10 @@ function CodeCard(props) {
 			ref: (ref) => attachRef(props.id, ref),
 			accessibilityLabel: "Код",
 			onContentSizeChange: ({ contentSize }) => updateSegHeight(props.id, Math.max(40, contentSize.height)),
-			onSelectionChange: ({ selection }) => syncOutlineFromCaret(props.id, selection.from),
+			onSelectionChange: ({ selection }) => {
+				watchPictureCopy(seg.session);
+				syncOutlineFromCaret(props.id, selection.from);
+			},
 			get style() {
 				return { height: measuredSegHeight(props.id, codeBoxHeight(codeFields(props.id, bodyRev()).text, pageRoom())) };
 			},
@@ -9095,10 +10305,13 @@ function ProsePiece(props) {
 		onContentSizeChange: ({ contentSize }) => updateSegHeight(props.id, contentSize.height),
 		onSelectionChange: ({ selection }) => {
 			drawBlockPlates(seg.session, selection, seg.paintRevs);
+			keepOffPictures(seg.session, selection);
+			watchPictureCopy(seg.session);
 			scheduleCaretOutline(props.id, selection.from);
 		},
+		pasteMaxSize: MAX_PICTURE,
 		onPasteFiles: (event) => {
-			pastePictures(event.paste, seg.session);
+			pastePictures(event.paste, pictureTarget(seg.session), notice.set);
 		},
 		get style() {
 			return {
@@ -9132,61 +10345,64 @@ function SplitNote(props) {
 			paddingTop: noteTopPad(),
 			paddingBottom: 0,
 			paddingLeft: pagePad(),
-			paddingRight: pagePad()
+			paddingRight: pagePad(),
+			flexGrow: 1,
+			minHeight: pageTall() + (mentionsOpen() ? mentionsRoom() - mentionsRoom(false) : 0)
 		}));
 		const __nsh_hv53 = element("view");
 		prop(__nsh_hv53, "onPress", caretToEnd);
 		prop(__nsh_hv53, "testID", "split-note-tail");
-		prop(__nsh_hv53, "style", { height: 120 });
+		prop(__nsh_hv53, "class", "shrink-0");
+		prop(__nsh_hv53, "style", {
+			flexGrow: 1,
+			minHeight: NOTE_TAIL
+		});
 		append(__nsh_hv51, __nsh_hv53);
-		insert(__nsh_hv51, [
-			component(NoteTitle, { get colors() {
+		insert(__nsh_hv51, [component(NoteTitle, { get colors() {
+			return props.colors;
+		} }), each(() => segmentList(), (row) => {
+			const item = row();
+			return (() => {
+				const __nsh_hv52 = element("view");
+				prop(__nsh_hv52, "onLayout", (event) => {
+					segTops.set(item.id, event.bounds.origin.y);
+				});
+				insert(__nsh_hv52, () => item.kind === "code" ? component(CodeCard, {
+					get id() {
+						return item.id;
+					},
+					get colors() {
+						return props.colors;
+					},
+					get dark() {
+						return props.dark;
+					},
+					get wash() {
+						return props.wash;
+					}
+				}) : component(ProsePiece, {
+					get id() {
+						return item.id;
+					},
+					get colors() {
+						return props.colors;
+					},
+					get dark() {
+						return props.dark;
+					}
+				}));
+				return __nsh_hv52;
+			})();
+		}, ((row) => String(row.id)))], __nsh_hv53);
+		insert(__nsh_hv51, () => mentionsRoom() > 0 && component(Mentions, {
+			get colors() {
 				return props.colors;
-			} }),
-			each(() => segmentList(), (row) => {
-				const item = row();
-				return (() => {
-					const __nsh_hv52 = element("view");
-					prop(__nsh_hv52, "onLayout", (event) => {
-						segTops.set(item.id, event.bounds.origin.y);
-					});
-					insert(__nsh_hv52, () => item.kind === "code" ? component(CodeCard, {
-						get id() {
-							return item.id;
-						},
-						get colors() {
-							return props.colors;
-						},
-						get dark() {
-							return props.dark;
-						},
-						get wash() {
-							return props.wash;
-						}
-					}) : component(ProsePiece, {
-						get id() {
-							return item.id;
-						},
-						get colors() {
-							return props.colors;
-						},
-						get dark() {
-							return props.dark;
-						}
-					}));
-					return __nsh_hv52;
-				})();
-			}, ((row) => String(row.id))),
-			() => mentionsRoom() > 0 && component(Mentions, {
-				get colors() {
-					return props.colors;
-				},
-				get dark() {
-					return props.dark;
-				},
-				pad: 0
-			})
-		], __nsh_hv53);
+			},
+			get dark() {
+				return props.dark;
+			},
+			pad: 0
+		}));
 		append(__nsh_hv50, __nsh_hv51);
 		return __nsh_hv50;
 	})();
@@ -9203,6 +10419,7 @@ function onPageSpacePress() {
 function NoteView(props) {
 	useHiddenScrollbar();
 	bindMentionColors(() => props.colors, () => props.dark);
+	bindPictureRoom(() => pieceWidth(pageRoom()), pageRoom);
 	const wash = surfaceWash(props.dark, .07);
 	if ((selectedId() ?? "") && !editor && unreadableText() === null && !pageWait()) rereadPage();
 	effect(() => {
@@ -9232,6 +10449,7 @@ function NoteView(props) {
 		});
 		prop(__nsh_hv57, "onPress", onPageSpacePress);
 		prop(__nsh_hv57, "onWheel", onSingleWheel);
+		bindProp(__nsh_hv57, "onContextMenu", () => pictureCopyMenu((live) => editorVersion() >= 0 && (live === editor || segments.some((seg) => seg.session === live)), markdownOf, htmlOf));
 		prop(__nsh_hv57, "testID", "note-page-space");
 		insert(__nsh_hv57, [
 			() => pageWait() ? component(NoteWait, {
@@ -9298,7 +10516,7 @@ function NoteView(props) {
 						insert(__nsh_hv58, () => mentionsRoom() > 0 && (() => {
 							const __nsh_hv60 = element("view");
 							prop(__nsh_hv60, "class", "absolute left-0 right-0");
-							bindProp(__nsh_hv60, "style", () => ({ top: textTop() + textTall() }));
+							bindProp(__nsh_hv60, "style", () => ({ top: mentionsTop() }));
 							insert(__nsh_hv60, component(Mentions, {
 								get colors() {
 									return props.colors;
@@ -9321,14 +10539,19 @@ function NoteView(props) {
 				scrollMargin: { top: 40 },
 				onScroll: ({ offset }) => noteScrollY.set(offset.y),
 				onSelectionChange: ({ selection }) => {
-					if (editor && !split) drawBlockPlates(editor, selection, singlePaintRevs);
+					if (editor && !split) {
+						drawBlockPlates(editor, selection, singlePaintRevs);
+						keepOffPictures(editor, selection);
+						watchPictureCopy(editor);
+					}
 					scheduleCaretOutline(null, selection.from);
 				},
+				pasteMaxSize: MAX_PICTURE,
 				onPasteFiles: (event) => {
-					pastePictures(event.paste, editor);
+					pastePictures(event.paste, pictureTarget(editor), notice.set);
 				},
 				get styles() {
-					return platedStyles(noteStyles(props.colors, props.dark, pagePad(), false, textTop(), singleBodyEmpty(), mentionsRoom()), editor);
+					return platedStyles(noteStyles(props.colors, props.dark, pagePad(), false, textTop(), singleBodyEmpty(), mentionsTail()), editor);
 				}
 			}) : clone(__nsh_ht0$2), ((row) => row.stamp)),
 			() => pickerOpen() && component(NotePicker, { get colors() {
@@ -9392,6 +10615,7 @@ function NoteTitle(props) {
 			editor,
 			placeholder: NOTE_TITLE_HINT,
 			accessibilityLabel: "Название заметки",
+			onSelectionChange: () => watchPictureCopy(editor),
 			get styles() {
 				return titleStyles(props.colors, draftTitle().length === 0);
 			},
@@ -9569,7 +10793,7 @@ function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = fa
 			color: empty ? colors.muted : colors.foreground,
 			backgroundColor: "transparent",
 			paddingTop: piece ? 0 : topPad,
-			paddingBottom: piece ? 0 : tail + 120,
+			paddingBottom: piece ? 0 : tail + NOTE_TAIL,
 			paddingLeft: piece ? 0 : pad - 8,
 			paddingRight: piece ? 0 : pad - 8,
 			minHeight: 0
@@ -9740,7 +10964,8 @@ function documentStyles(colors, dark, pad, piece = false, topPad = 2, empty = fa
 			link: {
 				color: colors.foreground,
 				textDecorationLine: "underline",
-				textDecorationColor: colorAlpha(colors.foreground, LINK_LINE)
+				textDecorationColor: colorAlpha(colors.foreground, LINK_LINE),
+				textDecorationThickness: LINK_THICKNESS
 			}
 		}
 	};
@@ -10948,6 +12173,13 @@ const themeModes = [
 		label: "Тёмная"
 	}
 ];
+const propertyViews = [{
+	value: "line",
+	label: "В строку"
+}, {
+	value: "list",
+	label: "Списком"
+}];
 const fontSizes = [
 	13,
 	14,
@@ -10980,101 +12212,122 @@ function AtlasAppearanceSettings(props) {
 	const current = () => settings();
 	return (() => {
 		const __nsh_hv3 = element("view");
-		insert(__nsh_hv3, [component(SettingsSection, {
-			get colors() {
-				return colors();
-			},
-			title: "Цветовая схема",
-			get children() {
-				return [() => SelectRow({
-					id: "theme-mode",
-					colors: colors(),
-					title: "Тема",
-					label: "Выбрать тему",
-					first: true,
-					disabled: !canEdit(),
-					value: current().mode,
-					options: themeModes,
-					onSelect: (mode) => patch({ mode })
-				}), () => SelectRow({
-					id: "theme-palette",
-					colors: colors(),
-					title: "Оформление",
-					label: "Выбрать оформление",
-					disabled: !canEdit(),
-					value: (() => {
-						const key = current().mode === "light" ? current().light_theme : current().dark_theme;
-						return props.themes().some((theme) => theme.key === key) ? key : "monoatlas";
-					})(),
-					options: props.themes().map((theme) => {
-						const palette = current().mode === "light" ? theme.light : theme.dark;
-						return {
-							value: theme.key,
-							label: theme.name,
-							swatches: [
-								palette.background,
-								palette.sidebar,
-								palette.card,
-								palette.accent,
-								palette.foreground
-							]
-						};
-					}),
-					onSelect: (key) => patch({
-						light_theme: key,
-						dark_theme: key
-					})
-				})];
-			}
-		}), component(SettingsSection, {
-			get colors() {
-				return colors();
-			},
-			title: "Размер текста",
-			get children() {
-				return [() => SelectRow({
-					id: "font-size",
-					colors: colors(),
-					title: "Интерфейс",
-					first: true,
-					label: "Выбрать размер текста",
-					disabled: !canEdit(),
-					value: String(current().font_size),
-					options: [.../* @__PURE__ */ new Set([...fontSizes, current().font_size])].sort((a, b) => a - b).map((size) => ({
-						value: String(size),
-						label: `${size} px`
-					})),
-					onSelect: (value) => patch({ font_size: Number(value) })
-				}), () => [[
-					"text",
-					"Текст заметок и дневника",
-					textSize
-				], [
-					"code",
-					"Код в заметках",
-					codeSize
-				]].map(([kind, label, size]) => SelectRow({
-					id: `reading-${kind}`,
-					colors: colors(),
-					title: label,
-					label,
-					value: String(size()),
-					options: [
-						12,
-						14,
-						16,
-						18,
-						20,
-						22,
-						24
-					].map((px) => ({
-						value: String(px),
-						label: `${px} px`
-					})),
-					onSelect: (value) => setReadingSize(kind, Number(value))
-				}))];
-			}
-		})]);
+		insert(__nsh_hv3, [
+			component(SettingsSection, {
+				get colors() {
+					return colors();
+				},
+				title: "Цветовая схема",
+				get children() {
+					return [() => SelectRow({
+						id: "theme-mode",
+						colors: colors(),
+						title: "Тема",
+						label: "Выбрать тему",
+						first: true,
+						disabled: !canEdit(),
+						value: current().mode,
+						options: themeModes,
+						onSelect: (mode) => patch({ mode })
+					}), () => SelectRow({
+						id: "theme-palette",
+						colors: colors(),
+						title: "Оформление",
+						label: "Выбрать оформление",
+						disabled: !canEdit(),
+						value: (() => {
+							const key = current().mode === "light" ? current().light_theme : current().dark_theme;
+							return props.themes().some((theme) => theme.key === key) ? key : "monoatlas";
+						})(),
+						options: props.themes().map((theme) => {
+							const palette = current().mode === "light" ? theme.light : theme.dark;
+							return {
+								value: theme.key,
+								label: theme.name,
+								swatches: [
+									palette.background,
+									palette.sidebar,
+									palette.card,
+									palette.accent,
+									palette.foreground
+								]
+							};
+						}),
+						onSelect: (key) => patch({
+							light_theme: key,
+							dark_theme: key
+						})
+					})];
+				}
+			}),
+			component(SettingsSection, {
+				get colors() {
+					return colors();
+				},
+				title: "Размер текста",
+				get children() {
+					return [() => SelectRow({
+						id: "font-size",
+						colors: colors(),
+						title: "Интерфейс",
+						first: true,
+						label: "Выбрать размер текста",
+						disabled: !canEdit(),
+						value: String(current().font_size),
+						options: [.../* @__PURE__ */ new Set([...fontSizes, current().font_size])].sort((a, b) => a - b).map((size) => ({
+							value: String(size),
+							label: `${size} px`
+						})),
+						onSelect: (value) => patch({ font_size: Number(value) })
+					}), () => [[
+						"text",
+						"Текст заметок и дневника",
+						textSize
+					], [
+						"code",
+						"Код в заметках",
+						codeSize
+					]].map(([kind, label, size]) => SelectRow({
+						id: `reading-${kind}`,
+						colors: colors(),
+						title: label,
+						label,
+						value: String(size()),
+						options: [
+							12,
+							14,
+							16,
+							18,
+							20,
+							22,
+							24
+						].map((px) => ({
+							value: String(px),
+							label: `${px} px`
+						})),
+						onSelect: (value) => setReadingSize(kind, Number(value))
+					}))];
+				}
+			}),
+			component(SettingsSection, {
+				get colors() {
+					return colors();
+				},
+				title: "Заметки",
+				get children() {
+					return SelectRow({
+						id: "note-properties",
+						colors: colors(),
+						title: "Вид свойств",
+						label: "Выбрать вид свойств заметки",
+						first: true,
+						value: propertyView(),
+						options: propertyViews,
+						onSelect: (view) => setPropertyView(view)
+					});
+				}
+			})
+		]);
 		return __nsh_hv3;
 	})();
 }
@@ -16450,39 +17703,50 @@ const KINDS = [
 		label: "Тренировки"
 	}
 ];
-const STORE$1 = "mundus.atlas.graph.hidden.v1";
+const STORE$2 = "mundus.atlas.graph.hidden.v1";
 const hiddenKinds = signal([]);
-let asked$1 = false;
-let chosen$1 = false;
+let asked$2 = false;
+let chosen$2 = false;
 function loadHiddenKinds() {
-	if (asked$1 || typeof Storage === "undefined") return;
-	asked$1 = true;
-	Storage.getItem(STORE$1).then((raw) => {
-		if (!raw || chosen$1) return;
+	if (asked$2 || typeof Storage === "undefined") return;
+	asked$2 = true;
+	Storage.getItem(STORE$2).then((raw) => {
+		if (!raw || chosen$2) return;
 		const kept = raw.split(",");
 		hiddenKinds.set(KINDS.map((kind) => kind.key).filter((key) => kept.includes(key)));
 	});
 }
 function toggleKind(key) {
-	chosen$1 = true;
+	chosen$2 = true;
 	const hidden = hiddenKinds();
 	const next = hidden.includes(key) ? hidden.filter((other) => other !== key) : [...hidden, key];
 	hiddenKinds.set(next);
-	if (typeof Storage !== "undefined") Storage.setItem(STORE$1, next.join(","));
+	if (typeof Storage !== "undefined") Storage.setItem(STORE$2, next.join(","));
 }
-const NativeLegend = nativeComponent("atlas.graph.legend", {
-	props: [
-		"colors",
-		"rows",
-		"open",
-		"covered"
-	],
-	events: ["toggle", "open"]
-});
+const WIDTH$1 = 208;
+const ROW$1 = 28;
+const GAP$1 = 4;
+const OPEN_MS$1 = 160;
+const CLOSE_MS$1 = 110;
+function arrowed(key, at, last) {
+	if (key === "ArrowUp") return at == null ? last : Math.max(at - 1, 0);
+	if (key === "ArrowDown" && at !== void 0) return at === null ? 0 : Math.min(at + 1, last);
+	return null;
+}
 function GraphLegend(props) {
 	const open = signal(false);
+	const active = signal(null);
+	const anchor = signal(null);
+	const show = (next) => {
+		open.set(next);
+		if (!next) active.set(null);
+	};
 	effect(() => {
-		if (overlayOpen()) open.set(false);
+		if (overlayOpen()) show(false);
+	});
+	effect(() => {
+		pagePressed();
+		untracked(() => show(false));
 	});
 	const rows = () => KINDS.filter((kind) => props.counts[kind.key] !== void 0).map(({ key, label }) => ({
 		kind: key,
@@ -16491,32 +17755,425 @@ function GraphLegend(props) {
 		shown: !hiddenKinds().includes(key),
 		color: props.colors.types[key]
 	}));
-	return component(NativeLegend, {
-		testID: "graph-legend",
-		get style() {
-			return {
-				position: "absolute",
-				left: 12,
-				bottom: 12,
-				width: open() ? 208 : 96,
-				height: open() ? 46 + 28 * rows().length : 32
-			};
-		},
-		get colors() {
-			return props.colors;
-		},
-		get rows() {
-			return rows();
-		},
-		get open() {
-			return open();
-		},
-		get covered() {
-			return overlayOpen();
-		},
-		onToggle: (event) => toggleKind(event.kind),
-		onOpen: (event) => open.set(event.open)
+	const list = (button) => {
+		const height = 10 + ROW$1 * rows().length;
+		return {
+			x: button.x,
+			y: button.y - GAP$1 - height,
+			width: WIDTH$1,
+			height
+		};
+	};
+	const box = useFloating((button) => open() ? [button, list(button)] : [button]);
+	const press = () => {
+		anchor()?.focus();
+		const at = active();
+		const row = at === null ? void 0 : rows()[at];
+		if (open() && row) toggleKind(row.kind);
+		else show(!open());
+	};
+	const stroke = (event) => {
+		const { alt, control, platform } = event.modifiers;
+		if (alt || control || platform) return;
+		const last = rows().length - 1;
+		const next = arrowed(event.key, open() ? active() : void 0, last);
+		if (next === null) return;
+		show(true);
+		active.set(next);
+	};
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "style", {
+			position: "absolute",
+			left: 12,
+			bottom: 12
+		});
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "ref", (node) => {
+			box.ref(node);
+			anchor.set(node);
+		});
+		bindProp(__nsh_hv1, "onLayout", () => box.onLayout);
+		prop(__nsh_hv1, "testID", "graph-legend");
+		prop(__nsh_hv1, "role", "button");
+		prop(__nsh_hv1, "accessibilityLabel", "Легенда");
+		bindProp(__nsh_hv1, "accessibilityState", () => ({
+			expanded: open(),
+			hasPopup: true
+		}));
+		prop(__nsh_hv1, "focusable", true);
+		prop(__nsh_hv1, "captureKeys", ["up", "down"]);
+		prop(__nsh_hv1, "onKeyDown", stroke);
+		prop(__nsh_hv1, "onPress", press);
+		prop(__nsh_hv1, "onMouseEnter", () => active.set(null));
+		prop(__nsh_hv1, "class", "items-center justify-center rounded-lg border");
+		bindProp(__nsh_hv1, "style", () => ({
+			width: 96,
+			height: 32,
+			cursor: "pointer",
+			borderColor: props.colors.border,
+			backgroundColor: props.colors.card
+		}));
+		bindProp(__nsh_hv1, "focusVisibleStyle", () => ({ borderColor: props.colors.accent }));
+		const __nsh_hv2 = element("text");
+		prop(__nsh_hv2, "class", "text-[13px]");
+		bindProp(__nsh_hv2, "style", () => ({ color: props.colors.foreground }));
+		const __nsh_hv3 = text("Легенда");
+		append(__nsh_hv2, __nsh_hv3);
+		append(__nsh_hv1, __nsh_hv2);
+		const __nsh_hv4 = element("overlay");
+		bindProp(__nsh_hv4, "anchor", () => anchor());
+		prop(__nsh_hv4, "placement", "top");
+		prop(__nsh_hv4, "align", "start");
+		prop(__nsh_hv4, "offset", GAP$1);
+		bindProp(__nsh_hv4, "closing", () => !open());
+		prop(__nsh_hv4, "style", { pointerEvents: "box-none" });
+		prop(__nsh_hv4, "onPressOutside", () => show(false));
+		prop(__nsh_hv4, "onCancel", () => show(false));
+		const __nsh_hv5 = element("view");
+		prop(__nsh_hv5, "testID", "graph-legend-list");
+		prop(__nsh_hv5, "role", "menu");
+		prop(__nsh_hv5, "accessibilityLabel", "Типы на графе");
+		bindProp(__nsh_hv5, "accessibilityElementsHidden", () => !open());
+		prop(__nsh_hv5, "class", "rounded-lg border");
+		bindProp(__nsh_hv5, "style", () => ({
+			width: WIDTH$1,
+			padding: 4,
+			borderColor: props.colors.border,
+			backgroundColor: props.colors.card,
+			pointerEvents: open() ? "auto" : "none",
+			opacity: open() ? 1 : 0,
+			transform: [{ translateY: open() ? 0 : 8 }],
+			transitionProperty: "transform, opacity",
+			transitionDuration: reduceMotion() ? "0ms" : `${open() ? OPEN_MS$1 : CLOSE_MS$1}ms`,
+			transitionTimingFunction: "ease-out"
+		}));
+		insert(__nsh_hv5, () => rows().map((row, i) => (() => {
+			const __nsh_hv6 = element("view");
+			bindProp(__nsh_hv6, "testID", () => `graph-legend-${row.kind}`);
+			prop(__nsh_hv6, "role", "menuitemcheckbox");
+			bindProp(__nsh_hv6, "accessibilityLabel", () => `${row.label}: ${row.count}, ${row.shown ? "показаны" : "скрыты"}`);
+			bindProp(__nsh_hv6, "accessibilityState", () => ({ checked: row.shown }));
+			prop(__nsh_hv6, "focusable", false);
+			prop(__nsh_hv6, "onPress", () => {
+				active.set(null);
+				toggleKind(row.kind);
+				anchor()?.focus();
+			});
+			prop(__nsh_hv6, "class", "flex-row items-center rounded-md px-2");
+			bindProp(__nsh_hv6, "style", () => ({
+				height: ROW$1,
+				gap: 8,
+				cursor: "pointer",
+				backgroundColor: active() === i ? props.colors.background : "transparent"
+			}));
+			bindProp(__nsh_hv6, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
+			const __nsh_hv7 = element("view");
+			prop(__nsh_hv7, "class", "rounded-full border");
+			bindProp(__nsh_hv7, "style", () => ({
+				width: 9,
+				height: 9,
+				borderColor: row.color,
+				backgroundColor: row.shown ? row.color : "transparent"
+			}));
+			const __nsh_hv8 = element("text");
+			prop(__nsh_hv8, "class", "flex-1 text-[13px]");
+			bindProp(__nsh_hv8, "style", () => ({ color: row.shown ? props.colors.foreground : props.colors.muted }));
+			insert(__nsh_hv8, () => row.label);
+			const __nsh_hv9 = element("text");
+			prop(__nsh_hv9, "class", "text-[13px]");
+			bindProp(__nsh_hv9, "style", () => ({ color: props.colors.muted }));
+			insert(__nsh_hv9, () => String(row.count));
+			const __nsh_hv10 = element("text");
+			prop(__nsh_hv10, "class", "text-[13px]");
+			bindProp(__nsh_hv10, "style", () => ({
+				width: 12,
+				color: props.colors.foreground
+			}));
+			insert(__nsh_hv10, () => row.shown ? "✓" : "");
+			append(__nsh_hv6, __nsh_hv7);
+			append(__nsh_hv6, __nsh_hv8);
+			append(__nsh_hv6, __nsh_hv9);
+			append(__nsh_hv6, __nsh_hv10);
+			return __nsh_hv6;
+		})()));
+		append(__nsh_hv4, __nsh_hv5);
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv4);
+		return __nsh_hv0;
+	})();
+}
+
+//#endregion
+//#region graph-physics.tsx
+const FORCES = [
+	{
+		key: "length",
+		label: "Длина связи",
+		min: 30,
+		max: 300,
+		step: 5,
+		usual: 90
+	},
+	{
+		key: "repel",
+		label: "Отталкивание",
+		min: 50,
+		max: 1500,
+		step: 10,
+		usual: 320
+	},
+	{
+		key: "pull",
+		label: "Притяжение к центру",
+		min: .005,
+		max: .2,
+		step: .005,
+		usual: .04
+	},
+	{
+		key: "gap",
+		label: "Зазор между точками",
+		min: 0,
+		max: 60,
+		step: 2,
+		usual: 22
+	}
+];
+const STORE$1 = "mundus.atlas.graph.physics.v1";
+const usual = () => Object.fromEntries(FORCES.map((f) => [f.key, f.usual]));
+const forces = signal(usual());
+let asked$1 = false;
+let chosen$1 = false;
+const graphPhysics = () => ({
+	...forces(),
+	warm: chosen$1
+});
+function kept(raw) {
+	const next = usual();
+	let stored = null;
+	try {
+		stored = JSON.parse(raw);
+	} catch {
+		return next;
+	}
+	for (const { key, min, max } of FORCES) {
+		const value = stored?.[key];
+		if (typeof value === "number" && Number.isFinite(value)) next[key] = Math.min(Math.max(value, min), max);
+	}
+	return next;
+}
+function loadPhysics() {
+	if (asked$1 || typeof Storage === "undefined") return;
+	asked$1 = true;
+	Storage.getItem(STORE$1).then((raw) => {
+		if (raw && !chosen$1) forces.set(kept(raw));
 	});
+}
+function save() {
+	if (typeof Storage !== "undefined") Storage.setItem(STORE$1, JSON.stringify(untracked(forces)));
+}
+function change(key, value) {
+	if (typeof value !== "number") return;
+	chosen$1 = true;
+	forces.set({
+		...untracked(forces),
+		[key]: Math.round(value * 1e3) / 1e3
+	});
+}
+function reset() {
+	chosen$1 = true;
+	forces.set(usual());
+	save();
+}
+const shown = (force, value) => force.step < 1 ? value.toFixed(3).replace(".", ",") : String(value);
+const WIDTH = 240;
+const ROW = 40;
+const BUTTON$1 = 28;
+const SPACE = 8;
+const PADDING = 12;
+const HEIGHT = 26 + FORCES.length * 48 + BUTTON$1;
+const GAP = 4;
+const OPEN_MS = 160;
+const CLOSE_MS = 110;
+function GraphPhysics(props) {
+	const open = signal(false);
+	const anchor = signal(null);
+	let first;
+	effect(() => {
+		if (overlayOpen()) open.set(false);
+	});
+	effect(() => {
+		pagePressed();
+		untracked(() => open.set(false));
+	});
+	const panel = (button) => ({
+		x: button.x,
+		y: button.y - GAP - HEIGHT,
+		width: WIDTH,
+		height: HEIGHT
+	});
+	const box = useFloating((button) => open() ? [button, panel(button)] : [button]);
+	const press = () => {
+		anchor()?.focus();
+		open.set(!open());
+		if (open()) setTimeout(() => open() && first?.focus(), 0);
+	};
+	return (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "style", {
+			position: "absolute",
+			left: 116,
+			bottom: 12
+		});
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "ref", (node) => {
+			box.ref(node);
+			anchor.set(node);
+		});
+		bindProp(__nsh_hv1, "onLayout", () => box.onLayout);
+		prop(__nsh_hv1, "testID", "graph-physics");
+		prop(__nsh_hv1, "role", "button");
+		prop(__nsh_hv1, "accessibilityLabel", "Физика");
+		bindProp(__nsh_hv1, "accessibilityState", () => ({
+			expanded: open(),
+			hasPopup: true
+		}));
+		prop(__nsh_hv1, "focusable", true);
+		prop(__nsh_hv1, "onPress", press);
+		prop(__nsh_hv1, "class", "items-center justify-center rounded-lg border");
+		bindProp(__nsh_hv1, "style", () => ({
+			width: 96,
+			height: 32,
+			cursor: "pointer",
+			borderColor: props.colors.border,
+			backgroundColor: props.colors.card
+		}));
+		bindProp(__nsh_hv1, "focusVisibleStyle", () => ({ borderColor: props.colors.accent }));
+		const __nsh_hv2 = element("text");
+		prop(__nsh_hv2, "class", "text-[13px]");
+		bindProp(__nsh_hv2, "style", () => ({ color: props.colors.foreground }));
+		const __nsh_hv3 = text("Физика");
+		append(__nsh_hv2, __nsh_hv3);
+		append(__nsh_hv1, __nsh_hv2);
+		const __nsh_hv4 = element("overlay");
+		bindProp(__nsh_hv4, "anchor", () => anchor());
+		prop(__nsh_hv4, "placement", "top");
+		prop(__nsh_hv4, "align", "start");
+		prop(__nsh_hv4, "offset", GAP);
+		bindProp(__nsh_hv4, "closing", () => !open());
+		prop(__nsh_hv4, "style", { pointerEvents: "box-none" });
+		prop(__nsh_hv4, "onPressOutside", () => open.set(false));
+		prop(__nsh_hv4, "onCancel", () => {
+			open.set(false);
+			anchor()?.focus();
+		});
+		const __nsh_hv5 = element("view");
+		prop(__nsh_hv5, "testID", "graph-physics-panel");
+		prop(__nsh_hv5, "role", "group");
+		prop(__nsh_hv5, "accessibilityLabel", "Физика графа");
+		bindProp(__nsh_hv5, "accessibilityElementsHidden", () => !open());
+		prop(__nsh_hv5, "class", "rounded-lg border");
+		bindProp(__nsh_hv5, "style", () => ({
+			width: WIDTH,
+			height: HEIGHT,
+			padding: PADDING,
+			gap: SPACE,
+			borderColor: props.colors.border,
+			backgroundColor: props.colors.card,
+			pointerEvents: open() ? "auto" : "none",
+			opacity: open() ? 1 : 0,
+			transform: [{ translateY: open() ? 0 : 8 }],
+			transitionProperty: "transform, opacity",
+			transitionDuration: reduceMotion() ? "0ms" : `${open() ? OPEN_MS : CLOSE_MS}ms`,
+			transitionTimingFunction: "ease-out"
+		}));
+		const __nsh_hv10 = element("view");
+		prop(__nsh_hv10, "testID", "graph-physics-reset");
+		prop(__nsh_hv10, "role", "button");
+		prop(__nsh_hv10, "accessibilityLabel", "Сбросить");
+		bindProp(__nsh_hv10, "focusable", () => open());
+		prop(__nsh_hv10, "onPress", reset);
+		prop(__nsh_hv10, "class", "items-center justify-center rounded-md border");
+		bindProp(__nsh_hv10, "style", () => ({
+			height: BUTTON$1,
+			cursor: "pointer",
+			borderColor: props.colors.border
+		}));
+		bindProp(__nsh_hv10, "hoverStyle", () => ({ backgroundColor: props.colors.background }));
+		bindProp(__nsh_hv10, "focusVisibleStyle", () => ({ borderColor: props.colors.accent }));
+		const __nsh_hv11 = element("text");
+		prop(__nsh_hv11, "class", "text-[13px]");
+		bindProp(__nsh_hv11, "style", () => ({ color: props.colors.foreground }));
+		const __nsh_hv12 = text("Сбросить");
+		append(__nsh_hv11, __nsh_hv12);
+		append(__nsh_hv10, __nsh_hv11);
+		append(__nsh_hv5, __nsh_hv10);
+		insert(__nsh_hv5, () => FORCES.map((force, i) => (() => {
+			const __nsh_hv6 = element("view");
+			prop(__nsh_hv6, "style", { height: ROW });
+			const __nsh_hv7 = element("view");
+			prop(__nsh_hv7, "class", "flex-row justify-between");
+			const __nsh_hv8 = element("text");
+			prop(__nsh_hv8, "class", "text-[13px]");
+			bindProp(__nsh_hv8, "style", () => ({ color: props.colors.foreground }));
+			insert(__nsh_hv8, () => force.label);
+			const __nsh_hv9 = element("text");
+			prop(__nsh_hv9, "class", "text-[13px]");
+			bindProp(__nsh_hv9, "style", () => ({ color: props.colors.muted }));
+			insert(__nsh_hv9, () => shown(force, forces()[force.key]));
+			append(__nsh_hv7, __nsh_hv8);
+			append(__nsh_hv7, __nsh_hv9);
+			append(__nsh_hv6, __nsh_hv7);
+			insert(__nsh_hv6, component(Slider, {
+				ref: (slider) => {
+					if (i === 0) first = slider;
+				},
+				get testID() {
+					return `graph-physics-${force.key}`;
+				},
+				get accessibilityLabel() {
+					return force.label;
+				},
+				get value() {
+					return forces()[force.key];
+				},
+				get min() {
+					return force.min;
+				},
+				get max() {
+					return force.max;
+				},
+				get step() {
+					return force.step;
+				},
+				get disabled() {
+					return !open();
+				},
+				onChange: (event) => change(force.key, event.value),
+				onChangeEnd: save,
+				class: "w-full",
+				trackClass: "h-5 justify-center",
+				indicatorClass: "h-1 rounded-full",
+				get indicatorStyle() {
+					return { backgroundColor: props.colors.border };
+				},
+				rangeClass: "rounded-full",
+				get rangeStyle() {
+					return { backgroundColor: props.colors.accent };
+				},
+				thumbClass: "size-3 rounded-full focus-visible:size-4",
+				get thumbStyle() {
+					return { backgroundColor: props.colors.foreground };
+				}
+			}));
+			return __nsh_hv6;
+		})()), __nsh_hv10);
+		append(__nsh_hv4, __nsh_hv5);
+		append(__nsh_hv0, __nsh_hv1);
+		append(__nsh_hv0, __nsh_hv4);
+		return __nsh_hv0;
+	})();
 }
 
 //#endregion
@@ -16524,7 +18181,8 @@ function GraphLegend(props) {
 const NativeGraph = nativeComponent("atlas.graph", {
 	props: [
 		"colors",
-		"withUnlinked",
+		"links",
+		"physics",
 		"hidden",
 		"covered",
 		"under",
@@ -16533,7 +18191,8 @@ const NativeGraph = nativeComponent("atlas.graph", {
 	events: [
 		"shown",
 		"open",
-		"pointed"
+		"pointed",
+		"pressed"
 	]
 });
 function NoteGraphView(props) {
@@ -16546,15 +18205,18 @@ function NoteGraphView(props) {
 		};
 	};
 	const corner = signal(null);
-	const box = useBox((next) => corner.set(next));
+	const box = useBox((next) => {
+		corner.set(next);
+		pageMoved.set(untracked(pageMoved) + 1);
+	});
 	const under = () => {
-		const card = floating();
 		const own = corner();
-		return card && own && {
-			...card,
-			x: card.x - own.x,
-			y: card.y - own.y
-		};
+		if (!own) return [];
+		return floating().map((at) => ({
+			...at,
+			x: at.x - own.x,
+			y: at.y - own.y
+		}));
 	};
 	return component(NativeGraph, merge(box, {
 		style: { flex: 1 },
@@ -16562,8 +18224,11 @@ function NoteGraphView(props) {
 		get colors() {
 			return props.colors;
 		},
-		get withUnlinked() {
-			return props.withUnlinked;
+		get links() {
+			return props.links;
+		},
+		get physics() {
+			return props.physics;
 		},
 		get hidden() {
 			return props.hidden;
@@ -16578,6 +18243,7 @@ function NoteGraphView(props) {
 			return named();
 		},
 		onPointed: (event) => pointed.set(event.note),
+		onPressed: () => pagePressed.set(untracked(pagePressed) + 1),
 		onShown: (event) => props.onShown(event),
 		onOpen: (event) => props.onOpen({
 			kind: event.kind,
@@ -16588,26 +18254,27 @@ function NoteGraphView(props) {
 
 //#endregion
 //#region graph-page.tsx
-const STORE = "mundus.atlas.graph.unlinked.v1";
-const withUnlinked = signal(true);
+const STORE = "mundus.atlas.graph.links.v1";
+const linksOn = signal(true);
 let asked = false;
 let chosen = false;
-function loadWithUnlinked() {
+function loadLinksOn() {
 	if (asked || typeof Storage === "undefined") return;
 	asked = true;
 	Storage.getItem(STORE).then((raw) => {
-		if (raw && !chosen) withUnlinked.set(raw !== "false");
+		if (raw && !chosen) linksOn.set(raw !== "false");
 	});
 }
-function toggleUnlinked() {
+function toggleLinks() {
 	chosen = true;
-	const next = !withUnlinked();
-	withUnlinked.set(next);
+	const next = !linksOn();
+	linksOn.set(next);
 	if (typeof Storage !== "undefined") Storage.setItem(STORE, String(next));
 }
 function GraphPage(props) {
 	loadHiddenKinds();
-	loadWithUnlinked();
+	loadLinksOn();
+	loadPhysics();
 	const size = signal(null);
 	const known = signal(false);
 	const summary = () => {
@@ -16621,8 +18288,11 @@ function GraphPage(props) {
 		prop(__nsh_hv0, "testID", "graph-page");
 		bindProp(__nsh_hv0, "style", () => ({ backgroundColor: props.colors.background }));
 		const __nsh_hv1 = element("view");
-		prop(__nsh_hv1, "class", "flex-row items-center justify-between py-3 pl-6 pr-3");
-		prop(__nsh_hv1, "style", { gap: 12 });
+		prop(__nsh_hv1, "class", "flex-row items-center justify-between py-3 pr-3");
+		bindProp(__nsh_hv1, "style", () => ({
+			gap: 12,
+			paddingLeft: Math.max(24, pageNavRoom() + 8)
+		}));
 		const __nsh_hv2 = element("text");
 		prop(__nsh_hv2, "class", "text-[15px] font-semibold");
 		bindProp(__nsh_hv2, "style", () => ({ color: props.colors.foreground }));
@@ -16634,18 +18304,18 @@ function GraphPage(props) {
 		const __nsh_hv5 = element("text");
 		prop(__nsh_hv5, "class", "text-[13px]");
 		bindProp(__nsh_hv5, "style", () => ({ color: props.colors.muted }));
-		const __nsh_hv6 = text("Показывать без связей");
+		const __nsh_hv6 = text("Показывать связи");
 		append(__nsh_hv5, __nsh_hv6);
 		append(__nsh_hv4, __nsh_hv5);
 		insert(__nsh_hv4, component(Toggle, {
 			get colors() {
 				return props.colors;
 			},
-			label: "Показывать без связей",
+			label: "Показывать связи",
 			get on() {
-				return withUnlinked();
+				return linksOn();
 			},
-			onPress: toggleUnlinked
+			onPress: toggleLinks
 		}));
 		append(__nsh_hv1, __nsh_hv2);
 		append(__nsh_hv1, __nsh_hv4);
@@ -16658,8 +18328,14 @@ function GraphPage(props) {
 				get colors() {
 					return props.colors;
 				},
-				get withUnlinked() {
-					return withUnlinked();
+				get links() {
+					return {
+						on: linksOn(),
+						fade: chosen && !reduceMotion()
+					};
+				},
+				get physics() {
+					return graphPhysics();
 				},
 				get hidden() {
 					return hiddenKinds();
@@ -16682,11 +18358,11 @@ function GraphPage(props) {
 				const __nsh_hv9 = element("text");
 				prop(__nsh_hv9, "class", "text-[15px] font-medium");
 				bindProp(__nsh_hv9, "style", () => ({ color: props.colors.foreground }));
-				insert(__nsh_hv9, () => allHidden() ? "Все типы скрыты" : "Пока нет связей");
+				insert(__nsh_hv9, () => allHidden() ? "Все типы скрыты" : "Пока нет записей");
 				const __nsh_hv10 = element("text");
 				prop(__nsh_hv10, "class", "text-[13px]");
 				bindProp(__nsh_hv10, "style", () => ({ color: props.colors.muted }));
-				insert(__nsh_hv10, () => allHidden() ? "Откройте «Легенду» и включите тип." : withUnlinked() ? "Наберите @ в заметке, чтобы сослаться на другую." : "Включите «Показывать без связей», чтобы увидеть все записи.");
+				insert(__nsh_hv10, () => allHidden() ? "Откройте «Легенду» и включите тип." : "Создайте заметку, и она появится здесь.");
 				append(__nsh_hv8, __nsh_hv9);
 				append(__nsh_hv8, __nsh_hv10);
 				return __nsh_hv8;
@@ -16698,11 +18374,58 @@ function GraphPage(props) {
 				get counts() {
 					return size()?.kinds ?? {};
 				}
-			})
+			}),
+			() => known() && component(GraphPhysics, { get colors() {
+				return props.colors;
+			} })
 		]);
 		append(__nsh_hv0, __nsh_hv1);
 		append(__nsh_hv0, __nsh_hv7);
 		return __nsh_hv0;
+	})();
+}
+
+//#endregion
+//#region page-nav.tsx
+const BUTTON = 24;
+function PageNav(props) {
+	const arrow = (step) => (() => {
+		const __nsh_hv0 = element("view");
+		prop(__nsh_hv0, "onPress", () => props.onWalk(step));
+		prop(__nsh_hv0, "role", "button");
+		prop(__nsh_hv0, "accessibilityLabel", step < 0 ? "Предыдущая страница" : "Следующая страница");
+		bindProp(__nsh_hv0, "accessibilityState", () => ({ disabled: !props.can(step) }));
+		prop(__nsh_hv0, "desktop", { windowDrag: false });
+		prop(__nsh_hv0, "class", "items-center justify-center");
+		bindProp(__nsh_hv0, "hoverStyle", () => ({ backgroundColor: props.can(step) ? hoverWash(props.dark) : void 0 }));
+		bindProp(__nsh_hv0, "style", () => ({
+			width: BUTTON,
+			height: BUTTON,
+			borderRadius: BUTTON / 2,
+			opacity: props.can(step) ? 1 : .35,
+			cursor: props.can(step) ? "pointer" : "default"
+		}));
+		insert(__nsh_hv0, component(Glyph, {
+			name: step < 0 ? "arrowLeft" : "arrowRight",
+			size: 16,
+			get color() {
+				return props.colors.muted;
+			}
+		}));
+		return __nsh_hv0;
+	})();
+	return (() => {
+		const __nsh_hv1 = element("view");
+		prop(__nsh_hv1, "testID", "page-nav");
+		prop(__nsh_hv1, "class", "flex-row");
+		bindProp(__nsh_hv1, "style", () => ({
+			position: "fixed",
+			zIndex: 26,
+			top: titlebarControlTop(BUTTON),
+			left: pageNavLeft(props.railOffset)
+		}));
+		insert(__nsh_hv1, [() => arrow(-1), () => arrow(1)]);
+		return __nsh_hv1;
 	})();
 }
 
@@ -16788,9 +18511,10 @@ function QuickSearch(props) {
 		list.push(...noteItems().slice(0, room()));
 		let count = 0;
 		for (const entry of [...props.journal].reverse()) {
-			if (!entry.text.toLocaleLowerCase().includes(needle())) continue;
+			const words = journalWords(entry.text);
+			if (!words.toLocaleLowerCase().includes(needle())) continue;
 			list.push({
-				label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
+				label: words.replace(/\s+/g, " ").trim().slice(0, 140),
 				icon: "journal",
 				group: "Дневник",
 				select: () => props.onJournal(String(entry.id))
@@ -17258,6 +18982,9 @@ const Bridge = nativeComponent("atlas.bridge", {
 		"leaveRequested",
 		"noteExported",
 		"linkPreview",
+		"pictureStored",
+		"pictureRead",
+		"pictureArrived",
 		"menuPicked",
 		"storage",
 		"voiceLevel",
@@ -17652,6 +19379,9 @@ function App() {
 			openNoteById(target.noteId);
 		} else changeRoute(target.route);
 	});
+	bindSwipe((step) => {
+		if (!searchOpen() && !overlayOpen()) walkHistory(step);
+	});
 	const noteTabLabel = (tab) => {
 		if (tab.noteId === openNoteId()) return noteLabel(openNoteTitle());
 		const note = notes().find((item) => String(item.id) === tab.noteId);
@@ -17944,6 +19674,14 @@ function App() {
 			activeTabKey.set(`page:${target}`);
 		});
 	};
+	const openJournalEntry = (id) => {
+		focusJournalEntry(id);
+		changeRoute("journal");
+	};
+	bindJournalMentions({
+		entries: () => snapshot().journalEntries,
+		open: openJournalEntry
+	});
 	const stripPages = () => [{
 		id: "search",
 		label: "Поиск"
@@ -18355,6 +20093,8 @@ function App() {
 			if (event.button === "back") walkHistory(-1);
 			if (event.button === "forward") walkHistory(1);
 		});
+		bindProp(__nsh_hv23, "onWheel", () => route() === "graph" ? void 0 : swipeWheel);
+		prop(__nsh_hv23, "panActivation", { activeOffsetX: 10 });
 		bindProp(__nsh_hv23, "style", () => ({ backgroundColor: shell ? shellFill(snapshot().colors) : snapshot().colors.background }));
 		const __nsh_hv24 = element("view");
 		prop(__nsh_hv24, "class", "relative h-full w-full flex-row");
@@ -18493,6 +20233,11 @@ function App() {
 				onUpdate: updateJournal,
 				onDelete: deleteJournal,
 				onRetrySave: retryJournal,
+				onOpenNote: (id) => openRecentEntry({
+					kind: "note",
+					id,
+					title: ""
+				}),
 				recording: voiceRecording,
 				level: voiceLevel,
 				elapsed: voiceElapsed,
@@ -18522,10 +20267,7 @@ function App() {
 						id,
 						title: ""
 					}),
-					journal: (id) => {
-						focusJournalEntry(id);
-						changeRoute("journal");
-					},
+					journal: openJournalEntry,
 					page: (target) => {
 						if (offersRoute(target)) changeRoute(target);
 					}
@@ -18549,6 +20291,7 @@ function App() {
 			() => !benchPanel() && route() === "tasks" && (() => {
 				const __nsh_hv31 = element("view");
 				prop(__nsh_hv31, "class", "min-h-0 flex-1");
+				bindProp(__nsh_hv31, "style", () => ({ paddingTop: shell ? pageNavBand() : 0 }));
 				insert(__nsh_hv31, [component(TaskPage, {}), () => shell && (() => {
 					const __nsh_hv32 = element("view");
 					prop(__nsh_hv32, "onPress", openNewTask);
@@ -18578,6 +20321,7 @@ function App() {
 			() => !benchPanel() && route() === "games" && (() => {
 				const __nsh_hv33 = element("view");
 				prop(__nsh_hv33, "class", "min-h-0 flex-1");
+				bindProp(__nsh_hv33, "style", () => ({ paddingTop: shell ? pageNavBand() : 0 }));
 				insert(__nsh_hv33, component(GamesLibrary, {
 					get colors() {
 						return snapshot().colors;
@@ -18608,7 +20352,10 @@ function App() {
 			() => !benchPanel() && route() === "trainings" && (() => {
 				const __nsh_hv34 = element("scroll");
 				prop(__nsh_hv34, "class", "min-h-0 flex-1 px-7 pt-4 pb-8");
-				bindProp(__nsh_hv34, "style", () => ({ backgroundColor: snapshot().colors.background }));
+				bindProp(__nsh_hv34, "style", () => ({
+					marginTop: shell ? pageNavBand() : 0,
+					backgroundColor: snapshot().colors.background
+				}));
 				const __nsh_hv35 = element("view");
 				prop(__nsh_hv35, "class", "mx-auto w-full");
 				prop(__nsh_hv35, "style", {
@@ -18659,43 +20406,49 @@ function App() {
 				insert(__nsh_hv36, component(SettingsPage, { onBack: () => historyTarget(-1) >= 0 ? walkHistory(-1) : changeRoute("journal") }));
 				return __nsh_hv36;
 			})(),
-			() => !benchPanel() && route() === "developers" && component(SettingsPage$1, {
-				get colors() {
-					return snapshot().colors;
-				},
-				get children() {
-					return component(DevelopersPage, {
-						get colors() {
-							return snapshot().colors;
-						},
-						get dark() {
-							return dark();
-						},
-						get demo() {
-							return Boolean(snapshot().demo);
-						},
-						get size() {
-							return notes().length;
-						},
-						get separateWindow() {
-							return hosted && initial.benchRole !== "guest";
-						},
-						get notice() {
-							return benchError();
-						},
-						run: () => {
-							if (hosted && initial.benchRole !== "guest") {
-								askEngine("benchmark.dock");
-								return;
-							}
-							runLocalBenchmark();
-						},
-						stress: (count) => askEngine("notes.stress", { count }),
-						reset: () => askEngine("notes.reset"),
-						updatePorts
-					});
-				}
-			})
+			() => !benchPanel() && route() === "developers" && (() => {
+				const __nsh_hv37 = element("view");
+				prop(__nsh_hv37, "class", "min-h-0 flex-1");
+				bindProp(__nsh_hv37, "style", () => ({ paddingTop: shell ? pageNavBand() : 0 }));
+				insert(__nsh_hv37, component(SettingsPage$1, {
+					get colors() {
+						return snapshot().colors;
+					},
+					get children() {
+						return component(DevelopersPage, {
+							get colors() {
+								return snapshot().colors;
+							},
+							get dark() {
+								return dark();
+							},
+							get demo() {
+								return Boolean(snapshot().demo);
+							},
+							get size() {
+								return notes().length;
+							},
+							get separateWindow() {
+								return hosted && initial.benchRole !== "guest";
+							},
+							get notice() {
+								return benchError();
+							},
+							run: () => {
+								if (hosted && initial.benchRole !== "guest") {
+									askEngine("benchmark.dock");
+									return;
+								}
+								runLocalBenchmark();
+							},
+							stress: (count) => askEngine("notes.stress", { count }),
+							reset: () => askEngine("notes.reset"),
+							updatePorts
+						});
+					}
+				}));
+				return __nsh_hv37;
+			})()
 		]);
 		append(__nsh_hv29, __nsh_hv30);
 		insert(__nsh_hv29, [
@@ -18776,8 +20529,7 @@ function App() {
 				},
 				onJournal: (entryId) => {
 					searchOpen.set(null);
-					focusJournalEntry(entryId);
-					changeRoute("journal");
+					openJournalEntry(entryId);
 				}
 			}),
 			() => addTaskOpen() && component(Modal, {
@@ -18788,10 +20540,10 @@ function App() {
 				onDismiss: () => addTaskOpen.set(false),
 				get footer() {
 					return (() => {
-						const __nsh_hv37 = element("view");
-						prop(__nsh_hv37, "class", "flex-row items-center justify-end");
-						prop(__nsh_hv37, "style", { gap: 8 });
-						insert(__nsh_hv37, [component(ModalGhost, {
+						const __nsh_hv38 = element("view");
+						prop(__nsh_hv38, "class", "flex-row items-center justify-end");
+						prop(__nsh_hv38, "style", { gap: 8 });
+						insert(__nsh_hv38, [component(ModalGhost, {
 							label: "Отмена",
 							get colors() {
 								return snapshot().colors;
@@ -18818,26 +20570,26 @@ function App() {
 								return snapshot().colors.background;
 							}
 						})]);
-						return __nsh_hv37;
+						return __nsh_hv38;
 					})();
 				},
 				get children() {
 					return (() => {
-						const __nsh_hv38 = element("input");
-						bindProp(__nsh_hv38, "value", () => newTaskTitle());
-						prop(__nsh_hv38, "onChange", (e) => newTaskTitle.set(e.value));
-						prop(__nsh_hv38, "onSubmit", (event) => {
+						const __nsh_hv39 = element("input");
+						bindProp(__nsh_hv39, "value", () => newTaskTitle());
+						prop(__nsh_hv39, "onChange", (e) => newTaskTitle.set(e.value));
+						prop(__nsh_hv39, "onSubmit", (event) => {
 							createTodo(event.text);
 							addTaskOpen.set(false);
 						});
-						prop(__nsh_hv38, "placeholder", "Название задачи");
-						prop(__nsh_hv38, "accessibilityLabel", "Название задачи");
-						prop(__nsh_hv38, "class", "h-10 rounded-lg px-3 text-[15px]");
-						bindProp(__nsh_hv38, "style", () => ({
+						prop(__nsh_hv39, "placeholder", "Название задачи");
+						prop(__nsh_hv39, "accessibilityLabel", "Название задачи");
+						prop(__nsh_hv39, "class", "h-10 rounded-lg px-3 text-[15px]");
+						bindProp(__nsh_hv39, "style", () => ({
 							backgroundColor: snapshot().colors.background,
 							color: snapshot().colors.foreground
 						}));
-						return __nsh_hv38;
+						return __nsh_hv39;
 					})();
 				}
 			}),
@@ -18856,7 +20608,19 @@ function App() {
 		]);
 		append(__nsh_hv24, __nsh_hv25);
 		append(__nsh_hv24, __nsh_hv29);
-		insert(__nsh_hv24, () => shell && !benchPanel() && sidebarInset() > 0 && (() => {
+		insert(__nsh_hv24, [() => shell && !benchPanel() && !tabsShown() && !searchOpen() && route() !== "settings" && component(PageNav, {
+			get colors() {
+				return snapshot().colors;
+			},
+			get dark() {
+				return dark();
+			},
+			get railOffset() {
+				return railOffset();
+			},
+			can: (step) => historyTarget(step) >= 0,
+			onWalk: walkHistory
+		}), () => shell && !benchPanel() && sidebarInset() > 0 && (() => {
 			const __nsh_hv27 = element("view");
 			bindProp(__nsh_hv27, "testID", () => currentLayout() === "rail" ? "desktop-sidebar" : "outer-sidebar");
 			prop(__nsh_hv27, "class", "absolute overflow-hidden");
@@ -18892,7 +20656,7 @@ function App() {
 			insert(__nsh_hv28, () => sidebarBody());
 			append(__nsh_hv27, __nsh_hv28);
 			return __nsh_hv27;
-		})(), __nsh_hv29);
+		})()], __nsh_hv29);
 		append(__nsh_hv23, __nsh_hv24);
 		insert(__nsh_hv23, component(Bridge, {
 			testID: "atlas-bridge",
@@ -18905,6 +20669,15 @@ function App() {
 				startUpdateChecks(updatePorts);
 				gameLibrary.bindCommand((name, args) => node.command(name, args));
 				askEngine("trainings.load");
+				bindPictureFiles({
+					store: (request, name, mime, data) => node.command("pictures.store", {
+						request,
+						name,
+						mime,
+						data
+					}),
+					read: (sha256) => node.command("pictures.read", { sha256 })
+				});
 				bindNoteCommands({
 					create: (title, doc) => node.command("notes.create", {
 						title,
@@ -18984,12 +20757,17 @@ function App() {
 				if (event.scope === "journal") {
 					journalError.set(event.message);
 					if (event.message) failJournalCreate();
-				} else if (event.scope === "notes") notesError.set(event.message);
-				else if (event.scope === "trainings") trainingsError.set(event.message);
+				} else if (event.scope === "notes") {
+					notesError.set(event.message);
+					if (event.message === null) retryNotePictures();
+				} else if (event.scope === "trainings") trainingsError.set(event.message);
 			},
 			onNoteSaved: (event) => confirmNoteSave(event.id, event.version, event.shown),
 			onNoteRefused: refuseNoteWrite,
 			onNoteBody: receiveNoteBody,
+			onPictureStored: pictureStored,
+			onPictureRead: pictureRead,
+			onPictureArrived: (event) => pictureArrived(event.sha256),
 			onNotesFound: receiveFound,
 			onLeaveRequested: flushNotes,
 			onNoteExported: (event) => confirmNoteExport(event),

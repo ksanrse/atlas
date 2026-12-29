@@ -47,7 +47,7 @@ export function NoteTroubleBanner(props: {
     <View class="w-full">
       {props.draft() && (
         <View
-          class="mx-7 mt-3 flex-row flex-wrap items-center rounded-[10px] border px-3 py-2"
+          class="mx-7 flex-row flex-wrap items-center rounded-[10px] border px-3 py-2"
           style={{ borderColor: props.colors.border, gap: 10 }}
         >
           <Text
@@ -88,7 +88,12 @@ export function NoteNotice(props: {
       {props.message() && (
         <View
           class="mx-7 mt-3 flex-row items-center rounded-[10px] border px-3 py-2"
-          style={{ borderColor: props.colors.border, gap: 10 }}
+          style={{
+            // Under the page's arrows, which lie over its top left corner.
+            marginTop: NOTE_BAR_HEIGHT,
+            borderColor: props.colors.border,
+            gap: 10,
+          }}
         >
           <Text
             role="alert"

@@ -209,36 +209,81 @@ export function copiesAsWords(doc: unknown, from: number, to: number) {
   );
 }
 
+const hasPicture = (node: DocNode): boolean =>
+  node.type === "image" || !!node.content?.some(hasPicture);
+
+const withoutPictures = (node: DocNode): DocNode =>
+  node.content
+    ? {
+        ...node,
+        content: node.content
+          .filter((child) => child.type !== "image")
+          .map(withoutPictures),
+      }
+    : node;
+
+/// What the selection takes of the note; `null` when it takes nothing.
+function selected(live: RichEditorSession) {
+  const selection = live.selection as {
+    type?: string;
+    anchor?: number;
+    head?: number;
+  };
+  const { type, anchor } = selection;
+  // The whole note and a picked picture have no two ends of their own.
+  const whole = type === "all";
+  const picked = type === "node";
+  const head = picked ? (anchor ?? 0) + 1 : selection.head;
+  const from = whole ? 0 : Math.min(anchor ?? NaN, head ?? NaN);
+  const to = whole ? Number.MAX_SAFE_INTEGER : Math.max(anchor!, head!);
+  if (Number.isNaN(from) || from === to) return null;
+  const doc = live.getJSON();
+  return { doc, from, to, whole, picked, cut: cutOf(doc, from, to) };
+}
+
+export function selectsPicture(live: RichEditorSession) {
+  const part = selected(live);
+  return !!part && hasPicture(part.cut as DocNode);
+}
+
 /// Blocks are copied as Markdown, which a paste reads back: the window's
 /// clipboard holds text alone. Words are copied as they read, with no marks of
-/// the block they were in.
+/// the block they were in. `false` leaves the copy to the editor.
+export function copySelection(
+  live: RichEditorSession,
+  remove: boolean,
+  markdownOf: (doc: unknown) => string,
+  htmlOf: (doc: unknown) => string,
+) {
+  const part = selected(live);
+  if (!part) return false;
+  const { doc, from, to, whole, picked, cut } = part;
+  if ((whole || picked) && !hasPicture(cut as DocNode)) return false;
+  // The editor's own copy would spell a picture's address out as text: the
+  // words go as text, the pictures in the HTML a paste into a note reads.
+  if (hasPicture(cut as DocNode))
+    void Clipboard.write({
+      text: markdownOf(withoutPictures(cut as DocNode)).trim(),
+      html: htmlOf(cut),
+    });
+  // The editor's own Markdown drops a node it has no spelling for.
+  else if (hasMention(cut)) void Clipboard.writeText(markdownOf(cut).trim());
+  else if (copiesAsWords(doc, from, to))
+    void Clipboard.writeText(live.textBetween(from, to, "\n"));
+  else return false;
+  if (remove) live.run({ command: "deleteSelection" });
+  return true;
+}
+
 export function blockCopy(
   session: () => RichEditorSession | null,
   markdownOf: (doc: unknown) => string,
+  htmlOf: (doc: unknown) => string,
 ) {
   const plugin = new RichEditorPlugin("note-block-copy");
   plugin.captureKeys(["Mod-c", "Mod-x"], (key) => {
     const live = session();
-    if (!live) return false;
-    const selection = live.selection as {
-      type?: string;
-      anchor?: number;
-      head?: number;
-    };
-    const { anchor, head } = selection;
-    if (typeof anchor !== "number" || typeof head !== "number") return false;
-    const from = Math.min(anchor, head);
-    const to = Math.max(anchor, head);
-    if (from === to) return false;
-    const doc = live.getJSON();
-    const cut = cutOf(doc, from, to);
-    // The editor's own Markdown drops a node it has no spelling for.
-    if (hasMention(cut)) void Clipboard.writeText(markdownOf(cut).trim());
-    else if (copiesAsWords(doc, from, to))
-      void Clipboard.writeText(live.textBetween(from, to, "\n"));
-    else return false;
-    if (key === "Mod-x") live.run({ command: "deleteSelection" });
-    return true;
+    return !!live && copySelection(live, key === "Mod-x", markdownOf, htmlOf);
   });
   plugin.capturing = true;
   return plugin;

@@ -10,6 +10,7 @@ use super::graph_data::{GraphData, Library, Names, Record, NOTE};
 use super::graph_feed::shuffle;
 use super::graph_layout::Layout;
 use super::graph_places::places;
+use super::graph_sim::Params;
 use super::stress_notes::links_of;
 
 pub(super) struct Scene {
@@ -47,10 +48,9 @@ fn data(count: usize, links: Vec<[u32; 2]>) -> GraphData {
         ids,
         records: (0..count as u32).map(|i| Record::new(i, NOTE)).collect(),
         links: links.into(),
-        standing: count,
         titles: Default::default(),
     };
-    GraphData::new(Arc::new(library), true)
+    GraphData::new(Arc::new(library))
 }
 
 fn lay_out(data: &GraphData) -> Vec<[f32; 2]> {
@@ -64,7 +64,14 @@ fn lay_out(data: &GraphData) -> Vec<[f32; 2]> {
         .map(|&links| 6.0 + 14.0 * (links as f32 / most).sqrt())
         .collect();
     let (start, alpha) = places(data, &degree, &GraphData::default(), &[]);
-    let layout = Layout::start(&start, &radius, data.links().clone(), &[], alpha as f32);
+    let layout = Layout::start(
+        Params::default(),
+        &start,
+        &radius,
+        data.links().clone(),
+        &[],
+        alpha as f32,
+    );
     let began = Instant::now();
     let mut out = start;
     loop {

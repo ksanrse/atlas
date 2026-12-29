@@ -41,7 +41,7 @@ fn kinds(data: &GraphData) -> Vec<u8> {
 
 #[test]
 fn the_same_id_in_different_kinds_stays_apart_and_opens_as_itself() {
-    let data = GraphData::view(feed().library(), 0, true);
+    let data = GraphData::view(feed().library(), 0);
     let keys: std::collections::HashSet<_> = (0..data.len()).filter_map(|i| data.id(i)).collect();
     assert_eq!(keys.len(), 6);
     let mut records: Vec<_> = (0..data.len()).filter_map(|i| opened(&data, i)).collect();
@@ -66,40 +66,22 @@ fn the_same_id_in_different_kinds_stays_apart_and_opens_as_itself() {
 }
 
 #[test]
-fn without_unlinked_every_kind_keeps_only_what_is_linked() {
-    let data = GraphData::view(feed().library(), 0, false);
-    assert_eq!(kinds(&data), [NOTE, JOURNAL, TASK, PROJECT]);
+fn a_hidden_kind_takes_its_links_with_it() {
     let library = feed().library();
-    let counts = library.counts(false, 0);
-    assert_eq!(counts[usize::from(GAME)], (1, 0));
-    assert_eq!(counts[usize::from(TRAINING)], (1, 0));
-    let told = shown(&data, &counts);
+    let data = GraphData::view(library.clone(), hidden_bits(&json!(["journal", "game"])));
+    // Records without a link stay.
+    assert_eq!(kinds(&data), [NOTE, TASK, PROJECT, TRAINING]);
+    assert_eq!(data.links().len(), 1);
+    let mut linked = data.links()[0].map(|end| data.records()[end as usize].kind());
+    linked.sort_unstable();
+    assert_eq!(linked, [TASK, PROJECT]);
+    assert_eq!(data.title(3), Some("зал"));
+    // The legend counts the hidden kinds too.
+    let told = shown(&data, &library.counts());
     assert_eq!(
         told["kinds"],
-        json!({"note": 1, "journal": 1, "task": 1, "project": 1, "game": 0, "training": 0})
+        json!({"note": 1, "journal": 1, "task": 1, "project": 1, "game": 1, "training": 1})
     );
-    let all = GraphData::view(library.clone(), 0, true);
-    assert_eq!(all.len(), 6);
-    assert_eq!(library.counts(true, 0), [(1, 1); KINDS]);
-}
-
-#[test]
-fn a_hidden_kind_takes_its_links_and_the_order_is_made_anew() {
-    let library = feed().library();
-    let hidden = hidden_bits(&json!(["journal", "game"]));
-    // The note's one link was from the journal: now it stands without one.
-    let data = GraphData::view(library.clone(), hidden, false);
-    assert_eq!(kinds(&data), [TASK, PROJECT]);
-    assert_eq!(data.links().len(), 1);
-    assert_eq!(data.links()[0].map(|end| end < 2), [true, true]);
-    // The numbers are what each kind would draw once it is on.
-    let counts = library.counts(false, hidden);
-    assert_eq!(counts[usize::from(NOTE)], (1, 0));
-    assert_eq!(counts[usize::from(JOURNAL)], (1, 1));
-    let all = GraphData::view(library, hidden, true);
-    assert_eq!(kinds(&all), [NOTE, TASK, PROJECT, TRAINING]);
-    assert_eq!(all.records()[3].kind(), TRAINING);
-    assert_eq!(all.title(3), Some("зал"));
 }
 
 #[test]
@@ -110,12 +92,12 @@ fn what_is_said_again_changes_nothing() {
     assert_eq!(feed.version(), version);
     feed.set(GAME, Vec::new());
     assert_eq!(feed.version(), version + 1);
-    assert_eq!(feed.library().counts(true, 0)[usize::from(GAME)], (0, 0));
+    assert_eq!(feed.library().counts()[usize::from(GAME)], 0);
 }
 
 #[test]
 fn pointing_names_the_record_and_its_kind() {
-    let data = GraphData::view(feed().library(), 0, true);
+    let data = GraphData::view(feed().library(), 0);
     for i in 0..data.len() {
         let mut state = GraphState::default();
         state.model.data = data.clone();

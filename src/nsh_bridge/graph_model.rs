@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use super::graph_data::GraphData;
 use super::graph_layout::Layout;
 use super::graph_places::{places, relinked, saved_places};
+use super::graph_sim::Params;
 use super::graph_store::{self, Saved};
 
 #[derive(Clone, Copy)]
@@ -52,6 +53,8 @@ pub(crate) struct Model {
     pub(crate) spacing: f32,
     pub(crate) camera: Camera,
     pub(crate) layout: Option<Layout>,
+    /// The forces the person chose.
+    params: Params,
     /// Counts the changes of the notes and links, and of the places.
     pub(crate) data_version: u64,
     pub(crate) places_version: u64,
@@ -102,6 +105,18 @@ impl Model {
         self.set_data(data);
     }
 
+    /// Takes the person's forces. `warm`: they have just changed, so the
+    /// graph moves to them; otherwise the places already answer to them.
+    pub(crate) fn tune(&mut self, params: Params, warm: bool) {
+        if params == self.params {
+            return;
+        }
+        self.params = params;
+        if let Some(layout) = &self.layout {
+            layout.tune(params, warm);
+        }
+    }
+
     /// Takes the notes and their links. A link added or removed warms the
     /// layout a little.
     pub(crate) fn set_data(&mut self, data: GraphData) {
@@ -136,6 +151,7 @@ impl Model {
         }
         let changed = relinked(&data, &degree, &self.data);
         self.layout = Some(Layout::start(
+            self.params,
             &positions,
             &radius,
             data.links().clone(),
@@ -254,10 +270,9 @@ mod tests {
                 .map(|i| Record::new(first + i, NOTE))
                 .collect(),
             links: links.into(),
-            standing: ids.len(),
             titles: Default::default(),
         };
-        GraphData::new(Arc::new(library), true)
+        GraphData::new(Arc::new(library))
     }
 
     fn data(ids: &[&str], links: &[[u32; 2]]) -> GraphData {

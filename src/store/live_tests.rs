@@ -33,6 +33,26 @@ fn only_the_two_change_events_of_watched_types_are_relayed() {
     assert!(!relevant("not json at all", WATCHED));
 }
 
+#[test]
+fn a_file_that_arrived_is_named_only_by_a_sha256() {
+    let told = |sha256: Value| {
+        let event = json!({"event": "content_file_available", "sha256": sha256});
+        signal(&event.to_string(), WATCHED)
+    };
+    let sha256 = "0123456789abcdef".repeat(4);
+    assert_eq!(told(json!(sha256)), Some(Signal::File(sha256.clone())));
+    for wrong in [
+        json!(sha256.to_uppercase()),
+        json!(&sha256[1..]),
+        json!(format!("{sha256}0")),
+        json!("g".repeat(64)),
+        json!(7),
+        Value::Null,
+    ] {
+        assert_eq!(told(wrong.clone()), None, "{wrong}");
+    }
+}
+
 /// The whole hop against a socket that speaks the Engine protocol:
 /// hello → hello_ok → events → close.
 #[test]

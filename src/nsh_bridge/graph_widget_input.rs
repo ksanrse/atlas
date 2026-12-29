@@ -1,5 +1,5 @@
 //! The graph's input: the pointer, the wheel and the keys. It lands on one
-//! layer, in several pieces when a card floats over the graph, and the layer
+//! layer, in several pieces when something floats over the graph, and the layer
 //! blocks the mouse for what lies under it, the surface's view included.
 
 use std::cell::RefCell;
@@ -18,13 +18,16 @@ use crate::nsh_bridge::graph_cover::Piece;
 pub(super) fn layer(
     state: &Rc<RefCell<GraphState>>,
     focus: &FocusHandle,
-    under: Option<Bounds<Pixels>>,
+    under: Rc<[Bounds<Pixels>]>,
     open: Rc<dyn Fn(usize)>,
+    pressed: Rc<dyn Fn()>,
 ) -> Piece {
     let (state, focus) = (state.clone(), focus.clone());
     let hovering = state.borrow().hovered.is_some();
     Rc::new(move |i, size| {
         let down = (state.clone(), focus.clone(), open.clone());
+        let told = pressed.clone();
+        let holes = under.clone();
         let moving = state.clone();
         let left = state.clone();
         let up = state.clone();
@@ -47,6 +50,7 @@ pub(super) fn layer(
                 move |event: &MouseDownEvent, window, cx| {
                     let (state, focus, open) = &down;
                     focus.focus(window, cx);
+                    told();
                     let pressed = {
                         let mut state = state.borrow_mut();
                         state.down(event.position);
@@ -67,9 +71,10 @@ pub(super) fn layer(
             .on_hover(move |inside, window, _| {
                 let mut state = left.borrow_mut();
                 // From one piece to the next is not leaving the graph.
-                let (at, mut hole) = (window.mouse_position(), under.unwrap_or_default());
-                hole.origin += state.bounds.origin;
-                let still = under.is_some() && state.bounds.contains(&at) && !hole.contains(&at);
+                let (at, corner) = (window.mouse_position(), state.bounds.origin);
+                let still = !holes.is_empty()
+                    && state.bounds.contains(&at)
+                    && !holes.iter().any(|&hole| (hole + corner).contains(&at));
                 if !inside && !still && state.drag.is_none() && state.hovered.take().is_some() {
                     window.refresh();
                 }

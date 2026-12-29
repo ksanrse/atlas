@@ -376,6 +376,43 @@ export function noteBarTrailing(top: number) {
   return caption > TRAILING_INSET ? caption - CARD_GAP + CLUSTER_GAP : top;
 }
 
+/// Where the search button stands: the sidebar's far corner, and beside the
+/// toggle when there is no sidebar.
+function searchLeft(railOffset: number) {
+  const os = hostOs();
+  return Math.max(
+    leadingClusterLeft(os, barLeft()) +
+      (drawsWindowMenu(os) ? TOGGLE_SIZE + CLUSTER_GAP : 0) +
+      TOGGLE_SIZE +
+      CLUSTER_GAP,
+    railOffset + sidebarInset() - TOGGLE_SIZE - CARD_GAP,
+  );
+}
+
+/// The page's own arrows: as far from the sheet's left edge as the note's dots
+/// are from its right one, and past the window's buttons without a sidebar.
+export function pageNavLeft(railOffset: number) {
+  const corner = titlebarControlTop(TOGGLE_SIZE) - CARD_GAP;
+  return Math.max(
+    searchLeft(railOffset) + TOGGLE_SIZE + CLUSTER_GAP,
+    railOffset + sidebarInset() + CARD_GAP + corner,
+  );
+}
+
+/// The strip a page that scrolls keeps free at its top, so that its rows never
+/// pass under the arrows.
+export function pageNavBand() {
+  if (!noteBarInWindowBand()) return 0;
+  return titlebarControlTop(TOGGLE_SIZE) + TOGGLE_SIZE - pageTopInset();
+}
+
+/// How much of the sheet's top left the arrows take where the sheet runs up to
+/// the window's top; elsewhere they stand above it.
+export function pageNavRoom() {
+  if (!noteBarInWindowBand()) return 0;
+  return pageNavLeft(0) + 2 * TOGGLE_SIZE - sidebarInset() - CARD_GAP;
+}
+
 /// What a tab stands for: a page, or one note beside the list it came from.
 export type TabView = {
   key: string;
@@ -1188,13 +1225,7 @@ export function TitlebarOverlay(props: {
                 // The bar's top right corner, tracking its edge: as the bar
                 // closes the button rides that edge in and stops beside the
                 // toggle, where it stays while the bar is hidden.
-                left: Math.max(
-                  sidebarLeft + menuSlot + TOGGLE_SIZE + CLUSTER_GAP,
-                  (props.railOffset ?? 0) +
-                    sidebarInset() -
-                    TOGGLE_SIZE -
-                    CARD_GAP,
-                ),
+                left: searchLeft(props.railOffset ?? 0),
                 width: TOGGLE_SIZE,
                 height: TOGGLE_SIZE,
                 borderRadius: TOGGLE_SIZE / 2,

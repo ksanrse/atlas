@@ -12,6 +12,7 @@ import {
   hoverWash,
   noteBarInWindowBand,
   noteBarTrailing,
+  pageNavRoom,
   pageTopInset,
   TITLEBAR_HEIGHT,
   titlebarControlTop,
@@ -155,8 +156,8 @@ export function NoteTitlebar(props: {
         <View
           class="h-full flex-row items-center justify-center"
           style={{
-            paddingLeft: NAME_CLEARANCE,
-            paddingRight: NAME_CLEARANCE,
+            paddingLeft: Math.max(NAME_CLEARANCE, pageNavRoom() + 8),
+            paddingRight: Math.max(NAME_CLEARANCE, pageNavRoom() + 8),
             pointerEvents: "box-none",
             opacity: named() ? 1 : 0,
             transform: [{ translateY: named() ? 0 : BUTTON_SIZE }],

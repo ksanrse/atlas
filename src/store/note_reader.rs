@@ -41,12 +41,14 @@ pub(crate) struct Told {
 }
 
 impl NoteReader {
-    /// `first` gets the top of the library before the first reading is told.
+    /// `first` gets the top of the library before the first reading is told;
+    /// `arrived`, the sha256 of each file that has come from another device.
     pub(crate) fn start(
         engine: impl Fn() -> Engine,
         clock: Clock,
         first: impl FnMut(&[Arc<NoteRow>]) + Send + 'static,
         tell: impl FnMut(Told) + Send + 'static,
+        mut arrived: impl FnMut(String) + Send + 'static,
     ) -> Self {
         let (wake, woken) = mpsc::channel();
         let events = wake.clone();
@@ -56,6 +58,11 @@ impl NoteReader {
                 Signal::Check => events.send(Wake::Check),
                 // Neither list shows links the Engine keeps.
                 Signal::Link => Ok(()),
+                // Nothing to read again: the screen asks for the bytes itself.
+                Signal::File(sha256) => {
+                    arrived(sha256);
+                    Ok(())
+                }
             };
         });
         let engine = engine();

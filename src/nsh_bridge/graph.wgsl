@@ -33,6 +33,8 @@ struct View {
     fine: f32,
     // The smallest radius * 256 of the biggest nodes.
     hub: u32,
+    // How strongly the links are drawn, 0 to 1.
+    links: f32,
 }
 
 // How a dot is drawn besides its place: a neighbour of the node pointed at,
@@ -182,7 +184,7 @@ fn coverage(e: Edge, width: f32, fine: f32) -> f32 {
 }
 
 @fragment fn lit_ink(e: Edge) -> @location(0) vec4f {
-    let alpha = coverage(e, 1.5, view.scale);
+    let alpha = coverage(e, 1.5, view.scale) * view.links;
     return vec4f(view.accent.rgb * alpha, alpha);
 }
 
@@ -237,6 +239,7 @@ fn add(at: u32, count: f32, fixed: f32) {
         lines = mix(lines, mix(0.5, 0.75, view.dense) * strong, veil);
         ink = mix(view.muted.rgb, view.foreground.rgb, 0.5 * view.dense * smoothstep(0.4, 0.9, strong));
     }
+    lines *= view.links;
     var haze = 0.0;
     var shade = view.muted.rgb;
     if view.dense > 0.0 {
@@ -245,7 +248,7 @@ fn add(at: u32, count: f32, fixed: f32) {
         haze = view.dense * 0.55 * (1.0 - exp(-0.7 * pow(part, 1.5)));
         shade = mix(view.muted.rgb, view.foreground.rgb, 0.45 * smoothstep(1.2, 3.0, part));
     }
-    let dim = select(1.0, 0.4, view.focused != 0u);
+    let dim = select(1.0, mix(1.0, 0.4, view.links), view.focused != 0u);
     let alpha = lines + haze * (1.0 - lines);
     return vec4f(ink * lines + shade * haze * (1.0 - lines), alpha) * dim;
 }
@@ -326,7 +329,11 @@ fn dot_of(v: u32, i: u32, flags: u32) -> Dot {
     let inner = clamp((d.radius - ring - dist) * view.scale + 0.5, 0.0, 1.0);
     let colour = mix(rim, body, inner);
     if view.focused != 0u && !near {
-        alpha *= 0.3;
+        alpha *= mix(1.0, 0.3, view.links);
+    }
+    // The neighbours stand out only as far as their links are drawn.
+    if near && (d.flags & FOCUS) == 0u {
+        alpha *= view.links;
     }
     return vec4f(colour * alpha, alpha);
 }

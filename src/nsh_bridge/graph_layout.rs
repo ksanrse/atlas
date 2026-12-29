@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use super::graph_profile::Ticks;
 use super::graph_sim::local::{neighbourhood, Local};
 use super::graph_sim::settle::settle_in;
-use super::graph_sim::solve::{Schedule, Solver};
+use super::graph_sim::solve::{Heat, Schedule, Solver};
 use super::graph_sim::Params;
 
 /// The shortest time between two ticks of a small graph, which would
@@ -22,10 +22,21 @@ const SMALL: usize = 2000;
 /// How often the places are handed over while the graph is still merged down:
 /// about once a frame.
 const SHOW: Duration = Duration::from_millis(16);
+/// How warm new forces make a layout: enough to be seen moving to its new
+/// shape, too little to start over.
+const REHEAT: Heat = Heat {
+    alpha: 0.3,
+    ticks: 200,
+};
 
 enum Message {
     Pin(usize, [f32; 2]),
     Release(usize),
+    /// New forces; `warm` moves the graph to them now.
+    Tune {
+        params: Params,
+        warm: bool,
+    },
 }
 
 /// What the thread has worked out so far.
@@ -34,6 +45,8 @@ struct Shared {
     /// Counts the places written; the start is the first.
     version: u64,
     running: bool,
+    /// New forces the thread has yet to take up.
+    tuned: bool,
     /// The dragged node: shown where it is put, whatever the thread is at.
     held: Option<(usize, [f32; 2])>,
 }
@@ -50,6 +63,7 @@ fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 
 /// What a layout starts from.
 struct Start {
+    params: Params,
     places: Vec<[f32; 2]>,
     radius: Vec<f32>,
     links: Arc<[[u32; 2]]>,
@@ -64,6 +78,7 @@ impl Layout {
     /// place that is not a number marks a new note; `changed` names the notes
     /// that gained or lost a link. Few of either move only their surroundings.
     pub(crate) fn start(
+        params: Params,
         start: &[[f32; 2]],
         radius: &[f32],
         links: Arc<[[u32; 2]]>,
@@ -72,7 +87,7 @@ impl Layout {
     ) -> Self {
         // New notes get a place at once, so none is ever drawn without one.
         let mut places = start.to_vec();
-        let mut free = settle_in(&mut places, &links, Params::default().link_distance);
+        let mut free = settle_in(&mut places, &links, params.link_distance);
         // Too many changes are a new layout's matter.
         if free.is_empty() && alpha < 1.0 && changed.len() * 4 <= places.len() {
             free = neighbourhood(places.len(), &links, changed);
@@ -81,9 +96,11 @@ impl Layout {
             places: places.clone(),
             version: 1,
             running: alpha > 0.0,
+            tuned: false,
             held: None,
         }));
         let start = Start {
+            params,
             places,
             radius: radius.to_vec(),
             links,
@@ -109,7 +126,16 @@ impl Layout {
         if shared.version != seen {
             take(&shared.places);
         }
-        (shared.running, shared.version)
+        (shared.running || shared.tuned, shared.version)
+    }
+
+    /// Takes new forces. With `warm` the graph moves from where it stands to
+    /// what they give; without, they wait for the next thing that moves it.
+    pub(crate) fn tune(&self, params: Params, warm: bool) {
+        lock(&self.shared).tuned |= warm;
+        if self.messages.send(Message::Tune { params, warm }).is_err() {
+            lock(&self.shared).tuned = false;
+        }
     }
 
     /// Holds node `i` at a place, warming what is around so it follows. The
@@ -149,6 +175,12 @@ impl Work {
             (Self::Whole(solver), &Message::Release(i)) => solver.release(i),
             (Self::Part(local), &Message::Pin(i, at)) => return local.pin(i, at),
             (Self::Part(local), &Message::Release(i)) => local.release(i),
+            (Self::Whole(solver), &Message::Tune { params, warm: true }) => {
+                solver.reheat(params, REHEAT);
+            }
+            (Self::Whole(solver), &Message::Tune { params, .. }) => solver.adopt(params),
+            // The whole graph answers to the forces, not a part of it.
+            (Self::Part(_), Message::Tune { .. }) => return false,
         }
         true
     }
@@ -191,14 +223,30 @@ impl Work {
     }
 }
 
-fn run(start: Start, inbox: Receiver<Message>, shared: &Mutex<Shared>) {
+/// A message taken up: the forces it brings are no longer on their way.
+fn heard(message: Message, shared: &Mutex<Shared>) -> Message {
+    if let Message::Tune { warm: true, .. } = message {
+        let mut shared = lock(shared);
+        shared.tuned = false;
+        shared.running = true;
+    }
+    message
+}
+
+fn run(mut start: Start, inbox: Receiver<Message>, shared: &Mutex<Shared>) {
     // A known layout costs nothing until somebody takes hold of it.
     let first = if start.alpha > 0.0 {
         None
     } else {
-        match inbox.recv() {
-            Ok(message) => Some(message),
-            Err(_) => return,
+        loop {
+            match inbox.recv() {
+                Ok(Message::Tune {
+                    params,
+                    warm: false,
+                }) => start.params = params,
+                Ok(message) => break Some(heard(message, shared)),
+                Err(_) => return,
+            }
         }
     };
     let spare = std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1));
@@ -219,6 +267,7 @@ fn run(start: Start, inbox: Receiver<Message>, shared: &Mutex<Shared>) {
 /// taking hold of a note builds the arrays to move what is around it.
 fn settle(start: Start, first: Option<Message>, inbox: Receiver<Message>, shared: &Mutex<Shared>) {
     let Start {
+        mut params,
         places,
         radius,
         links,
@@ -227,8 +276,7 @@ fn settle(start: Start, first: Option<Message>, inbox: Receiver<Message>, shared
     } = start;
     let radius: Arc<[f32]> = radius.into();
     let count = radius.len();
-    let part = |places: Vec<[f32; 2]>, free: Vec<u32>, alpha: f32| {
-        let params = Params::default();
+    let part = |params: Params, places: Vec<[f32; 2]>, free: Vec<u32>, alpha: f32| {
         Work::Part(Box::new(Local::new(
             params,
             places,
@@ -241,11 +289,11 @@ fn settle(start: Start, first: Option<Message>, inbox: Receiver<Message>, shared
     let mut held = first;
     // The starting places are dropped here: at rest only the shown ones stay.
     let mut work = if !free.is_empty() {
-        Some(part(places, free, alpha))
+        Some(part(params, places, free, alpha))
     } else {
         let whole = (alpha > 0.0).then(|| {
             Work::Whole(Box::new(Solver::new(
-                Params::default(),
+                params,
                 Schedule::default(),
                 &places,
                 &radius,
@@ -269,21 +317,49 @@ fn settle(start: Start, first: Option<Message>, inbox: Receiver<Message>, shared
         }
         if held.is_none() {
             held = match inbox.recv() {
-                Ok(pin @ Message::Pin(..)) => Some(pin),
                 Ok(Message::Release(_)) => continue,
+                Ok(message) => Some(heard(message, shared)),
                 Err(_) => return,
             };
         }
-        if let Some(Message::Pin(i, _)) = held {
-            let (places, mut free) = match work.take() {
-                Some(Work::Part(local)) => (local.pos.clone(), local.free().to_vec()),
-                _ => (lock(shared).places.clone(), Vec::new()),
-            };
-            free.extend(neighbourhood(count, &links, &[i as u32]));
-            free.sort_unstable();
-            free.dedup();
-            lock(shared).running = true;
-            work = Some(part(places, free, 0.0));
+        match held {
+            Some(Message::Pin(i, _)) => {
+                let (places, mut free) = match work.take() {
+                    Some(Work::Part(local)) => (local.pos.clone(), local.free().to_vec()),
+                    _ => (lock(shared).places.clone(), Vec::new()),
+                };
+                free.extend(neighbourhood(count, &links, &[i as u32]));
+                free.sort_unstable();
+                free.dedup();
+                lock(shared).running = true;
+                work = Some(part(params, places, free, 0.0));
+            }
+            Some(Message::Tune { params: new, warm }) => {
+                params = new;
+                held = None;
+                if warm {
+                    let places = match work.take() {
+                        Some(Work::Part(local)) => local.pos.clone(),
+                        _ => lock(shared).places.clone(),
+                    };
+                    let schedule = Schedule {
+                        full: REHEAT,
+                        ..Schedule::default()
+                    };
+                    let mut solver = Solver::new(
+                        params,
+                        schedule,
+                        &places,
+                        &radius,
+                        links.clone(),
+                        REHEAT.alpha,
+                    );
+                    solver.reheat(params, REHEAT);
+                    work = Some(Work::Whole(Box::new(solver)));
+                }
+            }
+            Some(Message::Release(_)) => held = None,
+            None => {}
         }
     }
 }
@@ -318,6 +394,7 @@ fn cool(
         loop {
             match inbox.try_recv() {
                 Ok(message) => {
+                    let message = heard(message, shared);
                     if !work.apply(&message) {
                         return End::Cannot(message);
                     }

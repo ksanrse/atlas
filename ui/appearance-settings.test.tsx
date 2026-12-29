@@ -322,3 +322,19 @@ test("the layout previews wear the theme picked while they are open", async () =
   await app.press("Варианты выбора >> Mundus");
   await app.waitUntil(() => ground() !== before);
 });
+
+test("the view of a note's properties is chosen and kept", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+  });
+  await app.press("Настройки");
+  await app.press("label:Внешний вид");
+  await app.press("Выбрать вид свойств заметки");
+  await app.press("Варианты выбора >> Списком");
+  await app.waitUntil(
+    () => app.storage()["mundus.atlas.notes.properties.v1"] === "list",
+  );
+  expect(app.texts()).toContain("Списком");
+});

@@ -125,6 +125,11 @@ fn at(slot: &[u32], note: u32) -> u32 {
     slot.get(note as usize).copied().unwrap_or(note)
 }
 
+/// The closest and widest the strays may stand.
+fn cell(params: &Params) -> (f32, f32) {
+    (12.0 + params.padding.max(0.0), params.link_distance)
+}
+
 /// Sets the strays apart: the notes that are nodes, where each of them is
 /// among the nodes, and the rest.
 fn split(
@@ -133,8 +138,7 @@ fn split(
     links: &[[u32; 2]],
     alpha: f32,
 ) -> (Vec<u32>, Vec<u32>, Option<Lone>) {
-    let cell = (12.0 + params.padding.max(0.0), params.link_distance);
-    let Some(lone) = Lone::find(start, links, alpha < 1.0, cell) else {
+    let Some(lone) = Lone::find(start, links, alpha < 1.0, cell(params)) else {
         return (Vec::new(), Vec::new(), None);
     };
     let mut strays = lone.ids().iter().peekable();
@@ -434,6 +438,27 @@ impl Solver {
     /// Whether the ticks now move the notes themselves.
     pub(crate) fn full_size(&self) -> bool {
         !self.number.is_empty()
+    }
+
+    /// Takes new forces; nothing moves until something warms the graph. A
+    /// coarse level keeps its constants, the ones below take these.
+    pub(crate) fn adopt(&mut self, params: Params) {
+        self.params = params;
+        if self.full_size() {
+            self.sim.params = params;
+        }
+    }
+
+    /// Takes new forces and warms the graph where it stands. A graph still
+    /// merged down is warm already.
+    pub(crate) fn reheat(&mut self, params: Params, heat: Heat) {
+        self.adopt(params);
+        if self.full_size() {
+            self.cooling.heat(heat);
+            if let Some(lone) = &mut self.lone {
+                lone.again(cell(&params));
+            }
+        }
     }
 
     fn inner(&self, note: usize) -> Option<usize> {

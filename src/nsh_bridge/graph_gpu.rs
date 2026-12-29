@@ -13,7 +13,7 @@ use super::graph_model::Model;
 use super::graph_pipelines::Pipelines;
 
 /// Edges added to the picture at once.
-const BUDGET: u32 = 120_000;
+pub(crate) const BUDGET: u32 = 120_000;
 
 /// What the buffers hold.
 struct Held {
@@ -81,7 +81,8 @@ impl Painter {
         let gathered = self.sum.as_ref().map_or(0, |sum| sum.edges);
         width > 0
             && height > 0
-            && (self.drawn != Some(key) || (gathered as usize) < model.data.links().len())
+            && (self.drawn != Some(key)
+                || view.links > 0.0 && (gathered as usize) < model.data.links().len())
     }
 
     /// The nodes drawn as dots and the edges gathered into the last picture.
@@ -196,23 +197,27 @@ impl Painter {
             ((BUDGET as f32 / view_seen.max(1e-6)) as u32).max(BUDGET)
         };
         let culled = step > BUDGET;
-        sum.edges = held.count.1.min(from.saturating_add(step));
+        // Links that are not drawn are not gathered either.
+        let linked = view.links > 0.0;
+        if linked {
+            sum.edges = held.count.1.min(from.saturating_add(step));
+        }
         (view.first, view.last) = (from, sum.edges);
         view.share = held.count.1.max(1) as f32 / sum.edges.max(1) as f32;
         self.queue
             .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&view));
         let mut encoder = self.device.create_command_encoder(&Default::default());
         if fresh || sum.edges > from {
-            if culled {
-                self.cull
-                    .find(&self.queue, &mut encoder, &held.all, sum.edges - from);
-            }
-            let load = if fresh {
-                wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
-            } else {
-                wgpu::LoadOp::Load
-            };
-            {
+            if linked {
+                if culled {
+                    self.cull
+                        .find(&self.queue, &mut encoder, &held.all, sum.edges - from);
+                }
+                let load = if from == 0 {
+                    wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
+                } else {
+                    wgpu::LoadOp::Load
+                };
                 let mut pass = begin(&mut encoder, &sum.edge_target, load);
                 pass.set_bind_group(0, &held.all, &[]);
                 if culled {
@@ -231,7 +236,8 @@ impl Painter {
             }
             sum.measure(&self.pipelines, &mut encoder, &held.all);
         }
-        let lit = view.focused != 0;
+        let pointed = view.focused != 0;
+        let lit = pointed && linked;
         if lit {
             self.cull
                 .light(&self.queue, &mut encoder, &held.all, held.count.1);
@@ -258,11 +264,13 @@ impl Painter {
             }
             if lit {
                 self.cull.draw_ends(&mut pass);
+            }
+            if pointed {
                 pass.set_pipeline(&self.pipelines.one);
                 pass.draw(0..4, 0..1);
             }
         }
-        let more = sum.edges < held.count.1;
+        let more = linked && sum.edges < held.count.1;
         self.queue.submit([encoder.finish()]);
         self.drawn = Some(key);
         more

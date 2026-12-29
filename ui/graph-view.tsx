@@ -1,11 +1,20 @@
-import { nativeComponent, signal } from "nsh";
+import { nativeComponent, signal, untracked } from "nsh";
 import type { GraphKind, KindCounts } from "./graph-legend";
-import { floating, overlayOpen, useBox } from "./overlay";
+import type { Physics } from "./graph-physics";
+import {
+  floating,
+  overlayOpen,
+  pageMoved,
+  pagePressed,
+  useBox,
+} from "./overlay";
 import type { Rect } from "./overlay";
 import type { ThemeColors } from "./themes";
 
 export type GraphSize = { nodes: number; edges: number; kinds: KindCounts };
 export type GraphRecord = { kind: GraphKind; id: string };
+/// Whether the links are drawn, and whether a change of that is seen moving.
+type Links = { on: boolean; fade: boolean };
 type NamedNote = { id: string; title: string };
 /// `number` is the note's place in the list the host sent; the list may have
 /// changed since.
@@ -17,25 +26,28 @@ type PointedNote = { id: string; number: number };
 const NativeGraph = nativeComponent<
   {
     colors: ThemeColors;
-    withUnlinked: boolean;
+    links: Links;
+    physics: Physics;
     hidden: GraphKind[];
     covered: boolean;
-    under: Rect | null;
+    under: Rect[];
     named: NamedNote | null;
   },
   {
     shown: GraphSize;
     open: GraphRecord;
     pointed: { note: PointedNote | null };
+    pressed: Record<string, never>;
   }
 >("atlas.graph", {
-  props: ["colors", "withUnlinked", "hidden", "covered", "under", "named"],
-  events: ["shown", "open", "pointed"],
+  props: ["colors", "links", "physics", "hidden", "covered", "under", "named"],
+  events: ["shown", "open", "pointed", "pressed"],
 });
 
 export function NoteGraphView(props: {
   colors: ThemeColors;
-  withUnlinked: boolean;
+  links: Links;
+  physics: Physics;
   hidden: GraphKind[];
   titleOf: (id: string, number: number) => string;
   onShown: (size: GraphSize) => void;
@@ -47,13 +59,20 @@ export function NoteGraphView(props: {
     const note = pointed();
     return note && { id: note.id, title: props.titleOf(note.id, note.number) };
   };
-  // Where the floating card is over the graph, from the graph's own corner.
+  // Where what floats over the graph is, from the graph's own corner.
   const corner = signal<Rect | null>(null);
-  const box = useBox((next) => corner.set(next));
+  const box = useBox((next) => {
+    corner.set(next);
+    pageMoved.set(untracked(pageMoved) + 1);
+  });
   const under = () => {
-    const card = floating();
     const own = corner();
-    return card && own && { ...card, x: card.x - own.x, y: card.y - own.y };
+    if (!own) return [];
+    return floating().map((at) => ({
+      ...at,
+      x: at.x - own.x,
+      y: at.y - own.y,
+    }));
   };
   return (
     <NativeGraph
@@ -61,12 +80,14 @@ export function NoteGraphView(props: {
       style={{ flex: 1 }}
       testID="note-graph"
       colors={props.colors}
-      withUnlinked={props.withUnlinked}
+      links={props.links}
+      physics={props.physics}
       hidden={props.hidden}
       covered={overlayOpen()}
       under={under()}
       named={named()}
       onPointed={(event) => pointed.set(event.note)}
+      onPressed={() => pagePressed.set(untracked(pagePressed) + 1)}
       onShown={(event) => props.onShown(event)}
       onOpen={(event) => props.onOpen({ kind: event.kind, id: event.id })}
     />

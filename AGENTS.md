@@ -109,6 +109,7 @@ cargo run                                   # против живого Engine
 MUNDUS_DATA_DIR=<dir> cargo run             # другая папка данных
 ATLAS_DEMO=1 cargo run                     # без Engine
 just demo                                  # демо + hot reload UI (nsh dev)
+mise run demo:engine                       # то же на настоящем Engine с тестовой базой
 ```
 
 `just demo` — короткая запись для `node scripts/demo-dev.mjs` (`justfile`;
@@ -121,6 +122,10 @@ Atlas с `ATLAS_DEMO=1` и `ATLAS_NSH_DEV_SERVER`; выход из Atlas гас�
 берут экраны из вшитого `ui/bundle.js`.
 Флаги: `--restart` (перезапустить dev-сервер), `--no-server` (сервер уже
 поднят вручную), `--port N`, `--release`, `--watch`.
+`--engine` (`mise run demo:engine`) вместо демо в памяти поднимает настоящий
+Engine на папке `.dev/engine` и наполняет её из `scripts/demo-seed.mjs`; `--reset`
+наполняет заново. Движок не собирается: берётся `MUNDUS_ENGINE_BIN`, затем
+`../mundus/target/debug`, затем установленный Mundus. Он гаснет вместе с демо.
 `--watch` следит за тем, что вшивается в бинарник (`src/`, `assets/`,
 `windows/`, `build.rs`, `Cargo.toml`): правка пересобирает и перезапускает
 окно. `ui/` под слежением не нуждается — его пересобирает dev-сервер

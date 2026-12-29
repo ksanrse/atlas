@@ -1,14 +1,15 @@
 //! `atlas.graph`: the records and their links, drawn natively from what the
 //! host holds (`graph_feed`). The screen hands over the theme's `colors`,
-//! `withUnlinked`, the `hidden` kinds, whether something `covered` it and the box
-//! of a card it lies `under`; it hears `shown` (how much is drawn,
-//! and of which kinds), `open` and `pointed` (the note to name), and answers
+//! whether `links` are drawn, the `physics` of the layout, the `hidden` kinds, whether something `covered` it and the
+//! boxes of what it lies `under` (the legend, a card); it hears `shown` (how
+//! much is drawn, and of which kinds), `open`, `pressed` (a press on the graph)
+//! and `pointed` (the note to name), and answers
 //! the last with `named`: the notes' titles stay where the screen already has
 //! them.
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{point, px, size, AnyElement, App, Bounds, FocusHandle, Pixels, Task, Window};
 use nsh_platform_gpui::{ComponentContext, NativeComponent};
@@ -17,6 +18,7 @@ use serde_json::{json, Value};
 use super::graph_cover::Cover;
 use super::graph_data::{record_id, GraphData, KINDS, KIND_KEYS};
 use super::graph_feed::Feed;
+use super::graph_sim::Params;
 use super::graph_widget::{element, GraphState};
 
 /// How often an open graph looks for notes changed elsewhere.
@@ -28,13 +30,12 @@ pub(crate) struct NoteGraph {
     state: Rc<RefCell<GraphState>>,
     focus: Option<FocusHandle>,
     cover: Cover,
-    /// The floating card over the graph, from the graph's corner.
-    under: Option<Bounds<Pixels>>,
-    with_unlinked: bool,
+    /// What floats over the graph, from the graph's corner.
+    under: Vec<Bounds<Pixels>>,
     /// The kinds left out, a bit each.
     hidden: u8,
-    /// The library version and the filters the graph on screen was built from.
-    built: Option<(u64, bool, u8)>,
+    /// The library version and the filter the graph on screen was built from.
+    built: Option<(u64, u8)>,
     /// The note the screen was last asked to name, and its number.
     pointed: Option<(String, u32)>,
     /// Dropped with the component, and the watching stops.
@@ -49,8 +50,7 @@ impl NoteGraph {
             state: Rc::default(),
             focus: None,
             cover: Cover::default(),
-            under: None,
-            with_unlinked: true,
+            under: Vec::new(),
             hidden: 0,
             built: None,
             pointed: None,
@@ -59,7 +59,7 @@ impl NoteGraph {
     }
 
     fn rebuild(&mut self) {
-        let wanted = (self.feed.version(), self.with_unlinked, self.hidden);
+        let wanted = (self.feed.version(), self.hidden);
         if wanted.0 == 0 || self.built == Some(wanted) {
             return;
         }
@@ -73,8 +73,8 @@ impl NoteGraph {
             return;
         }
         let library = self.feed.library();
-        let counts = library.counts(self.with_unlinked, self.hidden);
-        let data = GraphData::view(library, self.hidden, self.with_unlinked);
+        let counts = library.counts();
+        let data = GraphData::view(library, self.hidden);
         self.context.emit("shown", shown(&data, &counts));
         self.state.borrow_mut().set_data(data);
         self.built = Some(wanted);
@@ -106,8 +106,8 @@ impl NoteGraph {
     }
 }
 
-/// The `under` prop: a box from the graph's corner.
-fn card_box(value: &Value) -> Option<Bounds<Pixels>> {
+/// One box of the `under` prop, from the graph's corner.
+fn floating_box(value: &Value) -> Option<Bounds<Pixels>> {
     let number = |name| Some(px(value.get(name)?.as_f64()? as f32));
     Some(Bounds::new(
         point(number("x")?, number("y")?),
@@ -127,32 +127,55 @@ impl NativeComponent for NoteGraph {
         let focus = self.focus.get_or_insert_with(|| cx.focus_handle()).clone();
         self.cover.rendered(&focus, window, cx);
         let context = self.context.clone();
+        let heard = context.clone();
         let state = self.state.clone();
         let open = Rc::new(move |i: usize| {
             if let Some(record) = opened(&state.borrow().model.data, i) {
                 context.emit("open", record);
             }
         });
+        let pressed = Rc::new(move || heard.emit("pressed", json!({})));
         Some(element(
             &self.state,
             &focus,
             self.cover.covered,
-            self.under,
+            &self.under,
             open,
+            pressed,
         ))
     }
 
     fn set_prop(&mut self, name: &str, value: Option<&Value>, window: &mut Window, _cx: &mut App) {
-        // Gone with the card: an absent value counts.
+        // Gone with what floated: an absent value counts.
         if name == "under" {
-            self.under = value.and_then(card_box);
+            let boxes = value.and_then(Value::as_array).into_iter().flatten();
+            self.under = boxes.filter_map(floating_box).collect();
+            window.refresh();
             return;
         }
         let Some(value) = value else {
             return;
         };
         match name {
-            "withUnlinked" => self.with_unlinked = value.as_bool().unwrap_or(true),
+            "links" => {
+                let flag = |key: &str| value[key].as_bool();
+                let mut state = self.state.borrow_mut();
+                // Nothing to move from before the first picture.
+                let gradual = flag("fade") == Some(true) && state.bounds != Bounds::default();
+                let on = flag("on").unwrap_or(true);
+                state.links.turn(on, gradual, Instant::now());
+            }
+            "physics" => {
+                let number = |key: &str| value[key].as_f64().map(|n| n as f32);
+                let params = Params::tuned(
+                    number("length"),
+                    number("repel"),
+                    number("pull"),
+                    number("gap"),
+                );
+                let warm = value["warm"].as_bool() == Some(true);
+                self.state.borrow_mut().model.tune(params, warm);
+            }
             "hidden" => self.hidden = hidden_bits(value),
             "covered" => {
                 self.cover.covered = value.as_bool().unwrap_or(false);
@@ -186,7 +209,7 @@ impl NativeComponent for NoteGraph {
     }
 
     fn takes_pointer(&self) -> bool {
-        !self.cover.covered && self.under.is_none()
+        !self.cover.covered && self.under.is_empty()
     }
 
     fn focus_handle(&self) -> Option<FocusHandle> {
@@ -195,12 +218,12 @@ impl NativeComponent for NoteGraph {
 }
 
 /// How much is drawn, and of each kind there is: the legend's numbers.
-fn shown(data: &GraphData, counts: &[(u32, u32); KINDS]) -> Value {
+fn shown(data: &GraphData, counts: &[u32; KINDS]) -> Value {
     let kinds: serde_json::Map<String, Value> = KIND_KEYS
         .iter()
         .zip(counts)
-        .filter(|(_, (all, _))| *all > 0)
-        .map(|(key, (_, drawn))| ((*key).to_owned(), json!(drawn)))
+        .filter(|(_, count)| **count > 0)
+        .map(|(key, count)| ((*key).to_owned(), json!(count)))
         .collect();
     json!({ "nodes": data.len(), "edges": data.links().len(), "kinds": kinds })
 }

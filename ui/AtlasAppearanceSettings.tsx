@@ -3,12 +3,18 @@ import type { Appearance, AtlasTheme } from "./state";
 import type { ThemeColors } from "./themes";
 import { interfaceSize } from "./reading-size";
 import { codeSize, textSize, setReadingSize } from "./reading-size";
+import { propertyView, setPropertyView } from "./note-properties-model";
+import type { PropertyView } from "./note-properties-model";
 import { SelectRow, SettingsSection } from "./settings";
 
 const themeModes: { value: Appearance["settings"]["mode"]; label: string }[] = [
   { value: "system", label: "Система" },
   { value: "light", label: "Светлая" },
   { value: "dark", label: "Тёмная" },
+];
+const propertyViews: { value: PropertyView; label: string }[] = [
+  { value: "line", label: "В строку" },
+  { value: "list", label: "Списком" },
 ];
 const fontSizes = [13, 14, 15, 16, 17, 18];
 
@@ -122,6 +128,19 @@ export function AtlasAppearanceSettings(props: {
             onSelect: (value) => setReadingSize(kind, Number(value)),
           }),
         )}
+      </SettingsSection>
+
+      <SettingsSection colors={colors()} title="Заметки">
+        {SelectRow({
+          id: "note-properties",
+          colors: colors(),
+          title: "Вид свойств",
+          label: "Выбрать вид свойств заметки",
+          first: true,
+          value: propertyView(),
+          options: propertyViews,
+          onSelect: (view) => setPropertyView(view as PropertyView),
+        })}
       </SettingsSection>
     </View>
   );

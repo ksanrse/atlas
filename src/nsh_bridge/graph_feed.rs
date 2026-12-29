@@ -124,7 +124,7 @@ fn library(parts: &Parts) -> Library {
         Some(note) => &note.id,
         None => keys[i - notes].as_str(),
     };
-    Library::arranged(&records, name, links, Arc::new(titles))
+    Library::keyed(records, name, links, Arc::new(titles))
 }
 
 /// The same shuffle every time, so a picture does not change on its own.

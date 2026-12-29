@@ -28,27 +28,50 @@ test("a link just written shows on the note it names, and leads back", async () 
   await screen.keyboard.press("enter");
   await new Promise((done) => setTimeout(done, 1500));
   await screen.press("label:Заметка «Заметка 13»");
-  // Right under the few lines of text, not at the foot of the window.
-  const list = screen.layout("id:note-backlinks")!;
+  // At the foot of the page, however few the lines of text.
+  const line = screen.layout("id:note-backlinks")!;
   const facts = screen.layout("label:Свойства заметки")!;
-  expect(list.y).toBeGreaterThan(facts.y + facts.height);
-  expect(list.y).toBeLessThan(facts.y + facts.height + 300);
-  expect(screen.texts().join(" ")).toContain("Смета для Заметка 13");
+  expect(line.y + line.height).toBe(820);
+  expect(screen.texts()).not.toContain("Заметка 2");
+  await screen.press("label:Где упоминается: 1");
+  // The table unfolds under the line, and nothing above it moves.
+  expect(screen.layout("label:Свойства заметки")!).toEqual(facts);
+  const table = screen.layout("id:note-backlinks-list")!;
+  expect(screen.layout("id:note-backlinks")!.y).toBe(line.y);
+  expect(table.y).toBeGreaterThan(line.y + 30);
+  // The name on the left, the icon on the right.
+  const name = screen.layout("id:note-backlinks-list >> text:Заметка 2")!;
+  expect(name.x - table.x).toBeLessThan(10);
+  // The page is longer by the table: its end is a scroll away.
+  await screen.wheel("label:Текст заметки", { y: 2000 });
+  await screen.wait(600);
+  const end = screen.layout("id:note-backlinks")!;
+  expect(end.y + end.height).toBe(820);
+  // A second press folds it back.
+  await screen.press("label:Где упоминается: 1");
+  await screen.wait(300);
+  expect(screen.layout("id:note-backlinks-list")).toBeFalsy();
+  expect(screen.layout("id:note-backlinks")!).toEqual(line);
+  await screen.press("label:Где упоминается: 1");
+  await screen.wheel("label:Текст заметки", { y: 2000 });
+  await screen.wait(600);
   await screen.press("label:Открыть «Заметка 2»");
   expect(screen.texts().join(" ")).toContain("Текст заметки 2");
 });
 
-test("in a note with code the list follows the text, and goes with the link", async () => {
+test("in a note with code the line is at the foot too, and goes with the link", async () => {
   const screen = await open("./notes-backlinks-fixture.tsx", {
     width: 1180,
     height: 820,
   });
   await screen.press("label:Скрипт выпуска");
   const list = screen.layout("id:note-backlinks")!;
+  expect(list.y + list.height).toBe(820);
   const code = screen.layout("label:Код")!;
-  expect(list.y).toBeGreaterThan(code.y);
-  expect(list.y).toBeLessThan(500);
-  expect(screen.texts().join(" ")).toContain("Запуск: Скрипт выпуска");
+  await screen.press("label:Где упоминается: 1");
+  expect(screen.layout("id:note-backlinks-list")).toBeTruthy();
+  expect(screen.layout("id:note-backlinks")!.y).toBe(list.y);
+  expect(screen.layout("label:Код")!).toEqual(code);
   await screen.keyboard.press("mod+u");
   expect(screen.layout("id:note-backlinks")).toBeFalsy();
 });
@@ -66,8 +89,12 @@ for (const name of ["Долгая", "Долгая с кодом"]) {
     await screen.wait(600);
     const list = screen.layout("id:note-backlinks")!;
     expect(list.y).toBeGreaterThan(0);
-    // Both kinds of note leave the same room below it.
-    expect(list.y + list.height).toBe(700);
+    // Both kinds of note end with it.
+    expect(list.y + list.height).toBe(820);
+    await screen.press("label:Где упоминается: 1");
+    expect(screen.layout("id:note-backlinks")!.y).toBe(list.y);
+    await screen.wheel("label:Текст заметки", { y: 2000 });
+    await screen.wait(600);
     await screen.press(`label:Открыть «Ссылка на ${name}»`);
     expect(screen.texts()).toContain(`Ссылка на ${name}`);
   });

@@ -45,6 +45,7 @@ import {
   mentionsToWords,
   wordsOf,
 } from "./note-mention";
+import { journalMentions, openJournalMention } from "./journal-mentions";
 import { createBacklinks } from "./note-backlinks";
 import { backlinksHeight, NoteBacklinks } from "./note-backlinks-view";
 import {
@@ -69,12 +70,12 @@ import {
 } from "./note-picker";
 import type {
   RichCommand,
-  RichEditorPastedFiles,
   RichEditorRef,
   RichEditorSession,
   RichEditorStyles,
 } from "nsh/base";
-import type { ListRef, ViewRef } from "nsh";
+import type { ListRef, ViewRef, WheelEvent } from "nsh";
+import { swipeWheel } from "./page-swipe";
 import { windows } from "nsh/desktop";
 import { type NativeMenuItem, popupNativeMenu } from "./native-menu";
 import type { ThemeColors } from "./themes";
@@ -106,6 +107,7 @@ import {
 } from "./note-titlebar";
 import {
   LINK_LINE,
+  LINK_THICKNESS,
   NOTE_WEIGHT,
   noteCaret,
   useHiddenScrollbar,
@@ -117,6 +119,7 @@ import {
   draftStored,
   dropDraft,
   hasUnsavedDrafts,
+  isSending,
   refreshTroubles,
   sendKeptDrafts,
   submitDraft,
@@ -124,6 +127,11 @@ import {
   unsavedDraft,
 } from "./note-save";
 import type { NoteDraft } from "./note-save";
+import { bindPictureRoom, notePicture } from "./note-picture";
+import { sendAddressed } from "./note-data-pictures";
+import { pictureCopyMenu, watchPictureCopy } from "./note-picture-copy";
+import { MAX_PICTURE } from "./note-picture-files";
+import { keepOffPictures, pastePictures } from "./note-pictures";
 import { NoteNotice, NoteTroubleBanner, UnreadableNote } from "./note-trouble";
 import { NoteWait, READ_FAILED } from "./note-wait";
 import {
@@ -405,75 +413,6 @@ export function languageLabel(name: string): string {
   return found ? found[1] : name || "Простой текст";
 }
 
-/// The picture as the note keeps it: the bytes themselves, in a `data:` URI.
-/// A picture beside the note in a file of its own would be smaller, but the
-/// note is what travels: copied to another machine or backed up, it still
-/// shows its pictures. The bytes gross by a third in base64, so a picture
-/// larger than the limit is left out rather than making the note unwieldy.
-const PICTURE_LIMIT = 4 * 1024 * 1024;
-
-/// A `file:` URL a file manager copied is worth inserting as a picture when it
-/// names one: the editor reads the file itself, so no bytes travel with it.
-const PICTURE_FILE = /\.(png|jpe?g|gif|webp|heic|avif)$/i;
-
-export function pictureUri(file: {
-  name: string;
-  mime: string;
-  data: Uint8Array;
-}): string | null {
-  if (file.data.byteLength > PICTURE_LIMIT) {
-    console.log("[atlas-notes] picture is larger than 4 MiB:", file.name);
-    return null;
-  }
-  const mime =
-    file.mime && file.mime.startsWith("image/") ? file.mime : "image/png";
-  return `data:${mime};base64,${Buffer.from(file.data).toString("base64")}`;
-}
-
-/// How wide a pasted picture shows: the page's measure, so a screenshot does
-/// not run off the edge of the sheet it lands on.
-const PICTURE_WIDTH = 520;
-
-/// The picture at the caret, as wide as the page reads and as tall as its own
-/// proportions make it. A node that takes no width keeps its natural size.
-function insertPicture(session: RichEditorSession, src: string) {
-  session.run(command("setImage", { src }));
-  try {
-    const found = session.findParentNode("image") as { pos?: number } | null;
-    if (typeof found?.pos === "number")
-      session.run(setNodeAttribute(found.pos, "width", PICTURE_WIDTH));
-  } catch {
-    /* A node without a width shows at its natural size, which is fine. */
-  }
-}
-
-/// The pictures a paste brings, in the order they go in: the files' bytes as
-/// `data:` URIs, then the `file:` URLs a file manager copied. Files that are
-/// not pictures are left alone: the editor inserts nothing for them, and
-/// neither does the app yet. A source knows nothing of the session, so the
-/// choice is testable without a screen.
-export function pictureSources(pasted: RichEditorPastedFiles): string[] {
-  const sources: string[] = [];
-  for (const file of pasted.files) {
-    if (!file.mime || !file.mime.startsWith("image/")) continue;
-    const src = pictureUri(file);
-    if (src) sources.push(src);
-  }
-  for (const uri of pasted.uris) {
-    if (PICTURE_FILE.test(uri)) sources.push(uri);
-  }
-  return sources;
-}
-
-/// Puts the pasted pictures into the note, one after another, where the caret
-/// was.
-function pastePictures(
-  pasted: RichEditorPastedFiles,
-  session: RichEditorSession,
-) {
-  for (const src of pictureSources(pasted)) insertPicture(session, src);
-}
-
 /// Names a code block: the same attribute the scanner reads.
 export function pickCodeLanguage(language: string, node: number) {
   const live = editor;
@@ -537,12 +476,12 @@ bindMentionLibrary({
       })),
 });
 const backlinks = createBacklinks();
-/// The notes that name the open one.
+/// The notes and the journal entries that name the open one.
 const mentionedIn = computed(() => {
   const id = selectedId();
   if (!id) return [];
   backlinks.sync(notes());
-  return backlinks.of(id);
+  return [...backlinks.of(id), ...journalMentions(id)];
 });
 /// `number` is where the note stood in the list when it was last seen: looked
 /// at first, so that a large library is not searched for one name.
@@ -555,23 +494,46 @@ export const noteName = (id: string, number = -1) => {
       : all.find((item) => text(item.id) === id);
   return noteLabel(note?.title);
 };
-/// The room the list takes under the open note's text; none without mentions.
-const mentionsRoom = () =>
-  mentionedIn().length > 0 ? backlinksHeight(mentionedIn().length) : 0;
+/// The note whose mentions are unfolded: another note opens with them folded.
+const mentionsOpenOn = signal<string | null>(null);
+const mentionsOpen = () =>
+  mentionsOpenOn() !== null && mentionsOpenOn() === openNoteId();
+/// The room they take at the page's end; none without mentions.
+const mentionsRoom = (open = mentionsOpen()) =>
+  mentionedIn().length > 0 ? backlinksHeight(mentionedIn().length, open) : 0;
+/// Their line stands at the foot of the page, or of a text taller than it, and
+/// stays there unfolded: the table below it makes the page longer.
+const mentionsTop = () =>
+  Math.max(
+    textTop() + textTall() + NOTE_TAIL,
+    pageTall() - mentionsRoom(false),
+  );
+/// What the page keeps free below a one-piece text's own tail.
+const mentionsTail = () =>
+  mentionsOpen()
+    ? mentionsTop() + mentionsRoom() - textTop() - textTall() - NOTE_TAIL
+    : mentionsRoom();
+const toggleMentions = () =>
+  mentionsOpenOn.set(mentionsOpen() ? null : openNoteId());
 /// Where the text of a one-piece note starts, and how tall it is laid out.
 const textTop = () =>
   noteTopPad() + titleHeight() + NOTE_TITLE_GAP + NOTE_TOP_PAD;
 const textTall = signal(0);
+/// The empty page below the last line; a press there goes to the text's end.
+const NOTE_TAIL = 120;
 function Mentions(props: { colors: ThemeColors; dark: boolean; pad: number }) {
   return (
     <NoteBacklinks
       colors={props.colors}
       items={mentionedIn()}
-      name={noteLabel(openNoteTitle())}
       title={noteName}
       hover={surfaceWash(props.dark, 0.05)}
       pad={props.pad}
-      onOpen={openNoteById}
+      open={mentionsOpen()}
+      onToggle={toggleMentions}
+      onOpen={(item) =>
+        item.day ? openJournalMention(item.id) : openNoteById(item.id)
+      }
     />
   );
 }
@@ -910,6 +872,7 @@ function editorExtensions(trailing = true) {
       superscript: false,
       textStyle: false,
       textAlign: false,
+      image: false,
       // Split-note pieces hold one run (e.g. a lone codeBlock card). Letting
       // TrailingNode append a phantom paragraph on the first transaction
       // (including syntax-highlight setDecorations) mutates the doc, trips
@@ -919,6 +882,7 @@ function editorExtensions(trailing = true) {
     TableKit.configure({ table: { resizable: false } }),
     noteMention,
     siteLink,
+    notePicture,
   ];
 }
 
@@ -973,6 +937,18 @@ function currentDoc(): unknown {
     content.push(...(doc.content ?? []));
   }
   return docOf(content);
+}
+
+/// Where a pasted picture goes once it is stored: this note's page and no
+/// other. The editor it was pasted into may have been rebuilt meanwhile.
+function pictureTarget(session: RichEditorSession) {
+  const note = selectedId();
+  return () => {
+    if (!note || selectedId() !== note) return null;
+    if (liveSessions().includes(session)) return session;
+    if (!split) return editor;
+    return segments.findLast((seg) => seg.kind === "prose")?.session ?? null;
+  };
 }
 
 function codeOrdinal(doc: unknown, pos: number): number {
@@ -1062,7 +1038,7 @@ function createSeg(group: Group): Seg {
   const epochAt = epoch;
   const make = (body: unknown) => {
     const paste = paint ? null : new RichEditorPlugin("note-markdown-paste");
-    const copy = blockCopy(() => session, markdownOf);
+    const copy = blockCopy(() => session, markdownOf, htmlOf);
     const session: RichEditorSession = createRichEditor({
       extensions: editorExtensions(false),
       plugins: paste
@@ -1476,7 +1452,7 @@ function makeEditor(doc: unknown, paste?: RichEditorPlugin): RichEditorSession {
       ? [
           highlight,
           blockPlates(),
-          blockCopy(() => editor, markdownOf),
+          blockCopy(() => editor, markdownOf, htmlOf),
           siteLinks(),
           markdownPaste(),
           paste,
@@ -1513,13 +1489,22 @@ function documentOf(doc: unknown): unknown {
 /// A note as Markdown, as the editor writes it. The document is the truth; the
 /// Markdown spelling is the check that it stays Markdown's shape.
 export function markdownOf(doc: unknown): string {
+  return written(doc, (session) => session.getMarkdown());
+}
+
+/// The same as the HTML a paste into a note reads back.
+function htmlOf(doc: unknown): string {
+  return written(doc, (session) => session.getHTML());
+}
+
+function written(doc: unknown, take: (session: RichEditorSession) => string) {
   const session = createRichEditor({
     extensions: editorExtensions(),
     content: mentionsToLinks(documentOf(doc)) as never,
     format: "json",
   });
   try {
-    return session.getMarkdown();
+    return take(session);
   } finally {
     session.dispose();
   }
@@ -1810,7 +1795,8 @@ function onSplitScroll(y: number) {
   scheduleOutlineSync();
 }
 
-function onSingleWheel() {
+function onSingleWheel(event: WheelEvent) {
+  swipeWheel(event);
   if (split || outline().length < 2) return;
   pinnedOutlinePos = null;
   syncOutlineFromViewport();
@@ -2185,7 +2171,16 @@ const unreadableText = signal<string | null>(null);
 
 bindNoteSender((draft) => {
   forgetAhead(draft.id);
-  commands.save(draft.id, draft.title, draft.doc, draft.version);
+  sendAddressed(
+    draft.doc,
+    (doc) => {
+      // Given up while its pictures were stored: it is sent anew, and a second
+      // write over the same version would be refused as somebody else's change.
+      if (isSending(draft))
+        commands.save(draft.id, draft.title, doc, draft.version);
+    },
+    notice.set,
+  );
 });
 
 /// Whether text exists that the Engine has not stored. `dirty` is the open
@@ -2357,7 +2352,11 @@ function keepMine(id: string) {
   const draft = troubledDraft(id);
   if (!draft) return;
   separate = { id, body: draft.body, title: draft.title };
-  commands.create(draft.title, draft.doc);
+  sendAddressed(
+    draft.doc,
+    (doc) => commands.create(draft.title, doc),
+    notice.set,
+  );
 }
 
 /// The note the refused text was put in is there: the text has left the old
@@ -3591,9 +3590,10 @@ function CodeCard(props: {
         onContentSizeChange={({ contentSize }) =>
           updateSegHeight(props.id, Math.max(40, contentSize.height))
         }
-        onSelectionChange={({ selection }) =>
-          syncOutlineFromCaret(props.id, selection.from)
-        }
+        onSelectionChange={({ selection }) => {
+          watchPictureCopy(seg.session);
+          syncOutlineFromCaret(props.id, selection.from);
+        }}
         style={{
           height: measuredSegHeight(
             props.id,
@@ -3623,10 +3623,13 @@ function ProsePiece(props: { id: number; colors: ThemeColors; dark: boolean }) {
       }
       onSelectionChange={({ selection }) => {
         drawBlockPlates(seg.session, selection, seg.paintRevs);
+        keepOffPictures(seg.session, selection);
+        watchPictureCopy(seg.session);
         scheduleCaretOutline(props.id, selection.from);
       }}
+      pasteMaxSize={MAX_PICTURE}
       onPasteFiles={(event) => {
-        pastePictures(event.paste, seg.session);
+        void pastePictures(event.paste, pictureTarget(seg.session), notice.set);
       }}
       style={{
         // Room for a table and for a block's plate, wider than the text.
@@ -3679,6 +3682,10 @@ function SplitNote(props: {
           paddingBottom: 0,
           paddingLeft: pagePad(),
           paddingRight: pagePad(),
+          flexGrow: 1,
+          minHeight:
+            pageTall() +
+            (mentionsOpen() ? mentionsRoom() - mentionsRoom(false) : 0),
         }}
       >
         {/* The title is the document's first block, not a band over it: it
@@ -3717,14 +3724,15 @@ function SplitNote(props: {
             );
           }}
         </Each>
-        {mentionsRoom() > 0 && (
-          <Mentions colors={props.colors} dark={props.dark} pad={0} />
-        )}
         <View
           onPress={caretToEnd}
           testID="split-note-tail"
-          style={{ height: 120 }}
+          class="shrink-0"
+          style={{ flexGrow: 1, minHeight: NOTE_TAIL }}
         />
+        {mentionsRoom() > 0 && (
+          <Mentions colors={props.colors} dark={props.dark} pad={0} />
+        )}
       </Scroll>
     </View>
   );
@@ -3755,6 +3763,7 @@ function NoteView(props: {
     () => props.colors,
     () => props.dark,
   );
+  bindPictureRoom(() => pieceWidth(pageRoom()), pageRoom);
   const wash = surfaceWash(props.dark, 0.07);
   const id = selectedId() ?? "";
   // The session is a plain module variable: a reload of the module drops it,
@@ -3807,6 +3816,14 @@ function NoteView(props: {
             }}
             onPress={onPageSpacePress}
             onWheel={onSingleWheel}
+            onContextMenu={pictureCopyMenu(
+              (live) =>
+                editorVersion() >= 0 &&
+                (live === editor ||
+                  segments.some((seg) => seg.session === live)),
+              markdownOf,
+              htmlOf,
+            )}
             testID="note-page-space"
           >
             {pageWait() ? (
@@ -3872,7 +3889,7 @@ function NoteView(props: {
                           {mentionsRoom() > 0 && (
                             <View
                               class="absolute left-0 right-0"
-                              style={{ top: textTop() + textTall() }}
+                              style={{ top: mentionsTop() }}
                             >
                               <Mentions
                                 colors={props.colors}
@@ -3891,12 +3908,20 @@ function NoteView(props: {
                       scrollMargin={{ top: NOTE_BAR_HEIGHT }}
                       onScroll={({ offset }) => noteScrollY.set(offset.y)}
                       onSelectionChange={({ selection }) => {
-                        if (editor && !split)
+                        if (editor && !split) {
                           drawBlockPlates(editor, selection, singlePaintRevs);
+                          keepOffPictures(editor, selection);
+                          watchPictureCopy(editor);
+                        }
                         scheduleCaretOutline(null, selection.from);
                       }}
+                      pasteMaxSize={MAX_PICTURE}
                       onPasteFiles={(event) => {
-                        pastePictures(event.paste, editor as RichEditorSession);
+                        void pastePictures(
+                          event.paste,
+                          pictureTarget(editor as RichEditorSession),
+                          notice.set,
+                        );
                       }}
                       styles={platedStyles(
                         noteStyles(
@@ -3906,7 +3931,7 @@ function NoteView(props: {
                           false,
                           textTop(),
                           singleBodyEmpty(),
-                          mentionsRoom(),
+                          mentionsTail(),
                         ),
                         editor,
                       )}
@@ -3968,6 +3993,7 @@ function NoteTitle(props: { colors: ThemeColors; pad?: boolean }) {
         editor={editor}
         placeholder={NOTE_TITLE_HINT}
         accessibilityLabel="Название заметки"
+        onSelectionChange={() => watchPictureCopy(editor)}
         styles={titleStyles(props.colors, draftTitle().length === 0)}
         class="shrink-0"
       />
@@ -4258,9 +4284,8 @@ function documentStyles(
       color: empty ? colors.muted : colors.foreground,
       backgroundColor: "transparent",
       paddingTop: piece ? 0 : topPad,
-      // What follows the text (the mentions) stands in this room, and the page
-      // ends below it.
-      paddingBottom: piece ? 0 : tail + 120,
+      // The empty tail, and the mentions that end the page.
+      paddingBottom: piece ? 0 : tail + NOTE_TAIL,
       paddingLeft: piece ? 0 : pad - BLOCK_BLEED,
       paddingRight: piece ? 0 : pad - BLOCK_BLEED,
       minHeight: 0,
@@ -4431,6 +4456,7 @@ function documentStyles(
         color: colors.foreground,
         textDecorationLine: "underline",
         textDecorationColor: colorAlpha(colors.foreground, LINK_LINE),
+        textDecorationThickness: LINK_THICKNESS,
       },
     },
   } as const;

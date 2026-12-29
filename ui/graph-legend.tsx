@@ -1,5 +1,16 @@
-import { effect, nativeComponent, signal, Storage } from "nsh";
-import { overlayOpen } from "./overlay";
+import {
+  effect,
+  Overlay,
+  reduceMotion,
+  signal,
+  Storage,
+  Text,
+  untracked,
+  View,
+} from "nsh";
+import type { KeyEvent, ViewRef } from "nsh";
+import { overlayOpen, pagePressed, useFloating } from "./overlay";
+import type { Rect } from "./overlay";
 import type { ThemeColors, TypeColors } from "./themes";
 
 export type GraphKind = keyof TypeColors;
@@ -54,27 +65,48 @@ type LegendRow = {
   color: string;
 };
 
-/// The button and its list are drawn by the host (`graph_legend.rs`): nsh's
-/// popovers get no mouse input above the graph's native view.
-const NativeLegend = nativeComponent<
-  { colors: ThemeColors; rows: LegendRow[]; open: boolean; covered: boolean },
-  { toggle: { kind: GraphKind }; open: { open: boolean } }
->("atlas.graph.legend", {
-  props: ["colors", "rows", "open", "covered"],
-  events: ["toggle", "open"],
-});
+const WIDTH = 208;
+const ROW = 28;
+const GAP = 4;
+const OPEN_MS = 160;
+const CLOSE_MS = 110;
+
+/// The row an arrow moves to; `at` is undefined while the list is closed, null
+/// while no row is picked. Null: the key is not the legend's.
+export function arrowed(
+  key: string,
+  at: number | null | undefined,
+  last: number,
+): number | null {
+  if (key === "ArrowUp") return at == null ? last : Math.max(at - 1, 0);
+  if (key === "ArrowDown" && at !== undefined)
+    return at === null ? 0 : Math.min(at + 1, last);
+  return null;
+}
 
 /// The «Легенда» button in the graph's lower left corner; it opens upwards the
-/// kinds there are, each with its colour and number.
+/// kinds there are, each with its colour and number. The graph leaves both the
+/// mouse in their boxes.
 export function GraphLegend(props: {
   colors: ThemeColors;
   counts: KindCounts;
 }) {
   const open = signal(false);
+  // The row the arrows are on.
+  const active = signal<number | null>(null);
+  const anchor = signal<ViewRef | null>(null);
+  const show = (next: boolean) => {
+    open.set(next);
+    if (!next) active.set(null);
+  };
   effect(() => {
-    if (overlayOpen()) open.set(false);
+    if (overlayOpen()) show(false);
   });
-  const rows = () =>
+  effect(() => {
+    pagePressed();
+    untracked(() => show(false));
+  });
+  const rows = (): LegendRow[] =>
     KINDS.filter((kind) => props.counts[kind.key] !== undefined).map(
       ({ key, label }) => ({
         kind: key,
@@ -84,24 +116,148 @@ export function GraphLegend(props: {
         color: props.colors.types[key],
       }),
     );
-  // The box is the button, or the button and the list: a native component
-  // takes every press in its box, so it is no bigger than what it shows.
+  // The list's box as its styles make it: the rows, the padding and the border.
+  const list = (button: Rect): Rect => {
+    const height = 10 + ROW * rows().length;
+    return { x: button.x, y: button.y - GAP - height, width: WIDTH, height };
+  };
+  const box = useFloating((button) =>
+    open() ? [button, list(button)] : [button],
+  );
+  // Enter and space come as a press.
+  const press = () => {
+    // A click leaves the keyboard where it was: take it, for the arrows.
+    anchor()?.focus();
+    const at = active();
+    const row = at === null ? undefined : rows()[at];
+    if (open() && row) toggleKind(row.kind);
+    else show(!open());
+  };
+  const stroke = (event: KeyEvent) => {
+    const { alt, control, platform } = event.modifiers;
+    if (alt || control || platform) return;
+    const last = rows().length - 1;
+    const next = arrowed(event.key, open() ? active() : undefined, last);
+    if (next === null) return;
+    show(true);
+    active.set(next);
+  };
   return (
-    <NativeLegend
-      testID="graph-legend"
-      style={{
-        position: "absolute",
-        left: 12,
-        bottom: 12,
-        width: open() ? 208 : 96,
-        height: open() ? 32 + 4 + 10 + 28 * rows().length : 32,
-      }}
-      colors={props.colors}
-      rows={rows()}
-      open={open()}
-      covered={overlayOpen()}
-      onToggle={(event) => toggleKind(event.kind)}
-      onOpen={(event) => open.set(event.open)}
-    />
+    <View style={{ position: "absolute", left: 12, bottom: 12 }}>
+      <View
+        ref={(node: ViewRef) => {
+          box.ref(node);
+          anchor.set(node);
+        }}
+        onLayout={box.onLayout}
+        testID="graph-legend"
+        role="button"
+        accessibilityLabel="Легенда"
+        accessibilityState={{ expanded: open(), hasPopup: true }}
+        focusable
+        captureKeys={["up", "down"]}
+        onKeyDown={stroke}
+        onPress={press}
+        onMouseEnter={() => active.set(null)}
+        class="items-center justify-center rounded-lg border"
+        style={{
+          width: 96,
+          height: 32,
+          cursor: "pointer",
+          borderColor: props.colors.border,
+          backgroundColor: props.colors.card,
+        }}
+        focusVisibleStyle={{ borderColor: props.colors.accent }}
+      >
+        <Text class="text-[13px]" style={{ color: props.colors.foreground }}>
+          Легенда
+        </Text>
+      </View>
+      <Overlay
+        anchor={anchor()}
+        placement="top"
+        align="start"
+        offset={GAP}
+        closing={!open()}
+        style={{ pointerEvents: "box-none" }}
+        onPressOutside={() => show(false)}
+        onCancel={() => show(false)}
+      >
+        <View
+          testID="graph-legend-list"
+          role="menu"
+          accessibilityLabel="Типы на графе"
+          accessibilityElementsHidden={!open()}
+          class="rounded-lg border"
+          style={{
+            width: WIDTH,
+            padding: 4,
+            borderColor: props.colors.border,
+            backgroundColor: props.colors.card,
+            pointerEvents: open() ? "auto" : "none",
+            opacity: open() ? 1 : 0,
+            transform: [{ translateY: open() ? 0 : 8 }],
+            transitionProperty: "transform, opacity",
+            transitionDuration: reduceMotion()
+              ? "0ms"
+              : `${open() ? OPEN_MS : CLOSE_MS}ms`,
+            transitionTimingFunction: "ease-out",
+          }}
+        >
+          {rows().map((row, i) => (
+            <View
+              testID={`graph-legend-${row.kind}`}
+              role="menuitemcheckbox"
+              accessibilityLabel={`${row.label}: ${row.count}, ${row.shown ? "показаны" : "скрыты"}`}
+              accessibilityState={{ checked: row.shown }}
+              focusable={false}
+              onPress={() => {
+                active.set(null);
+                toggleKind(row.kind);
+                anchor()?.focus();
+              }}
+              class="flex-row items-center rounded-md px-2"
+              style={{
+                height: ROW,
+                gap: 8,
+                cursor: "pointer",
+                backgroundColor:
+                  active() === i ? props.colors.background : "transparent",
+              }}
+              hoverStyle={{ backgroundColor: props.colors.background }}
+            >
+              <View
+                class="rounded-full border"
+                style={{
+                  width: 9,
+                  height: 9,
+                  borderColor: row.color,
+                  backgroundColor: row.shown ? row.color : "transparent",
+                }}
+              />
+              <Text
+                class="flex-1 text-[13px]"
+                style={{
+                  color: row.shown
+                    ? props.colors.foreground
+                    : props.colors.muted,
+                }}
+              >
+                {row.label}
+              </Text>
+              <Text class="text-[13px]" style={{ color: props.colors.muted }}>
+                {String(row.count)}
+              </Text>
+              <Text
+                class="text-[13px]"
+                style={{ width: 12, color: props.colors.foreground }}
+              >
+                {row.shown ? "✓" : ""}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </Overlay>
+    </View>
   );
 }

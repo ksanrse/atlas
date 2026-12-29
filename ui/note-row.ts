@@ -124,11 +124,11 @@ function addressOf(node: Node): string | null {
 }
 
 // Both cuts fall between words: half a word reads as a typo.
-const wordsBefore = (words: string) =>
+export const wordsBefore = (words: string) =>
   words.length > BEFORE
     ? `…${tail(words, BEFORE).replace(/^\S*\s+/, "")}`
     : words;
-const wordsAfter = (words: string) =>
+export const wordsAfter = (words: string) =>
   words.length > AFTER
     ? `${head(words, AFTER).replace(/\s+\S*$/, "")}…`
     : words;

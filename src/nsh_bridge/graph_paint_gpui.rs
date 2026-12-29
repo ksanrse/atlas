@@ -20,11 +20,13 @@ use super::graph_profile as profile;
 /// One pixel of ink between two clear ones, so filtering softens a turned edge.
 const EDGE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="3"><rect y="1" width="32" height="1" fill="#000"/></svg>"##;
 const EDGE_KEY: &str = "atlas-graph-edge";
+#[allow(clippy::too_many_arguments, reason = "one frame's worth of context")]
 pub(crate) fn paint(
     model: &Model,
     focus: Option<usize>,
     title: Option<&str>,
     colors: Colors,
+    links: f32,
     bounds: Bounds<Pixels>,
     window: &mut Window,
     cx: &mut App,
@@ -38,15 +40,18 @@ pub(crate) fn paint(
     profile::mark("transform");
     profile::cull_probe(bounds, &at, model.data.links());
     let near: HashSet<usize> = focus.map_or_else(HashSet::new, |focus| {
-        let links = model.data.links().iter();
-        links
+        // Without links there are no neighbours to light.
+        let all = model.data.links().iter();
+        all.filter(|_| links > 0.0)
             .filter(|link| link.contains(&(focus as u32)))
             .flatten()
             .map(|&n| n as usize)
             .chain([focus])
             .collect()
     });
-    edges(model, focus, colors, bounds, &at, window, cx);
+    if links > 0.0 {
+        edges(model, focus, colors, links, bounds, &at, window, cx);
+    }
     profile::mark("edges");
 
     window.paint_layer(bounds, |window| {
@@ -61,10 +66,14 @@ pub(crate) fn paint(
                 tint(colors.accent, 1.0)
             } else {
                 let kind = usize::from(model.data.records()[i].kind());
-                tint(colors.kinds[kind], if dimmed { 0.3 } else { 1.0 })
+                tint(
+                    colors.kinds[kind],
+                    if dimmed { 1.0 - 0.7 * links } else { 1.0 },
+                )
             };
             let border = if near.contains(&i) {
-                (px(1.5), tint(colors.accent, 1.0))
+                let strength = if focus == Some(i) { 1.0 } else { links };
+                (px(1.5), tint(colors.accent, strength))
             } else {
                 (px(0.5), tint(colors.background, 1.0))
             };
@@ -85,10 +94,12 @@ pub(crate) fn paint(
     profile::mark("captions");
 }
 
+#[allow(clippy::too_many_arguments, reason = "one frame's worth of context")]
 fn edges(
     model: &Model,
     focus: Option<usize>,
     colors: Colors,
+    shown: f32,
     bounds: Bounds<Pixels>,
     at: &[Point<Pixels>],
     window: &mut Window,
@@ -105,15 +116,13 @@ fn edges(
     } else {
         (1.0, 0.35)
     };
-    let plain = tint(
-        colors.muted,
-        if focus.is_some() {
-            strength * 0.4
-        } else {
-            strength
-        },
-    );
-    let lit = tint(colors.accent, 0.9);
+    let dim = if focus.is_some() {
+        1.0 - 0.6 * shown
+    } else {
+        1.0
+    };
+    let plain = tint(colors.muted, strength * dim * shown);
+    let lit = tint(colors.accent, 0.9 * shown);
     // Lit edges go last so they lie on top.
     for lit_pass in [false, true] {
         if lit_pass && focus.is_none() {

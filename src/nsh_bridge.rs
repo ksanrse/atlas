@@ -11,6 +11,8 @@ mod graph_bench_build;
 #[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
 mod graph_bench_memory;
 #[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
+mod graph_bench_open;
+#[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
 mod graph_bench_scenes;
 mod graph_cover;
 #[cfg(target_os = "macos")]
@@ -18,12 +20,12 @@ mod graph_cull;
 mod graph_data;
 #[cfg(target_os = "macos")]
 mod graph_density;
+mod graph_fade;
 mod graph_feed;
 #[cfg(target_os = "macos")]
 mod graph_gpu;
 mod graph_hit;
 mod graph_layout;
-pub(crate) mod graph_legend;
 #[cfg(target_os = "macos")]
 mod graph_look;
 mod graph_model;
@@ -47,6 +49,8 @@ mod graph_surface;
 mod graph_swap;
 #[cfg(feature = "graph-profile")]
 mod graph_synth;
+#[cfg(target_os = "macos")]
+pub(crate) mod graph_warm;
 mod graph_widget;
 mod journal_unsaved;
 mod journal_update;
@@ -58,6 +62,7 @@ mod note_search;
 mod note_write;
 mod notes_feed;
 mod notes_thread;
+mod pictures;
 mod report;
 mod stress_notes;
 pub(crate) mod toggle;
@@ -176,8 +181,12 @@ impl AtlasBridge {
             None
         } else {
             let clock = Clock::default();
-            let reader =
-                notes_thread::read_engine(&clock, notes_commands.clone(), journal_commands.clone());
+            let reader = notes_thread::read_engine(
+                &clock,
+                notes_commands.clone(),
+                journal_commands.clone(),
+                pictures::arrived(context.clone()),
+            );
             let wake = &reader.wake;
             start_journal(
                 context.clone(),
@@ -1146,8 +1155,14 @@ impl NativeComponent for AtlasBridge {
             "link.preview" => {
                 link_preview::ask(args, self.context.clone(), self.agenda.read(cx).demo)
             }
-            "notes.export-pdf" => note_export::pdf(args, self.context.clone(), cx),
-            "notes.export-markdown" => note_export::markdown(args, self.context.clone(), cx),
+            "notes.export-pdf" => {
+                note_export::pdf(args, self.context.clone(), self.pictures(cx), cx)
+            }
+            "notes.export-markdown" => {
+                note_export::markdown(args, self.context.clone(), self.pictures(cx), cx)
+            }
+            "pictures.store" => pictures::store(args, self.context.clone(), self.pictures(cx)),
+            "pictures.read" => pictures::read(args, self.context.clone(), self.pictures(cx)),
             "notes.delete" => {
                 if let Some(gone) = note_write::NoteDelete::parse(args) {
                     let _ = self.notes_commands.send(NotesRequest::Delete(gone));
@@ -1307,6 +1322,11 @@ impl NativeComponent for AtlasBridge {
 }
 
 impl AtlasBridge {
+    /// Where this window's pictures are kept.
+    fn pictures(&self, cx: &App) -> pictures::Pictures {
+        pictures::Pictures::new(&self.note_reader, self.agenda.read(cx).demo)
+    }
+
     /// Opens the microphone and streams its loudness to the composer.
     fn start_recording(&mut self) {
         self.voice.stop_playback();
@@ -1490,7 +1510,7 @@ mod demo_tests {
     #[test]
     fn the_demo_journal_is_ordered_and_populated() {
         let entries = crate::model::seed_journal();
-        assert_eq!(entries.len(), 23);
+        assert_eq!(entries.len(), 24);
         assert!(entries
             .windows(2)
             .all(|pair| pair[0].created_at < pair[1].created_at));

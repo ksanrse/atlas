@@ -27,6 +27,8 @@ pub(crate) enum Signal {
     Object(String),
     /// A link moved.
     Link,
+    /// A file from another device is now here, named by its sha256.
+    File(String),
     /// Events may have been missed, or can be: look at everything.
     Check,
 }
@@ -228,8 +230,20 @@ fn signal(text: &str, types: &[&str]) -> Option<Signal> {
             })
         }
         "links.changed" => Some(Signal::Link),
+        "content_file_available" => event["sha256"]
+            .as_str()
+            .filter(|sha256| is_address(sha256))
+            .map(|sha256| Signal::File(sha256.to_owned())),
         _ => None,
     }
+}
+
+/// 64 lowercase hex digits, as the Engine names a file.
+fn is_address(text: &str) -> bool {
+    text.len() == 64
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 #[cfg(test)]

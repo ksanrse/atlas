@@ -28,9 +28,12 @@ import {
 import {
   editedJournalVersion,
   editingJournalId,
-  editingJournalText,
+  editingJournal,
   openJournalEditor,
 } from "./journal-edit";
+import { createLinkedText, journalWords } from "./journal-links";
+import { createMentionField, JournalPicker } from "./journal-mention";
+import { JournalPlates, JournalText } from "./journal-text";
 import { UnsavedNotice, unsavedMenu } from "./journal-unsaved";
 import type { JournalEntry } from "./state";
 import { accentMark } from "./themes";
@@ -179,7 +182,10 @@ function createCaretState(initial: CaretRect) {
   };
 }
 
-const journalDraft = signal("");
+const draft = createLinkedText();
+const journalDraft = draft.text;
+const draftField = createMentionField(draft);
+const editField = createMentionField(editingJournal);
 const journalDraftContentHeight = signal(composerLine());
 const composerCaret = createCaretState({
   x: COMPOSER_PAD_X,
@@ -564,6 +570,7 @@ function JournalBubble(props: {
   onUpdate(id: string, text: string, version?: string): void;
   onDelete(id: string, version?: string): void;
   onRetrySave(id: string): void;
+  onOpenNote(id: string): void;
   onLayout?: (y: number, height: number) => void;
 }) {
   const sendMotion = props.arriving
@@ -597,7 +604,8 @@ function JournalBubble(props: {
         {
           label: "Копировать",
           icon: "copy",
-          onSelect: () => void Clipboard.writeText(props.entry.text),
+          onSelect: () =>
+            void Clipboard.writeText(journalWords(props.entry.text)),
         },
         {
           label: "Изменить",
@@ -671,18 +679,32 @@ function JournalBubble(props: {
       >
         {editingJournalId() === props.entry.id ? (
           <View>
-            <View class="relative w-full overflow-hidden rounded-lg">
+            <View
+              class="relative w-full overflow-hidden rounded-lg"
+              style={{ backgroundColor: props.colors.background }}
+            >
+              <JournalPlates
+                linked={editingJournal}
+                accent={props.colors.accent}
+                fontSize={composerFont()}
+                lineHeight={composerLine()}
+                padding={{ left: 8, right: 8, y: 4 }}
+              />
               <Input
                 ref={(node) => {
                   editFocus = node;
+                  editField.bind(node);
                 }}
                 autoFocus
-                value={editingJournalText()}
+                value={editingJournal.text()}
                 onChange={(e) => {
-                  editingJournalText.set(e.value);
+                  editField.changed(e.value);
                   editCaret.bump();
                 }}
-                onCaretMove={(event) => editCaret.place(event.bounds)}
+                onCaretMove={(event) => {
+                  editCaret.place(event.bounds);
+                  editField.caretMoved(event.pageBounds);
+                }}
                 onSelectionChange={(range) => editCaret.selection.set(range)}
                 onCompositionChange={(event) =>
                   editCaret.composing.set(event.composing)
@@ -698,7 +720,7 @@ function JournalBubble(props: {
                   fontSize: composerFont(),
                   lineHeight: composerLine(),
                   color: props.colors.foreground,
-                  backgroundColor: props.colors.background,
+                  backgroundColor: "transparent",
                   selectionColor: props.colors.accent,
                 }}
               />
@@ -718,7 +740,7 @@ function JournalBubble(props: {
                 onPress={() =>
                   props.onUpdate(
                     props.entry.id,
-                    editingJournalText(),
+                    editingJournal.raw(),
                     editedJournalVersion(),
                   )
                 }
@@ -744,7 +766,12 @@ function JournalBubble(props: {
               selectionColor: bubbleInk(),
             }}
           >
-            {props.entry.text}
+            <JournalText
+              text={props.entry.text}
+              ink={bubbleInk()}
+              size={composerFont()}
+              onOpenNote={props.onOpenNote}
+            />
           </Text>
         )}
       </View>
@@ -762,6 +789,7 @@ export function JournalPage(props: {
   onUpdate(id: string, text: string, version?: string): void;
   onDelete(id: string, version?: string): void;
   onRetrySave(id: string): void;
+  onOpenNote(id: string): void;
   recording: () => boolean;
   level: () => number;
   elapsed: () => number;
@@ -857,9 +885,9 @@ export function JournalPage(props: {
   effect(() => {
     const id = editingJournalId();
     if (!id || props.entries().some((entry) => entry.id === id)) return;
-    const typed = editingJournalText();
-    const draft = journalDraft();
-    journalDraft.set(draft ? `${draft}\n${typed}` : typed);
+    const typed = editingJournal.raw();
+    const written = draft.raw();
+    draft.set(written ? `${written}\n${typed}` : typed);
     editingJournalId.set(null);
   });
   let prevEditing = editingJournalId();
@@ -892,7 +920,7 @@ export function JournalPage(props: {
   /// Clears the field once the write is confirmed: the text stays in it until
   /// then, so Enter with a dead Engine costs nothing.
   const clearComposer = () => {
-    journalDraft.set("");
+    draft.set("");
     journalDraftContentHeight.set(composerLine());
     journalScrollY.set(0);
     composerScrollRef?.scrollTo({ y: 0, animated: false });
@@ -912,12 +940,12 @@ export function JournalPage(props: {
     pendingCreate.set(null);
     // Typed again while the write was on its way: that text is newer than the
     // one the Engine stored, and clearing would erase it.
-    if (journalDraft().trim() !== pending.text) return;
+    if (draft.raw().trim() !== pending.text) return;
     clearComposer();
   });
 
-  const send = (text: string) => {
-    const value = text.trim();
+  const send = () => {
+    const value = draft.raw().trim();
     if (!value) return;
     // The button and the field's own submit can both fire for one press, and a
     // second write of the same text would store it twice: one is in flight.
@@ -1009,6 +1037,7 @@ export function JournalPage(props: {
                           onUpdate={props.onUpdate}
                           onDelete={props.onDelete}
                           onRetrySave={props.onRetrySave}
+                          onOpenNote={props.onOpenNote}
                           onLayout={(y, height) => {
                             entryBoxes.set(entry().id, {
                               groupKey: group().key,
@@ -1133,14 +1162,26 @@ export function JournalPage(props: {
                         class="relative w-full overflow-hidden"
                         style={{ height: composerInputHeight() }}
                       >
+                        <JournalPlates
+                          linked={draft}
+                          accent={props.colors.accent}
+                          fontSize={composerFont()}
+                          lineHeight={composerLine()}
+                          padding={{
+                            left: COMPOSER_PAD_X,
+                            right: 8,
+                            y: COMPOSER_PAD_Y,
+                          }}
+                        />
                         <Input
                           ref={(node) => {
                             composerRef = node;
+                            draftField.bind(node);
                           }}
                           autoFocus
                           value={journalDraft()}
                           onChange={(e) => {
-                            journalDraft.set(e.value);
+                            draftField.changed(e.value);
                             composerCaret.bump();
                           }}
                           onContentSizeChange={({ size }) => {
@@ -1159,6 +1200,7 @@ export function JournalPage(props: {
                           }}
                           onCaretMove={(event) => {
                             composerCaret.place(event.bounds);
+                            draftField.caretMoved(event.pageBounds);
                             revealComposer(composerCaret.rect());
                           }}
                           onSelectionChange={(range) =>
@@ -1169,7 +1211,7 @@ export function JournalPage(props: {
                           }
                           onFocus={composerCaret.focus}
                           onBlur={composerCaret.blur}
-                          onSubmit={(event) => send(event.text)}
+                          onSubmit={send}
                           multiline={true}
                           submitBehavior="submit"
                           caret={false}
@@ -1247,7 +1289,7 @@ export function JournalPage(props: {
                 )}
                 {journalDraft().trim() ? (
                   <View
-                    onPress={() => send(journalDraft())}
+                    onPress={send}
                     role="button"
                     accessibilityLabel="Отправить запись"
                     class="shrink-0 items-center justify-center"
@@ -1355,6 +1397,7 @@ export function JournalPage(props: {
             </View>
           </View>
         </View>
+        <JournalPicker colors={props.colors} />
       </View>
     </View>
   );

@@ -89,6 +89,13 @@ impl Lone {
         &self.ids
     }
 
+    /// The forces changed: the strays are stood anew around the rest, but for
+    /// those a person put somewhere.
+    pub(crate) fn again(&mut self, cell: (f32, f32)) {
+        self.given = false;
+        self.cell = cell;
+    }
+
     pub(crate) fn put(&mut self, note: usize, at: [f32; 2]) {
         if let Ok(k) = self.ids.binary_search(&(note as u32)) {
             self.put.retain(|p| p.0 != k);

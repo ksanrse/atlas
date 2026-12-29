@@ -4,8 +4,11 @@ import type { NoteLink, NoteRow } from "./state";
 /// back is found by going over every row: once, and after that only the rows
 /// that changed.
 
-/// A note that names another, and the words around the name.
-export type Backlink = NoteLink;
+/// What names a note, and the words around the name.
+export type Backlink = NoteLink & {
+  /// The day of the journal entry that does; a note has none.
+  day?: string;
+};
 
 type Indexed = Pick<NoteRow, "id" | "links" | "updatedAt" | "version">;
 

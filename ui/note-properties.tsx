@@ -1,26 +1,40 @@
-// A note's properties under its title, a block for each value. Read only.
+// A note's properties under its title, in a line or as a list. Read only.
 import { signal, Text, View } from "nsh";
-import { colorAlpha, mixHex } from "./chrome";
-import { Glyph } from "./glyph";
 import {
   NOTE_PROPERTY_KEYS,
   propertyLabel,
   propertyValue,
-  typeColor,
+  propertyView,
   type DateFormats,
   type NotePropertyKey,
 } from "./note-properties-model";
-import { captionSize, secondarySize } from "./reading-size";
+import { secondarySize } from "./reading-size";
 import type { NoteRow } from "./state";
 import type { ThemeColors } from "./themes";
 
-const NAME_WIDTH = 132;
-/// The blocks' own inset: the row of names keeps the title's left edge.
-const BLOCK_PAD = 8;
-
 /// What the properties take of the title's block, their margin included.
 export const propertiesHeight = signal(0);
-const TOP_GAP = 12;
+export const PROPERTIES_TOP = 8;
+export const LINE_ROW = 28;
+export const LIST_ROW = 32;
+export const LIST_GAP = 2;
+export const NAMES = "30%";
+/// Beside the words of a line, and before a value in the list.
+export const LINE_PAD = 7;
+export const VALUE_PAD = 8;
+
+const wordsStyle = (color: string) => ({
+  color,
+  fontSize: secondarySize(),
+  lineHeight: secondarySize() + 8,
+  fontWeight: 400 as const,
+  letterSpacing: -0.12,
+});
+
+type Shown = {
+  value: (key: NotePropertyKey) => string;
+  colors: ThemeColors;
+};
 
 export function NoteProperties(props: {
   note: () => NoteRow | null;
@@ -35,72 +49,84 @@ export function NoteProperties(props: {
     <View
       class="shrink-0 flex-col"
       onLayout={(event) =>
-        propertiesHeight.set(event.bounds.size.height + TOP_GAP)
+        propertiesHeight.set(event.bounds.size.height + PROPERTIES_TOP)
       }
       accessibilityLabel="Свойства заметки"
-      style={{ marginTop: TOP_GAP, gap: 6 }}
+      style={{ marginTop: PROPERTIES_TOP }}
     >
-      {NOTE_PROPERTY_KEYS.map((key) => (
+      {propertyView() === "list" ? (
+        <List value={value} colors={props.colors} />
+      ) : (
+        <Line value={value} colors={props.colors} />
+      )}
+    </View>
+  );
+}
+
+/// Centred, as the title is. A date says whose it is: two bare ones would not
+/// be told apart.
+function Line(props: Shown) {
+  return (
+    <View class="flex-row flex-wrap items-center justify-center">
+      {NOTE_PROPERTY_KEYS.map((key, index) => (
         <View
           class="flex-row items-center"
-          accessibilityLabel={`${propertyLabel(key)}: ${value(key)}`}
+          accessibilityLabel={`${propertyLabel(key)}: ${props.value(key)}`}
+          style={{ minHeight: LINE_ROW }}
         >
+          {index > 0 && (
+            <View
+              style={{
+                width: 2,
+                height: 2,
+                borderRadius: 1,
+                backgroundColor: props.colors.muted,
+              }}
+            />
+          )}
           <Text
-            class="shrink-0 truncate"
             style={{
-              width: NAME_WIDTH,
-              color: props.colors.muted,
-              fontSize: captionSize(),
+              ...wordsStyle(props.colors.muted),
+              paddingLeft: LINE_PAD,
+              paddingRight: LINE_PAD,
             }}
           >
-            {propertyLabel(key)}
+            {key === "type"
+              ? props.value(key)
+              : `${propertyLabel(key)} ${props.value(key)}`}
           </Text>
-          <View class="min-w-0 flex-1 flex-row">
-            <Block
-              typed={key === "type"}
-              text={value(key)}
-              colors={props.colors}
-            />
-          </View>
         </View>
       ))}
     </View>
   );
 }
 
-/// The type wears its own colour and an icon; a date stays quiet.
-function Block(props: { typed: boolean; text: string; colors: ThemeColors }) {
-  const tint = () =>
-    props.typed ? typeColor("note", props.colors) : props.colors.foreground;
-  const ink = () =>
-    props.typed
-      ? mixHex(tint(), props.colors.foreground, 0.35)
-      : mixHex(props.colors.muted, props.colors.foreground, 0.6);
+function List(props: Shown) {
   return (
-    <View
-      class="min-w-0 flex-row items-center"
-      hoverStyle={{
-        backgroundColor: colorAlpha(tint(), props.typed ? 0.26 : 0.1),
-      }}
-      style={{
-        backgroundColor: colorAlpha(tint(), props.typed ? 0.16 : 0.05),
-        gap: 5,
-        paddingLeft: BLOCK_PAD,
-        paddingRight: BLOCK_PAD,
-        paddingTop: 3,
-        paddingBottom: 3,
-        borderRadius: 8,
-        transitionProperty: "background-color",
-        transitionDuration: "120ms",
-      }}
-    >
-      {props.typed && <Glyph name="note" color={ink()} size={14} />}
-      <Text
-        class="min-w-0 truncate"
-        style={{ color: ink(), fontSize: secondarySize() }}
-      >
-        {props.text}
-      </Text>
+    <View class="flex-col" style={{ gap: LIST_GAP }}>
+      {NOTE_PROPERTY_KEYS.map((key) => (
+        <View
+          class="flex-row items-center"
+          accessibilityLabel={`${propertyLabel(key)}: ${props.value(key)}`}
+          style={{ minHeight: LIST_ROW }}
+        >
+          <Text
+            class="shrink-0 truncate"
+            style={{ ...wordsStyle(props.colors.muted), width: NAMES }}
+          >
+            {propertyLabel(key)}
+          </Text>
+          <Text
+            class="min-w-0 flex-1 truncate"
+            style={{
+              ...wordsStyle(props.colors.foreground),
+              paddingLeft: VALUE_PAD,
+            }}
+          >
+            {props.value(key)}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }

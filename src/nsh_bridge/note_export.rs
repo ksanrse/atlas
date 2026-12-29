@@ -8,20 +8,25 @@ use gpui::App;
 use nsh_platform_gpui::ComponentContext;
 use serde_json::{json, Value};
 
-pub(super) fn pdf(args: &Value, context: ComponentContext, cx: &mut App) {
+use super::pictures::Pictures;
+
+pub(super) fn pdf(args: &Value, context: ComponentContext, pictures: Pictures, cx: &mut App) {
     let title = text_of(args, "title");
-    let doc = args.get("doc").cloned().unwrap_or(Value::Null);
+    let mut doc = args.get("doc").cloned().unwrap_or(Value::Null);
     let name = file_name(&title, "pdf");
     ask(name, context, cx, move || {
+        pictures.inline_doc(&mut doc);
         crate::note_pdf::render(&title, &doc)
     });
 }
 
 /// The screen spells the Markdown: the editor that holds the note writes it.
-pub(super) fn markdown(args: &Value, context: ComponentContext, cx: &mut App) {
+pub(super) fn markdown(args: &Value, context: ComponentContext, pictures: Pictures, cx: &mut App) {
     let text = text_of(args, "text");
     let name = file_name(&text_of(args, "title"), "md");
-    ask(name, context, cx, move || Ok(text.into_bytes()));
+    ask(name, context, cx, move || {
+        Ok(pictures.inline_markdown(&text).into_bytes())
+    });
 }
 
 fn text_of(args: &Value, key: &str) -> String {

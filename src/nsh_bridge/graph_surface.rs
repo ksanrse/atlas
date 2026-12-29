@@ -14,6 +14,7 @@ use super::graph_look::{floor_radius, Sight, View};
 use super::graph_model::Model;
 use super::graph_paint::Colors;
 use super::graph_swap::{Drawn, Swap};
+use super::graph_warm;
 
 pub(crate) struct Surface {
     // Dropped in this order: what draws into the view goes before the view.
@@ -34,19 +35,18 @@ impl Surface {
         let view = NSView::new(main);
         view.setWantsLayer(true);
         let raw = NonNull::from(&*view).cast();
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = wgpu::Backends::METAL;
-        let instance = wgpu::Instance::new(descriptor);
+        let gear = graph_warm::take()?;
         // SAFETY: `view` is a live `NSView` that the returned value keeps, and
         // drops after the surface.
         let surface = unsafe {
-            instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
-                raw_display_handle: Some(RawDisplayHandle::AppKit(AppKitDisplayHandle::new())),
-                raw_window_handle: RawWindowHandle::AppKit(AppKitWindowHandle::new(raw)),
-            })
+            gear.instance
+                .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
+                    raw_display_handle: Some(RawDisplayHandle::AppKit(AppKitDisplayHandle::new())),
+                    raw_window_handle: RawWindowHandle::AppKit(AppKitWindowHandle::new(raw)),
+                })
         }
         .map_err(|error| error.to_string())?;
-        let swap = Swap::new(&instance, surface)?;
+        let swap = Swap::new(gear, surface)?;
         // SAFETY: `view` is a live `NSView` in no other hierarchy, and nothing
         // here moves or resizes it.
         let native = unsafe { NativeView::new(raw, window, cx) }.map_err(|e| e.to_string())?;
@@ -62,12 +62,14 @@ impl Surface {
         self.native.clone()
     }
 
+    #[allow(clippy::too_many_arguments, reason = "one frame's worth of context")]
     /// Draws into `bounds`. Returns the smallest radius nodes have there.
     pub(crate) fn draw(
         &mut self,
         model: &Model,
         focus: Option<usize>,
         colors: Colors,
+        links: f32,
         bounds: Bounds<Pixels>,
         window: &Window,
         cx: &mut App,
@@ -84,6 +86,7 @@ impl Surface {
             edges: model.data.links().len(),
             seen: model.in_sight(size),
             spacing: model.spacing,
+            links,
         });
         let floor = floor_radius(size, model.positions.len());
         (floor, self.swap.draw(model, view, model.in_sight(size)))

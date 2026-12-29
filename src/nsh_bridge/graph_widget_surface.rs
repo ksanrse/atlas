@@ -66,6 +66,7 @@ impl GraphState {
     #[cfg(target_os = "macos")]
     pub(super) fn draw_surface(
         &mut self,
+        links: f32,
         bounds: Bounds<Pixels>,
         window: &mut Window,
         cx: &mut App,
@@ -75,7 +76,8 @@ impl GraphState {
         let Backend::Surface(surface) = &mut self.surface else {
             return false;
         };
-        let (floor, drawn) = surface.draw(&self.model, focus, self.colors, bounds, window, cx);
+        let (floor, drawn) =
+            surface.draw(&self.model, focus, self.colors, links, bounds, window, cx);
         self.floor = floor;
         match drawn {
             Drawn::Done => self.retry = None,

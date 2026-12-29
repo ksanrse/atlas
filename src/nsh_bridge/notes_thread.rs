@@ -42,20 +42,27 @@ pub(super) fn read_engine(
     clock: &Clock,
     notes: Sender<NotesRequest>,
     journal: Sender<JournalRequest>,
+    arrived: impl FnMut(String) + Send + 'static,
 ) -> NoteReader {
     let top = notes.clone();
     let first = move |rows: &[Arc<NoteRow>]| {
         let _ = top.send(NotesRequest::First(rows.to_vec()));
     };
-    NoteReader::start(Engine::default, clock.clone(), first, move |told| {
-        let (rows, news) = match told.reading {
-            Ok(reading) => (Ok(reading.notes), Ok(reading.entries)),
-            Err(error) => (Err(error.clone()), Err(error)),
-        };
-        let _ = notes.send(NotesRequest::Read(rows));
-        let check = told.check;
-        let _ = journal.send(JournalRequest::Read { check, news });
-    })
+    NoteReader::start(
+        Engine::default,
+        clock.clone(),
+        first,
+        move |told| {
+            let (rows, news) = match told.reading {
+                Ok(reading) => (Ok(reading.notes), Ok(reading.entries)),
+                Err(error) => (Err(error.clone()), Err(error)),
+            };
+            let _ = notes.send(NotesRequest::Read(rows));
+            let check = told.check;
+            let _ = journal.send(JournalRequest::Read { check, news });
+        },
+        arrived,
+    )
 }
 
 /// No Engine in the demo: the notes stay in memory, so the screen reacts to its

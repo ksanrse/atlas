@@ -119,6 +119,7 @@ To run without an Engine, with demo data and UI hot reload:
 
 ```sh
 just demo                  # demo data, hot reload, no Engine
+just demo-engine           # a real Engine on a seeded test folder, .dev/engine
 just demo-off              # the window stays off screen and takes no focus
 just shot /tmp/a.png       # snapshot of that window
 ```

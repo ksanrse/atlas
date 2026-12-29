@@ -84,6 +84,14 @@ import {
 } from "./notes";
 import type { NotesChange } from "./note-row";
 import { receiveNoteBody } from "./note-body";
+import {
+  bindPictureFiles,
+  pictureArrived,
+  pictureRead,
+  pictureStored,
+} from "./note-picture-files";
+import type { PictureBytes, PictureStored } from "./note-picture-files";
+import { retryNotePictures } from "./note-data-pictures";
 import type { BodyAnswer } from "./note-body";
 import { receiveFound } from "./note-search";
 import type { SearchFound } from "./note-search";
@@ -124,6 +132,7 @@ import {
   closeBenchPanel,
 } from "./benchmark-dock";
 import { loadRecent } from "./recent";
+import { bindJournalMentions } from "./journal-mentions";
 import { voiceFailureLine } from "./journal-model";
 import type { ProgramUsage } from "./games";
 import {
@@ -146,6 +155,7 @@ import {
   TitlebarTabs,
   animateSidebar,
   animateTabs,
+  pageNavBand,
   pageTopInset,
   sidebarInset,
   sidebarRestingWidth,
@@ -165,6 +175,9 @@ import { showSite } from "./note-site";
 import type { SitePreview } from "./note-site";
 import { openGraphRecord } from "./graph-open";
 import { GraphPage } from "./graph-page";
+import { PageNav } from "./page-nav";
+import { bindSwipe, swipeWheel } from "./page-swipe";
+import { overlayOpen } from "./overlay";
 import { QuickSearch, type PaletteMode } from "./quick-search";
 import { interfaceSize } from "./reading-size";
 import { tabsShown, currentLayout, layoutGlide } from "./interface-layout";
@@ -492,6 +505,9 @@ const Bridge = nativeComponent<
     leaveRequested: Record<string, never>;
     noteExported: { error?: string | null };
     linkPreview: SitePreview;
+    pictureStored: PictureStored;
+    pictureRead: PictureBytes;
+    pictureArrived: { sha256: string };
     menuPicked: { index: number };
     storage: { scope: string; message: string | null };
     voiceLevel: { level: number };
@@ -535,6 +551,9 @@ const Bridge = nativeComponent<
     "leaveRequested",
     "noteExported",
     "linkPreview",
+    "pictureStored",
+    "pictureRead",
+    "pictureArrived",
     "menuPicked",
     "storage",
     "voiceLevel",
@@ -1038,6 +1057,9 @@ function App() {
         changeRoute(target.route);
       }
     });
+  bindSwipe((step) => {
+    if (!searchOpen() && !overlayOpen()) walkHistory(step);
+  });
   /// The tabs as the bar draws them: labels follow the notes as they are now.
   /// A note's name for its tab: the draft while it is being read, the
   /// library's own title otherwise, and the untitled name for a note that has
@@ -1363,6 +1385,14 @@ function App() {
       activeTabKey.set(`page:${target}`);
     });
   };
+  const openJournalEntry = (id: string) => {
+    focusJournalEntry(id);
+    changeRoute("journal");
+  };
+  bindJournalMentions({
+    entries: () => snapshot().journalEntries,
+    open: openJournalEntry,
+  });
   /// What the strip along the top offers while the bar is gone: the same pages
   /// the bar lists, in the same order, with the search where it always is.
   const stripPages = () => [
@@ -1755,6 +1785,10 @@ function App() {
         if (event.button === "back") walkHistory(-1);
         if (event.button === "forward") walkHistory(1);
       }}
+      // Two fingers across the touchpad do the same. Over the graph
+      // they zoom it.
+      onWheel={route() === "graph" ? undefined : swipeWheel}
+      panActivation={{ activeOffsetX: 10 }}
       // The window's own ground: the sidebar's tone, so the page reads as a sheet
       // lying on it rather than as the window's edge.
       style={{
@@ -1779,6 +1813,11 @@ function App() {
           startUpdateChecks(updatePorts);
           gameLibrary.bindCommand((name, args) => node.command(name, args));
           askEngine("trainings.load");
+          bindPictureFiles({
+            store: (request, name, mime, data) =>
+              node.command("pictures.store", { request, name, mime, data }),
+            read: (sha256) => node.command("pictures.read", { sha256 }),
+          });
           bindNoteCommands({
             create: (title, doc) =>
               node.command("notes.create", { title, doc }),
@@ -1853,6 +1892,7 @@ function App() {
             if (event.message) failJournalCreate();
           } else if (event.scope === "notes") {
             notesError.set(event.message);
+            if (event.message === null) retryNotePictures();
           } else if (event.scope === "trainings") {
             trainingsError.set(event.message);
           }
@@ -1862,6 +1902,9 @@ function App() {
         }
         onNoteRefused={refuseNoteWrite}
         onNoteBody={receiveNoteBody}
+        onPictureStored={pictureStored}
+        onPictureRead={pictureRead}
+        onPictureArrived={(event) => pictureArrived(event.sha256)}
         onNotesFound={receiveFound}
         onLeaveRequested={flushNotes}
         onNoteExported={(event) => confirmNoteExport(event)}
@@ -2012,6 +2055,21 @@ function App() {
             />
           )}
         </View>
+        {/* The tabs along the top take the room, and the settings have arrows
+            of their own. */}
+        {shell &&
+          !benchPanel() &&
+          !tabsShown() &&
+          !searchOpen() &&
+          route() !== "settings" && (
+            <PageNav
+              colors={snapshot().colors}
+              dark={dark()}
+              railOffset={railOffset()}
+              can={(step) => historyTarget(step) >= 0}
+              onWalk={walkHistory}
+            />
+          )}
         {/* One persistent sidebar across rail, spaces, and palette: switching
             layouts glides the same mounted subtree between the outer shell and
             the unified desktop card without tearing down rows, text, or icons. */}
@@ -2140,6 +2198,9 @@ function App() {
                 onUpdate={updateJournal}
                 onDelete={deleteJournal}
                 onRetrySave={retryJournal}
+                onOpenNote={(id) =>
+                  openRecentEntry({ kind: "note", id, title: "" })
+                }
                 recording={voiceRecording}
                 level={voiceLevel}
                 elapsed={voiceElapsed}
@@ -2162,10 +2223,7 @@ function App() {
                       openRecentEntry({ kind: "note", id, title: "" }),
                     game: (id) =>
                       openRecentEntry({ kind: "game", id, title: "" }),
-                    journal: (id) => {
-                      focusJournalEntry(id);
-                      changeRoute("journal");
-                    },
+                    journal: openJournalEntry,
                     page: (target) => {
                       if (offersRoute(target)) changeRoute(target);
                     },
@@ -2191,7 +2249,10 @@ function App() {
               />
             )}
             {!benchPanel() && route() === "tasks" && (
-              <View class="min-h-0 flex-1">
+              <View
+                class="min-h-0 flex-1"
+                style={{ paddingTop: shell ? pageNavBand() : 0 }}
+              >
                 <TaskPage />
                 {shell && (
                   <View
@@ -2219,7 +2280,10 @@ function App() {
               </View>
             )}
             {!benchPanel() && route() === "games" && (
-              <View class="min-h-0 flex-1">
+              <View
+                class="min-h-0 flex-1"
+                style={{ paddingTop: shell ? pageNavBand() : 0 }}
+              >
                 <GamesLibrary
                   colors={snapshot().colors}
                   pickedExes={pickedExes()}
@@ -2244,7 +2308,10 @@ function App() {
             {!benchPanel() && route() === "trainings" && (
               <Scroll
                 class="min-h-0 flex-1 px-7 pt-4 pb-8"
-                style={{ backgroundColor: snapshot().colors.background }}
+                style={{
+                  marginTop: shell ? pageNavBand() : 0,
+                  backgroundColor: snapshot().colors.background,
+                }}
               >
                 <EngineBanner
                   message={trainingsError}
@@ -2290,26 +2357,31 @@ function App() {
               </View>
             )}
             {!benchPanel() && route() === "developers" && (
-              <SettingsPageScroll colors={snapshot().colors}>
-                <DevelopersPage
-                  colors={snapshot().colors}
-                  dark={dark()}
-                  demo={Boolean(snapshot().demo)}
-                  size={notes().length}
-                  separateWindow={hosted && initial.benchRole !== "guest"}
-                  notice={benchError()}
-                  run={() => {
-                    if (hosted && initial.benchRole !== "guest") {
-                      askEngine("benchmark.dock");
-                      return;
-                    }
-                    void runLocalBenchmark();
-                  }}
-                  stress={(count) => askEngine("notes.stress", { count })}
-                  reset={() => askEngine("notes.reset")}
-                  updatePorts={updatePorts}
-                />
-              </SettingsPageScroll>
+              <View
+                class="min-h-0 flex-1"
+                style={{ paddingTop: shell ? pageNavBand() : 0 }}
+              >
+                <SettingsPageScroll colors={snapshot().colors}>
+                  <DevelopersPage
+                    colors={snapshot().colors}
+                    dark={dark()}
+                    demo={Boolean(snapshot().demo)}
+                    size={notes().length}
+                    separateWindow={hosted && initial.benchRole !== "guest"}
+                    notice={benchError()}
+                    run={() => {
+                      if (hosted && initial.benchRole !== "guest") {
+                        askEngine("benchmark.dock");
+                        return;
+                      }
+                      void runLocalBenchmark();
+                    }}
+                    stress={(count) => askEngine("notes.stress", { count })}
+                    reset={() => askEngine("notes.reset")}
+                    updatePorts={updatePorts}
+                  />
+                </SettingsPageScroll>
+              </View>
             )}
           </View>
           {searchOpen() && (
@@ -2377,8 +2449,7 @@ function App() {
               }}
               onJournal={(entryId) => {
                 searchOpen.set(null);
-                focusJournalEntry(entryId);
-                changeRoute("journal");
+                openJournalEntry(entryId);
               }}
             />
           )}

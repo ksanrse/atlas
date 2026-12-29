@@ -46,6 +46,7 @@ fn view(model: &Model, focus: Option<usize>) -> View {
         edges: model.data.links().len(),
         seen: model.in_sight(BOX),
         spacing: model.spacing,
+        links: 1.0,
     })
 }
 

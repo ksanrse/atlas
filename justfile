@@ -2,6 +2,7 @@
 # скрипты в `scripts/` используют только встроенные модули Node.
 #
 #   just demo                  демо + hot reload экранов, без Engine
+#   just demo-engine           демо на настоящем Engine с тестовой базой
 #   just demo-off              то же, но окно вне экрана и без фокуса
 #   just demo-watch            пересборка окна при правках в src/, assets/, windows/
 #   just shot /tmp/x.png       снимок демо-окна
@@ -15,6 +16,11 @@
 # Демо с горячей перезагрузкой экранов: поднимает dev-сервер и запускает Atlas.
 demo:
     node scripts/demo-dev.mjs
+
+# Демо на настоящем Engine: своя наполненная база в .dev/engine.
+# `just demo-engine --reset` наполняет её заново.
+demo-engine *flags:
+    node scripts/demo-dev.mjs --engine {{flags}}
 
 # То же, но окно уходит за край экрана и не берёт фокус: для снимков агента.
 demo-off:

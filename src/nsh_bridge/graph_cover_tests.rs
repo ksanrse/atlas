@@ -81,8 +81,9 @@ impl Render for Page {
                 &self.state,
                 &self.focus,
                 self.cover.covered,
-                self.card,
+                self.card.as_slice(),
                 Rc::new(|_| {}),
+                Rc::new(|| {}),
             )))
     }
 }
@@ -219,4 +220,20 @@ fn the_parts_around_a_hole_in_a_corner_are_two() {
     );
     let outside = Bounds::new(point(px(200.0), px(0.0)), size(px(10.0), px(10.0)));
     assert_eq!(around(whole, outside), [whole]);
+}
+
+#[test]
+fn every_hole_is_left_out() {
+    let whole = Bounds::new(point(px(0.0), px(0.0)), size(px(300.0), px(200.0)));
+    let holes = [
+        Bounds::new(point(px(12.0), px(156.0)), size(px(96.0), px(32.0))),
+        Bounds::new(point(px(12.0), px(62.0)), size(px(208.0), px(90.0))),
+    ];
+    let parts = outside(whole, &holes);
+    let area = |b: &Bounds<Pixels>| f32::from(b.size.width) * f32::from(b.size.height);
+    let left: f32 = parts.iter().map(area).sum();
+    assert_eq!(left, area(&whole) - holes.iter().map(area).sum::<f32>());
+    for hole in holes {
+        assert!(parts.iter().all(|part| !part.contains(&hole.center())));
+    }
 }
