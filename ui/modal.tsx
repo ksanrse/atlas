@@ -1,5 +1,6 @@
 import { Text, View } from "nsh";
 import { Button } from "./kit";
+import { useOverlay } from "./overlay";
 import type { ThemeColors } from "./themes";
 
 /// The one modal shell of the app, after MonoCode's GPUI `modal.rs`: a dimmed
@@ -27,6 +28,7 @@ export function Modal(props: {
   closeIcon?: boolean;
 }) {
   const closeIcon = props.closeIcon ?? true;
+  useOverlay();
   return (
     <View
       class={`inset-0 items-center px-6 ${props.topInset !== undefined ? "justify-start" : "justify-center"}`}

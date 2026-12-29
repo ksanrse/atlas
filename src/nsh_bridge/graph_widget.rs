@@ -11,6 +11,7 @@ use gpui::{
     MouseButton, MouseDownEvent, MouseMoveEvent, PinchEvent, Pixels, Point, ScrollEvent, Window,
 };
 
+use super::graph_cover::Untouchable;
 use super::graph_data::{GraphData, NOTE};
 use super::graph_hit::hit;
 use super::graph_model::Model;
@@ -104,6 +105,16 @@ impl GraphState {
         // another note's.
         let (id, title) = self.named.as_ref()?;
         (self.focus_note()?.0 == id).then_some((i, title.as_str()))
+    }
+
+    /// Forgets the pointer: what it was over or dragging.
+    pub(crate) fn let_go(&mut self) {
+        if let (Some(Drag::Node { i, moved: true, .. }), Some(layout)) =
+            (self.drag.take(), &self.model.layout)
+        {
+            layout.release(i);
+        }
+        self.hovered = None;
     }
 
     /// Takes a new graph; the notes pointed at and selected stay the same
@@ -255,10 +266,12 @@ impl GraphState {
 }
 
 /// The graph as an element filling its box. `open` gets the index of a note
-/// asked to be opened.
+/// asked to be opened. `covered`: something is over the graph, and it takes no
+/// input.
 pub(crate) fn element(
     state: &Rc<RefCell<GraphState>>,
     focus: &FocusHandle,
+    covered: bool,
     open: Rc<dyn Fn(usize)>,
 ) -> AnyElement {
     let painted = state.clone();
@@ -273,6 +286,15 @@ pub(crate) fn element(
         },
     )
     .size_full();
+
+    if covered {
+        return div()
+            .relative()
+            .size_full()
+            .children(surface.map(|surface| Untouchable(surface.into_any_element())))
+            .child(div().absolute().size_full().child(background))
+            .into_any_element();
+    }
 
     let down = (state.clone(), focus.clone(), open.clone());
     let moving = state.clone();

@@ -1,6 +1,6 @@
 //! `atlas.graph`: the records and their links, drawn natively from what the
 //! host holds (`graph_feed`). The screen hands over the theme's `colors`,
-//! `withUnlinked` and the `hidden` kinds; it hears `shown` (how much is drawn,
+//! `withUnlinked`, the `hidden` kinds and whether something `covered` it; it hears `shown` (how much is drawn,
 //! and of which kinds), `open` and `pointed` (the note to name), and answers
 //! the last with `named`: the notes' titles stay where the screen already has
 //! them.
@@ -13,6 +13,7 @@ use gpui::{AnyElement, App, FocusHandle, Task, Window};
 use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::{json, Value};
 
+use super::graph_cover::Cover;
 use super::graph_data::{record_id, GraphData, KINDS, KIND_KEYS};
 use super::graph_feed::Feed;
 use super::graph_widget::{element, GraphState};
@@ -25,6 +26,7 @@ pub(crate) struct NoteGraph {
     feed: Feed,
     state: Rc<RefCell<GraphState>>,
     focus: Option<FocusHandle>,
+    cover: Cover,
     with_unlinked: bool,
     /// The kinds left out, a bit each.
     hidden: u8,
@@ -43,6 +45,7 @@ impl NoteGraph {
             feed,
             state: Rc::default(),
             focus: None,
+            cover: Cover::default(),
             with_unlinked: true,
             hidden: 0,
             built: None,
@@ -109,6 +112,7 @@ impl NativeComponent for NoteGraph {
         #[cfg(target_os = "macos")]
         self.state.borrow_mut().open_surface(window, cx);
         let focus = self.focus.get_or_insert_with(|| cx.focus_handle()).clone();
+        self.cover.rendered(&focus, window, cx);
         let context = self.context.clone();
         let state = self.state.clone();
         let open = Rc::new(move |i: usize| {
@@ -116,7 +120,7 @@ impl NativeComponent for NoteGraph {
                 context.emit("open", record);
             }
         });
-        Some(element(&self.state, &focus, open))
+        Some(element(&self.state, &focus, self.cover.covered, open))
     }
 
     fn set_prop(&mut self, name: &str, value: Option<&Value>, window: &mut Window, _cx: &mut App) {
@@ -126,6 +130,12 @@ impl NativeComponent for NoteGraph {
         match name {
             "withUnlinked" => self.with_unlinked = value.as_bool().unwrap_or(true),
             "hidden" => self.hidden = hidden_bits(value),
+            "covered" => {
+                self.cover.covered = value.as_bool().unwrap_or(false);
+                if self.cover.covered {
+                    self.state.borrow_mut().let_go();
+                }
+            }
             "named" => {
                 let part = |key: &str| value[key].as_str().map(str::to_owned);
                 self.state.borrow_mut().named = part("id").zip(part("title"));
@@ -149,6 +159,10 @@ impl NativeComponent for NoteGraph {
             _ => return,
         }
         window.refresh();
+    }
+
+    fn takes_pointer(&self) -> bool {
+        !self.cover.covered
     }
 
     fn focus_handle(&self) -> Option<FocusHandle> {

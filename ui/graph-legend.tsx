@@ -1,4 +1,5 @@
-import { nativeComponent, signal, Storage } from "nsh";
+import { effect, nativeComponent, signal, Storage } from "nsh";
+import { overlayOpen } from "./overlay";
 import type { ThemeColors, TypeColors } from "./themes";
 
 export type GraphKind = keyof TypeColors;
@@ -56,10 +57,10 @@ type LegendRow = {
 /// The button and its list are drawn by the host (`graph_legend.rs`): nsh's
 /// popovers get no mouse input above the graph's native view.
 const NativeLegend = nativeComponent<
-  { colors: ThemeColors; rows: LegendRow[]; open: boolean },
+  { colors: ThemeColors; rows: LegendRow[]; open: boolean; covered: boolean },
   { toggle: { kind: GraphKind }; open: { open: boolean } }
 >("atlas.graph.legend", {
-  props: ["colors", "rows", "open"],
+  props: ["colors", "rows", "open", "covered"],
   events: ["toggle", "open"],
 });
 
@@ -70,6 +71,9 @@ export function GraphLegend(props: {
   counts: KindCounts;
 }) {
   const open = signal(false);
+  effect(() => {
+    if (overlayOpen()) open.set(false);
+  });
   const rows = () =>
     KINDS.filter((kind) => props.counts[kind.key] !== undefined).map(
       ({ key, label }) => ({
@@ -95,6 +99,7 @@ export function GraphLegend(props: {
       colors={props.colors}
       rows={rows()}
       open={open()}
+      covered={overlayOpen()}
       onToggle={(event) => toggleKind(event.kind)}
       onOpen={(event) => open.set(event.open)}
     />

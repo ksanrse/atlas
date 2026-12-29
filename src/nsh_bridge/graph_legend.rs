@@ -1,8 +1,8 @@
 //! `atlas.graph.legend`: the «Легенда» button in the graph's corner and the
 //! list of kinds it opens upwards. It is a native component of its own, drawn
 //! over the graph's: nsh's own popovers get no mouse input above a native
-//! component. The screen hands over `rows`, `open` and the theme's `colors`,
-//! and hears `toggle` (a kind pressed) and `open`.
+//! component. The screen hands over `rows`, `open`, `covered` and the theme's
+//! `colors`, and hears `toggle` (a kind pressed) and `open`.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -13,6 +13,8 @@ use gpui::{
 };
 use nsh_platform_gpui::{ComponentContext, NativeComponent};
 use serde_json::{json, Value};
+
+use super::graph_cover::Cover;
 
 /// One kind in the list.
 #[derive(Clone, Debug)]
@@ -69,6 +71,8 @@ pub(crate) enum Asked {
 pub(crate) struct Legend {
     pub(crate) rows: Rc<[Row]>,
     pub(crate) open: bool,
+    /// Something is over the page: the button is only drawn.
+    pub(crate) covered: bool,
     pub(crate) colors: Colors,
     /// The row the arrows are on.
     pub(crate) active: Rc<Cell<Option<usize>>>,
@@ -76,7 +80,8 @@ pub(crate) struct Legend {
 
 /// The list and its button, filling the component's box from the bottom.
 pub(crate) fn element(legend: &Legend, focus: &FocusHandle, ask: Rc<dyn Fn(Asked)>) -> AnyElement {
-    let (open, colors) = (legend.open, legend.colors);
+    let (open, colors) = (legend.open && !legend.covered, legend.colors);
+    let live = !legend.covered;
     let active = legend.active.get();
     let list = open.then(|| {
         div()
@@ -157,7 +162,6 @@ pub(crate) fn element(legend: &Legend, focus: &FocusHandle, ask: Rc<dyn Fn(Asked
         .role(Role::Button)
         .aria_label("Легенда")
         .aria_expanded(open)
-        .track_focus(focus)
         .flex()
         .flex_none()
         .self_start()
@@ -170,40 +174,48 @@ pub(crate) fn element(legend: &Legend, focus: &FocusHandle, ask: Rc<dyn Fn(Asked
         .border_color(rgb(colors.border))
         .bg(rgb(colors.card))
         .text_color(rgb(colors.foreground))
-        .cursor_pointer()
         .focus_visible(|button| button.border_color(rgb(colors.accent)))
         .child("Легенда")
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-            let (ask, focus, active) = &pressed;
-            cx.stop_propagation();
-            window.prevent_default();
-            focus.focus(window, cx);
-            active.set(None);
-            ask(Asked::Open(!open));
-        })
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            let (ask, rows, active) = &keys;
-            let modifiers = event.keystroke.modifiers;
-            if modifiers.platform || modifiers.control || modifiers.alt {
-                return;
-            }
-            let last = rows.len().saturating_sub(1);
-            match event.keystroke.key.as_str() {
-                "escape" if open => ask(Asked::Open(false)),
-                "enter" | "space" => match active.get().and_then(|i| rows.get(i)) {
-                    Some(row) if open => ask(Asked::Toggle(row.kind.clone())),
-                    _ => ask(Asked::Open(!open)),
-                },
-                "up" if !open => {
-                    active.set(Some(last));
-                    ask(Asked::Open(true));
-                }
-                "up" => active.set(Some(active.get().map_or(last, |i| i.saturating_sub(1)))),
-                "down" if open => active.set(Some(active.get().map_or(0, |i| (i + 1).min(last)))),
-                _ => return,
-            }
-            cx.stop_propagation();
-            window.refresh();
+        .when(live, |button| {
+            button
+                .cursor_pointer()
+                .track_focus(focus)
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    let (ask, focus, active) = &pressed;
+                    cx.stop_propagation();
+                    window.prevent_default();
+                    focus.focus(window, cx);
+                    active.set(None);
+                    ask(Asked::Open(!open));
+                })
+                .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    let (ask, rows, active) = &keys;
+                    let modifiers = event.keystroke.modifiers;
+                    if modifiers.platform || modifiers.control || modifiers.alt {
+                        return;
+                    }
+                    let last = rows.len().saturating_sub(1);
+                    match event.keystroke.key.as_str() {
+                        "escape" if open => ask(Asked::Open(false)),
+                        "enter" | "space" => match active.get().and_then(|i| rows.get(i)) {
+                            Some(row) if open => ask(Asked::Toggle(row.kind.clone())),
+                            _ => ask(Asked::Open(!open)),
+                        },
+                        "up" if !open => {
+                            active.set(Some(last));
+                            ask(Asked::Open(true));
+                        }
+                        "up" => {
+                            active.set(Some(active.get().map_or(last, |i| i.saturating_sub(1))))
+                        }
+                        "down" if open => {
+                            active.set(Some(active.get().map_or(0, |i| (i + 1).min(last))))
+                        }
+                        _ => return,
+                    }
+                    cx.stop_propagation();
+                    window.refresh();
+                })
         });
 
     let beside = ask.clone();
@@ -215,17 +227,23 @@ pub(crate) fn element(legend: &Legend, focus: &FocusHandle, ask: Rc<dyn Fn(Asked
         .justify_end()
         .gap(px(4.0))
         .text_size(px(13.0))
-        // The box is wider than the button while the list is open: a press
-        // in the room beside it closes the list, like one outside the box.
-        .on_mouse_down(MouseButton::Left, move |_, _, _| {
-            if open {
-                beside(Asked::Open(false));
-            }
-        })
-        .on_mouse_down_out(move |_, _, _| {
-            if open {
-                ask(Asked::Open(false));
-            }
+        .when(live, |legend| {
+            legend
+                // The box is wider than the button while the list is open: a
+                // press in the room beside it closes the list, like one outside.
+                .on_mouse_down(MouseButton::Left, {
+                    let ask = beside;
+                    move |_, _, _| {
+                        if open {
+                            ask(Asked::Open(false));
+                        }
+                    }
+                })
+                .on_mouse_down_out(move |_, _, _| {
+                    if open {
+                        ask(Asked::Open(false));
+                    }
+                })
         })
         .children(list)
         .child(button)
@@ -236,6 +254,7 @@ pub(crate) struct GraphLegend {
     context: ComponentContext,
     legend: Legend,
     focus: Option<FocusHandle>,
+    cover: Cover,
 }
 
 impl GraphLegend {
@@ -245,17 +264,21 @@ impl GraphLegend {
             legend: Legend {
                 rows: Rc::default(),
                 open: false,
+                covered: false,
                 colors: Colors::default(),
                 active: Rc::default(),
             },
             focus: None,
+            cover: Cover::default(),
         }
     }
 }
 
 impl NativeComponent for GraphLegend {
-    fn render(&mut self, _window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+    fn render(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
         let focus = self.focus.get_or_insert_with(|| cx.focus_handle()).clone();
+        self.cover.rendered(&focus, window, cx);
+        self.legend.covered = self.cover.covered;
         let context = self.context.clone();
         let ask = Rc::new(move |asked| match asked {
             Asked::Toggle(kind) => context.emit("toggle", json!({ "kind": kind })),
@@ -279,6 +302,7 @@ impl NativeComponent for GraphLegend {
                     self.legend.active.set(None);
                 }
             }
+            "covered" => self.cover.covered = value.as_bool().unwrap_or(false),
             "colors" => {
                 let part = |key: &str| color(&value[key]).unwrap_or_default();
                 self.legend.colors = Colors {
@@ -293,6 +317,10 @@ impl NativeComponent for GraphLegend {
             _ => return,
         }
         window.refresh();
+    }
+
+    fn takes_pointer(&self) -> bool {
+        !self.cover.covered
     }
 
     fn focus_handle(&self) -> Option<FocusHandle> {

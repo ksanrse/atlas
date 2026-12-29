@@ -13,6 +13,7 @@ mod graph_bench_memory;
 #[cfg(all(test, target_os = "macos", feature = "graph-profile"))]
 mod graph_bench_scenes;
 #[cfg(target_os = "macos")]
+mod graph_cover;
 mod graph_cull;
 mod graph_data;
 #[cfg(target_os = "macos")]

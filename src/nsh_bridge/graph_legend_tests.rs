@@ -66,6 +66,7 @@ fn page(open: bool, cx: &mut TestAppContext) -> (Rc<RefCell<Heard>>, &mut Visual
         legend: Legend {
             rows: [row("note", true), row("game", false)].into(),
             open,
+            covered: false,
             colors: Colors::default(),
             active: Rc::default(),
         },

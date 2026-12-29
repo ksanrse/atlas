@@ -1,5 +1,6 @@
 import { nativeComponent, signal } from "nsh";
 import type { GraphKind, KindCounts } from "./graph-legend";
+import { overlayOpen } from "./overlay";
 import type { ThemeColors } from "./themes";
 
 export type GraphSize = { nodes: number; edges: number; kinds: KindCounts };
@@ -17,6 +18,7 @@ const NativeGraph = nativeComponent<
     colors: ThemeColors;
     withUnlinked: boolean;
     hidden: GraphKind[];
+    covered: boolean;
     named: NamedNote | null;
   },
   {
@@ -25,7 +27,7 @@ const NativeGraph = nativeComponent<
     pointed: { note: PointedNote | null };
   }
 >("atlas.graph", {
-  props: ["colors", "withUnlinked", "hidden", "named"],
+  props: ["colors", "withUnlinked", "hidden", "covered", "named"],
   events: ["shown", "open", "pointed"],
 });
 
@@ -50,6 +52,7 @@ export function NoteGraphView(props: {
       colors={props.colors}
       withUnlinked={props.withUnlinked}
       hidden={props.hidden}
+      covered={overlayOpen()}
       named={named()}
       onPointed={(event) => pointed.set(event.note)}
       onShown={(event) => props.onShown(event)}

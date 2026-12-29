@@ -11,6 +11,7 @@ import { Hint } from "./hint";
 import type { GlyphName } from "./icons";
 import { interfaceSize, navLine, navSize } from "./reading-size";
 import { layoutGlide, tabsShown } from "./interface-layout";
+import { CoversPage } from "./overlay";
 
 /// One row of the burger's menu: a section header, a hairline, or an item
 /// that reports its `action` to the app when pressed.
@@ -1121,6 +1122,7 @@ export function TitlebarOverlay(props: {
                   : "0 5px 14px rgba(0,0,0,0.14)",
               }}
             >
+              <CoversPage />
               <WindowMenuRows
                 items={props.windowMenu ?? []}
                 colors={props.colors}

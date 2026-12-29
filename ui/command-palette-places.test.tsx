@@ -90,3 +90,60 @@ test("command palette keys: the other key changes an open window", async () => {
   await app.keyboard.press("enter");
   await app.waitFor("text:Показывать без связей");
 });
+
+test("command palette keys: the graph lets go of the mouse under a window", async () => {
+  const app = await open("./tabs-fixture.tsx", page);
+  const graph = () =>
+    app.nativeProps("id:note-graph")?.props as { covered: boolean };
+  const legend = () =>
+    app.nativeProps("id:graph-legend")?.props as {
+      covered: boolean;
+      open: boolean;
+    };
+  await app.keyboard.press("mod+p");
+  await app.press("text:Открыть граф");
+  await app.waitFor("text:Показывать без связей");
+  await app.nativeEvent("id:note-graph", "shown", {
+    nodes: 1,
+    edges: 0,
+    kinds: { note: 1 },
+  });
+  for (const [key, field] of keys) {
+    await app.nativeEvent("id:graph-legend", "open", { open: true });
+    expect([graph().covered, legend().covered, legend().open]).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    await app.keyboard.press(key);
+    await app.waitFor(field);
+    expect([graph().covered, legend().covered, legend().open]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    await app.keyboard.press("escape");
+    await app.wait(100);
+    expect(app.count(field)).toEqual(0);
+    expect([graph().covered, legend().covered]).toEqual([false, false]);
+  }
+});
+
+test("command palette keys: the window's menu covers the graph only while open", async () => {
+  const app = await open("./tabs-fixture.tsx", {
+    ...page,
+    platform: "windows",
+  });
+  const covered = () =>
+    (app.nativeProps("id:note-graph")?.props as { covered: boolean }).covered;
+  await app.keyboard.press("mod+p");
+  await app.press("text:Открыть граф");
+  await app.waitFor("text:Показывать без связей");
+  expect(covered()).toBe(false);
+  await app.press("label:Меню");
+  await app.wait(100);
+  expect(covered()).toBe(true);
+  await app.keyboard.press("escape");
+  await app.wait(300);
+  expect(covered()).toBe(false);
+});

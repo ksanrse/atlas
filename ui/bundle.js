@@ -516,6 +516,20 @@ function Hint(props) {
 }
 
 //#endregion
+//#region overlay.ts
+const count = signal(0);
+const overlayOpen = () => count() > 0;
+function useOverlay() {
+	const add = (by) => count.set(untracked(count) + by);
+	add(1);
+	cleanup(() => add(-1));
+}
+function CoversPage() {
+	useOverlay();
+	return null;
+}
+
+//#endregion
 //#region chrome.tsx
 const TITLEBAR_HEIGHT = 48;
 const CARD_GAP = 8;
@@ -1304,7 +1318,7 @@ function TitlebarOverlay(props) {
 							};
 						},
 						get children() {
-							return component(WindowMenuRows, {
+							return [component(CoversPage, {}), component(WindowMenuRows, {
 								get items() {
 									return props.windowMenu ?? [];
 								},
@@ -1319,7 +1333,7 @@ function TitlebarOverlay(props) {
 									props.onWindowMenuAction?.(action);
 								},
 								onCloseAll: () => menuOpen.set(false)
-							});
+							})];
 						}
 					}),
 					() => !tabsShown() && (() => {
@@ -12497,6 +12511,7 @@ const gameLibrary = {
 //#region modal.tsx
 function Modal(props) {
 	const closeIcon = props.closeIcon ?? true;
+	useOverlay();
 	return (() => {
 		const __nsh_hv0 = element("view");
 		bindProp(__nsh_hv0, "class", () => `inset-0 items-center px-6 ${props.topInset !== void 0 ? "justify-start" : "justify-center"}`);
@@ -16432,12 +16447,16 @@ const NativeLegend = nativeComponent("atlas.graph.legend", {
 	props: [
 		"colors",
 		"rows",
-		"open"
+		"open",
+		"covered"
 	],
 	events: ["toggle", "open"]
 });
 function GraphLegend(props) {
 	const open = signal(false);
+	effect(() => {
+		if (overlayOpen()) open.set(false);
+	});
 	const rows = () => KINDS.filter((kind) => props.counts[kind.key] !== void 0).map(({ key, label }) => ({
 		kind: key,
 		label,
@@ -16465,6 +16484,9 @@ function GraphLegend(props) {
 		get open() {
 			return open();
 		},
+		get covered() {
+			return overlayOpen();
+		},
 		onToggle: (event) => toggleKind(event.kind),
 		onOpen: (event) => open.set(event.open)
 	});
@@ -16477,6 +16499,7 @@ const NativeGraph = nativeComponent("atlas.graph", {
 		"colors",
 		"withUnlinked",
 		"hidden",
+		"covered",
 		"named"
 	],
 	events: [
@@ -16505,6 +16528,9 @@ function NoteGraphView(props) {
 		},
 		get hidden() {
 			return props.hidden;
+		},
+		get covered() {
+			return overlayOpen();
 		},
 		get named() {
 			return named();
