@@ -96,3 +96,4 @@ lines = "".join(
     f"export const appIcons = {{\n{lines}}};\n",
     encoding="utf-8",
 )
+subprocess.run(["bun", "fmt", "ui/app-icons.ts"], cwd=ROOT, check=True)

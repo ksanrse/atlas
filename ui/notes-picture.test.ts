@@ -24,7 +24,7 @@ const readPaste = (files: unknown[], uris: string[] = []) =>
 /// PICTURE and PHONE are told apart by their weight.
 const address = (size: number) =>
   `mundus://image/${String(size).padEnd(64, "0")}`.slice(0, 22);
-const ICON = address(467_850);
+const ICON = address(456_706);
 const SCREEN = address(86_294);
 
 test("pasted picture bytes are taken, other files are not", async () => {
