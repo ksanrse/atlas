@@ -51,7 +51,8 @@ runs:
         if [ "${os}" = "Windows" ]; then
           bin="$bin.exe"
         fi
-        if [ ! -e "${bin}" ]; then
+        # The own Mac keeps ~/nsh between runs: an older pin's CLI is replaced.
+        if ! "${bin}" --version 2>/dev/null | grep -qwF "$version"; then
           archive="/tmp/${asset}"
           curl -fsSLo "${archive}" "https://github.com/longbridge/nsh/releases/download/v${version}/${asset}"
           rm -rf "$HOME/nsh"

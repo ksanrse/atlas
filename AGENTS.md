@@ -310,6 +310,11 @@ Cargo вынесен в корень (`CARGO_TARGET_DIR`): `nsh package` и `nsh
 Правка экранов ключ кэша не меняет — в него входят `Cargo.lock` и манифесты,
 а не `ui/`.
 
+macOS-сборка `CI` на push в `main` и в PR владельца идёт на его Mac, пока
+переменная репозитория `OWN_MAC` равна `on` (`scripts/own-runner/`); вторая
+попытка всегда на GitHub. Выпуски собираются только на GitHub. Машина, её гейт
+и команды управления — в репозитории `mundus`, `scripts/own-runner/`.
+
 Локальный гейт — `hk` (`hk.pkl`), тот же список, что и в CI. На pre-commit он
 лёгкий: `cargo check` вместе с гейтом размера (`scripts/hk-cargo-gate.mjs`),
 `cargo fmt --check` и форматтер экранов. На pre-push идёт задетое: шаги Rust и
