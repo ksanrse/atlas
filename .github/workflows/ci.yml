@@ -47,6 +47,7 @@ jobs:
           python scripts/test_release.py
           python scripts/test_release_notes.py
           python scripts/test_nsh_version.py
+          python scripts/test_ci_gate.py
       - id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
