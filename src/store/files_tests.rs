@@ -32,7 +32,7 @@ fn fake(old: bool) -> Fake {
     std::fs::create_dir_all(&dir.0).unwrap();
     let lock = json!({
         "format_version": 1,
-        "api_version": {"major": 1},
+        "official_build":false, "api_version": {"major": 1},
         "http_port": port,
         "auth_token": "a".repeat(64),
     });

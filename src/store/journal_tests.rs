@@ -142,7 +142,7 @@ impl FakeEngine {
         let port = listener.local_addr().unwrap().port();
         std::fs::write(
             directory.join("engine.lock.json"),
-            json!({"format_version":1,"api_version":{"major":1},"http_port":port,"auth_token":"a".repeat(64)}).to_string(),
+            json!({"format_version":1,"official_build":false,"api_version":{"major":1},"http_port":port,"auth_token":"a".repeat(64)}).to_string(),
         ).unwrap();
         let state = Arc::new(Mutex::new(State::default()));
         {

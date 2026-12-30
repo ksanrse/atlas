@@ -185,3 +185,10 @@ fn the_apps_own_files_stay_out_of_live_folders() {
 fn the_real_config_dir_is_known_without_the_environment() {
     assert!(!system::config_dirs(&|_| None).is_empty());
 }
+
+#[test]
+fn not_knowing_the_live_folders_admits_nothing() {
+    let home = Home::new();
+    assert!(Guard::new(false, &[]).admit(home.at("elsewhere")).is_err());
+    assert!(Guard::new(true, &[]).admit(home.at("elsewhere")).is_ok());
+}

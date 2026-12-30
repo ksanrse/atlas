@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { refusal } from "./engine-binary.mjs";
+import { refusal, unofficialLock } from "./engine-binary.mjs";
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "atlas-engine-binary-"));
@@ -66,4 +66,10 @@ test("only the exact unofficial answer lets a build start", (t) => {
   assert.match(ask(answering(0, "mundus-build: official\n")), /--build-info/);
   assert.match(ask(answering(1, "mundus-build: unofficial\n")), /--build-info/);
   assert.match(ask(answering(null, "")), /--build-info/);
+});
+
+test("only a lock file that says unofficial is used", () => {
+  assert.equal(unofficialLock({ official_build: false }), true);
+  assert.equal(unofficialLock({ official_build: true }), false);
+  assert.equal(unofficialLock({}), false);
 });

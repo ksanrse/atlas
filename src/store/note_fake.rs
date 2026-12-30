@@ -58,7 +58,7 @@ impl FakeEngine {
         let http = TcpListener::bind("127.0.0.1:0").unwrap();
         let events = TcpListener::bind("127.0.0.1:0").unwrap();
         let lock = json!({
-            "format_version": 1, "api_version": {"major": 1}, "auth_token": "a".repeat(64),
+            "format_version": 1, "official_build":false, "api_version": {"major": 1}, "auth_token": "a".repeat(64),
             "http_port": http.local_addr().unwrap().port(),
             "ws_port": events.local_addr().unwrap().port(),
         });

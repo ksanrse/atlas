@@ -142,7 +142,7 @@ fn lock_reads_the_event_port_and_tolerates_its_absence() {
         std::fs::write(dir.join("engine.lock.json"), lock.to_string()).unwrap();
     };
     let base = |ws_port: serde_json::Value| {
-        serde_json::json!({"format_version":1,"api_version":{"major":1},"http_port":52921,
+        serde_json::json!({"format_version":1,"official_build":false,"api_version":{"major":1},"http_port":52921,
             "ws_port":ws_port,"auth_token":"a".repeat(64)})
     };
 
@@ -163,5 +163,34 @@ fn lock_reads_the_event_port_and_tolerates_its_absence() {
         client.lock().unwrap_err().kind,
         crate::store::ErrorKind::NotCompatible
     );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A path cannot tell a copied lock file, so an unofficial build takes only an
+/// Engine that calls itself unofficial; the official one asks nothing, or it
+/// would stop working with a Mundus from before the field.
+#[test]
+fn only_an_unofficial_engine_answers_an_unofficial_build() {
+    let dir = tmpdir("kind");
+    let lock = serde_json::json!({"format_version":1,"api_version":{"major":1},
+        "http_port":52921,"auth_token":"a".repeat(64)});
+    let read = |official: bool, kind: Option<bool>| {
+        let mut lock = lock.clone();
+        if let Some(kind) = kind {
+            lock["official_build"] = kind.into();
+        }
+        std::fs::write(dir.join("engine.lock.json"), lock.to_string()).unwrap();
+        let mut client = Engine::default();
+        let guard = Guard::new(official, &[dir.join("config")]);
+        client.data_dir = Some(guard.admit(dir.clone()).unwrap());
+        client.lock().map(drop).map_err(|error| error.kind)
+    };
+    let refused = Err(crate::store::ErrorKind::LiveData);
+    assert_eq!(read(false, Some(false)), Ok(()));
+    assert_eq!(read(false, Some(true)), refused);
+    assert_eq!(read(false, None), refused);
+    for kind in [Some(false), Some(true), None] {
+        assert_eq!(read(true, kind), Ok(()), "{kind:?}");
+    }
     std::fs::remove_dir_all(dir).unwrap();
 }

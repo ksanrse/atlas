@@ -74,8 +74,12 @@ impl Guard {
     /// Whether `path` is a live folder or inside one. A path that cannot be
     /// followed to its end counts as live.
     fn is_live(&self, path: &Path) -> bool {
-        if self.live.is_empty() {
+        if self.official {
             return false;
+        }
+        // Not knowing where the live folders are is no permission.
+        if self.live.is_empty() {
+            return true;
         }
         let Some(path) = real(path, 0) else {
             return true;
@@ -143,6 +147,18 @@ impl DataDir {
             return Err(Refused(file));
         }
         Ok(std::fs::read(file))
+    }
+
+    /// Whether this build may talk to the Engine whose lock file says
+    /// `official_build`. A path cannot tell a copied or hard-linked lock file,
+    /// so the Engine has to call itself unofficial: one that says nothing is
+    /// an installed one from before the field.
+    pub(crate) fn accept_engine(&self, official_build: Option<bool>) -> Result<(), Refused> {
+        if self.guard.official || official_build == Some(false) {
+            Ok(())
+        } else {
+            Err(Refused(self.path.join(LOCK_FILE)))
+        }
     }
 }
 

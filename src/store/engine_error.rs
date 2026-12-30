@@ -35,7 +35,7 @@ impl EngineError {
                 "Engine не запущен. Запустите Mundus и обновите список.".into()
             }
             ErrorKind::LiveData => {
-                "Это сборка для разработки: живые данные Mundus ей закрыты. Укажите в MUNDUS_DATA_DIR другую папку."
+                "Это сборка для разработки: живые данные Mundus ей закрыты. Нужен неофициальный Engine в своей папке (MUNDUS_DATA_DIR)."
                     .into()
             }
             ErrorKind::NotCompatible => {

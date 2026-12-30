@@ -57,3 +57,7 @@ export function refusal(
     return "`--build-info` не называет сборку неофициальной";
   return null;
 }
+
+/// Можно ли брать порт и токен из lock-файла: только у Engine, который и в нём
+/// называет себя неофициальным. Без поля — это установленный Engine старее его.
+export const unofficialLock = (lock) => lock?.official_build === false;

@@ -8,12 +8,14 @@ use std::path::PathBuf;
 use super::config_base;
 
 /// Every place the person's config dir may be: by the system's record of the
-/// user and by the environment.
+/// user and by the environment. Empty, so that nothing is admitted, when the
+/// system does not answer: the environment alone may name a made-up home.
 pub(super) fn config_dirs(env: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     let get = |key: &str| env(key).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let mut dirs: Vec<PathBuf> = config_base(&get).into_iter().collect();
-    dirs.extend(recorded());
-    dirs
+    let Some(recorded) = recorded() else {
+        return Vec::new();
+    };
+    config_base(&get).into_iter().chain([recorded]).collect()
 }
 
 #[cfg(unix)]

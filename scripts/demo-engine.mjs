@@ -19,7 +19,7 @@ import { homedir, userInfo } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { seed } from "./demo-seed.mjs";
-import { refusal } from "./engine-binary.mjs";
+import { refusal, unofficialLock } from "./engine-binary.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const EXE = process.platform === "win32" ? ".exe" : "";
@@ -60,6 +60,7 @@ async function connect() {
   } catch {
     return null;
   }
+  if (!unofficialLock(lock)) return null;
   const version = lock.api_version;
   const send = (method, path, type, body) =>
     fetch(`http://127.0.0.1:${lock.http_port}${path}`, {
@@ -198,7 +199,7 @@ export async function startEngine({ reset, log }) {
     if (!running) {
       child.kill();
       throw new Error(
-        `движок не запустился (${failed ?? "не ответил за 30 с"}), логи: ${join(ENGINE_DIR, "logs")}`,
+        `движок не запустился (${failed ?? "не ответил за 30 с или не пишет official_build: false в lock-файл"}), логи: ${join(ENGINE_DIR, "logs")}`,
       );
     }
     log(`Engine: ${binary} (pid ${running.pid})`);

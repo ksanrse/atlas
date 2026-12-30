@@ -58,7 +58,7 @@ fn persistence_across_client_processes() {
     std::fs::write(
         directory.join("engine.lock.json"),
         json!({"format_version":1,
-        "api_version":{"major":1},"http_port":port,"auth_token":"a".repeat(64)})
+        "official_build":false, "api_version":{"major":1},"http_port":port,"auth_token":"a".repeat(64)})
         .to_string(),
     )
     .unwrap();

@@ -14,6 +14,9 @@ struct LockFile {
     #[serde(default)]
     ws_port: Option<u16>,
     auth_token: String,
+    /// Which kind of build the Engine is; absent before Mundus wrote it.
+    #[serde(default)]
+    official_build: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -76,22 +79,22 @@ impl Engine {
     /// new token. The one place a lock file is parsed, for both doors (HTTP
     /// requests and the live event socket).
     pub(super) fn lock(&self) -> Result<Lock, EngineError> {
-        let bytes = self
-            .directory()?
-            .read_lock()
-            .map_err(refused)?
-            .map_err(|e| {
-                EngineError::local(
-                    ErrorKind::NotRunning,
-                    format!("engine.lock.json unreadable: {e}"),
-                )
-            })?;
+        let directory = self.directory()?;
+        let bytes = directory.read_lock().map_err(refused)?.map_err(|e| {
+            EngineError::local(
+                ErrorKind::NotRunning,
+                format!("engine.lock.json unreadable: {e}"),
+            )
+        })?;
         let lock: LockFile = serde_json::from_slice(&bytes).map_err(|e| {
             EngineError::local(
                 ErrorKind::NotCompatible,
                 format!("engine.lock.json malformed: {e}"),
             )
         })?;
+        directory
+            .accept_engine(lock.official_build)
+            .map_err(refused)?;
         if lock.format_version != 1
             || lock.api_version.major != 1
             || lock.http_port == 0

@@ -164,7 +164,7 @@ fn dropping_subscription_stops_an_idle_connection() {
     std::fs::write(
         directory.join("engine.lock.json"),
         json!({
-            "format_version": 1, "api_version": {"major": 1}, "http_port": 1,
+            "format_version": 1, "official_build":false, "api_version": {"major": 1}, "http_port": 1,
             "ws_port": server.port, "auth_token": "a".repeat(64),
         })
         .to_string(),
