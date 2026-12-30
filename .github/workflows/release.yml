@@ -65,6 +65,7 @@ jobs:
           python scripts/test_nsh_version.py
           python scripts/test_release.py
           python scripts/test_release_notes.py
+          python scripts/test_ci_gate.py
       - name: Plan release
         id: plan
         env:
@@ -320,6 +321,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
@@ -336,6 +338,10 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+      # Both channels: nothing is committed, tagged or published before CI on
+      # this very commit has passed.
+      - name: CI passed on the planned sha
+        run: python scripts/ci_gate.py
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: atlas-*
