@@ -112,7 +112,7 @@ fn fake(old: bool) -> Fake {
         }
     });
     let mut engine = Engine::default();
-    engine.data_dir = Some(dir.0.clone());
+    engine.data_dir = Some(crate::store::data_dir::admitted(dir.0.clone()));
     Fake {
         engine,
         asked,
@@ -171,11 +171,9 @@ fn a_picture_over_the_limit_is_not_sent() {
 #[ignore = "needs a running Engine"]
 fn a_real_engine_keeps_a_picture() {
     let mut engine = Engine::default();
-    engine.data_dir = Some(
-        std::env::var_os("ATLAS_E2E_DATA_DIR")
-            .expect("ATLAS_E2E_DATA_DIR")
-            .into(),
-    );
+    engine.data_dir = Some(crate::store::data_dir::admitted(
+        std::env::var_os("ATLAS_E2E_DATA_DIR").expect("ATLAS_E2E_DATA_DIR"),
+    ));
     let mut bytes = Vec::new();
     image::RgbImage::new(3, 2)
         .write_to(

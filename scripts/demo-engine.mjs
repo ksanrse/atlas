@@ -3,20 +3,23 @@
 // не видит. Движок живёт, пока открыто демо, а данные остаются до `--reset`.
 //
 // Ничего не собирает: берёт `MUNDUS_ENGINE_BIN`, иначе отладочную сборку из
-// соседнего репозитория `mundus`, иначе движок установленного Mundus.
+// соседнего репозитория `mundus`, и только неофициальную
+// (`engine-binary.mjs`). Движок установленного Mundus не запускается.
 
 import { spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { homedir, userInfo } from "node:os";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { seed } from "./demo-seed.mjs";
+import { refusal } from "./engine-binary.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const EXE = process.platform === "win32" ? ".exe" : "";
@@ -34,17 +37,18 @@ function engineBinary() {
   const candidates = [
     process.env.MUNDUS_ENGINE_BIN,
     join(root, "..", "mundus", "target", "debug", `mundus-engine${EXE}`),
-    "/Applications/Mundus.app/Contents/MacOS/mundus-engine",
-    join(homedir(), "Applications/Mundus.app/Contents/MacOS/mundus-engine"),
-    process.env.LOCALAPPDATA &&
-      join(process.env.LOCALAPPDATA, "Mundus", "mundus-engine.exe"),
   ].filter(Boolean);
-  const found = candidates.find((path) => existsSync(path));
-  if (!found)
-    throw new Error(
-      `движок не найден, укажи MUNDUS_ENGINE_BIN; искал:\n  ${candidates.join("\n  ")}`,
-    );
-  return found;
+  const refused = [];
+  for (const path of candidates) {
+    const reason = refusal(path);
+    if (!reason) return path;
+    refused.push(`${path}: ${reason}`);
+  }
+  throw new Error(
+    `нет неофициальной сборки движка:\n  ${refused.join("\n  ")}\n` +
+      "Собери свежий репозиторий mundus или укажи сборку из него в MUNDUS_ENGINE_BIN; " +
+      "демо без Engine — тот же запуск без --engine.",
+  );
 }
 
 /// Вызовы движка, которому принадлежит lock-файл папки, или `null`, пока тот
@@ -122,9 +126,38 @@ function stop(worker) {
   rmSync(PARENT, { force: true });
 }
 
+/// Папка демо или её lock-файл могут оказаться ссылкой на живые данные: тогда
+/// наполнение ушло бы в них.
+function refuseLiveData() {
+  const homes = [homedir(), userInfo().homedir];
+  const bases = homes.flatMap((home) => [
+    join(home, "Library", "Application Support"),
+    join(home, ".config"),
+    join(home, "AppData", "Roaming"),
+  ]);
+  bases.push(process.env.APPDATA, process.env.XDG_CONFIG_HOME);
+  const real = (path) => {
+    try {
+      return realpathSync.native(path).toLowerCase();
+    } catch {
+      return path.toLowerCase();
+    }
+  };
+  const live = bases
+    .filter(Boolean)
+    .flatMap((base) => [join(base, "Mundus"), join(base, "Kosmos")])
+    .map(real);
+  for (const path of [ENGINE_DIR, LOCK]) {
+    const found = real(path);
+    if (live.some((dir) => found === dir || found.startsWith(dir + sep)))
+      throw new Error(`демо не трогает живые данные: ${path}`);
+  }
+}
+
 /// Поднимает движок и возвращает, как его погасить. Оставшийся от прерванного
 /// демо движок этой же папки берёт себе, а не запускает второй.
 export async function startEngine({ reset, log }) {
+  refuseLiveData();
   let running = await connect();
   if (reset) {
     if (running) {

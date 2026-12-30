@@ -84,7 +84,7 @@ impl FakeEngine {
 
     pub(super) fn client(&self) -> Engine {
         let mut engine = Engine::default();
-        engine.data_dir = Some(self.dir.clone());
+        engine.data_dir = Some(crate::store::data_dir::admitted(self.dir.clone()));
         engine
     }
 

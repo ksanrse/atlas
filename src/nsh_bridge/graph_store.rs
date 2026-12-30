@@ -28,9 +28,13 @@ pub(crate) fn file(get: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
         return None;
     }
     let own = |key: &str| get(key).filter(|v| !v.is_empty()).map(PathBuf::from);
-    own(crate::brand::DATA_DIR_ENV)
-        .or_else(|| crate::store::config_base(&own).map(|base| base.join(crate::brand::FOLDER)))
-        .map(|folder| folder.join(FILE))
+    let guard = crate::store::data_dir::Guard::this_build();
+    // A run on its own data folder keeps the file at that folder's top.
+    let folder = match own(crate::brand::DATA_DIR_ENV) {
+        Some(given) => guard.admit(given).ok()?.path().to_path_buf(),
+        None => guard.app_folder(&own)?,
+    };
+    Some(folder.join(FILE))
 }
 
 pub(crate) fn here() -> Option<PathBuf> {

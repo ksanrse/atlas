@@ -240,8 +240,10 @@ fn send(crash: &Crash, log_file: Option<&Path>, device_key: &str) -> bool {
 /// The folder the app keeps its own files in, `None` on a machine that names no
 /// config dir at all.
 fn folder() -> Option<PathBuf> {
-    let base = crate::store::config_base(&|key| std::env::var_os(key).map(PathBuf::from))?;
-    Some(base.join(FOLDER))
+    let get = |key: &str| std::env::var_os(key).map(PathBuf::from);
+    let base = crate::store::data_dir::config_base(&get)?;
+    let guard = crate::store::data_dir::Guard::this_build();
+    Some(guard.admit(base.join(FOLDER)).ok()?.path().to_path_buf())
 }
 
 /// The state the folder holds, the defaults when the file is not there yet. The

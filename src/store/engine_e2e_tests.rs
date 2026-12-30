@@ -28,7 +28,7 @@ fn test_engine() -> Engine {
     let directory = std::env::var("ATLAS_E2E_DATA_DIR")
         .expect("set ATLAS_E2E_DATA_DIR to a running Engine data dir (see this module's docs)");
     let mut engine = Engine::default();
-    engine.data_dir = Some(directory.into());
+    engine.data_dir = Some(crate::store::data_dir::admitted(directory));
     engine
 }
 

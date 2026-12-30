@@ -121,7 +121,7 @@ fn run(failure: Failure) {
         }
     });
     let mut engine = Engine::default();
-    engine.data_dir = Some(directory.clone());
+    engine.data_dir = Some(crate::store::data_dir::admitted(directory.clone()));
     let result = engine.save_with_next(Some(&before), &completed, Some(&next));
     let mut stop = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stop.write_all(b"GET /stop HTTP/1.1\r\n\r\n").unwrap();

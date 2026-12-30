@@ -171,7 +171,7 @@ impl FakeEngine {
 
     pub(super) fn client(&self) -> Engine {
         let mut engine = Engine::with_timeout(Duration::from_secs(3));
-        engine.data_dir = Some(self.directory.clone());
+        engine.data_dir = Some(crate::store::data_dir::admitted(self.directory.clone()));
         engine
     }
 

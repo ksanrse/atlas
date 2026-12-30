@@ -149,7 +149,7 @@ fn serve(
         answer(stream);
     });
     let mut engine = Engine::with_timeout(timeout);
-    engine.data_dir = Some(dir.clone());
+    engine.data_dir = Some(crate::store::data_dir::admitted(dir.clone()));
     (engine, dir, server)
 }
 

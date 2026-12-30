@@ -1,4 +1,5 @@
 //! Engine is the only owner of task persistence. No database or local task mirror.
+pub(crate) mod data_dir;
 #[cfg(test)]
 mod engine_e2e_tests;
 mod files;
@@ -56,9 +57,6 @@ mod restart_tests;
 #[cfg(test)]
 mod tests;
 mod transport;
-/// The per-OS config dir the Engine's data dir sits in: the app's own files
-/// (the crash report's, `src/nsh_bridge/report_crash.rs`) live beside it.
-pub(crate) use transport::config_base;
 #[cfg(test)]
 mod transport_tests;
 mod types;

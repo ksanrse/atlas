@@ -217,11 +217,10 @@ pub(crate) fn cache_folder(demo: bool) -> Option<PathBuf> {
 }
 
 fn folder_from(demo: bool, get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
-    let given = get(crate::brand::DATA_DIR_ENV).filter(|path| !path.as_os_str().is_empty());
-    let base = match given {
-        Some(path) => path,
-        None if demo => return None,
-        None => crate::store::config_base(get)?,
-    };
-    Some(base.join(crate::brand::FOLDER).join("link-previews"))
+    let given = get(crate::brand::DATA_DIR_ENV).is_some_and(|path| !path.as_os_str().is_empty());
+    if demo && !given {
+        return None;
+    }
+    let folder = crate::store::data_dir::Guard::this_build().app_folder(get)?;
+    Some(folder.join("link-previews"))
 }

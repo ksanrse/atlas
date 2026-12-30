@@ -43,6 +43,7 @@ impl Atlas {
     /// Starts the core and returns the state the first frame is drawn from.
     pub fn start(cx: &mut ModuleCx) -> JsonValue {
         let _ = cx;
+        eprintln!("[atlas] {}", std::hint::black_box(crate::brand::BUILD_MARK));
         let (events, heard) = Events::channel();
         let bridge = crate::nsh_bridge::AtlasBridge::new(events);
         let snapshot = bridge.snapshot();

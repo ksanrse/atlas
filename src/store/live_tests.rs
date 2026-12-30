@@ -171,7 +171,7 @@ fn dropping_subscription_stops_an_idle_connection() {
     )
     .unwrap();
     let mut engine = Engine::default();
-    engine.data_dir = Some(directory.clone());
+    engine.data_dir = Some(crate::store::data_dir::admitted(directory.clone()));
     let (notify, notices) = std::sync::mpsc::channel();
     let subscription = spawn_for(engine, WATCHED, move |_| {
         let _ = notify.send(());
@@ -187,8 +187,9 @@ fn dropping_subscription_stops_an_idle_connection() {
 #[test]
 fn dropping_subscription_interrupts_retry_backoff() {
     let mut engine = Engine::default();
-    engine.data_dir =
-        Some(std::env::temp_dir().join(format!("atlas-live-missing-{}", std::process::id())));
+    engine.data_dir = Some(crate::store::data_dir::admitted(
+        std::env::temp_dir().join(format!("atlas-live-missing-{}", std::process::id())),
+    ));
     let (notify, notices) = std::sync::mpsc::channel();
     let subscription = spawn_for(engine, WATCHED, move |_| {
         let _ = notify.send(());

@@ -66,11 +66,32 @@ Releases этого репо.
 - Все данные идут через операции Engine. Приложение никогда не открывает
   SQLite само (`mundus/docs/write-boundary.md`) и не хранит копию задач.
 - Engine ищется по `engine.lock.json`; порядок кандидатов: `MUNDUS_DATA_DIR`,
-  `KOSMOS_DATA_DIR`, `<config>/Mundus`, `<config>/Kosmos` — побеждает первая
-  папка с lock-файлом (`src/store/transport.rs`, `src/brand.rs`). Старые
+  `KOSMOS_DATA_DIR`, затем `<config>/Mundus` и `<config>/Kosmos` в официальной
+  сборке или только `<config>/Mundus Dev` в любой другой — побеждает первая
+  папка с lock-файлом (`src/store/data_dir.rs`, `src/brand.rs`). Старые
   `KOSMOS_*`/`Kosmos` — переходный запас под `MIGRATION(KOS-267)`.
-  Папку с недоступным Engine приложение не пропускает: пустая `MUNDUS_DATA_DIR`
-  без lock-файла отдаст окно живой папке `Mundus` в конфиге.
+
+## Живые данные — только из официальной сборки
+
+- Официальная сборка — только та, что собрана с `ATLAS_OFFICIAL_BUILD=1`; его
+  ставит один `.github/workflows/release.yml`. `cargo`, `nsh package`,
+  `--release` и `scripts/release.py` на своей машине такой сборки не дают. Не
+  выставляй переменную у себя иначе как для проверки признака, и такую сборку
+  не запускай.
+- Неофициальной сборке `<config>/Mundus` и `<config>/Kosmos` закрыты: папка из
+  `MUNDUS_DATA_DIR`, ведущая туда (ссылкой, `..`, другим регистром), даёт
+  баннер с отказом, а не переход к следующему кандидату.
+- Всё, что читает lock-файл или пишет в папку данных, принимает
+  `store::data_dir::DataDir`, а не путь. Новый доступ заводи только так.
+- У неофициальной сборки свои id (`com.mundus.atlas.dev`, «Atlas Dev» в
+  `ui/nsh.json`), папка `Atlas Dev` и нет обновления. Официальные имя, id и
+  обновление лежат в `scripts/official-app.json`; `release.py` подставляет их
+  только на время официальной упаковки.
+- `scripts/release.py verify official|unofficial <папка>` проверяет признак, не
+  запуская приложение.
+- Демо с `--engine` запускает только Engine, который сам называет себя
+  неофициальным (`scripts/engine-binary.mjs`); установленный не берёт никогда.
+
 - Переменные окружения разработки:
   - `ATLAS_DEMO=1` — демо без Engine, ничего не сохраняется; `ATLAS_DEVTASKS=N`
     включает демо (`N` не влияет на набор задач);
@@ -94,8 +115,8 @@ Releases этого репо.
 ## Запуск
 
 ```text
-just run                       # против живого Engine
-MUNDUS_DATA_DIR=<dir> just run # другая папка данных
+just run                       # Engine из <config>/Mundus Dev
+MUNDUS_DATA_DIR=<dir> just run # Engine из своей папки; живая не годится
 just demo                      # демо без Engine, hot reload (nsh dev)
 just package                   # готовое приложение в target/package
 mise run demo:engine                       # то же на настоящем Engine с тестовой базой
@@ -230,7 +251,7 @@ Windows — «More info → Run anyway»; macOS — правый клик → «
   поставить, перезапустить) или «Пропустить». Пропущенная версия скачивается
   в фоне и встаёт при выходе (`installOnQuit`), как и раньше: без ответа на
   диалог не ставится ничего.
-- Публичный ключ подписи — `ui/nsh.json` → `updater.publicKey`. Секретный
+- Публичный ключ подписи — `scripts/official-app.json` → `updater.publicKey`. Секретный
   ключ лежит только в секретах GitHub под именем `ATLAS_UPDATE_SECRET`.
   В репозиторий он не попадает, и в логи его выводить нельзя. Ключ выпущен
   один раз (`nsh keygen`): новая пара ломает доверие у уже установленных
