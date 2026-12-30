@@ -2,7 +2,7 @@
 //! entry's `version` goes out with the list and comes back with the editor or
 //! the menu that was opened on it. A stored edit sends the new one out.
 
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
 use serde_json::{json, Value};
 
 use crate::store::JournalEntry;
@@ -43,7 +43,7 @@ fn field(args: &Value, name: &str) -> Option<String> {
     args.get(name).and_then(Value::as_str).map(str::to_owned)
 }
 
-pub(super) fn emit_updated(context: &ComponentContext, entry: &JournalEntry, text: &str) {
+pub(super) fn emit_updated(context: &Events, entry: &JournalEntry, text: &str) {
     context.emit(
         "journalUpdated",
         json!({ "id": entry.id, "version": entry.version, "text": text }),
@@ -53,7 +53,7 @@ pub(super) fn emit_updated(context: &ComponentContext, entry: &JournalEntry, tex
 /// The entry is not what the editor opened: nothing was written. The screen
 /// keeps the message for as long as that editor is open; when the entry is gone
 /// the text has moved to the composer, and there is no editor to keep it for.
-pub(super) fn emit_edit_conflict(context: &ComponentContext, edit: &JournalUpdate, kept: bool) {
+pub(super) fn emit_edit_conflict(context: &Events, edit: &JournalUpdate, kept: bool) {
     if kept {
         let message = "Запись изменили в другом месте, ваша правка не сохранена. Скопируйте её текст и нажмите «Отмена», чтобы увидеть новую версию.";
         context.emit(
@@ -69,14 +69,14 @@ pub(super) fn emit_edit_conflict(context: &ComponentContext, edit: &JournalUpdat
 }
 
 /// The entry is not what its menu was opened on: nothing was deleted.
-pub(super) fn emit_delete_conflict(context: &ComponentContext) {
+pub(super) fn emit_delete_conflict(context: &Events) {
     emit_message(
         context,
         "Запись изменили в другом месте, она не удалена. Прочитайте новую версию и, если она не нужна, удалите ещё раз.",
     );
 }
 
-fn emit_message(context: &ComponentContext, message: &str) {
+fn emit_message(context: &Events, message: &str) {
     context.emit("storage", json!({ "scope": "journal", "message": message }));
 }
 

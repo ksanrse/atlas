@@ -7,6 +7,8 @@ export const NOTE_WEIGHT = 450;
 
 /// How much of the text's own ink the line under a link takes.
 export const LINK_LINE = 0.35;
+/// How thick that line is: a pixel over the default, grown downwards.
+export const LINK_THICKNESS = 1.5;
 
 /// The note's caret: a step wider than the 1.5 the editor draws by itself, and
 /// moved back by half of the difference, so it still stands between letters.

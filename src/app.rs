@@ -1,13 +1,16 @@
 mod actions;
 mod appearance;
 mod engine;
-#[cfg(all(test, feature = "e2e"))]
-mod engine_tests;
+
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+use nsh_core::prelude::{blocking, spawn};
 
 use crate::appearance::Response;
+use crate::host::Events;
 use crate::model::Todo;
 use crate::store::Worker;
-use gpui::Context;
 
 pub(crate) struct Atlas {
     pub(crate) demo: bool,
@@ -30,22 +33,21 @@ pub(crate) struct Atlas {
     pub(crate) appearance: Option<Response>,
     pub(crate) theme_sel: u8,
     pub(crate) theme_idx: usize,
+    /// Where the state goes when it changes.
+    pub(crate) events: Events,
 }
 
 impl Atlas {
-    pub(crate) fn new(cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(events: Events) -> Self {
         let demo = std::env::var("ATLAS_DEMO").as_deref() == Ok("1")
             || std::env::var("ATLAS_DEVTASKS")
                 .ok()
                 .and_then(|value| value.parse::<usize>().ok())
                 .is_some()
             || cfg!(test);
-        crate::win_chrome::trace("atlas new begin");
-        // The Engine's appearance used to load synchronously here and could
-        // block the first frame for seconds; it arrives on a background
-        // thread now and is applied when it lands.
+        // The Engine's appearance arrives on a blocked worker; the window opens
+        // with the defaults and takes the stored one when it lands.
         let appearance = Self::default_appearance();
-        crate::win_chrome::trace("appearance loaded");
         let mut agenda = Self {
             demo,
             storage: None,
@@ -70,26 +72,30 @@ impl Atlas {
             appearance: None,
             theme_sel: 0,
             theme_idx: 0,
+            events,
         };
         agenda.receive_appearance(appearance);
-        crate::win_chrome::trace("appearance received");
-        if !demo {
-            cx.spawn(async move |this, cx| {
-                let response = cx
-                    .background_executor()
-                    .spawn(async move { crate::appearance::load() })
-                    .await;
-                if let Some(response) = response {
-                    let _ = this.update(cx, |agenda, cx| {
-                        agenda.receive_appearance(response);
-                        cx.notify();
-                    });
-                }
-            })
-            .detach();
-        }
-        agenda.start_storage(cx);
-        crate::win_chrome::trace("storage started");
         agenda
+    }
+
+    /// Starts the storage poll and, outside the demo, the appearance read.
+    pub(crate) fn start(this: &Rc<RefCell<Self>>) {
+        let demo = this.borrow().demo;
+        if !demo {
+            let weak = Rc::downgrade(this);
+            spawn(async move {
+                let response = blocking(crate::appearance::load).await.ok().flatten();
+                if let Some(response) = response {
+                    let Some(agenda) = weak.upgrade() else {
+                        return;
+                    };
+                    agenda.borrow_mut().receive_appearance(response);
+                    let agenda = agenda.borrow();
+                    crate::nsh_bridge::publish_state(&agenda);
+                }
+            });
+        }
+        let weak: Weak<RefCell<Self>> = Rc::downgrade(this);
+        this.borrow_mut().start_storage(weak);
     }
 }

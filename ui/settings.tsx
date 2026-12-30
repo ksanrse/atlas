@@ -1,36 +1,19 @@
 import { Popover } from "nsh/base";
 import { Glyph } from "./glyph";
-import { type ViewRef, Scroll, Text, View, signal, nativeComponent } from "nsh";
+import { type ViewRef, Scroll, Text, View, signal } from "nsh";
 import { PageScroll, SectionTitle } from "./kit";
 import type { ThemeColors } from "./themes";
-import { hoverWash } from "./chrome";
+import { hoverWash, mixHex } from "./chrome";
 import { interfaceSize } from "./reading-size";
 
 const openSelect = signal<string | null>(null);
 /// How many options a popup shows before it scrolls.
 const VISIBLE_OPTIONS = 12;
 
-/// Imago's own settings switch: geometry, travel, marks and the macOS haptic
-/// tick come from the host, the palette from the props below.
-const NativeToggle = nativeComponent<
-  {
-    checked: boolean;
-    disabled: boolean;
-    label: string;
-    accent: string;
-    foreground: string;
-    surface: string;
-  },
-  { change: { checked: boolean } }
->("atlas.toggle", {
-  props: ["checked", "disabled", "label", "accent", "foreground", "surface"],
-  events: ["change"],
-});
-
 /// Settings primitives: a page column, a group of rows and a drop-down. They
 /// wear the shared parts' tokens (`SectionTitle`, colors, hover wash) so a
-/// screen that uses them matches the rest of the app; the switch is the host's
-/// own, through `atlas.toggle`.
+/// screen that uses them matches the rest of the app; the switch is
+/// `Toggle` (`toggle.tsx`).
 
 /** Whether the palette paints on a dark background, for the hover wash. */
 export function darkColors(colors: ThemeColors) {
@@ -153,38 +136,6 @@ export function SettingsRow(props: {
       style={{ cursor: "pointer", borderRadius: 10 }}
     >
       {body}
-    </View>
-  );
-}
-
-/** A switch: the host's `Toggle`, so the press ticks and the look matches. */
-export function Toggle(props: {
-  colors: ThemeColors;
-  label: string;
-  on: boolean;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  const colors = props.colors;
-  // The switch is a host view: it draws at 44.8 x 28.8 and does not
-  // report that size to the layout, so the box is reserved here. Without it the
-  // row placed the switch on its edge and half of it hung out of the card.
-  return (
-    <View
-      class="shrink-0 items-center justify-center"
-      style={{ width: 45, height: 29 }}
-    >
-      <NativeToggle
-        style={{ width: 44.8, height: 28.8 }}
-        checked={props.on}
-        disabled={!!props.disabled}
-        testID={`toggle:${props.label}`}
-        label={props.label}
-        accent={colors.accent}
-        foreground={colors.foreground}
-        surface={colors.card}
-        onChange={() => props.onPress()}
-      />
     </View>
   );
 }

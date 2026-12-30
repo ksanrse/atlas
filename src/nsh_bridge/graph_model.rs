@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use super::graph_data::GraphData;
 use super::graph_layout::Layout;
 use super::graph_places::{places, relinked, saved_places};
+use super::graph_sim::Params;
 use super::graph_store::{self, Saved};
 
 #[derive(Clone, Copy)]
@@ -14,6 +15,9 @@ pub(crate) struct Camera {
     pub(crate) pan: (f32, f32),
     /// Still framing the whole graph: the person has not moved the view.
     pub(crate) follows: bool,
+    /// The closest it may frame the graph from: set where the person began to
+    /// change the forces, or a graph made smaller would look the same.
+    pub(crate) closest: Option<f32>,
 }
 
 impl Default for Camera {
@@ -22,6 +26,7 @@ impl Default for Camera {
             zoom: 1.0,
             pan: (0.0, 0.0),
             follows: true,
+            closest: None,
         }
     }
 }
@@ -52,6 +57,11 @@ pub(crate) struct Model {
     pub(crate) spacing: f32,
     pub(crate) camera: Camera,
     pub(crate) layout: Option<Layout>,
+    /// The forces the person chose.
+    params: Params,
+    /// Whether the screen has told the forces: the first ones told are those
+    /// the kept places already answer to.
+    told: bool,
     /// Counts the changes of the notes and links, and of the places.
     pub(crate) data_version: u64,
     pub(crate) places_version: u64,
@@ -90,16 +100,20 @@ impl Model {
         f32::from(self.radius[i]) / 256.0
     }
 
-    /// Shows a graph whose places are already given.
-    #[cfg(feature = "graph-profile")]
-    pub(crate) fn put(&mut self, data: GraphData, places: Vec<[f32; 2]>) {
-        *left() = Some(Left {
-            data: data.clone(),
-            places,
-            camera: self.camera,
-        });
-        self.data = GraphData::default();
-        self.set_data(data);
+    /// Takes the person's forces. `warm`: they have just changed, so the
+    /// graph moves to them; otherwise the places already answer to them.
+    pub(crate) fn tune(&mut self, params: Params, warm: bool) {
+        let warm = std::mem::replace(&mut self.told, true) && warm;
+        if params == self.params {
+            return;
+        }
+        self.params = params;
+        if warm && self.camera.follows {
+            self.camera.closest.get_or_insert(self.camera.zoom);
+        }
+        if let Some(layout) = &self.layout {
+            layout.tune(params, warm);
+        }
     }
 
     /// Takes the notes and their links. A link added or removed warms the
@@ -136,6 +150,7 @@ impl Model {
         }
         let changed = relinked(&data, &degree, &self.data);
         self.layout = Some(Layout::start(
+            self.params,
             &positions,
             &radius,
             data.links().clone(),
@@ -183,7 +198,6 @@ impl Model {
     }
 
     /// The share of the graph's box that a view `size` across has in sight.
-    #[cfg(target_os = "macos")]
     pub(crate) fn in_sight(&self, size: (f32, f32)) -> f32 {
         let (low, high) = self.extent;
         let part = |axis: usize, length: f32| {
@@ -254,10 +268,9 @@ mod tests {
                 .map(|i| Record::new(first + i, NOTE))
                 .collect(),
             links: links.into(),
-            standing: ids.len(),
             titles: Default::default(),
         };
-        GraphData::new(Arc::new(library), true)
+        GraphData::new(Arc::new(library))
     }
 
     fn data(ids: &[&str], links: &[[u32; 2]]) -> GraphData {
@@ -277,6 +290,7 @@ mod tests {
             zoom: 2.0,
             pan: (10.0, 20.0),
             follows: false,
+            closest: None,
         };
         let left = model.positions.clone();
         drop(model);

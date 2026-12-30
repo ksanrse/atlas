@@ -21,15 +21,13 @@ const GRANDFATHERED = new Set([
   // Grown past the limit in the 0.0.2 push: split into modules after it ships.
   "src/audio.rs",
   "src/nsh_bridge.rs",
-  "ui/App.tsx",
+  "ui/shell.tsx",
   "ui/Mobile.tsx",
   "ui/notes.tsx",
   // Formatted at 80 columns it passed the limit; split into chrome/ and
   // windows/ next time that file is touched.
   "ui/chrome.tsx",
 ]);
-/// The NSH bundle is generated output, not a source file the limit applies to.
-const GENERATED = new Set(["ui/bundle.js"]);
 const SOURCE_EXTENSIONS = [
   ".js",
   ".jsx",
@@ -99,7 +97,6 @@ for (const file of files) {
   const lines = lineCount(text);
   if (lines < WARN_LIMIT) continue;
   const label = relative(root, file).split(sep).join("/");
-  if (GENERATED.has(label)) continue;
   if (GRANDFATHERED.has(label)) debt.push(`${label}: ${lines} lines`);
   else if (lines > LIMIT)
     violations.push(`${label}: ${lines} lines (max ${LIMIT})`);

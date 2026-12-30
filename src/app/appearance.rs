@@ -1,6 +1,4 @@
-use std::thread;
-
-use gpui::Context;
+use nsh_core::prelude::{blocking, spawn};
 use serde_json::{json, Value};
 
 use super::Atlas;
@@ -25,7 +23,7 @@ impl Atlas {
             .is_some_and(|response| response.policy.editable)
     }
 
-    pub(crate) fn apply_local_appearance(&mut self, patch: Value, cx: &mut Context<Self>) {
+    pub(crate) fn apply_local_appearance(&mut self, patch: Value) {
         if !self.appearance_editable() {
             return;
         }
@@ -49,10 +47,12 @@ impl Atlas {
         }
         // The screens send the whole settings object, so a patch that changes
         // nothing is not a write: Engine counts every accepted one in `revision`.
+        // It is not news either: they send it after every state they get, so
+        // answering with a state would never end.
         if self.appearance != before {
             self.persist_appearance();
+            crate::nsh_bridge::publish_state(self);
         }
-        cx.notify();
     }
 
     /// Hands the change to Engine on a thread of its own: the reply is only the
@@ -68,9 +68,15 @@ impl Atlas {
         else {
             return;
         };
-        thread::spawn(move || {
-            if let Err(error) = appearance::save(&settings) {
-                eprintln!("[appearance] engine kept the old appearance: {error}");
+        spawn(async move {
+            match blocking(move || appearance::save(&settings)).await {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => {
+                    eprintln!("[appearance] engine kept the old appearance: {error}");
+                }
+                Err(error) => {
+                    eprintln!("[appearance] engine kept the old appearance: {error}");
+                }
             }
         });
     }
@@ -94,5 +100,25 @@ impl Atlas {
             "wallpaper_accent": null
         }))
         .expect("demo appearance matches the Engine schema")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::app::Atlas;
+    use crate::host::Events;
+
+    /// The screens send the settings after every state: only a change of them
+    /// may be answered with another state.
+    #[test]
+    fn the_same_settings_again_are_not_news() {
+        let (events, mut heard) = Events::channel();
+        let mut agenda = Atlas::new(events);
+        agenda.apply_local_appearance(json!({"mode": "light"}));
+        assert!(heard.try_recv().is_ok());
+        agenda.apply_local_appearance(json!({"mode": "light"}));
+        assert!(heard.try_recv().is_err());
     }
 }

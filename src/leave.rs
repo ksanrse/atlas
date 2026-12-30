@@ -1,26 +1,23 @@
 //! The way out: a quit, a restart for an update and a closed window all wait
 //! here for text that is not stored yet. The screen is asked to send it, gets
 //! three seconds, and then the person decides. The decisions are
-//! `src/leave/rule.rs`; this file carries them out.
+//! `src/leave/rule.rs`; this file carries them out through the screens:
+//! the screen hears `leaveRequested`, then `leaveAsk` or `leaveReady`.
 
-#[cfg(target_os = "macos")]
-pub(crate) mod alert;
-#[cfg(target_os = "macos")]
-pub(crate) mod macos;
 mod rule;
 
-use std::cell::RefCell;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use gpui::{AnyWindowHandle, App, AsyncApp, Window};
-use nsh_platform_gpui::ComponentContext;
-use serde_json::json;
+use nsh_core::prelude::{spawn, timer};
+use serde_json::{json, Value};
 
-pub(crate) use rule::{Answer, Way};
+use crate::host::Events;
+pub(crate) use rule::Way;
 use rule::{End, Leave, Turn};
 
 const PATIENCE: Duration = Duration::from_secs(3);
-#[cfg(target_os = "macos")]
 const AGAIN: Duration = Duration::from_millis(500);
 const TITLE: &str = "Заметка не сохранена";
 const DETAIL: &str = "Последние правки не попали в хранилище. Если выйти сейчас, они пропадут.";
@@ -28,182 +25,152 @@ const STAY: &str = "Остаться";
 const QUIT: &str = "Выйти без сохранения";
 const CLOSE: &str = "Закрыть без сохранения";
 
-#[derive(Default)]
 struct Host {
     rule: Leave,
-    app: Option<AsyncApp>,
-    screen: Option<(AnyWindowHandle, ComponentContext)>,
-    /// What the open question's leaving button says.
-    leaves: &'static str,
-    #[cfg(target_os = "macos")]
-    alert: Option<alert::Alert>,
+    events: Option<Events>,
+    way: Way,
+    turn: Turn,
+    /// A new bridge starts a new screen: timers of the old one must not touch it.
+    epoch: u64,
 }
 
-thread_local! {
-    /// AppKit asks about a quit with the app's own state possibly borrowed, so
-    /// what the answer needs lives beside it, on the same thread.
-    static HOST: RefCell<Host> = RefCell::default();
+static HOST: OnceLock<Mutex<Host>> = OnceLock::new();
+static EPOCH: AtomicU64 = AtomicU64::new(0);
+
+fn host() -> MutexGuard<'static, Host> {
+    HOST.get_or_init(|| {
+        Mutex::new(Host {
+            rule: Leave::default(),
+            events: None,
+            way: Way::App,
+            turn: 0,
+            epoch: 0,
+        })
+    })
+    .lock()
+    .unwrap_or_else(PoisonError::into_inner)
 }
 
-fn host<R>(f: impl FnOnce(&mut Host) -> R) -> R {
-    HOST.with(|host| f(&mut host.borrow_mut()))
+/// Called once, as the bridge mounts: where the questions and the answers go.
+/// A reloaded screen starts with nothing unsaved and no pending wait.
+pub(crate) fn connect(events: Events) {
+    let epoch = EPOCH.fetch_add(1, Ordering::AcqRel) + 1;
+    *host() = Host {
+        rule: Leave::default(),
+        events: Some(events),
+        way: Way::App,
+        turn: 0,
+        epoch,
+    };
 }
 
-/// Called once, as the app starts.
-pub(crate) fn install(cx: &mut App) {
-    let app = cx.to_async();
-    host(|host| host.app = Some(app));
+fn emit(name: &str, data: Value) {
+    let events = host().events.clone();
+    if let Some(events) = events {
+        events.emit(name, data);
+    }
+}
+
+fn way_name(way: Way) -> &'static str {
+    match way {
+        Way::App => "app",
+        Way::Session => "session",
+        Way::Window => "window",
+    }
 }
 
 /// The screen holds text that is not stored, or no longer does.
-pub(crate) fn set_unsaved(unsaved: bool, window: &Window, context: &ComponentContext) {
-    let screen = (window.window_handle(), context.clone());
-    let end = host(|host| {
-        host.screen = Some(screen);
-        host.rule.set_unsaved(unsaved)
-    });
+pub(crate) fn set_unsaved(unsaved: bool) {
+    let end = host().rule.set_unsaved(unsaved);
     finish_soon(end);
 }
 
-/// Whether `way` may happen now. When not, it happens from here by itself.
-pub(crate) fn ask(way: Way) -> Answer {
-    let (answer, begun) = host(|host| {
-        if host.rule.idle() {
-            host.leaves = if way == Way::Window { CLOSE } else { QUIT };
-        } else if way != Way::Window {
-            host.leaves = QUIT;
+/// Whether `way` may happen now. When it may not, the screen is told to send
+/// the text and is asked for the person's answer when the wait runs out.
+pub(crate) fn ask(way: Way) {
+    let (answer, begun, leaves, epoch) = {
+        let mut host = host();
+        host.way = way;
+        let leaves = if way == Way::Window { CLOSE } else { QUIT };
+        let (answer, begun) = host.rule.ask(way);
+        if let Some(turn) = begun {
+            host.turn = turn;
         }
-        host.rule.ask(way)
-    });
+        (answer, begun, leaves, host.epoch)
+    };
+    if answer == rule::Answer::Now {
+        emit("leaveReady", json!({ "way": way_name(way) }));
+        return;
+    }
     if let Some(turn) = begun {
-        if let Some((_, context)) = host(|host| host.screen.clone()) {
-            context.emit("leaveRequested", json!({}));
-        }
-        question_after(PATIENCE, turn);
-    }
-    answer
-}
-
-/// Quits the app when nothing holds it. On macOS every quit meets
-/// `applicationShouldTerminate:`, this one too; one that joins a wait does not
-/// go there, since AppKit would take the open question down first.
-pub(crate) fn quit(cx: &mut App) {
-    let asked_there = cfg!(target_os = "macos") && host(|host| host.rule.idle());
-    if asked_there || ask(Way::App) == Answer::Now {
-        cx.quit();
+        emit("leaveRequested", json!({}));
+        question_after(PATIENCE, turn, leaves, epoch);
     }
 }
 
-/// AppKit took the question away with no answer to it: it is put again once the
-/// quit that did so has had its own.
-#[cfg(target_os = "macos")]
-fn dismissed(turn: Turn) {
-    if host(|host| host.rule.dismissed(turn)) {
-        question_after(AGAIN, turn);
+/// The person's answer to the screen's question.
+pub(crate) fn answered(leave: bool) {
+    let end = host().rule.answered(leave);
+    finish_soon(end);
+}
+
+/// The screen's question went away unanswered: the same wait puts it again.
+pub(crate) fn dismissed() {
+    let (dismissed, turn, leaves, epoch) = {
+        let mut host = host();
+        let turn = host.turn;
+        let dismissed = host.rule.dismissed(turn);
+        let leaves = if host.way == Way::Window { CLOSE } else { QUIT };
+        (dismissed, turn, leaves, host.epoch)
+    };
+    if dismissed {
+        question_after(AGAIN, turn, leaves, epoch);
     }
 }
 
-fn question_after(pause: Duration, turn: Turn) {
-    later(move |app| async move {
-        app.background_executor().timer(pause).await;
-        if host(|host| host.rule.timed_out(turn)) {
-            question(&app, turn);
+fn question_after(pause: Duration, turn: Turn, leaves: &'static str, epoch: u64) {
+    spawn(async move {
+        timer(pause).await;
+        let (ask, way) = {
+            let mut host = host();
+            if host.epoch != epoch {
+                return;
+            }
+            (host.rule.timed_out(turn), host.way)
+        };
+        if ask {
+            emit(
+                "leaveAsk",
+                json!({
+                    "way": way_name(way),
+                    "title": TITLE,
+                    "detail": DETAIL,
+                    "stay": STAY,
+                    "leave": leaves,
+                }),
+            );
         }
     });
 }
 
-/// The person's answer to the question.
-fn answered(leave: bool) {
-    let end = host(|host| host.rule.answered(leave));
-    if end.is_some() && !leave {
-        // The restart an update asked for went with the quit it was part of.
-        crate::update::cancel_relaunch();
-    }
-    finish_soon(end);
-}
-
-/// Outside the borrow of whoever brought the end: a quit and a closed window
-/// both come back into the app.
+/// Carries out what the rule decided: the screen goes, stays, or gets its
+/// system answer.
 fn finish_soon(end: Option<End>) {
     let Some(end) = end else { return };
-    later(move |app| async move { finish(&app, end) });
-}
-
-fn finish(app: &AsyncApp, end: End) {
-    #[cfg(target_os = "macos")]
-    {
-        if let Some(alert) = host(|host| host.alert.take()) {
-            alert.close();
-        }
-        if let Some(reply) = end.reply {
-            macos::reply(reply);
-        }
-    }
-    match end.go {
-        Some(Way::Window) => {
-            if let Some((window, _)) = host(|host| host.screen.take()) {
-                let _ = app.update(|cx| window.update(cx, |_, window, _| window.remove_window()));
-            }
-        }
-        Some(_) => app.update(|cx| cx.quit()),
-        None => {}
+    let way = end.go.unwrap_or(host().way);
+    match (end.go, end.reply) {
+        (Some(_), _) | (None, Some(true)) => emit("leaveReady", json!({ "way": way_name(way) })),
+        (None, Some(false)) => emit("leaveStayed", json!({ "way": way_name(way) })),
+        (None, None) => {}
     }
 }
 
-fn later<F: std::future::Future<Output = ()> + 'static>(work: impl FnOnce(AsyncApp) -> F) {
-    if let Some(app) = host(|host| host.app.clone()) {
-        app.foreground_executor().spawn(work(app.clone())).detach();
+/// The way a screen asks for, or `None` when it named no known one.
+pub(crate) fn parse_way(value: Option<&str>) -> Option<Way> {
+    match value {
+        Some("app") | None => Some(Way::App),
+        Some("window") => Some(Way::Window),
+        Some("session") => Some(Way::Session),
+        Some(_) => None,
     }
-}
-
-/// Puts the question on the window with the text. With no window left there is
-/// nobody to ask and no page to stay on.
-fn question(app: &AsyncApp, turn: Turn) {
-    let shown = host(|host| host.screen.clone()).is_some_and(|(window, _)| show(app, window, turn));
-    if !shown {
-        eprintln!("[atlas-notes] unsaved text left without a window, wait {turn}");
-        answered(true);
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn show(app: &AsyncApp, window: AnyWindowHandle, turn: Turn) -> bool {
-    let page = app.update(|cx| {
-        let page = window
-            .update(cx, |_, window, _| {
-                if !crate::background::requested() {
-                    window.activate_window();
-                }
-                macos::ns_window(window)
-            })
-            .ok()
-            .flatten();
-        if !crate::background::requested() {
-            cx.activate(true);
-        }
-        page
-    });
-    // Shown with nothing borrowed: a sheet takes the keyboard from the window,
-    // and the window tells the app at once.
-    let leaves = host(|host| host.leaves);
-    let alert = page.and_then(|page| alert::Alert::show(&page, leaves, turn));
-    let shown = alert.is_some();
-    host(|host| host.alert = alert);
-    shown
-}
-
-#[cfg(not(target_os = "macos"))]
-fn show(app: &AsyncApp, window: AnyWindowHandle, _: Turn) -> bool {
-    use gpui::{PromptButton, PromptLevel};
-    let leaves = host(|host| host.leaves);
-    let answers = [PromptButton::cancel(STAY), PromptButton::new(leaves)];
-    let asked = app.update(|cx| {
-        window.update(cx, |_, window, cx| {
-            window.activate_window();
-            window.prompt(PromptLevel::Warning, TITLE, Some(DETAIL), &answers, cx)
-        })
-    });
-    let Ok(answer) = asked else { return false };
-    later(move |_| async move { answered(answer.await == Ok(1)) });
-    true
 }

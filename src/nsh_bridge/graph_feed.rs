@@ -36,7 +36,11 @@ pub(crate) struct Feed {
     library: Arc<Mutex<Arc<Library>>>,
     /// Zero until something has been read once.
     version: Arc<AtomicU64>,
+    /// Called after a change: the renderer wakes instead of polling.
+    wake: Arc<Mutex<Option<WakeFn>>>,
 }
+
+type WakeFn = Arc<dyn Fn() + Send + Sync>;
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -44,27 +48,44 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Feed {
     pub(crate) fn publish(&self, notes: &[Arc<NoteRow>]) {
-        let mut parts = locked(&self.parts);
-        parts.notes = notes.to_vec();
-        self.rebuild(&parts);
+        let library = {
+            let mut parts = locked(&self.parts);
+            parts.notes = notes.to_vec();
+            library(&parts)
+        };
+        self.commit(library);
     }
 
     /// Takes all the records of one kind; the same ones again change nothing.
     pub(crate) fn set(&self, kind: u8, items: Vec<Item>) {
-        let mut parts = locked(&self.parts);
-        let held = &mut parts.items[usize::from(kind)];
-        if *held == items {
-            return;
-        }
-        *held = items;
-        self.rebuild(&parts);
+        let library = {
+            let mut parts = locked(&self.parts);
+            let held = &mut parts.items[usize::from(kind)];
+            if *held == items {
+                return;
+            }
+            *held = items;
+            library(&parts)
+        };
+        self.commit(library);
     }
 
-    fn rebuild(&self, parts: &Parts) {
+    /// The latest subscriber hears of every change; the lock of `parts` is not
+    /// held here, so the wake may read the feed.
+    fn commit(&self, library: Library) {
         // The old lists go before the new ones are laid down.
         *locked(&self.library) = Arc::default();
-        *locked(&self.library) = Arc::new(library(parts));
+        *locked(&self.library) = Arc::new(library);
         self.version.fetch_add(1, Ordering::Release);
+        let wake = locked(&self.wake).clone();
+        if let Some(wake) = wake {
+            wake();
+        }
+    }
+
+    /// Calls `wake` after every change of the feed.
+    pub(crate) fn watch(&self, wake: impl Fn() + Send + Sync + 'static) {
+        *locked(&self.wake) = Some(Arc::new(wake));
     }
 
     pub(crate) fn version(&self) -> u64 {
@@ -124,7 +145,7 @@ fn library(parts: &Parts) -> Library {
         Some(note) => &note.id,
         None => keys[i - notes].as_str(),
     };
-    Library::arranged(&records, name, links, Arc::new(titles))
+    Library::keyed(records, name, links, Arc::new(titles))
 }
 
 /// The same shuffle every time, so a picture does not change on its own.

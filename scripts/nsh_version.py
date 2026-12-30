@@ -1,16 +1,16 @@
 """The nsh version this checkout builds against, read from Cargo.lock.
 
-Two CI jobs need nsh, and they must want the same nsh: `UI tests (nsh)`
-installs the CLI of this version, and `Build (android)` checks out the nsh tag
-of it and builds the phone runtime from that tree. Both ask here, so the
-version lives in the one place Cargo already resolves the app against — the
-lock file — instead of in a constant each job carries and nobody bumps.
+The CLI that packages the desktop app, runs the screen tests and signs the
+update manifest has to match the `nsh-core` the app links. Every workflow asks
+here, so the version lives in the one place Cargo already resolves the app
+against — the lock file — instead of in a constant each job carries and nobody
+bumps.
 """
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = "nsh-platform-gpui"
+PACKAGE = "nsh-core"
 
 
 def version(root: Path = ROOT) -> str:

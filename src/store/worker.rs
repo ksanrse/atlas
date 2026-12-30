@@ -53,8 +53,10 @@ impl Worker {
         let events = results.clone();
         let change_pending = Arc::new(AtomicBool::new(false));
         let pending = change_pending.clone();
-        let subscription = live::spawn(WATCHED, move |_| {
-            if !pending.swap(true, Ordering::AcqRel) {
+        let subscription = live::spawn(WATCHED, move |signal| {
+            // A file that arrived changes no task.
+            let moved = !matches!(signal, live::Signal::File(_));
+            if moved && !pending.swap(true, Ordering::AcqRel) {
                 let _ = events.send(Reply::Changed);
             }
         });
@@ -83,21 +85,6 @@ impl Worker {
             change_pending,
             _subscription: Some(subscription),
         }
-    }
-
-    #[cfg(all(test, feature = "e2e"))]
-    pub(crate) fn test_channel() -> (Self, Receiver<Command>) {
-        let (commands, requests) = mpsc::channel();
-        let (_, replies) = mpsc::channel();
-        (
-            Self {
-                commands,
-                replies,
-                change_pending: Arc::new(AtomicBool::new(false)),
-                _subscription: None,
-            },
-            requests,
-        )
     }
 
     /// Clear before processing `Changed` so edits during reload queue another pass.

@@ -3,7 +3,8 @@ import { Input } from "nsh/base";
 import { mixHex } from "./chrome";
 import { Modal, ModalGhost, ModalPrimary } from "./modal";
 import { interfaceSize } from "./reading-size";
-import { SelectRow, SettingsRow, SettingsSection, Toggle } from "./settings";
+import { SelectRow, SettingsRow, SettingsSection } from "./settings";
+import { Toggle } from "./toggle";
 import type { ThemeColors } from "./themes";
 
 /// «Сообщить об ошибке»: one row of the settings page, the bug icon at the foot

@@ -30,6 +30,7 @@ impl Rig {
             move |one| {
                 let _ = sender.send(one);
             },
+            |_| (),
         );
         let mut rig = Self {
             fake,
@@ -207,10 +208,39 @@ fn a_library_that_did_not_come_is_read_whole_later() {
         move |one| {
             let _ = sender.send(one);
         },
+        |_| (),
     );
     assert!(told.recv_timeout(LONG).unwrap().reading.is_err());
     let mut shelf = NoteShelf::default();
     shelf.take(told.recv_timeout(LONG).unwrap().reading.unwrap().notes);
     assert!(shelf.is_loaded());
     assert_eq!(shelf.items().len(), 1);
+}
+
+#[test]
+fn a_file_that_arrived_is_named_and_nothing_is_read() {
+    let fake = FakeEngine::start(vec![note("a", "1")]);
+    let (sender, told) = channel();
+    let (files, arrived) = channel();
+    let _reader = NoteReader::start(
+        || fake.client(),
+        Clock::default(),
+        |_| (),
+        move |one| {
+            let _ = sender.send(one);
+        },
+        move |sha256| {
+            let _ = files.send(sha256);
+        },
+    );
+    // The library, then the check that follows the greeting.
+    for _ in 0..2 {
+        told.recv_timeout(LONG).unwrap();
+    }
+    fake.asked();
+    let sha256 = "0a".repeat(32);
+    fake.send(&serde_json::json!({"event": "content_file_available", "sha256": sha256}));
+    assert_eq!(arrived.recv_timeout(LONG).unwrap(), sha256);
+    assert!(told.recv_timeout(Duration::from_millis(300)).is_err());
+    assert!(fake.asked().is_empty());
 }

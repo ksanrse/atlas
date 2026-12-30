@@ -1,10 +1,16 @@
 name: nsh CLI
 description: Install the nsh CLI that Cargo.lock pins, ready-made from its own release.
 
-# Two jobs need the same CLI and must want the same version: the gate rebuilds
-# `ui/bundle.js` with it, and the screens' tests run the app against it. The
-# version comes from `scripts/nsh_version.py` — the lock file the app builds
-# against — instead of a constant each job carries and nobody bumps.
+# Every job that packages, runs or signs the app needs the same CLI: the
+# desktop builds call `nsh package`, the screen tests run `nsh test`, and the
+# manifest step signs with `nsh update-manifest`. The version comes from
+# `scripts/nsh_version.py` — the `nsh-core` entry in Cargo.lock — instead of a
+# constant each job carries and nobody bumps.
+
+outputs:
+  version:
+    description: The nsh version read from Cargo.lock.
+    value: ${{ steps.version.outputs.value }}
 
 runs:
   using: composite
@@ -12,8 +18,13 @@ runs:
     - name: Version
       id: version
       shell: bash
-      run: echo "value=$(python3 scripts/nsh_version.py)" >> "$GITHUB_OUTPUT"
-    - uses: actions/cache@v5
+      run: |
+        py=python3
+        if command -v python >/dev/null 2>&1 && python -c 'import tomllib' >/dev/null 2>&1; then
+          py=python
+        fi
+        echo "value=$("$py" scripts/nsh_version.py)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: ~/nsh
         key: nsh-cli-${{ steps.version.outputs.value }}-${{ runner.os }}-${{ runner.arch }}
@@ -22,12 +33,46 @@ runs:
       run: |
         set -euo pipefail
         version="${{ steps.version.outputs.value }}"
-        if [ ! -x "$HOME/nsh/bin/nsh" ]; then
-          curl -fsSLo /tmp/nsh.tar.gz "https://github.com/longbridge/nsh/releases/download/v${version}/nsh-linux-x86_64.tar.gz"
-          mkdir -p "$HOME/nsh"
-          tar -xzf /tmp/nsh.tar.gz -C "$HOME/nsh" --strip-components=1
+        os="${RUNNER_OS}"
+        arch="${RUNNER_ARCH}"
+        case "${os}-${arch}" in
+          Linux-X64) asset="nsh-linux-x86_64.tar.gz" ;;
+          Linux-ARM64) asset="nsh-linux-arm64.tar.gz" ;;
+          macOS-ARM64) asset="nsh-macos-arm64.tar.gz" ;;
+          macOS-X64) asset="nsh-macos-x86_64.tar.gz" ;;
+          Windows-X64) asset="nsh-windows-x86_64.zip" ;;
+          Windows-ARM64) asset="nsh-windows-arm64.zip" ;;
+          *)
+            echo "unsupported runner ${os}-${arch}" >&2
+            exit 1
+            ;;
+        esac
+        bin="$HOME/nsh/bin/nsh"
+        if [ "${os}" = "Windows" ]; then
+          bin="$bin.exe"
         fi
-        # On PATH as plain `nsh`, so scripts that look for the CLI on PATH find
-        # this one.
-        echo "$HOME/nsh/bin" >> "$GITHUB_PATH"
-        "$HOME/nsh/bin/nsh" --version
+        if [ ! -e "${bin}" ]; then
+          archive="/tmp/${asset}"
+          curl -fsSLo "${archive}" "https://github.com/longbridge/nsh/releases/download/v${version}/${asset}"
+          rm -rf "$HOME/nsh"
+          if [ "${os}" = "Windows" ]; then
+            if command -v unzip >/dev/null 2>&1; then
+              unzip -q "${archive}" -d "$HOME"
+            else
+              sevenzip=$(command -v 7z || echo "/c/Program Files/7-Zip/7z.exe")
+              "${sevenzip}" x -y -bd "-o$(cygpath -w "$HOME")" "$(cygpath -w "${archive}")" >/dev/null
+            fi
+          else
+            mkdir -p "$HOME/nsh"
+            tar -xzf "${archive}" -C "$HOME/nsh" --strip-components=1
+          fi
+          rm -f "${archive}"
+        fi
+        # On PATH as plain `nsh` (or `nsh.exe`), so scripts that look for the
+        # CLI on PATH find this one.
+        path_dir="$HOME/nsh/bin"
+        if [ "${os}" = "Windows" ]; then
+          path_dir="$(cygpath -w "${path_dir}")"
+        fi
+        echo "${path_dir}" >> "$GITHUB_PATH"
+        "${bin}" --version

@@ -9,7 +9,7 @@ const field = "label:Поиск команды";
 const storageKey = "mundus.atlas.shortcuts.v1";
 
 test("command palette: lists commands and opens the graph", async () => {
-  const app = await open("./App.tsx", page);
+  const app = await open("./test-app.tsx", page);
   await app.keyboard.press("mod+p");
   await app.waitFor(field);
   for (const name of [
@@ -24,7 +24,7 @@ test("command palette: lists commands and opens the graph", async () => {
   await app.type(field, "граф");
   expect(app.texts()).not.toContain("Новая заметка");
   await app.keyboard.press("enter");
-  await app.waitFor("text:Показывать без связей");
+  await app.waitFor("text:Связи");
   expect(app.count(field)).toEqual(0);
 });
 
@@ -49,9 +49,12 @@ test("command palette: works over a note's caret and lists no notes", async () =
 });
 
 test("command palette: offers only the sections of this build", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     ...page,
-    host: { params: { atlas: { ...fallback, devPages: false } } },
+    host: {
+      params: { atlas: { ...fallback, devPages: false } },
+      handlers: { command: null },
+    },
   });
   await app.keyboard.press("mod+p");
   await app.waitFor(field);
@@ -63,7 +66,7 @@ test("command palette: its key keeps clear of the saved ones", async () => {
   expect(withSaved({ create: "mod+p" })?.commands).toEqual("mod+shift+p");
   expect(withSaved({ commands: "mod+alt+j" })?.commands).toEqual("mod+alt+j");
   expect(withSaved({ create: "mod+j", note: "mod+j" })).toEqual(null);
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     ...page,
     storage: { [storageKey]: JSON.stringify({ search: "mod+p" }) },
   });
@@ -72,5 +75,27 @@ test("command palette: its key keeps clear of the saved ones", async () => {
   await app.waitFor("label:Поисковый запрос");
   await app.keyboard.press("escape");
   await app.keyboard.press("mod+shift+p");
+  await app.waitFor(field);
+});
+
+test("a second press of its key closes what the key opened", async () => {
+  const app = await open("./test-app.tsx", page);
+  const search = "label:Поисковый запрос";
+  for (const [key, own] of [
+    ["mod+k", search],
+    ["mod+p", field],
+    ["mod+n", "label:Закрыть диалог"],
+  ]) {
+    for (let time = 0; time < 2; time++) {
+      await app.keyboard.press(key);
+      await app.waitFor(own);
+      await app.keyboard.press(key);
+      expect(app.shows(own)).toBe(false);
+    }
+  }
+  // The other list's key turns to that list instead.
+  await app.keyboard.press("mod+k");
+  await app.waitFor(search);
+  await app.keyboard.press("mod+p");
   await app.waitFor(field);
 });

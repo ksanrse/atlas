@@ -1,55 +1,20 @@
 [package]
 name = "atlas"
-version = "0.0.6"
+version = "0.1.0"
 edition = "2021"
-description = "Atlas desktop client for Mundus using GPUI and NSH"
+description = "Atlas desktop client for Mundus using NSH"
 license = "AGPL-3.0-or-later"
 publish = false
-default-run = "atlas"
 
 [dependencies]
-# gpui-kit 1.0 routes windows and rendering through gpui-fast 0.1.23.
-gpui = { package = "gpui-kit", version = "=1.0.0", features = ["gpui-fast"] }
-gpui-component = { version = "=1.0.0", features = ["gpui-fast"] }
-# The full `nsh/base` UI set the screens expect (`nsh_base::registry()`).
-nsh-base = "=0.11.1"
 # The graph page's force layout (`src/nsh_bridge/graph_sim`) runs on its own pool.
 rayon = "=1.12.0"
-# NSH screens run in the same GPUI Fast renderer as the host app.
-# The list is nsh-platform-gpui's own `dev` feature without its two dev-only
-# dependencies: `dev` there is this UI set plus the dev-server client
-# (`nsh-dev`) and the test runner (`nsh-testing`), and a shipped Atlas must
-# carry neither. The `dev` feature below adds the client back for the demo.
-nsh-platform-gpui = { version = "=0.11.1", default-features = false, features = [
-  "js",
-  "shader",
-  "editor",
-  "emoji-picker",
-  "highlight",
-  "math",
-  "plot",
-  "rich-editor",
-  "term",
-  "zlib",
-  "crypto",
-  "websocket",
-  "updater",
-  "svg",
-  "net",
-] }
-# A host of the embedded screens keeps the shell's restart plumbing: a staged
-# update moves into place when this run ends, and the next run waits for this
-# one before it takes the single-instance lock. The version is
-# nsh-platform-gpui's own; `updater` is the feature that links `nsh-updater`.
-nsh-core = { version = "=0.11.1", features = ["updater"] }
-# The rolling file log (`src/logging.rs`): `nsh_engine::logging` is what the
-# desktop release runners install, and what a host embedding the engine has to
-# install itself — without it `process.logFile` is null and the reports carry no
-# log. The crate is already in the tree through nsh-platform-gpui.
-nsh-engine = "=0.11.1"
+nsh-core = { version = "=0.11.1", features = ["svg"] }
+nsh-gpu = "=0.11.1"
+tokio = { version = "1", default-features = false, features = ["sync"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
 uuid = { version = "1.28.0", features = ["v4"] }
 # `tls` is what the reports' https endpoint needs (`src/nsh_bridge/report.rs`);
 # the Engine's own client talks plain http to 127.0.0.1 and needs none. Both
@@ -61,36 +26,28 @@ audiopus = "0.2.0"
 base64 = "0.23.1"
 # A note's export to PDF (`src/note_pdf.rs`): krilla writes the file and embeds
 # only the glyphs used; cosmic-text breaks the lines and picks a fallback font.
-# cosmic-text is the version already in the tree under gpui.
+# cosmic-text is already in the tree under NSH.
 krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
 cosmic-text = { version = "0.19.0", default-features = false, features = ["std"] }
 # A pasted link's name and icon (`src/link_preview.rs`): the address, the page's
 # encoding and markup, the icon's pixels, and the cache's file names. Every one
-# is the version already in the tree under gpui, nsh and ureq.
+# is the version already in the tree under NSH and ureq.
 url = "2.5"
 encoding_rs = "0.8"
 html5ever = "0.27"
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
 sha2 = "0.11"
+# The graph's wgpu renderer (`src/nsh_bridge/graph_gpu.rs`): wgpu is the
+# version nsh_gpu uses, so one wgpu is in the tree.
+wgpu = { version = "=30.0.1", default-features = false, features = ["metal", "std", "wgsl"] }
+bytemuck = { version = "1.25", features = ["derive"] }
 
-# a11y-tree + UI autotests: #[gpui::test] + TestAppContext/VisualTestContext
-# live behind gpui's test-support feature (deterministic executors, test
-# platform, debug_bounds). It merges only into test builds. (KOS-142 / main #6)
-[features]
-# Scripted end-to-end runs with real rendering and screenshots
-# (`src/e2e/`, `scripts/e2e-macos.sh`). Never part of release builds.
-e2e = ["gpui/test-support"]
-# The screens' hot reload from `nsh dev` (`scripts/demo-dev.mjs` passes it).
-# Never part of a release build: it drags in nsh's dev-server client.
-dev = ["nsh-platform-gpui/dev"]
-# The note graph's profiler (`scripts/graph-profile.py`): a scripted tour,
-# stage timers and `ATLAS_STRESS`. Never part of release builds.
-graph-profile = []
-
-[lints.rust]
-# objc 0.2's `msg_send!` (src/native_menu.rs) expands
-# `cfg(feature = "cargo-clippy")` inside this crate.
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }
+# The Dock's icon (`src/nsh_bridge/app_icon.rs`), at the versions NSH uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSImage", "NSResponder"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSString"] }
 
 [lints.clippy]
 # Architectural bans as compile errors with reasons (the tern pattern): the
@@ -106,8 +63,7 @@ disallowed_macros = "warn"
 
 
 # Dev builds: own code compiles fast (opt-level 1, line-table debuginfo);
-# dependencies stay fully optimized without debuginfo — unoptimized
-# taffy/cosmic-text/gpui makes even modest UIs run at ~20fps (KOS-328).
+# dependencies stay fully optimized without debuginfo (KOS-328).
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
@@ -118,18 +74,7 @@ debug = false
 debug-assertions = false
 overflow-checks = false
 
-# GPUI fast gates debug selectors and test instrumentation on assertions.
-[profile.dev.package.gpui-fast]
-debug-assertions = true
-
-[profile.dev.package.gpui-fast-macros]
-debug-assertions = true
-
 [profile.release]
-# debug-assertions MUST stay false: gpui-pre-windows compiles its HLSL
-# shaders via fxc only when build scripts are built without debug
-# assertions (see its build.rs); the debug path is a runtime compile that
-# bakes a Linux cargo-registry path into the exe when cross-compiling.
 debug = false
 debug-assertions = false
 # A smaller exe loads and AV-scans faster at every start.
@@ -137,43 +82,5 @@ strip = true
 lto = "thin"
 codegen-units = 1
 
-# Ensure gpui's build.rs (not just the lib) sees debug_assertions=false so it
-# runs fxc and emits shaders_bytes.rs. Cargo's default release build-override
-# can leave assertions on for build scripts.
-[profile.release.build-override]
-debug-assertions = false
-opt-level = 0
-
 [target.'cfg(target_os = "windows")'.build-dependencies]
 embed-resource = "3.0"
-
-[target.'cfg(target_os = "macos")'.dependencies]
-block2 = "=0.6.2"
-objc2 = "=0.6.5"
-objc2-foundation = "=0.3.2"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSAlert", "NSApplication", "NSAttributedString", "NSButton", "NSCell", "NSColor", "NSControl", "NSFont", "NSHapticFeedback", "NSImage", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder", "NSSavePanel", "NSView", "NSWindow"] }
-raw-window-handle = "0.6"
-# The graph's own surface (`src/nsh_bridge/graph_gpu.rs`); the versions are
-# the ones already in the tree under nsh.
-wgpu = { version = "=30.0.1", default-features = false, features = ["metal", "std", "wgsl"] }
-bytemuck = { version = "1.25", features = ["derive"] }
-pollster = "0.4"
-
-[target.'cfg(target_os = "windows")'.dependencies]
-gpui-fast-backend = { package = "gpui-fast", version = "=0.1.23", features = ["profiler"] }
-raw-window-handle = "0.6"
-
-# gpui-fast-windows 0.1.23's vsync worker wakes on a per-window frame request
-# only when that request was clear. A window that is not presentable yet
-# (hidden between creation and the first ShowWindow) skips its frames without
-# taking the request, so the flag stays latched: every later request coalesces
-# into nothing and the worker sleeps until a window registration or a device
-# event. The window opens black and draws only when Windows sends it a paint
-# of its own (a move or a resize). The vendored copy takes that request for a
-# window that cannot be drawn and asks for a frame once the window becomes
-# presentable. Same fix as Mundus (78d197035 on fix/repaint-on-state-change);
-# drop the patch and the vendor directory when a published release carries it.
-[patch.crates-io]
-gpui-fast-windows = { path = "vendor/gpui-fast-windows" }
-
-

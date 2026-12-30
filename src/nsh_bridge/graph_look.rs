@@ -37,7 +37,9 @@ pub(crate) struct View {
     pub(crate) fine: f32,
     /// The smallest radius * 256 of the biggest nodes.
     pub(crate) hub: u32,
-    unused: [u32; 2],
+    /// How strongly the links are drawn, 0 to 1.
+    pub(crate) links: f32,
+    unused: u32,
 }
 
 /// The smallest radius on screen of a node with no links: smaller the more
@@ -63,6 +65,8 @@ pub(crate) struct Sight {
     pub(crate) seen: f32,
     /// The usual distance between neighbouring nodes, in graph units.
     pub(crate) spacing: f32,
+    /// How strongly the links are drawn, 0 to 1.
+    pub(crate) links: f32,
 }
 
 impl View {
@@ -70,9 +74,14 @@ impl View {
         self.background
     }
 
-    /// The view as the gathered edges see it: pointing does not move them.
+    /// The view as the gathered edges see it: neither pointing nor the links'
+    /// fading moves them.
     pub(crate) fn unfocused(self) -> Self {
-        Self { focused: 0, ..self }
+        Self {
+            focused: 0,
+            links: 1.0,
+            ..self
+        }
     }
 
     pub(crate) fn new(sight: &Sight) -> Self {
@@ -118,7 +127,8 @@ impl View {
             last: 0,
             fine,
             hub: 0,
-            unused: [0; 2],
+            links: sight.links,
+            unused: 0,
         }
     }
 }

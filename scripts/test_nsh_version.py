@@ -11,14 +11,14 @@ name = "atlas"
 version = "0.0.4"
 
 [[package]]
-name = "nsh-platform-gpui"
-version = "0.7.2"
+name = "nsh-core"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "543f90cd30750045c73f2b8c24f335719410e52ed616809ba8edb09b5de73407"
+checksum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 """
 
 GIT_LOCK = LOCK.replace(
-    'source = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "543f90cd30750045c73f2b8c24f335719410e52ed616809ba8edb09b5de73407"',
+    'source = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"',
     'source = "git+https://github.com/longanrise/nsh?rev=2f51d861#2f51d861"',
 )
 
@@ -29,7 +29,7 @@ def lock_file(text: str) -> Path:
     return root
 
 
-assert nsh_version.version(lock_file(LOCK)) == "0.7.2"
+assert nsh_version.version(lock_file(LOCK)) == "0.11.1"
 
 # A registry pin is a version, so the tag is `v` plus it.
 assert nsh_version.version(nsh_version.ROOT) == nsh_version.version()

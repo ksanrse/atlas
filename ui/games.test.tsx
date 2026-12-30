@@ -105,7 +105,7 @@ test("keeps the search result on screen when every found game is already in the 
 });
 
 test("closes the add dialog from the backdrop and stays open on presses inside", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "windows",
     width: 1100,
     height: 800,
@@ -127,7 +127,7 @@ test("closes the add dialog from the backdrop and stays open on presses inside",
 });
 
 test("opens the add dialog with the three ways to add games and does not scan by itself", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "windows",
     width: 1100,
     height: 800,

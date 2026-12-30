@@ -1,21 +1,27 @@
-use gpui::Context;
+use std::cell::RefCell;
+use std::rc::Weak;
+use std::time::Duration;
+
+use nsh_core::prelude::{spawn, timer};
 
 use super::Atlas;
 use crate::model::Todo;
 use crate::store::{Command, EngineError, ErrorKind, Mutation, Reply, Snapshot, Worker};
 
 impl Atlas {
-    pub(crate) fn start_storage(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn start_storage(&mut self, weak: Weak<RefCell<Atlas>>) {
         if self.demo {
             return;
         }
         self.storage = Some(Worker::start());
         self.reload_storage();
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(100))
-                .await;
-            let Ok(alive) = this.update(cx, |this, cx| {
+        spawn(async move {
+            loop {
+                timer(Duration::from_millis(100)).await;
+                let Some(agenda) = weak.upgrade() else {
+                    break;
+                };
+                let mut this = agenda.borrow_mut();
                 let reply = match this
                     .storage
                     .as_ref()
@@ -29,23 +35,16 @@ impl Atlas {
                         this.storage_ready = false;
                         this.storage_error =
                             Some("Соединение с Engine завершено. Перезапустите приложение.".into());
-                        cx.notify();
-                        return false;
+                        crate::nsh_bridge::publish_state(&this);
+                        break;
                     }
                     _ => None,
                 };
                 if let Some(reply) = reply {
-                    this.on_storage_reply(reply, cx);
+                    this.on_storage_reply(reply);
                 }
-                true
-            }) else {
-                break;
-            };
-            if !alive {
-                break;
             }
-        })
-        .detach();
+        });
     }
 
     pub(crate) fn reload_storage(&mut self) {
@@ -120,13 +119,13 @@ impl Atlas {
         }
     }
 
-    pub(super) fn on_storage_reply(&mut self, reply: Reply, cx: &mut Context<Self>) {
+    pub(super) fn on_storage_reply(&mut self, reply: Reply) {
         if matches!(reply, Reply::Changed) {
             if let Some(worker) = &self.storage {
                 worker.acknowledge_change();
             }
             self.refresh_storage();
-            cx.notify();
+            crate::nsh_bridge::publish_state(self);
             return;
         }
         self.storage_busy = false;
@@ -149,7 +148,7 @@ impl Atlas {
             self.storage_dirty = false;
             self.refresh_storage();
         }
-        cx.notify();
+        crate::nsh_bridge::publish_state(self);
     }
 
     fn load_snapshot(&mut self, snapshot: Snapshot) {

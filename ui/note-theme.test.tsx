@@ -1,5 +1,4 @@
 import { expect, open, test } from "nsh/test";
-import { mixHex } from "./chrome";
 import { tokenColors } from "./highlight";
 import { fallback } from "./state";
 
@@ -13,14 +12,12 @@ for (const title of ["Текст", "Код"])
     const app = await open("./note-theme-fixture.tsx", page);
     await app.press(`label:${title}`);
     await app.wait(200);
-    // A date is written in the page's ink, quietened with its muted one.
-    const quiet = (page: string) =>
-      `${mixHex(fallback.colors.muted, page, 0.6)}ff`;
+    // A date is written in the theme's muted ink.
     const ink = () => app.spanStyle("text:9 ноя 2026").color;
-    expect(ink()).toBe(quiet("#fefefe"));
+    expect(ink()).toBe(`${fallback.colors.muted.toLowerCase()}ff`);
     await app.press("label:Сменить тему");
     await app.wait(200);
-    expect(ink()).toBe(quiet("#010101"));
+    expect(ink()).toBe("#707070ff");
   });
 
 test("an open note's code is recoloured for the theme", async () => {

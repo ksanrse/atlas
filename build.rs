@@ -1,10 +1,8 @@
 //! Embed the Atlas icon into the Windows executable.
 //!
-//! The application manifest is not here: `gpui-pre` embeds its own RT_MANIFEST,
-//! and it already declares Per-Monitor V2 DPI awareness and the Common Controls
-//! v6 assembly that TaskDialogIndirect from comctl32 needs. Two RT_MANIFEST
-//! resources in one executable fail the MSVC link with CVT1100 "duplicate
-//! resource", so Atlas leaves that resource to the crate.
+//! The application manifest belongs to the NSH runner, which embeds its own
+//! RT_MANIFEST. Two RT_MANIFEST resources in one executable fail the MSVC link
+//! with CVT1100 "duplicate resource", so Atlas leaves that resource alone.
 //!
 //! Cross-compile path: x86_64-w64-mingw32-windres → COFF .o → rustc link-arg.
 
@@ -17,7 +15,6 @@ use std::process::Command;
 /// version are told apart. A missing `git` is not an error — the stamp then
 /// says `unknown`, and the build still knows what it does not know.
 fn stamp_commit() {
-    println!("cargo:rerun-if-changed=.git/HEAD");
     let ask = |args: &[&str]| -> Option<String> {
         let output = Command::new("git").args(args).output().ok()?;
         if !output.status.success() {
@@ -26,6 +23,11 @@ fn stamp_commit() {
         let text = String::from_utf8(output.stdout).ok()?.trim().to_string();
         Some(text)
     };
+    // In a worktree `.git` is a file, and a path that is not there makes Cargo
+    // run this again, and link everything again, on every build.
+    if let Some(head) = ask(&["rev-parse", "--git-path", "HEAD"]) {
+        println!("cargo:rerun-if-changed={head}");
+    }
     let commit = ask(&["rev-parse", "--short=7", "HEAD"])
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "unknown".into());
@@ -57,7 +59,7 @@ fn main() {
     #[cfg(target_os = "windows")]
     if target.ends_with("-msvc") {
         // An icon is cosmetic, so a host without a resource compiler is not a
-        // build failure — the manifest that must be there is `gpui-pre`'s.
+        // build failure.
         embed_resource::compile(&rc, embed_resource::NONE)
             .manifest_optional()
             .unwrap();

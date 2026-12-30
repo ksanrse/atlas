@@ -127,15 +127,8 @@ impl Engine {
         }
         params["operation"] = json!(operation);
         params["_req_id"] = json!(uuid::Uuid::new_v4().to_string());
-        match agent
-            .post(&format!("http://127.0.0.1:{}/v1/rpc", lock.http_port))
-            .set("Authorization", &format!("Bearer {}", lock.auth_token))
-            .set("X-Kosmos-Api-Version", "1.0.0")
-            .set("X-Kosmos-Client-Class", "atlas-gpui")
-            .set("X-Kosmos-Client-Version", env!("CARGO_PKG_VERSION"))
-            .set("X-Kosmos-Client-Pid", &std::process::id().to_string())
-            .send_json(params)
-        {
+        let request = agent.post(&format!("http://127.0.0.1:{}/v1/rpc", lock.http_port));
+        match authorized(request, &lock).send_json(params) {
             Ok(response) => Ok(response),
             // Engine reports handled failures as non-2xx `{ok:false,error}` —
             // ureq surfaces that body as Err(Status); keep its real code.
@@ -174,6 +167,16 @@ impl Engine {
             .map(Value::take)
             .ok_or_else(|| EngineError::local(ErrorKind::Transport, "response missing `data`"))
     }
+}
+
+/// The headers every request to the Engine carries, whichever door it takes.
+pub(super) fn authorized(request: ureq::Request, lock: &Lock) -> ureq::Request {
+    request
+        .set("Authorization", &format!("Bearer {}", lock.auth_token))
+        .set("X-Kosmos-Api-Version", "1.0.0")
+        .set("X-Kosmos-Client-Class", "atlas-gpui")
+        .set("X-Kosmos-Client-Version", env!("CARGO_PKG_VERSION"))
+        .set("X-Kosmos-Client-Pid", &std::process::id().to_string())
 }
 
 /// Per-OS config dir: `%APPDATA%` (Windows), `~/Library/Application Support`

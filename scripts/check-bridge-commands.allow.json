@@ -1,0 +1,5 @@
+{
+  "window.close": "окно держат экраны: windowAction в ui/shell.tsx",
+  "window.minimize": "окно держат экраны: windowAction в ui/shell.tsx",
+  "window.zoom": "окно держат экраны: windowAction в ui/shell.tsx"
+}

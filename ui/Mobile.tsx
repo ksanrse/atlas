@@ -20,6 +20,7 @@ import {
 } from "./journal-model";
 import { bodiesFrom, rowsOf } from "./note-row";
 import { searchIn } from "./note-search";
+import { journalWords } from "./journal-links";
 import { bindNoteCommands, NotesPage, openNoteById, setNotes } from "./notes";
 import { forgetRecent, loadRecent, recent, rememberRecent } from "./recent";
 
@@ -486,7 +487,7 @@ function homeView(onOpen: (screen: Screen) => void) {
                 {formatJournalStamp(entry.createdAt)}
               </Text>,
               <Text class="text-[16px]" style={{ color: INK, lineHeight: 20 }}>
-                {entry.text}
+                {journalWords(entry.text)}
               </Text>,
             ]),
           ),
@@ -624,7 +625,7 @@ function journalView(onBack: () => void) {
                     class="text-[16px]"
                     style={{ color: INK, lineHeight: 21 }}
                   >
-                    {entry.text}
+                    {journalWords(entry.text)}
                   </Text>
                 </View>
               ))}

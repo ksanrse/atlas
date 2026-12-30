@@ -25,6 +25,8 @@ export type PickerRow = {
   spoken?: string;
   icon?: GlyphName;
   make: () => RichCommand;
+  /// The note the row names, for a text that takes no commands.
+  note?: { id: string; title: string };
 };
 type Mark = "/" | "@";
 type Typed = { mark: Mark; from: number; to: number; tail: string };
@@ -35,6 +37,13 @@ type PickerPage = {
   place(pos: number): void;
   /// Gives the keyboard back to the caret.
   focusCaret(): void;
+};
+
+/// The text the mark was typed in: a note's editor or the journal's field.
+export type PickerText = PickerPage & {
+  insert(words: string, at: number): void;
+  /// Takes `range` out, and puts what the row names in its place.
+  replace(range: { from: number; to: number }, row?: PickerRow): void;
 };
 
 const WIDTH = 280;
@@ -60,9 +69,11 @@ const spot = signal<Spot | null>(null);
 
 let page: PickerPage;
 let typed: Typed | null = null;
-let session: RichEditorSession | null = null;
+let source: PickerText | null = null;
+/// What tells one text from another.
+let owner: object | null = null;
 /// A mark that was left as text: the list does not come back to it.
-let left: { session: RichEditorSession; from: number } | null = null;
+let left: { owner: object; from: number } | null = null;
 
 export function bindPicker(next: PickerPage) {
   page = next;
@@ -82,9 +93,14 @@ function typedAt(live: RichEditorSession): Typed | null {
   const at = selection?.anchor;
   if (selection?.type !== "text" || typeof at !== "number") return null;
   if ((selection.head ?? at) !== at) return null;
+  return typedIn(live.textBetween(0, at, "\n"), at);
+}
+
+/// The mark that ends `before`, the text up to a caret at `at`.
+export function typedIn(before: string, at: number): Typed | null {
   // A block's own start or a space before the mark: anywhere else it is a
   // date, a path or a mail address.
-  const found = /(?:^|\s)([/@])([^\s/@]*)$/.exec(live.textBetween(0, at, "\n"));
+  const found = /(?:^|\s)([/@])([^\s/@]*)$/.exec(before);
   if (!found) return null;
   const tail = found[2] ?? "";
   return {
@@ -95,13 +111,28 @@ function typedAt(live: RichEditorSession): Typed | null {
   };
 }
 
-/// Follows the text of `live`: opens at a fresh mark, and takes the letters
-/// that were typed before the field got the keyboard.
 export function syncPicker(live: RichEditorSession) {
+  followPicker(live, typedAt(live), {
+    ...page,
+    insert: (words) =>
+      live.run({ command: "insertText", text: words } as never),
+    replace: (range, row) =>
+      live.run(
+        row ? chain([deleteRange(range), row.make()]) : deleteRange(range),
+      ),
+  });
+}
+
+/// Follows the text of `key`: opens at a fresh mark, and takes the letters
+/// that were typed before the field got the keyboard.
+export function followPicker(
+  key: object,
+  next: Typed | null,
+  text: PickerText,
+) {
   // Another editor of a split page reports revisions of its own.
-  if (session && session !== live) return;
-  const next = typedAt(live);
-  if (session) {
+  if (owner && owner !== key) return;
+  if (owner) {
     if (!next || next.from !== typed?.from) {
       closePicker();
       return;
@@ -113,62 +144,67 @@ export function syncPicker(live: RichEditorSession) {
   }
   if (!next) left = null;
   if (!next || next.tail) return;
-  if (left?.session === live && left.from === next.from) return;
-  if (!page.rows(next.mark, "").length) return;
+  if (left?.owner === key && left.from === next.from) return;
+  if (!text.rows(next.mark, "").length) return;
   typed = next;
-  session = live;
+  owner = key;
+  source = text;
   query.set("");
   index.set(0);
   spot.set(null);
   open.set(next.mark);
-  page.place(next.from);
+  text.place(next.from);
 }
 
 /// Closes the list and leaves the text as it is.
 export function closePicker() {
-  if (session && typed) left = { session, from: typed.from };
+  if (owner && typed) left = { owner, from: typed.from };
   typed = null;
-  session = null;
+  owner = null;
+  source = null;
   if (pickerOpen()) open.set(null);
 }
 
 /// The list was not what the mark was for: the words go to the text.
 function leaveAsText() {
-  const live = session;
-  const words = query().slice(typed?.tail.length ?? 0);
+  const text = source;
+  const range = typed;
+  if (!text || !range) return;
+  const words = query().slice(range.tail.length);
   closePicker();
-  page.focusCaret();
-  if (live && words) live.run({ command: "insertText", text: words } as never);
+  text.focusCaret();
+  if (words) text.insert(words, range.to);
+}
+
+/// Takes the mark back out of the text.
+function erase() {
+  const text = source;
+  const range = typed;
+  if (!text || !range) return;
+  closePicker();
+  text.focusCaret();
+  text.replace(range);
 }
 
 /// Escape after `/` takes the mark back; an `@` stays the letter it is.
-function cancel() {
-  const live = session;
-  const range = typed;
-  if (range?.mark === "@") return leaveAsText();
-  closePicker();
-  page.focusCaret();
-  if (live && range) live.run(deleteRange({ from: range.from, to: range.to }));
-}
+const cancel = () => (typed?.mark === "@" ? leaveAsText() : erase());
 
 function pick(row: PickerRow | undefined) {
-  const live = session;
+  const text = source;
   const range = typed;
-  if (!live || !range) return;
+  if (!text || !range) return;
   if (!row) return leaveAsText();
   closePicker();
-  page.focusCaret();
-  live.run(
-    chain([deleteRange({ from: range.from, to: range.to }), row.make()]),
-  );
+  text.focusCaret();
+  text.replace(range, row);
   // The block may have split the page into editors that mount after this run:
   // the caret's keyboard is claimed once they are there.
-  setTimeout(() => page.focusCaret(), 0);
+  setTimeout(() => text.focusCaret(), 0);
 }
 
 export function NotePicker(props: { colors: ThemeColors }) {
   const mark = open() ?? "/";
-  const rows = () => page.rows(mark, query());
+  const rows = () => source?.rows(mark, query()) ?? [];
   const ink = (amount: number) =>
     mixHex(props.colors.card, props.colors.foreground, amount);
   let list: ScrollRef | null = null;
@@ -211,18 +247,10 @@ export function NotePicker(props: { colors: ThemeColors }) {
   // With nothing left to erase in the field, Backspace erases the mark.
   effect(() => {
     if (query()) return;
-    return keymap.bind(
-      "backspace",
-      () => {
-        const live = session;
-        const range = typed;
-        closePicker();
-        page.focusCaret();
-        if (live && range)
-          live.run(deleteRange({ from: range.from, to: range.to }));
-      },
-      { when: "always", overFocused: true },
-    );
+    return keymap.bind("backspace", erase, {
+      when: "always",
+      overFocused: true,
+    });
   });
 
   return (

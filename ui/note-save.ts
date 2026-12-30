@@ -1,7 +1,7 @@
 // The texts of notes that are not stored yet: the one on its way to the Engine
 // and those kept back. Nothing leaves this list until the Engine has stored it
 // or the person has said to drop it.
-import { computed, signal } from "nsh";
+import { computed, signal, untracked } from "nsh";
 import type { NoteRow } from "./state";
 
 export type NoteDraft = {
@@ -33,6 +33,10 @@ export const hasUnsavedDrafts = computed(
 
 const keptDraft = (id: string) =>
   kept().find((draft) => draft.id === id) ?? null;
+
+/// Whether this very draft is still the one on its way: not given up, and not
+/// sent anew, since it was handed to the sender.
+export const isSending = (draft: NoteDraft) => untracked(sending) === draft;
 
 /// The newest unsaved text of a note, if it has one.
 export function unsavedDraft(id: string): NoteDraft | null {

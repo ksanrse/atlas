@@ -111,7 +111,10 @@ impl FakeEngine {
     }
 
     pub(super) fn tell(&self, id: &str) {
-        let event = json!({"event": "objects.changed", "id": id, "typeId": "core.note"});
+        self.send(&json!({"event": "objects.changed", "id": id, "typeId": "core.note"}));
+    }
+
+    pub(super) fn send(&self, event: &Value) {
         let message = Message::Text(event.to_string().into());
         for listener in &self.state().listeners {
             let _ = listener.send(Some(message.clone()));

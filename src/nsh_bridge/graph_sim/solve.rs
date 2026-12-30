@@ -8,16 +8,10 @@
 use std::sync::Arc;
 
 use super::coarse::{coarsen, Level};
+use super::cooling::{Cooling, Heat};
 use super::lone::Lone;
 use super::tree::{code, square};
 use super::{Csr, Params, Sim};
-
-/// Ticks and temperatures of one kind of level.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Heat {
-    pub(crate) alpha: f32,
-    pub(crate) ticks: u32,
-}
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Schedule {
@@ -49,55 +43,6 @@ impl Default for Schedule {
     }
 }
 
-/// The alpha below which a layout stands still.
-const COLD: f32 = 0.001;
-/// The alpha a drag warms the graph to.
-const DRAG: f32 = 0.3;
-
-/// The temperature of a run: `alpha` approaches `target`.
-#[derive(Clone, Copy, Default)]
-pub(crate) struct Cooling {
-    pub(crate) alpha: f32,
-    target: f32,
-    decay: f32,
-    ticks: u32,
-    least: u32,
-}
-
-impl Cooling {
-    pub(crate) fn heat(&mut self, heat: Heat) {
-        self.alpha = heat.alpha;
-        self.decay = decay(heat.alpha.max(COLD * 2.0), heat.ticks);
-        self.ticks = 0;
-        self.least = heat.ticks / 4;
-    }
-
-    /// Warms toward a drag's temperature until [`Self::let_cool`].
-    pub(crate) fn warm(&mut self) {
-        self.target = DRAG;
-        self.decay = decay(1.0, 300);
-    }
-
-    pub(crate) fn let_cool(&mut self) {
-        self.target = 0.0;
-    }
-
-    pub(crate) fn running(&self) -> bool {
-        self.alpha >= COLD || self.target > 0.0
-    }
-
-    pub(crate) fn step(&mut self) {
-        self.alpha += (self.target - self.alpha) * self.decay;
-        self.ticks += 1;
-    }
-
-    /// True once the nodes barely move and nothing keeps them warm; `calm` is
-    /// the movement below which they do.
-    pub(crate) fn resting(&self, moved: f32, calm: f32) -> bool {
-        self.ticks > self.least && moved < calm && self.target == 0.0
-    }
-}
-
 pub(crate) struct Solver {
     params: Params,
     schedule: Schedule,
@@ -125,6 +70,13 @@ fn at(slot: &[u32], note: u32) -> u32 {
     slot.get(note as usize).copied().unwrap_or(note)
 }
 
+/// The closest and widest the strays may stand. A link may be shorter than the
+/// air between two dots.
+fn cell(params: &Params) -> (f32, f32) {
+    let closest = 12.0 + params.padding.max(0.0);
+    (closest, params.link_distance.max(closest))
+}
+
 /// Sets the strays apart: the notes that are nodes, where each of them is
 /// among the nodes, and the rest.
 fn split(
@@ -133,8 +85,7 @@ fn split(
     links: &[[u32; 2]],
     alpha: f32,
 ) -> (Vec<u32>, Vec<u32>, Option<Lone>) {
-    let cell = (12.0 + params.padding.max(0.0), params.link_distance);
-    let Some(lone) = Lone::find(start, links, alpha < 1.0, cell) else {
+    let Some(lone) = Lone::find(start, links, alpha < 1.0, cell(params)) else {
         return (Vec::new(), Vec::new(), None);
     };
     let mut strays = lone.ids().iter().peekable();
@@ -146,10 +97,6 @@ fn split(
         slot[i as usize] = k as u32;
     }
     (linked, slot, Some(lone))
-}
-
-fn decay(from: f32, ticks: u32) -> f32 {
-    1.0 - (COLD / from).powf(1.0 / ticks.max(1) as f32)
 }
 
 /// A small step off a shared spot, different for every `i`.
@@ -390,17 +337,25 @@ impl Solver {
     }
 
     pub(crate) fn running(&self) -> bool {
-        !self.number.is_empty() && self.cooling.running()
+        !self.number.is_empty() && (self.cooling.running() || self.strays_move())
             || self.number.is_empty() && !self.radius.is_empty()
     }
 
+    fn strays_move(&self) -> bool {
+        self.lone.as_ref().is_some_and(Lone::moving)
+    }
+
     pub(crate) fn tick(&mut self) {
-        if !self.running() {
+        // The strays may still be on their way once the rest stands.
+        if !self.running() || self.full_size() && !self.cooling.running() {
             return;
         }
         self.cooling.step();
         let moved = self.sim.tick(self.cooling.alpha);
         let calm = self.sim.params.link_distance * self.schedule.rest;
+        if self.full_size() {
+            self.cooling.sized(self.sim.size());
+        }
         let resting = self.cooling.resting(moved, calm);
         if self.number.is_empty() {
             if !self.cooling.running() || resting {
@@ -425,7 +380,7 @@ impl Solver {
                 into[i as usize] = at;
             }
         }
-        let last = !self.running();
+        let last = self.full_size() && !self.cooling.running();
         if let Some(lone) = &mut self.lone {
             lone.write(into, last);
         }
@@ -434,6 +389,29 @@ impl Solver {
     /// Whether the ticks now move the notes themselves.
     pub(crate) fn full_size(&self) -> bool {
         !self.number.is_empty()
+    }
+
+    /// Takes new forces; nothing moves until something warms the graph. A
+    /// coarse level keeps its constants, the ones below take these.
+    pub(crate) fn adopt(&mut self, params: Params) {
+        self.params = params;
+        if self.full_size() {
+            self.sim.params = params;
+        }
+    }
+
+    /// Takes new forces and moves the graph to where they hold it. A graph
+    /// still merged down is on its way there already.
+    pub(crate) fn follow(&mut self, params: Params) {
+        self.adopt(params);
+        if self.full_size() {
+            // A tick of a large graph is dear.
+            let most = 4_000_000 / self.number.len().max(1);
+            self.cooling.seek(most.clamp(200, 1500) as u32);
+            if let Some(lone) = &mut self.lone {
+                lone.again(cell(&params));
+            }
+        }
     }
 
     fn inner(&self, note: usize) -> Option<usize> {

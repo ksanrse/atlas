@@ -1,37 +1,24 @@
-//! The graph's element: painting on its surface or
-//! through `graph_paint_gpui`, and the pointer, wheel
-//! and keys that drag a note, move the view, zoom and open a note.
-
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use gpui::prelude::*;
-use gpui::{
-    canvas, div, point, px, AnyElement, App, Bounds, CursorStyle, FocusHandle, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, PinchEvent, Pixels, Point, ScrollEvent, Window,
-};
+//! The graph's state: the camera, the note under the pointer or selected, the
+//! drag in hand and the links' fade. The renderer draws it with `graph_gpu`,
+//! and `graph_widget_input` changes it from the screen's events.
 
 use super::graph_data::{GraphData, NOTE};
+use super::graph_fade::Fade;
 use super::graph_hit::hit;
 use super::graph_model::Model;
-use super::graph_paint::{caption_at, fit, Colors};
-#[cfg(not(target_os = "macos"))]
-use super::graph_paint_gpui::paint;
-use super::graph_profile as profile;
+use super::graph_paint::Colors;
 
-#[path = "graph_widget_surface.rs"]
-mod backend;
-#[cfg(target_os = "macos")]
-pub(crate) use backend::Backend;
+#[path = "graph_widget_input.rs"]
+pub(crate) mod input;
 
-enum Drag {
+pub(crate) enum Drag {
     Node {
         i: usize,
-        from: Point<Pixels>,
+        from: (f32, f32),
         moved: bool,
     },
     View {
-        from: Point<Pixels>,
+        from: (f32, f32),
         pan: (f32, f32),
     },
 }
@@ -39,20 +26,19 @@ enum Drag {
 pub(crate) struct GraphState {
     pub(crate) model: Model,
     pub(crate) colors: Colors,
-    pub(crate) bounds: Bounds<Pixels>,
-    drag: Option<Drag>,
-    hovered: Option<usize>,
-    selected: Option<usize>,
+    /// How strongly the links are drawn.
+    pub(crate) links: Fade,
+    /// The view's size in points.
+    pub(crate) size: (f32, f32),
+    pub(crate) drag: Option<Drag>,
+    pub(crate) hovered: Option<usize>,
+    pub(crate) selected: Option<usize>,
     /// The id and the title the screen gave for the note last pointed at.
     pub(crate) named: Option<(String, String)>,
-    /// The smallest radius nodes are drawn with on the surface; zero where
-    /// GPUI paints them.
-    floor: f32,
-    #[cfg(target_os = "macos")]
-    pub(crate) surface: Backend,
-    /// A picture the surface could not give is asked for again.
-    #[cfg(target_os = "macos")]
-    retry: Option<gpui::Task<()>>,
+    /// The smallest radius nodes are drawn with on the surface.
+    pub(crate) floor: f32,
+    /// Something lies over the whole graph: it takes no input.
+    pub(crate) covered: bool,
 }
 
 impl Default for GraphState {
@@ -60,32 +46,34 @@ impl Default for GraphState {
         Self {
             model: Model::new(),
             colors: Colors::default(),
-            bounds: Bounds::default(),
+            links: Fade::default(),
+            size: (0.0, 0.0),
             drag: None,
             hovered: None,
             selected: None,
             named: None,
             floor: 0.0,
-            #[cfg(target_os = "macos")]
-            surface: Backend::default(),
-            #[cfg(target_os = "macos")]
-            retry: None,
+            covered: false,
         }
     }
 }
 
 impl GraphState {
     /// The note under the pointer, or else the selected one.
-    fn focus(&self) -> Option<usize> {
+    pub(crate) fn focus(&self) -> Option<usize> {
         self.hovered.or(self.selected)
     }
 
     /// The id of the note to name, and its number in the screen's list. The
     /// screen is asked about notes only.
     pub(crate) fn focus_note(&self) -> Option<(&str, u32)> {
-        let (i, data) = (self.focus()?, &self.model.data);
+        let i = self.focus()?;
+        let data = &self.model.data;
         let record = data.records().get(i)?;
-        (record.kind() == NOTE).then(|| Some((data.id(i)?, record.number())))?
+        if record.kind() != NOTE {
+            return None;
+        }
+        Some((data.id(i)?, record.number()))
     }
 
     /// The node pointed at and its title: the screen's for a note, the
@@ -103,7 +91,17 @@ impl GraphState {
         // The screen answers a moment later: until then the name it gave is
         // another note's.
         let (id, title) = self.named.as_ref()?;
-        (self.focus_note()?.0 == id).then_some((i, title.as_str()))
+        (self.focus_note()?.0 == id.as_str()).then_some((i, title.as_str()))
+    }
+
+    /// Forgets the pointer: what it was over or dragging.
+    pub(crate) fn let_go(&mut self) {
+        if let (Some(Drag::Node { i, moved: true, .. }), Some(layout)) =
+            (self.drag.take(), &self.model.layout)
+        {
+            layout.release(i);
+        }
+        self.hovered = None;
     }
 
     /// Takes a new graph; the notes pointed at and selected stay the same
@@ -118,34 +116,39 @@ impl GraphState {
         self.model.set_data(data);
     }
 
-    pub(crate) fn node_at(&self, at: Point<Pixels>) -> Option<usize> {
+    /// True while the pointer drags a note or the view.
+    pub(crate) fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    pub(crate) fn node_at(&self, at: (f32, f32)) -> Option<usize> {
         hit(&self.model, self.place(at), self.floor)
     }
 
-    /// Where a window point falls in the graph.
-    pub(crate) fn place(&self, at: Point<Pixels>) -> (f32, f32) {
+    /// Where a view point falls in the graph.
+    pub(crate) fn place(&self, at: (f32, f32)) -> (f32, f32) {
         let camera = self.model.camera;
-        let centre = self.bounds.center();
+        let centre = (self.size.0 / 2.0, self.size.1 / 2.0);
         (
-            (f32::from(at.x - centre.x) - camera.pan.0) / camera.zoom,
-            (f32::from(at.y - centre.y) - camera.pan.1) / camera.zoom,
+            (at.0 - centre.0 - camera.pan.0) / camera.zoom,
+            (at.1 - centre.1 - camera.pan.1) / camera.zoom,
         )
     }
 
     /// Zooms so that what is under `at` stays under it.
-    pub(crate) fn zoom_at(&mut self, factor: f32, at: Point<Pixels>) {
+    pub(crate) fn zoom_at(&mut self, factor: f32, at: (f32, f32)) {
         let held = self.place(at);
-        let centre = self.bounds.center();
+        let centre = (self.size.0 / 2.0, self.size.1 / 2.0);
         let camera = &mut self.model.camera;
         camera.zoom = (camera.zoom * factor).clamp(0.01, 6.0);
         camera.pan = (
-            f32::from(at.x - centre.x) - held.0 * camera.zoom,
-            f32::from(at.y - centre.y) - held.1 * camera.zoom,
+            at.0 - centre.0 - held.0 * camera.zoom,
+            at.1 - centre.1 - held.1 * camera.zoom,
         );
         camera.follows = false;
     }
 
-    fn down(&mut self, at: Point<Pixels>) {
+    fn down(&mut self, at: (f32, f32)) {
         self.drag = Some(match self.node_at(at) {
             Some(i) => Drag::Node {
                 i,
@@ -160,11 +163,11 @@ impl GraphState {
     }
 
     /// True when the frame has to be drawn again.
-    fn moved(&mut self, at: Point<Pixels>) -> bool {
+    fn moved(&mut self, at: (f32, f32)) -> bool {
         let place = self.place(at);
         match &mut self.drag {
             Some(Drag::Node { i, from, moved }) => {
-                let off = f32::from(at.x - from.x).hypot(f32::from(at.y - from.y));
+                let off = (at.0 - from.0).hypot(at.1 - from.1);
                 if *moved || off > 4.0 {
                     *moved = true;
                     // The view holds still while a note is dragged.
@@ -176,10 +179,7 @@ impl GraphState {
                 *moved
             }
             Some(Drag::View { from, pan }) => {
-                self.model.camera.pan = (
-                    pan.0 + f32::from(at.x - from.x),
-                    pan.1 + f32::from(at.y - from.y),
-                );
+                self.model.camera.pan = (pan.0 + at.0 - from.0, pan.1 + at.1 - from.1);
                 self.model.camera.follows = false;
                 true
             }
@@ -190,7 +190,7 @@ impl GraphState {
         }
     }
 
-    fn up(&mut self, at: Point<Pixels>) {
+    fn up(&mut self, at: (f32, f32)) {
         match self.drag.take() {
             Some(Drag::Node { i, moved: true, .. }) => {
                 if let Some(layout) = &self.model.layout {
@@ -203,188 +203,9 @@ impl GraphState {
         }
     }
 
-    /// Opens the graph's own surface, once, where the platform has one.
-    fn frame(
-        &mut self,
-        again: &Rc<RefCell<GraphState>>,
-        bounds: Bounds<Pixels>,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        self.bounds = bounds;
-        profile::begin();
-        let running = self.model.sync();
-        profile::mark("sync");
+    fn leave(&mut self) {
         if self.drag.is_none() {
-            fit(&mut self.model, bounds);
-        }
-        let title = self.caption().map(|(_, title)| title.to_owned());
-        profile::mark("fit");
-        #[cfg(target_os = "macos")]
-        let on_surface = self.draw_surface(bounds, window, cx, again);
-        #[cfg(not(target_os = "macos"))]
-        let on_surface = {
-            let _ = again;
-            false
-        };
-        if on_surface {
-            profile::mark("surface");
-        }
-        let (model, colors) = (&self.model, self.colors);
-        if on_surface {
-            if let (Some(i), Some(title)) = (self.focus(), &title) {
-                caption_at(model, i, title, colors, self.floor, bounds, window, cx);
-            }
-            profile::mark("captions");
-        }
-        // Without a surface of its own the graph is painted by GPUI.
-        #[cfg(not(target_os = "macos"))]
-        paint(
-            model,
-            self.focus(),
-            title.as_deref(),
-            colors,
-            bounds,
-            window,
-            cx,
-        );
-        if !profile::end(self, running, window) && running {
-            window.request_animation_frame();
+            self.hovered = None;
         }
     }
-}
-
-/// The graph as an element filling its box. `open` gets the index of a note
-/// asked to be opened.
-pub(crate) fn element(
-    state: &Rc<RefCell<GraphState>>,
-    focus: &FocusHandle,
-    open: Rc<dyn Fn(usize)>,
-) -> AnyElement {
-    let painted = state.clone();
-    let hovering = state.borrow().hovered.is_some();
-    let surface = state.borrow().surface_element();
-    let background = canvas(
-        |_, _, _| {},
-        move |bounds, _, window, cx| {
-            window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-                painted.borrow_mut().frame(&painted, bounds, window, cx);
-            });
-        },
-    )
-    .size_full();
-
-    let down = (state.clone(), focus.clone(), open.clone());
-    let moving = state.clone();
-    let left = state.clone();
-    let up = state.clone();
-    let out = state.clone();
-    let wheel = state.clone();
-    let pinch = state.clone();
-    let keys = (state.clone(), open);
-    // All input lands on this layer. It blocks the mouse for what lies under
-    // it, so the surface's view does not take moves and the wheel for itself.
-    let input = div()
-        .id("atlas.graph")
-        .absolute()
-        .size_full()
-        .occlude()
-        .track_focus(focus)
-        .cursor(if hovering {
-            CursorStyle::PointingHand
-        } else {
-            CursorStyle::Arrow
-        })
-        .on_mouse_down(
-            MouseButton::Left,
-            move |event: &MouseDownEvent, window, cx| {
-                let (state, focus, open) = &down;
-                focus.focus(window, cx);
-                let pressed = {
-                    let mut state = state.borrow_mut();
-                    state.down(event.position);
-                    state.node_at(event.position)
-                };
-                if let Some(i) = pressed.filter(|_| event.click_count == 2) {
-                    state.borrow_mut().drag = None;
-                    open(i);
-                }
-                window.refresh();
-            },
-        )
-        .on_mouse_move(move |event: &MouseMoveEvent, window, _| {
-            if moving.borrow_mut().moved(event.position) {
-                window.refresh();
-            }
-        })
-        .on_hover(move |inside, window, _| {
-            let mut state = left.borrow_mut();
-            if !inside && state.drag.is_none() && state.hovered.take().is_some() {
-                window.refresh();
-            }
-        })
-        .on_mouse_up(MouseButton::Left, move |event, window, _| {
-            up.borrow_mut().up(event.position);
-            window.refresh();
-        })
-        .on_mouse_up_out(MouseButton::Left, move |event, window, _| {
-            out.borrow_mut().up(event.position);
-            window.refresh();
-        })
-        .on_scroll(move |event: &ScrollEvent, window, cx| {
-            let dy = f32::from(event.delta.pixel_delta(px(20.0)).y);
-            wheel
-                .borrow_mut()
-                .zoom_at((dy * 0.006).exp(), event.position);
-            cx.stop_propagation();
-            window.refresh();
-        })
-        .on_pinch(move |event: &PinchEvent, window, _| {
-            pinch
-                .borrow_mut()
-                .zoom_at((1.0 + event.delta).max(0.1), event.position);
-            window.refresh();
-        })
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            let (state, open) = &keys;
-            let key = event.keystroke.key.as_str();
-            if event.keystroke.modifiers.platform || event.keystroke.modifiers.control {
-                return;
-            }
-            let selected = state.borrow().selected;
-            if key == "enter" {
-                if let Some(i) = selected {
-                    cx.stop_propagation();
-                    open(i);
-                }
-                return;
-            }
-            let mut state = state.borrow_mut();
-            let centre = state.bounds.center();
-            let pan = point(px(40.0), px(40.0));
-            match key {
-                "=" | "+" => state.zoom_at(1.3, centre),
-                "-" | "_" => state.zoom_at(1.0 / 1.3, centre),
-                "0" => state.model.camera.follows = true,
-                "escape" => state.selected = None,
-                "left" | "right" | "up" | "down" => {
-                    let camera = &mut state.model.camera;
-                    camera.pan.0 += f32::from(pan.x)
-                        * f32::from(i8::from(key == "left") - i8::from(key == "right"));
-                    camera.pan.1 += f32::from(pan.y)
-                        * f32::from(i8::from(key == "up") - i8::from(key == "down"));
-                    camera.follows = false;
-                }
-                _ => return,
-            }
-            cx.stop_propagation();
-            window.refresh();
-        })
-        .child(background);
-    div()
-        .relative()
-        .size_full()
-        .children(surface)
-        .child(input)
-        .into_any_element()
 }

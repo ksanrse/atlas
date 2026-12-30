@@ -20,7 +20,14 @@ const openNote = async (app: App) => {
 };
 const places: [string, (app: App) => Promise<unknown>][] = [
   ["with no focus", async () => {}],
-  ["on the graph's page", (app) => app.press("label:Граф")],
+  [
+    "on the graph's page",
+    async (app) => {
+      await app.keyboard.press("mod+p");
+      await app.press("text:Открыть граф");
+      await app.waitFor("text:Связи");
+    },
+  ],
   [
     "in the note's text",
     async (app) => {
@@ -53,7 +60,7 @@ for (const [place, go] of places)
       await app.keyboard.press("backspace");
       await app.type(field, "граф");
       await app.keyboard.press("enter");
-      await app.waitFor("text:Показывать без связей");
+      await app.waitFor("text:Связи");
       expect(app.count(field)).toEqual(0);
     }
   });
@@ -65,7 +72,7 @@ test("command palette keys: a press on a row runs it", async () => {
     await app.keyboard.press(key);
     await app.waitFor(field);
     await app.press("text:Открыть граф");
-    await app.waitFor("text:Показывать без связей");
+    await app.waitFor("text:Связи");
     expect(app.count(field)).toEqual(0);
   }
 });
@@ -81,5 +88,54 @@ test("command palette keys: the other key changes an open window", async () => {
   await app.waitFor(commands);
   expect(app.count(search)).toEqual(0);
   await app.keyboard.press("enter");
-  await app.waitFor("text:Показывать без связей");
+  await app.waitFor("text:Связи");
+});
+
+test("command palette keys: the graph lets go of the mouse under a window", async () => {
+  const app = await open("./tabs-fixture.tsx", page);
+  const graph = () =>
+    app.nativeProps("id:note-graph")?.props as { covered: boolean };
+  // The graph leaves the mouse in its two buttons, and in the open list.
+  const holes = () =>
+    (app.nativeProps("id:note-graph")?.props as { under: object[] }).under;
+  await app.keyboard.press("mod+p");
+  await app.press("text:Открыть граф");
+  await app.waitFor("text:Связи");
+  await app.nativeEvent("id:note-graph", "shown", {
+    nodes: 1,
+    edges: 0,
+    kinds: { note: 1 },
+  });
+  for (const [key, field] of keys) {
+    await app.press("id:graph-legend");
+    await app.wait(100);
+    expect([graph().covered, holes().length]).toEqual([false, 3]);
+    await app.keyboard.press(key);
+    await app.waitFor(field);
+    await app.wait(100);
+    expect([graph().covered, holes().length]).toEqual([true, 2]);
+    await app.keyboard.press("escape");
+    await app.wait(100);
+    expect(app.count(field)).toEqual(0);
+    expect(graph().covered).toEqual(false);
+  }
+});
+
+test("command palette keys: the window's menu covers the graph only while open", async () => {
+  const app = await open("./tabs-fixture.tsx", {
+    ...page,
+    platform: "windows",
+  });
+  const covered = () =>
+    (app.nativeProps("id:note-graph")?.props as { covered: boolean }).covered;
+  await app.keyboard.press("mod+p");
+  await app.press("text:Открыть граф");
+  await app.waitFor("text:Связи");
+  expect(covered()).toBe(false);
+  await app.press("label:Меню");
+  await app.wait(100);
+  expect(covered()).toBe(true);
+  await app.keyboard.press("escape");
+  await app.wait(300);
+  expect(covered()).toBe(false);
 });

@@ -1,14 +1,28 @@
 {
   "name": "Atlas",
   "id": "com.mundus.atlas",
-  "version": "0.0.6",
-  "build": 16,
+  "version": "0.1.0",
+  "build": 1010,
+  "icon": {
+    "macos": "../assets/app-icon/Atlas.icon",
+    "windows": "../windows/app-icon.png",
+    "android": "../assets/app-icon/android.png"
+  },
+  "dependencies": {
+    "atlas": {
+      "path": ".."
+    }
+  },
   "capabilities": {
-    "host": [],
+    "host": ["command"],
+    "application": true,
     "clipboard": true,
     "openUrl": true,
     "windows": {
       "max": 2
+    },
+    "process": {
+      "env": ["ATLAS_WINDOW"]
     }
   },
   "updater": {
@@ -18,5 +32,15 @@
     },
     "publicKey": "kWtdtixa7w/DEba5C5+fC5pSgUstdDOI0jRdt8zUDIc="
   },
-  "theme": "./theme.json"
+  "theme": "./theme.json",
+  "singleInstance": true,
+  "application": {
+    "quitMode": "platform"
+  },
+  "macos": {
+    "infoPlist": {
+      "NSHumanReadableCopyright": "Сделано ksanrse",
+      "NSMicrophoneUsageDescription": "Atlas записывает голосовые заметки в дневник."
+    }
+  }
 }

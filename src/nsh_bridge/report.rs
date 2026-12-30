@@ -25,8 +25,8 @@ mod tests;
 
 use std::{path::PathBuf, thread, time::Duration};
 
+use crate::host::Events;
 use chrono::Utc;
-use nsh_platform_gpui::ComponentContext;
 use serde_json::{json, Value};
 
 /// A `report.submit` as the screen sends it.
@@ -85,7 +85,7 @@ impl Report {
 
 /// Takes a report off the screen's hands: reads the log window, redacts it, and
 /// answers with `report` once the endpoint has spoken.
-pub(super) fn submit(context: ComponentContext, args: &Value) {
+pub(super) fn submit(context: Events, args: &Value) {
     let Some(report) = Report::parse(args) else {
         return;
     };

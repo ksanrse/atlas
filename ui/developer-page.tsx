@@ -1,12 +1,12 @@
-import { Clipboard, Text, View, signal } from "nsh";
+import { Text, View, signal } from "nsh";
 import type { ThemeColors } from "./themes";
-import { SettingsRow, SettingsSection, Toggle } from "./settings";
+import { SettingsRow, SettingsSection } from "./settings";
+import { Toggle } from "./toggle";
 import { DevelopersSection } from "./dev-settings";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import { hoverWash, surfaceWash } from "./chrome";
 import { codeSize, interfaceSize } from "./reading-size";
-import { benchmarkRunning, report, summary } from "./benchmark-run";
 import { MONO } from "./fonts";
 import { Button } from "./kit";
 import { canCheck } from "./update-model";
@@ -148,9 +148,6 @@ export function DevelopersPage(props: {
   dark: boolean;
   demo: boolean;
   size: number;
-  run: () => void;
-  separateWindow?: boolean;
-  notice?: string;
   stress: (size: number) => void;
   reset: () => void;
   updatePorts: UpdatePorts;
@@ -158,30 +155,6 @@ export function DevelopersPage(props: {
   const expanded = signal("");
   return (
     <View>
-      <SettingsSection colors={props.colors} title="Производительность">
-        <SettingsRow
-          colors={props.colors}
-          first
-          title={
-            benchmarkRunning() ? "Проверка идёт…" : "Запустить полный тест"
-          }
-          description={
-            props.notice ||
-            (props.separateWindow
-              ? "Отдельное окно на временных данных. Здесь остаётся чеклист этапов"
-              : "Переходы между разделами и открытие библиотек из 10 000 и 100 000 тестовых заметок")
-          }
-          onPress={props.run}
-        />
-        {Boolean(report()) && (
-          <SettingsRow
-            colors={props.colors}
-            title="Скопировать отчёт JSON"
-            description={summary()}
-            onPress={() => void Clipboard.writeText(report())}
-          />
-        )}
-      </SettingsSection>
       {props.demo && (
         <DevelopersSection
           colors={props.colors}

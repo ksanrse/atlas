@@ -2,11 +2,10 @@
 # скрипты в `scripts/` используют только встроенные модули Node.
 #
 #   just demo                  демо + hot reload экранов, без Engine
-#   just demo-off              то же, но окно вне экрана и без фокуса
-#   just demo-watch            пересборка окна при правках в src/, assets/, windows/
+#   just demo-engine           демо на настоящем Engine с тестовой базой
 #   just shot /tmp/x.png       снимок демо-окна
 #   just run                   приложение против живого Engine
-#   just demo-app              демо без hot reload
+#   just package               готовое приложение в target/package
 #   just test                  полный прогон Rust-тестов
 #
 # `just` не дописывает лишние флаги в конец рецепта, поэтому у каждой формы
@@ -16,13 +15,10 @@
 demo:
     node scripts/demo-dev.mjs
 
-# То же, но окно уходит за край экрана и не берёт фокус: для снимков агента.
-demo-off:
-    node scripts/demo-dev.mjs --offscreen
-
-# Демо, которое пересобирает и перезапускает окно на правках в src/.
-demo-watch:
-    node scripts/demo-dev.mjs --watch
+# Демо на настоящем Engine: своя наполненная база в .dev/engine.
+# `just demo-engine --reset` наполняет её заново.
+demo-engine *flags:
+    node scripts/demo-dev.mjs --engine {{flags}}
 
 # Снимок окна: just shot /tmp/снимок.png
 shot file="/tmp/atlas.png":
@@ -30,19 +26,13 @@ shot file="/tmp/atlas.png":
 
 # Приложение против живого Engine.
 run:
-    cargo run --bin atlas
+    cd ui && ~/.nsh/bin/nsh run
 
-# Демо без hot reload и без dev-сервера.
-[unix]
-demo-app:
-    ATLAS_DEMO=1 cargo run --bin atlas
+# Готовое приложение в target/package.
+package:
+    ~/.nsh/bin/nsh package "$PWD/ui" --target macos --sign - -o target/package
 
-# То же в Windows: `set` ставит переменную для этой строки.
-[windows]
-demo-app:
-    cmd /c "set ATLAS_DEMO=1&& cargo run --bin atlas"
-
-# Полный прогон Rust-тестов, с пределом 180 с.
+# Полный прогон Rust-тестов, с пределом 15 минут (первый прогон собирает раннер).
 [unix]
 test:
     scripts/test-all.sh

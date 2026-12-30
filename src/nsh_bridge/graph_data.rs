@@ -1,8 +1,5 @@
 //! The graph's records and links as they are kept: once, flat, and shared by
-//! the feed, the model and the GPU buffers. Nodes are numbered with the linked
-//! ones first, then those that stand without links, and last the notes and
-//! journal entries without any: the view without these is the beginning of the
-//! same lists.
+//! the feed, the model and the GPU buffers.
 
 use std::sync::Arc;
 
@@ -27,12 +24,6 @@ pub(crate) const KIND_NAMES: [&str; KINDS] = [
     "Игра",
     "Тренировка",
 ];
-
-/// True for the kinds «Показывать без связей» is about: the others are seen
-/// with or without links.
-pub(crate) fn needs_links(kind: u8) -> bool {
-    kind == NOTE || kind == JOURNAL
-}
 
 /// What tells a node apart from every other: a note's own id, and for the
 /// other kinds the id behind a mark no note's id starts with.
@@ -97,11 +88,6 @@ impl Names {
         self.text.shrink_to_fit();
         self.ends.shrink_to_fit();
     }
-
-    #[cfg(feature = "graph-profile")]
-    pub(crate) fn bytes(&self) -> usize {
-        self.text.capacity() + self.ends.capacity() * 4
-    }
 }
 
 /// Every record and every link between two of them.
@@ -113,55 +99,27 @@ pub(crate) struct Library {
     /// Node numbers, source and target, in no order of record or place, so
     /// that any stretch of the list is a fair sample of it.
     pub(crate) links: Arc<[[u32; 2]]>,
-    /// How many nodes, from the first, are seen without «без связей»: those
-    /// with a link, then those of the other kinds.
-    pub(crate) standing: usize,
     /// Titles of the records that are not notes, by the record's number: the
     /// screen names notes itself.
     pub(crate) titles: Arc<Names>,
 }
 
 impl Library {
-    /// Numbers the nodes in the order a view takes them, and renames the
-    /// links to match. `links` count nodes as `records` lists them.
-    pub(crate) fn arranged<'a>(
-        records: &[Record],
+    /// Takes the key of each of `records`; `links` count nodes as it lists
+    /// them.
+    pub(crate) fn keyed<'a>(
+        records: Vec<Record>,
         key: impl Fn(usize) -> &'a str,
-        mut links: Vec<[u32; 2]>,
+        links: Vec<[u32; 2]>,
         titles: Arc<Names>,
     ) -> Self {
-        let mut linked = vec![false; records.len()];
-        for &end in links.iter().flatten() {
-            linked[end as usize] = true;
-        }
-        let rank = |i: usize| match (linked[i], needs_links(records[i].kind())) {
-            (true, _) => 0,
-            (false, false) => 1,
-            (false, true) => 2,
-        };
-        let mut node = vec![0u32; records.len()];
         let mut ids = Names::default();
-        let mut ordered = Vec::with_capacity(records.len());
-        let mut ends = [0; 3];
-        for (wanted, end) in ends.iter_mut().enumerate() {
-            for (i, &record) in records.iter().enumerate() {
-                if rank(i) == wanted {
-                    node[i] = ordered.len() as u32;
-                    ordered.push(record);
-                    ids.push(key(i));
-                }
-            }
-            *end = ordered.len();
-        }
+        (0..records.len()).for_each(|i| ids.push(key(i)));
         ids.shrink();
-        for link in &mut links {
-            *link = link.map(|end| node[end as usize]);
-        }
         Self {
             ids,
-            records: ordered,
+            records,
             links: links.into(),
-            standing: ends[1],
             titles,
         }
     }
@@ -187,22 +145,14 @@ impl Library {
             .filter(|link| !link.contains(&u32::MAX))
             .collect();
         let key = |i: usize| self.ids.get(from[i]).unwrap_or_default();
-        Self::arranged(&records, key, links, self.titles.clone())
+        Self::keyed(records, key, links, self.titles.clone())
     }
 
-    /// Of each kind: how many records there are, and how many of them are
-    /// drawn while the kind is on.
-    pub(crate) fn counts(&self, with_unlinked: bool) -> [(u32, u32); KINDS] {
-        let drawn = if with_unlinked {
-            self.records.len()
-        } else {
-            self.standing
-        };
-        let mut counts = [(0, 0); KINDS];
-        for (i, record) in self.records.iter().enumerate() {
-            let kind = &mut counts[usize::from(record.kind()) % KINDS];
-            kind.0 += 1;
-            kind.1 += u32::from(i < drawn);
+    /// How many records there are of each kind.
+    pub(crate) fn counts(&self) -> [u32; KINDS] {
+        let mut counts = [0; KINDS];
+        for record in &self.records {
+            counts[usize::from(record.kind()) % KINDS] += 1;
         }
         counts
     }
@@ -212,33 +162,26 @@ impl Library {
 #[derive(Clone, Default)]
 pub(crate) struct GraphData {
     library: Arc<Library>,
-    count: usize,
 }
 
 impl GraphData {
-    pub(crate) fn new(library: Arc<Library>, with_unlinked: bool) -> Self {
-        let count = if with_unlinked {
-            library.records.len()
-        } else {
-            library.standing
-        };
-        Self { library, count }
+    pub(crate) fn new(library: Arc<Library>) -> Self {
+        Self { library }
     }
 
     /// The same with the kinds in `hidden` (a bit each) left out.
-    pub(crate) fn view(library: Arc<Library>, hidden: u8, with_unlinked: bool) -> Self {
+    pub(crate) fn view(library: Arc<Library>, hidden: u8) -> Self {
         let absent = hidden == 0
             || !library
                 .records
                 .iter()
                 .any(|record| hidden & (1 << record.kind()) != 0);
         if absent {
-            Self::new(library, with_unlinked)
+            Self::new(library)
         } else {
-            Self::new(Arc::new(library.without(hidden)), with_unlinked)
+            Self::new(Arc::new(library.without(hidden)))
         }
     }
-
     /// The title the host holds for node `i`; `None` for a note.
     pub(crate) fn title(&self, i: usize) -> Option<&str> {
         let record = self.records().get(i)?;
@@ -249,11 +192,11 @@ impl GraphData {
     }
 
     pub(crate) fn len(&self) -> usize {
-        self.count
+        self.library.records.len()
     }
 
     pub(crate) fn records(&self) -> &[Record] {
-        &self.library.records[..self.count]
+        &self.library.records
     }
 
     pub(crate) fn links(&self) -> &Arc<[[u32; 2]]> {
@@ -261,11 +204,7 @@ impl GraphData {
     }
 
     pub(crate) fn id(&self, i: usize) -> Option<&str> {
-        if i < self.count {
-            self.library.ids.get(i)
-        } else {
-            None
-        }
+        self.library.ids.get(i)
     }
 
     pub(crate) fn library(&self) -> &Arc<Library> {
@@ -274,9 +213,9 @@ impl GraphData {
 
     /// True when both show the same records, in the same order, linked alike.
     pub(crate) fn same_graph(&self, other: &Self) -> bool {
-        self.count == other.count
-            && (Arc::ptr_eq(&self.library, &other.library)
-                || (self.links() == other.links()
-                    && (0..self.count).all(|i| self.id(i) == other.id(i))))
+        Arc::ptr_eq(&self.library, &other.library)
+            || (self.len() == other.len()
+                && self.links() == other.links()
+                && (0..self.len()).all(|i| self.id(i) == other.id(i)))
     }
 }

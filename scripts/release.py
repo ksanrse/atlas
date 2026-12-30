@@ -4,16 +4,13 @@ import argparse
 import json
 import os
 from pathlib import Path
-import plistlib
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 import tomllib
-import zipfile
 
 
 def run(*args):
@@ -244,33 +241,6 @@ def bundle_metadata(root=Path(".")):
     return json.loads((root / "ui" / "nsh.json").read_text("utf-8"))
 
 
-def write_resources(resources, bundle):
-    """The two files a packaged Atlas keeps beside its executable.
-
-    `nsh/app.json` names the app, and `nsh/assets/nsh-updater.json` says where
-    its updates come from: `nsh/updater` reads the second one at run time, and
-    the installer compares it byte for byte with the one it was given before it
-    replaces anything, so an update meant for another build is refused.
-    """
-    nsh = resources / "nsh"
-    (nsh / "assets").mkdir(parents=True, exist_ok=True)
-    (nsh / "app.json").write_text(
-        json.dumps({"id": bundle["id"]}), encoding="utf-8", newline="\n",
-    )
-    updater = bundle.get("updater")
-    if not updater:
-        return
-    config = {
-        "id": bundle["id"], "name": bundle["name"],
-        "version": bundle["version"], "build": bundle.get("build", 1),
-        **updater,
-    }
-    (nsh / "assets" / "nsh-updater.json").write_text(
-        json.dumps(config, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8", newline="\n",
-    )
-
-
 # How long to wait before each new try at a disk image, in seconds.
 DISK_IMAGE_PAUSES = (5, 10, 20, 40)
 DISK_IMAGE_SPARE_KB = 64 * 1024
@@ -310,7 +280,34 @@ def create_disk_image(source, target):
         time.sleep(pause)
 
 
+def output_stem(bundle):
+    """The name `nsh package` gives its desktop outputs (`Atlas`)."""
+    name = "".join(
+        character for character in bundle["name"]
+        if not (ord(character) < 0x20 or 0x7F <= ord(character) <= 0x9F)
+        and character not in '<>:"/\\|?*'
+    ).lstrip().rstrip(". ")
+    return name or "App"
+
+
+def archive_stem(bundle):
+    """The app name as `nsh package` spells it in an update archive's name."""
+    return "".join(
+        character if character.isascii() and character.isalnum() else "-"
+        for character in bundle["name"]
+    )
+
+
 def package(target):
+    """Build the release outputs with `nsh package`, then name them for the updater.
+
+    `nsh package` builds the Rust app, lays out the app and its resources
+    (`nsh/app.json`, `nsh/assets/nsh-updater.json`), ad-hoc signs macOS and
+    writes the update archive. Its archive carries the app name in title case
+    (`Atlas-...`); an installed Atlas looks for the lower-case
+    `atlas-<version>-<os>-<arch>` name, so rename that copy. The disk image
+    and the Windows installer (NSIS) are ours: `nsh package` has neither.
+    """
     version = tomllib.loads(Path("Cargo.toml").read_text("utf-8"))["package"]["version"]
     version_tuple(version)
     dist = Path("dist")
@@ -319,71 +316,45 @@ def package(target):
     archive_version = bundle["version"]
     if not UPDATE_VERSION.fullmatch(archive_version) or numeric_version(archive_version) != version:
         raise ValueError(f"Expected a bundle version of {version}, got {archive_version!r}")
+    platform = PLATFORMS[target]
+    # Absolute: `actool` hands the `.icon` to a daemon with a folder of its own.
+    ui = str(Path("ui").resolve())
+    if "windows" in target:
+        command = ["nsh", "package", ui, "--target", "windows", "-o", str(dist)]
+        extension = ".zip"
+    elif "apple" in target:
+        command = [
+            "nsh", "package", ui, "--target", "macos", "--arch", "arm64",
+            "--sign", "-", "-o", str(dist),
+        ]
+        extension = ".tar.gz"
+    else:
+        command = ["nsh", "package", ui, "--target", "linux", "-o", str(dist)]
+        extension = ".tar.gz"
+    subprocess.run(command, check=True)
+    stem = output_stem(bundle)
+    name = f"atlas-{archive_version}-{platform}"
+    archive = dist / f"{name}{extension}"
     # The archive's name is what `nsh update-manifest` reads: the version the
     # app carries, including a nightly suffix.
-    name = f"atlas-{archive_version}-{PLATFORMS[target]}"
-    binary = Path("target") / target / "release" / ("atlas.exe" if "windows" in target else "atlas")
+    produced = dist / f"{archive_stem(bundle)}-{archive_version}-{platform}{extension}"
+    if not produced.is_file():
+        raise SystemExit(f"nsh package produced no {produced.name} in {dist}")
+    # Rename through a distinct temporary name: on case-insensitive filesystems
+    # (macOS, Windows) `Atlas-...` and `atlas-...` are the same file, so
+    # unlinking the destination first would delete the archive just built.
+    staging = dist / f".{archive.name}.rename"
+    staging.unlink(missing_ok=True)
+    produced.replace(staging)
+    archive.unlink(missing_ok=True)
+    staging.replace(archive)
     if "windows" in target:
-        # One directory on top, as an update archive wants it: the executable
-        # with the resources beside it, exactly as they sit once installed.
-        app = dist / "Atlas"
-        shutil.rmtree(app, ignore_errors=True)
-        app.mkdir(parents=True)
-        shutil.copy2(binary, app / "atlas.exe")
-        write_resources(app, bundle)
-        with zipfile.ZipFile(dist / f"{name}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-            for path in sorted(app.rglob("*")):
-                if path.is_file():
-                    archive.write(path, path.relative_to(dist).as_posix())
-        # `dist/Atlas` stays: the Windows installer packs the same tree, so the
-        # executable and the resources arrive in one piece.
+        # NSH writes a convenience `<app>.zip` and an Inno Setup installer
+        # beside the update archive. Atlas publishes its NSIS `Atlas-Setup-*`
+        # installer instead, so neither transient file may reach the release.
+        for leftover in (f"{stem}.zip", f"{stem}.iss", f"{stem}-setup.exe"):
+            (dist / leftover).unlink(missing_ok=True)
     elif "apple" in target:
-        app = dist / "Atlas.app"
-        contents = app / "Contents"
-        (contents / "MacOS").mkdir(parents=True, exist_ok=True)
-        executable = contents / "MacOS" / "atlas"
-        shutil.copy2(binary, executable)
-        executable.chmod(0o755)
-        # CFBundleIconFile + Contents/Resources/atlas.icns — without them the
-        # app shows the generic blank icon. windows/app-icon.png is already
-        # squircle-masked full-canvas art, so sips + iconutil suffice.
-        iconset = dist / "atlas.iconset"
-        iconset.mkdir(exist_ok=True)
-        for size in (16, 32, 128, 256, 512):
-            for scale, pixels in ((1, size), (2, size * 2)):
-                icon_name = f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"
-                subprocess.run(
-                    ["sips", "-z", str(pixels), str(pixels), "windows/app-icon.png",
-                     "--out", str(iconset / icon_name)],
-                    check=True, capture_output=True,
-                )
-        resources = contents / "Resources"
-        resources.mkdir(exist_ok=True)
-        # Before the signature: a resource added afterwards leaves the bundle
-        # signed over files it no longer holds.
-        write_resources(resources, bundle)
-        subprocess.run(
-            ["iconutil", "-c", "icns", str(iconset), "-o", str(resources / "atlas.icns")],
-            check=True,
-        )
-        shutil.rmtree(iconset)
-        with (contents / "Info.plist").open("wb") as plist:
-            plistlib.dump({
-                "CFBundleName": "Atlas", "CFBundleDisplayName": "Atlas",
-                "CFBundleIdentifier": "com.mundus.atlas",
-                "CFBundleExecutable": "atlas", "CFBundlePackageType": "APPL",
-                "CFBundleIconFile": "atlas",
-                "CFBundleShortVersionString": version, "CFBundleVersion": version,
-                "NSHumanReadableCopyright": "Сделано ksanrse",
-                "NSHighResolutionCapable": True,
-                # macOS asks for the microphone only when the bundle says why
-                # it wants it: without the key the journal's recorder is
-                # refused and no voice note can be made.
-                "NSMicrophoneUsageDescription": "Atlas записывает голосовые заметки в дневник.",
-            }, plist)
-        subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
-        with tarfile.open(dist / f"{name}.tar.gz", "w:gz") as archive:
-            archive.add(app, arcname=app.name)
         # The disk image is what a person downloads and drags to Applications:
         # a tarball of a bundle hides that the bundle is the app. The image
         # holds the app beside a shortcut to /Applications, so the drag has an
@@ -391,6 +362,9 @@ def package(target):
         # what it is and which version it carries, while the `.tar.gz` beside
         # it keeps the `<name>-<version>-<os>-<arch>` form that
         # `nsh update-manifest` reads.
+        app = dist / f"{stem}.app"
+        if not app.is_dir():
+            raise SystemExit(f"nsh package produced no {app.name} in {dist}")
         image = dist / "Atlas-image"
         shutil.rmtree(image, ignore_errors=True)
         shutil.copytree(app, image / app.name, symlinks=True)
@@ -398,15 +372,7 @@ def package(target):
         create_disk_image(image, dist / f"Atlas-{archive_version}.dmg")
         shutil.rmtree(image)
     else:
-        # As on Windows: one directory, the executable and the resources in it.
-        app = dist / "Atlas"
-        shutil.rmtree(app, ignore_errors=True)
-        app.mkdir(parents=True)
-        shutil.copy2(binary, app / "atlas")
-        write_resources(app, bundle)
-        with tarfile.open(dist / f"{name}.tar.gz", "w:gz") as archive:
-            archive.add(app, arcname=app.name)
-        shutil.rmtree(app)
+        (dist / f"{stem}.tar.gz").unlink(missing_ok=True)
 
 
 def update_archives(dist=Path("dist")):

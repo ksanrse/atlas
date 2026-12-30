@@ -29,7 +29,14 @@ fn tree(n: u32) -> Arc<[[u32; 2]]> {
 }
 
 fn lay(start: &[[f32; 2]], links: &Arc<[[u32; 2]]>, alpha: f32) -> Layout {
-    Layout::start(start, &vec![6.0; start.len()], links.clone(), &[], alpha)
+    Layout::start(
+        Params::default(),
+        start,
+        &vec![6.0; start.len()],
+        links.clone(),
+        &[],
+        alpha,
+    )
 }
 
 /// Two linked notes end up a link apart, and a known layout stays put.
@@ -181,4 +188,113 @@ fn a_few_strays_close_an_even_ring() {
         .map(|i| (turns[(i + 1) % 20] - turns[i]).rem_euclid(round))
         .fold(0.0, f32::max);
     assert!(widest < round / 10.0, "{widest}: {turns:?}");
+}
+
+/// Longer links move a resting layout from where it stands.
+#[test]
+fn new_forces_warm_a_known_layout() {
+    let links: Arc<[[u32; 2]]> = vec![[0, 1]].into();
+    let settled = wait(&lay(&[[0.0, 0.0], [1.0, 0.0]], &links, 1.0));
+    let known = lay(&settled, &links, 0.0);
+    let longer = Params::tuned(Some(250.0), None, None, None);
+    known.tune(longer, true);
+    let moved = wait(&known);
+    assert!(apart(moved[0], moved[1]) > apart(settled[0], settled[1]) + 40.0);
+}
+
+/// Notes in a spiral, none on another.
+fn spiral(n: usize) -> Vec<[f32; 2]> {
+    (0..n)
+        .map(|i| {
+            let (sin, cos) = (i as f32 * 2.4).sin_cos();
+            let far = 30.0 * (i as f32 + 0.5).sqrt();
+            [far * cos, far * sin]
+        })
+        .collect()
+}
+
+/// How far the notes are from the origin, on average.
+fn size(places: &[[f32; 2]]) -> f32 {
+    places.iter().map(|p| p[0].hypot(p[1])).sum::<f32>() / places.len() as f32
+}
+
+/// The same forces give a graph of the same size, whatever they were before
+/// and however often they changed on the way; more of a force does more.
+#[test]
+fn the_same_forces_give_the_same_size() {
+    let layout = lay(&spiral(100), &tree(60), 1.0);
+    wait(&layout);
+    let give = |params: Params| {
+        layout.tune(params, true);
+        size(&wait(&layout)[..60])
+    };
+    let same = |a: f32, b: f32| assert!((a / b - 1.0).abs() < 0.1, "{a} and {b}");
+    let repel = |n: f32| Params::tuned(None, Some(n), None, None);
+    let usual = give(repel(330.0));
+    let wide = give(repel(1500.0));
+    assert!(wide > usual * 1.3, "{usual}, {wide}");
+    same(give(repel(320.0)), usual);
+    let pull = |n: f32| Params::tuned(None, None, Some(n), None);
+    let (loose, tight) = (give(pull(0.01)), give(pull(0.2)));
+    assert!(
+        loose > usual * 1.2 && tight < usual * 0.8,
+        "{loose}, {usual}, {tight}"
+    );
+    for step in 0..20 {
+        layout.tune(repel(320.0 + 59.0 * step as f32), true);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    layout.tune(repel(1500.0), true);
+    same(size(&wait(&layout)[..60]), wide);
+}
+
+/// Links shorter than the air between two dots used to end the thread: no
+/// force did anything after that.
+#[test]
+fn the_shortest_links_leave_the_layout_alive() {
+    let layout = lay(&spiral(40), &tree(20), 1.0);
+    wait(&layout);
+    for (link, gap) in [(30.0, 22.0), (30.0, 60.0), (300.0, 0.0)] {
+        layout.tune(Params::tuned(Some(link), None, None, Some(gap)), true);
+        let settled = wait(&layout);
+        assert!(settled.iter().all(|p| p[0].is_finite() && p[1].is_finite()));
+    }
+}
+
+/// The notes without a link walk to their new places.
+#[test]
+fn strays_do_not_jump_to_new_forces() {
+    let layout = lay(&spiral(100), &tree(60), 1.0);
+    let mut last = wait(&layout);
+    let start = last.clone();
+    layout.tune(Params::tuned(None, Some(1500.0), None, None), true);
+    let (mut seen, mut widest) = (0, 0.0f32);
+    loop {
+        let mut now = Vec::new();
+        let (running, version) = layout.read(seen, |p| now.extend_from_slice(p));
+        if version != seen && !now.is_empty() {
+            // A slow machine may miss some of the steps.
+            let steps = if seen == 0 { 1 } else { version - seen } as f32;
+            for i in 60..100 {
+                widest = widest.max(apart(now[i], last[i]) / steps);
+            }
+            (seen, last) = (version, now);
+        }
+        if !running {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(size(&last[60..]) > size(&start[60..]) * 1.2);
+    assert!(widest < 40.0, "{widest}");
+    clear(&last, 60..100);
+}
+
+#[test]
+fn forces_are_held_to_their_bounds() {
+    let held = Params::tuned(Some(f32::NAN), Some(1e9), Some(-1.0), None);
+    let usual = Params::default();
+    assert_eq!(held.link_distance, usual.link_distance);
+    assert_eq!((held.charge, held.gravity), (1500.0, 0.005));
+    assert_eq!(held.padding, usual.padding);
 }

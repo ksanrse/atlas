@@ -11,6 +11,7 @@
 //! several threads and a multilevel start.
 
 pub(crate) mod coarse;
+mod cooling;
 mod forces;
 pub(crate) mod local;
 mod lone;
@@ -24,7 +25,7 @@ use rayon::prelude::*;
 /// How many pieces of work a thread takes at once.
 const GRAIN: usize = 2048;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Params {
     pub(crate) link_distance: f32,
     pub(crate) charge: f32,
@@ -44,6 +45,31 @@ impl Default for Params {
             gravity: 0.04,
             padding: 22.0,
             velocity_keep: 0.6,
+        }
+    }
+}
+
+impl Params {
+    /// The person's four forces, each held to what still gives a picture; one
+    /// not given, or not a number, is the usual.
+    pub(crate) fn tuned(
+        link: Option<f32>,
+        charge: Option<f32>,
+        gravity: Option<f32>,
+        padding: Option<f32>,
+    ) -> Self {
+        let usual = Self::default();
+        let held = |given: Option<f32>, usual: f32, low: f32, high: f32| {
+            given
+                .filter(|n| n.is_finite())
+                .map_or(usual, |n| n.clamp(low, high))
+        };
+        Self {
+            link_distance: held(link, usual.link_distance, 30.0, 300.0),
+            charge: held(charge, usual.charge, 50.0, 1500.0),
+            gravity: held(gravity, usual.gravity, 0.005, 0.2),
+            padding: held(padding, usual.padding, 0.0, 60.0),
+            ..usual
         }
     }
 }
@@ -158,6 +184,13 @@ impl Sim {
         forces::Field::new(&self.tree, &self.pos, &self.mass, dots, &self.params, alpha)
             .repel(&mut self.vel);
         self.advance()
+    }
+
+    /// How far the nodes are from the origin, on average.
+    pub(crate) fn size(&self) -> f32 {
+        let far = |p: &[f32; 2]| f64::from(p[0].hypot(p[1]));
+        let sum: f64 = self.pos.par_iter().with_min_len(GRAIN).map(far).sum();
+        (sum / self.pos.len().max(1) as f64) as f32
     }
 
     /// Link springs and gravity. Each node gathers its own pull, so no two

@@ -51,10 +51,6 @@ pub(crate) struct Leave {
 }
 
 impl Leave {
-    pub(crate) fn idle(&self) -> bool {
-        self.held.is_none()
-    }
-
     /// A second quit joins the wait under way: it neither starts another nor
     /// gets past it.
     pub(crate) fn ask(&mut self, way: Way) -> (Answer, Option<Turn>) {
@@ -107,7 +103,6 @@ impl Leave {
 
     /// The question went away unanswered: a quit from outside the app takes the
     /// sheet down before it asks. The wait goes on, and the question is owed.
-    #[cfg(any(target_os = "macos", test))]
     pub(crate) fn dismissed(&mut self, turn: Turn) -> bool {
         match &mut self.held {
             Some(held) if held.turn == turn && held.asking => {

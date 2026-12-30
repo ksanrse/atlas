@@ -57,7 +57,7 @@ const dark = signal(true);
 const colors = () =>
   dark()
     ? { ...fallback.colors, foreground: "#fefefe" }
-    : { ...fallback.colors, foreground: "#010101" };
+    : { ...fallback.colors, foreground: "#010101", muted: "#707070" };
 
 mount(() => (
   <View class="h-full w-full">

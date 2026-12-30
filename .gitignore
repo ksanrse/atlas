@@ -10,8 +10,8 @@ __pycache__/
 _ref/
 .nsh/
 
-# Build artifacts from `nsh build`; bundle.js and bundle.nshc are the ones
-# that ship (the binary embeds the bytecode).
+# Build artifacts from `nsh build`.
+ui/bundle.js
 ui/bundle.js.map
 ui/app.json
 

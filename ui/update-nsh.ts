@@ -1,4 +1,5 @@
 import { openUrl } from "nsh";
+import { Application } from "nsh/desktop";
 import {
   checkForUpdate,
   downloadUpdate,
@@ -11,10 +12,10 @@ import type { UpdatePorts } from "./update-settings";
 /// The real ports: `nsh/updater` finds, downloads and stages the release, and
 /// the host ends the run. The app's own version comes from `nsh-updater.json`,
 /// which the release lays beside the executable.
-export function nshUpdatePorts(
-  command: (name: string, args?: unknown) => void,
-  source?: { commit: () => string | null; commitTime: () => string | null },
-): UpdatePorts {
+export function nshUpdatePorts(source?: {
+  commit: () => string | null;
+  commitTime: () => string | null;
+}): UpdatePorts {
   return {
     version: () => shellInfo().version ?? null,
     build: () => shellInfo().build ?? null,
@@ -40,7 +41,10 @@ export function nshUpdatePorts(
         onProgress(progress.received, progress.total ?? null),
       ),
     installOnQuit: () => installOnQuit(),
-    quit: (relaunch) => command("app.quit", { relaunch }),
+    quit: (relaunch) => {
+      if (relaunch) Application.restart();
+      else Application.quit();
+    },
     open: (url) => {
       void openUrl(url);
     },

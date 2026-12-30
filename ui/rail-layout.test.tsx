@@ -9,7 +9,7 @@ import { CARD_GAP, SIDEBAR_WIDTH, TITLEBAR_HEIGHT } from "./chrome";
 import { RAIL_WIDTH } from "./navigation-rail";
 
 test("rail layout places sidebar inside the desktop card below the titlebar", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -54,7 +54,7 @@ test("rail layout places sidebar inside the desktop card below the titlebar", as
 });
 
 test("rail layout keeps spaces mode unaffected with outer sidebar", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -68,7 +68,7 @@ test("rail layout keeps spaces mode unaffected with outer sidebar", async () => 
 });
 
 test("rail layout transitions smoothly between rail, spaces, and palette", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -126,7 +126,7 @@ test("rail layout transitions smoothly between rail, spaces, and palette", async
 });
 
 test("rail layout keeps the foot buttons in the rail's bottom-left corner", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
@@ -158,7 +158,7 @@ test("rail layout keeps the foot buttons in the rail's bottom-left corner", asyn
 });
 
 test("rail layout leaves the foot buttons in the sidebar for spaces", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,

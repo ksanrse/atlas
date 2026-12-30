@@ -3,9 +3,14 @@ import { defineExtension, insertContent } from "nsh/base";
 import type { RichNodeViewProps } from "nsh/base";
 import { headingFontSize, headingLineHeight, textSize } from "./reading-size";
 import { colorAlpha } from "./chrome";
+import {
+  isPicture,
+  pictureFromStore,
+  pictureToStore,
+} from "./note-picture-store";
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
-import { LINK_LINE, NOTE_WEIGHT } from "./note-look";
+import { LINK_LINE, LINK_THICKNESS, NOTE_WEIGHT } from "./note-look";
 import type { PickerRow } from "./note-picker";
 import type { ThemeColors } from "./themes";
 
@@ -43,6 +48,8 @@ type MentionLibrary = {
 let library: MentionLibrary;
 let palette: () => ThemeColors;
 let onDark: () => boolean;
+/// The colors of the page a note is read on.
+export const pageColors = () => palette();
 /// The colors of the page the mentions stand on.
 export function bindMentionColors(
   next: () => ThemeColors,
@@ -55,6 +62,9 @@ export function bindMentionColors(
 export function bindMentionLibrary(next: MentionLibrary) {
   library = next;
 }
+
+/// The note's name now, or null when the library has no such note.
+export const noteTitle = (id: string) => library.title(id);
 
 const mentionLabel = (node: DocNode) =>
   (node.type === MENTION ? library.title(String(node.attrs?.id)) : null) ??
@@ -118,6 +128,7 @@ function joinNames(node: DocNode): DocNode {
 /// The stored document as the editor takes it.
 export function mentionsFromLinks(doc: unknown): unknown {
   return mapNodes(joinNames(doc as DocNode), (leaf, before, after) => {
+    if (isPicture(leaf)) return pictureFromStore(leaf);
     const link = linkOf(leaf);
     if (!link) return leaf;
     const href = String(link.attrs?.href);
@@ -148,6 +159,7 @@ export function mentionsFromLinks(doc: unknown): unknown {
 /// The editor's document as the Engine stores it.
 export function mentionsToLinks(doc: unknown): unknown {
   return mapNodes(doc as DocNode, (leaf) => {
+    if (isPicture(leaf)) return pictureToStore(leaf);
     if (!isMention(leaf)) return leaf;
     const href = isSite(leaf)
       ? String(leaf.attrs?.href)
@@ -281,6 +293,7 @@ export function MentionLink(props: {
           color: ink(),
           textDecorationLine: props.gone ? "none" : "underline",
           textDecorationColor: props.lit ? ink() : colorAlpha(ink(), LINK_LINE),
+          textDecorationThickness: LINK_THICKNESS,
         }}
       >
         {props.label}
@@ -343,6 +356,7 @@ export function mentionRows(query: string): PickerRow[] {
       label: note.title,
       spoken: `Сослаться на «${note.title}»`,
       icon: "note" as const,
+      note,
       make: () =>
         insertContent([
           { type: MENTION, attrs: { id: note.id, label: note.title } },

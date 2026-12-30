@@ -19,6 +19,7 @@ mount(() => (
       onUpdate={() => {}}
       onDelete={() => {}}
       onRetrySave={() => {}}
+      onOpenNote={() => {}}
       recording={() => false}
       level={() => 0}
       elapsed={() => 0}

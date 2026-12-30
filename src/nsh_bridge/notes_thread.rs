@@ -5,15 +5,15 @@
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
 use serde_json::Value;
 
 use super::note_search::Shown;
 use super::note_write::Kept;
 use super::notes_feed::{send_first, send_list, send_unread, Sent};
 use super::{
-    demo_notes, demo_store, emit_storage, graph_profile, note_body, note_json, note_write,
-    stress_notes, Feed, JournalRequest,
+    demo_notes, demo_store, emit_storage, note_body, note_json, note_write, stress_notes, Feed,
+    JournalRequest,
 };
 use crate::store::{
     Clock, Engine, EngineError, News, NoteEdits, NoteReader, NoteRow, NoteShelf, Wake,
@@ -42,32 +42,33 @@ pub(super) fn read_engine(
     clock: &Clock,
     notes: Sender<NotesRequest>,
     journal: Sender<JournalRequest>,
+    arrived: impl FnMut(String) + Send + 'static,
 ) -> NoteReader {
     let top = notes.clone();
     let first = move |rows: &[Arc<NoteRow>]| {
         let _ = top.send(NotesRequest::First(rows.to_vec()));
     };
-    NoteReader::start(Engine::default, clock.clone(), first, move |told| {
-        let (rows, news) = match told.reading {
-            Ok(reading) => (Ok(reading.notes), Ok(reading.entries)),
-            Err(error) => (Err(error.clone()), Err(error)),
-        };
-        let _ = notes.send(NotesRequest::Read(rows));
-        let check = told.check;
-        let _ = journal.send(JournalRequest::Read { check, news });
-    })
+    NoteReader::start(
+        Engine::default,
+        clock.clone(),
+        first,
+        move |told| {
+            let (rows, news) = match told.reading {
+                Ok(reading) => (Ok(reading.notes), Ok(reading.entries)),
+                Err(error) => (Err(error.clone()), Err(error)),
+            };
+            let _ = notes.send(NotesRequest::Read(rows));
+            let check = told.check;
+            let _ = journal.send(JournalRequest::Read { check, news });
+        },
+        arrived,
+    )
 }
 
 /// No Engine in the demo: the notes stay in memory, so the screen reacts to its
 /// own writes.
-pub(super) fn demo(
-    context: ComponentContext,
-    feed: Feed,
-    shown: Shown,
-    requests: Receiver<NotesRequest>,
-) {
-    let notes = graph_profile::stress().chain(demo_notes());
-    let mut store = demo_store::DemoStore::new(notes);
+pub(super) fn demo(context: Events, feed: Feed, shown: Shown, requests: Receiver<NotesRequest>) {
+    let mut store = demo_store::DemoStore::new(demo_notes());
     let publish = move |rows: &[Arc<NoteRow>]| {
         shown.publish(rows);
         feed.publish(rows);
@@ -119,7 +120,7 @@ pub(super) fn demo(
 }
 
 pub(super) fn start(
-    context: ComponentContext,
+    context: Events,
     feed: Feed,
     shown: Shown,
     requests: Receiver<NotesRequest>,
@@ -149,7 +150,7 @@ pub(super) fn start(
 }
 
 struct Library {
-    context: ComponentContext,
+    context: Events,
     feed: Feed,
     engine: Engine,
     notes: Kept,

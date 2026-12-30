@@ -4,12 +4,12 @@
 
 use std::sync::OnceLock;
 
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
 use serde_json::{json, Value};
 
 use crate::link_preview::{cache_folder, dark, Fetcher, Previews};
 
-pub(super) fn ask(args: &Value, context: ComponentContext, demo: bool) {
+pub(super) fn ask(args: &Value, context: Events, demo: bool) {
     // One service for the process: two windows on one note share its cache and
     // its requests in flight.
     static PREVIEWS: OnceLock<Previews> = OnceLock::new();

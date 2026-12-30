@@ -7,6 +7,7 @@ import {
   effect,
   keymap,
   signal,
+  type Point,
 } from "nsh";
 import { Input } from "nsh/base";
 import { Glyph } from "./glyph";
@@ -15,6 +16,7 @@ import type { ThemeColors } from "./themes";
 import { mixHex } from "./chrome";
 import { Modal } from "./modal";
 import { noteLabel, type NoteRow, type JournalEntry } from "./state";
+import { journalWords } from "./journal-links";
 import { NOTES_LOADING, noteSearch } from "./note-search";
 import { apple, keyLabel } from "./app-shortcuts";
 
@@ -83,6 +85,8 @@ export function QuickSearch(props: {
   onNote: (id: string) => void;
   onJournal: (entryId: string) => void;
   onDismiss: () => void;
+  /// The press on its button, when that is what opened it.
+  from?: Point;
 }) {
   const query = signal("");
   const selectedIndex = signal(0);
@@ -166,9 +170,10 @@ export function QuickSearch(props: {
     let count = 0;
     // The journal arrives oldest first; a capped list has to start at today.
     for (const entry of [...props.journal].reverse()) {
-      if (!entry.text.toLocaleLowerCase().includes(needle())) continue;
+      const words = journalWords(entry.text);
+      if (!words.toLocaleLowerCase().includes(needle())) continue;
       list.push({
-        label: entry.text.replace(/\s+/g, " ").trim().slice(0, 140),
+        label: words.replace(/\s+/g, " ").trim().slice(0, 140),
         icon: "journal",
         group: "Дневник",
         select: () => props.onJournal(String(entry.id)),
@@ -205,6 +210,8 @@ export function QuickSearch(props: {
   return (
     <Modal
       flush
+      frosted
+      from={props.from}
       topInset={110}
       colors={props.colors}
       onDismiss={props.onDismiss}

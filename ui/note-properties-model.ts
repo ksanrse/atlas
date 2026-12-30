@@ -1,8 +1,7 @@
 // A note's properties: each one has a key that never changes, and a label
 // looked up by the interface language. Russian is the only language so far.
-import { signal } from "nsh";
+import { signal, Storage } from "nsh";
 import type { NoteRow } from "./state";
-import type { ThemeColors } from "./themes";
 
 export type Language = "ru";
 export const LANGUAGE: Language = "ru";
@@ -49,7 +48,20 @@ export function propertyValue(
   return dates[LANGUAGE](iso) || "—";
 }
 
-/// The colour of a type, the one the graph paints its notes with.
-export function typeColor(type: "note", colors: ThemeColors): string {
-  return colors.types[type];
+/// How the properties stand under the title: one after another in a line, or
+/// a row each with its name.
+export type PropertyView = "line" | "list";
+const VIEW_KEY = "mundus.atlas.notes.properties.v1";
+
+export const propertyView = signal<PropertyView>("line");
+let viewChosen = false;
+void Storage.getItem(VIEW_KEY).then((stored) => {
+  // A choice made meanwhile is the newer one.
+  if (stored === "list" && !viewChosen) propertyView.set(stored);
+});
+
+export function setPropertyView(view: PropertyView) {
+  viewChosen = true;
+  propertyView.set(view);
+  void Storage.setItem(VIEW_KEY, view);
 }

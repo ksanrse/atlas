@@ -2,10 +2,11 @@ import { expect, open, test } from "nsh/test";
 import { SIDEBAR_WIDTH } from "./chrome";
 
 test("the palette button rides in beside the toggle as the sidebar hides", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,
+    clock: {},
     storage: { "mundus.atlas.layout.v1": "palette" },
   });
   const palette = "label:Командная палитра";
@@ -29,10 +30,19 @@ test("the palette button rides in beside the toggle as the sidebar hides", async
   // Escape leaves the palette though its field has the keyboard.
   await app.keyboard.press("escape");
   await app.waitUntil(() => !app.shows("label:Поисковый запрос"));
+  // So does a press outside; the palette is seen on its way back.
+  await app.press(palette);
+  await app.waitFor("label:Поисковый запрос");
+  app.clock!.pause();
+  await app.press("label:Закрыть диалог", { position: { x: 20, y: 400 } });
+  await app.clock!.runFor(50);
+  expect(app.shows("label:Поисковый запрос")).toBe(true);
+  await app.clock!.runFor(100);
+  expect(app.shows("label:Поисковый запрос")).toBe(false);
 });
 
 test("a titlebar button names itself and its key after a pause", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./test-app.tsx", {
     platform: "macos",
     width: 1200,
     height: 800,

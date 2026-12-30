@@ -14,8 +14,8 @@ pub(super) use worker::start_worker;
 
 use std::{path::PathBuf, sync::mpsc::Sender};
 
-use gpui::{App, PathPromptOptions};
-use nsh_platform_gpui::ComponentContext;
+use crate::host::Events;
+use nsh_core::prelude::{file_dialog, spawn, ModuleCx};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -80,12 +80,12 @@ pub(super) enum Request {
 }
 
 pub(super) struct Bridge {
-    context: ComponentContext,
+    context: Events,
     requests: Sender<Request>,
 }
 
 impl Bridge {
-    pub(super) fn new(context: ComponentContext, feed: Feed) -> Self {
+    pub(super) fn new(context: Events, feed: Feed) -> Self {
         let event_context = context.clone();
         let requests = start_worker(move |event, value| {
             // A failed reading is not an empty library.
@@ -97,17 +97,17 @@ impl Bridge {
         Self { context, requests }
     }
 
-    pub(super) fn command(&self, name: &str, args: &Value, cx: &mut App) {
+    pub(super) fn command(&self, name: &str, args: &Value, _cx: &mut ModuleCx) {
         match name {
             "games.pick" => {
                 if let Some(path) = args.get("path").and_then(Value::as_str) {
                     let _ = self.requests.send(Request::PickPath(path.to_owned()));
                 }
             }
-            "games.browse" => pick_paths(cx, false, self.requests.clone(), self.context.clone()),
+            "games.browse" => pick_paths(false, self.requests.clone(), self.context.clone()),
             "games.browse-folder" => {
                 eprintln!("atlas: games.browse-folder asked");
-                pick_paths(cx, true, self.requests.clone(), self.context.clone())
+                pick_paths(true, self.requests.clone(), self.context.clone())
             }
             "games.launch" => {
                 if let Some(path) = args.get("path").and_then(Value::as_str) {
@@ -132,52 +132,43 @@ impl Bridge {
 /// Asks for a game file, or for the folder it lives in; the folder is then
 /// searched by [`crate::games::exes_in`] and every executable found becomes a
 /// pick for the "which file launches it" dialog.
-fn pick_paths(cx: &mut App, folder: bool, requests: Sender<Request>, context: ComponentContext) {
+fn pick_paths(folder: bool, requests: Sender<Request>, context: Events) {
     eprintln!(
         "atlas: opening the {} prompt",
         if folder { "folder" } else { "file" }
     );
-    let receiver = cx.prompt_for_paths(PathPromptOptions {
-        files: !folder,
-        directories: folder,
-        multiple: false,
-        prompt: Some(
-            if folder {
-                "Выберите папку с игрой"
-            } else {
-                "Выберите exe-файл игры"
-            }
-            .into(),
-        ),
-    });
-    cx.spawn(async move |_cx| match receiver.await {
-        Ok(Ok(Some(paths))) => {
-            eprintln!("atlas: path prompt returned {} path(s)", paths.len());
-            if folder {
-                if let Some(path) = paths.first() {
-                    let _ = requests.send(Request::PickPath(path.display().to_string()));
+    let title = if folder {
+        "Выберите папку с игрой"
+    } else {
+        "Выберите exe-файл игры"
+    };
+    let dialog = file_dialog().title(title).button_label("Выбрать");
+    spawn(async move {
+        let answer = if folder {
+            dialog.open_folder().await.map(|path| {
+                path.map(|path| Request::PickPath(path.display().to_string()))
+                    .into_iter()
+                    .collect::<Vec<_>>()
+            })
+        } else {
+            dialog.open_file().await.map(|path| {
+                path.map(|path| Request::PickPaths(vec![path]))
+                    .into_iter()
+                    .collect::<Vec<_>>()
+            })
+        };
+        match answer {
+            Ok(requests_to_send) => {
+                for request in requests_to_send {
+                    let _ = requests.send(request);
                 }
-            } else {
-                let _ = requests.send(Request::PickPaths(paths));
+            }
+            Err(error) => {
+                eprintln!("atlas: path prompt failed: {error}");
+                context.emit("imported", json!({"ok":false,"legacy":false,"error":error}));
             }
         }
-        Ok(Ok(None)) => eprintln!("atlas: path prompt cancelled"),
-        Ok(Err(error)) => {
-            eprintln!("atlas: path prompt failed: {error}");
-            context.emit(
-                "imported",
-                json!({"ok":false,"legacy":false,"error":error.to_string()}),
-            );
-        }
-        Err(error) => {
-            eprintln!("atlas: path prompt channel failed: {error}");
-            context.emit(
-                "imported",
-                json!({"ok":false,"legacy":false,"error":error.to_string()}),
-            );
-        }
-    })
-    .detach();
+    });
 }
 
 pub(super) fn enqueue(requests: &Sender<Request>, name: &str, args: &Value) -> Result<(), String> {

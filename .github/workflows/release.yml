@@ -30,6 +30,11 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: '0'
+  # `nsh package` builds the generated workspace under `ui/.nsh/rust`; keep
+  # Cargo's target directory at the repository root so rust-cache saves and
+  # restores it instead of an uncached `ui/target`. UI edits do not change the
+  # cache key, which hashes Cargo.lock and the manifests.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
   RELEASE_CHANNEL: ${{ github.event_name == 'schedule' && 'nightly' || inputs.channel }}
 
 jobs:
@@ -57,6 +62,7 @@ jobs:
           python-version: '3.12'
       - name: Test version rules
         run: |
+          python scripts/test_nsh_version.py
           python scripts/test_release.py
           python scripts/test_release_notes.py
       - name: Plan release
@@ -129,8 +135,21 @@ jobs:
           if ! xcrun --find metal; then
             xcodebuild -downloadComponent MetalToolchain
           fi
-      - name: Release build
-        run: cargo build --locked --release --bin atlas --target "$BUILD_TARGET"
+      - name: LLVM for bindgen (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # The runner's nsh-js uses QuickJS, whose bindgen needs libclang.
+          $llvm = "${env:ProgramFiles}\LLVM\bin"
+          if (-not (Test-Path (Join-Path $llvm "libclang.dll"))) {
+            choco install llvm --no-progress -y
+          }
+          if (-not (Test-Path (Join-Path $llvm "libclang.dll"))) {
+            throw "libclang.dll not found at $llvm"
+          }
+          "LIBCLANG_PATH=$llvm" >> $env:GITHUB_ENV
+          "RUST_MIN_STACK=268435456" >> $env:GITHUB_ENV
+      - uses: ./.github/actions/nsh-cli
       - name: Package
         run: python scripts/release.py package "$BUILD_TARGET"
       - name: Installer (Windows)
@@ -143,15 +162,16 @@ jobs:
           # VIProductVersion takes four numbers, so both go in.
           $version = $env:RELEASE_TAG.Substring(1)
           $numeric = $env:RELEASE_VERSION
-          $exe = Join-Path $PWD "target\$env:BUILD_TARGET\release\atlas.exe"
+          $payload = Join-Path $PWD "dist\Atlas"
+          $exe = Join-Path $payload "Atlas.exe"
           $out = Join-Path $PWD "dist\Atlas-Setup-$version.exe"
-          if (-not (Test-Path $exe)) { throw "no binary at $exe" }
+          if (-not (Test-Path $exe)) { throw "no executable at $exe" }
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" `
             /DVERSION="$version" `
             /DNUMERIC_VERSION="$numeric" `
             /DEXE="$exe" `
             /DOUT="$out" `
-            /DPAYLOAD="$(Join-Path $PWD 'dist\Atlas')" `
+            /DPAYLOAD="$payload" `
             (Join-Path $PWD "scripts\atlas.nsi")
           if (-not (Test-Path $out)) { throw "NSIS produced no installer" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -187,15 +207,6 @@ jobs:
         # The bundle carries the tag's version: a nightly names itself there, and
         # that is the version an update compares itself with.
         run: python scripts/release.py set "$RELEASE_VERSION" --bundle "${RELEASE_TAG#v}"
-      - name: nsh version
-        id: nsh
-        run: |
-          set -euo pipefail
-          # The same nsh the desktop crates resolve to: the phone runtime and CLI
-          # come prebuilt from that release, so no Rust or NDK build runs here.
-          version=$(python3 scripts/nsh_version.py)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "nsh $version, from Cargo.lock"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
@@ -204,7 +215,8 @@ jobs:
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          if [ ! -d "$sdk/platforms/android-35" ] || ! compgen -G "$sdk/build-tools/35.*" > /dev/null; then
+          if [ ! -d "$sdk/platforms/android-35" ] \
+            || ! compgen -G "$sdk/build-tools/35.*" > /dev/null; then
             sdkmanager=$(command -v sdkmanager || echo "$sdk/cmdline-tools/latest/bin/sdkmanager")
             if [ ! -x "$sdkmanager" ]; then
               sudo apt-get update
@@ -226,7 +238,8 @@ jobs:
             echo "ANDROID_HOME=$sdk"
             echo "ANDROID_SDK_ROOT=$sdk"
           } >> "$GITHUB_ENV"
-      - uses: ./.github/actions/nsh-cli
+      - id: nsh
+        uses: ./.github/actions/nsh-cli
       - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ~/nsh/runtime/android
@@ -267,6 +280,16 @@ jobs:
           # next build of the same version and a reset run counter cannot put
           # it below what a phone already has installed.
           build=$(python scripts/release.py version-code "$RELEASE_VERSION" "$BUILD_NUMBER")
+          # The phone's screen uses none of Atlas's Rust, and with the crate
+          # listed nsh would build it for the phone. Without it the ready-made
+          # runtime is packed, and no Rust or NDK is needed here.
+          python - <<'PY'
+          import json, pathlib
+          path = pathlib.Path("ui/nsh.json")
+          app = json.loads(path.read_text("utf-8"))
+          del app["dependencies"]
+          path.write_text(json.dumps(app, ensure_ascii=False, indent=2) + "\n", "utf-8")
+          PY
           nsh package --target android ui/Mobile.tsx \
             --keystore /opt/atlas-keystore.jks \
             --key-alias "$ATLAS_KEY_ALIAS" \

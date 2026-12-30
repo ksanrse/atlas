@@ -1,94 +1,115 @@
 import { Text, View } from "nsh";
-import type { Backlink } from "./note-backlinks";
 import { Glyph } from "./glyph";
+import type { Backlink } from "./note-backlinks";
 import type { ThemeColors } from "./themes";
 
-/// «Где упоминается»: the notes that name the open one, after its text and
-/// scrolling with it.
+/// «Где упоминается»: a line at the foot of the open note with how many notes
+/// and journal entries name it; a press unfolds them as a table right under it.
 
-const ROW = 46;
-/// The room the block takes: the page keeps it free under the text.
-export const backlinksHeight = (count: number) => 59 + ROW * count;
+const LINE = 32;
+const GAP = 4;
+const FOOT = 16;
+const ROW = 36;
+const BORDER = 1;
+
+const tableHeight = (count: number) => count * ROW + 2 * BORDER;
+
+/// The room the block takes at the page's foot.
+export const backlinksHeight = (count: number, open: boolean) =>
+  LINE + (open ? GAP + tableHeight(count) : 0) + FOOT;
 
 export function NoteBacklinks(props: {
   colors: ThemeColors;
   items: Backlink[];
-  /// The open note's name, as the line that links to it says it.
-  name: string;
   title(id: string): string;
   hover: string;
   pad: number;
-  onOpen(id: string): void;
+  open: boolean;
+  onToggle(): void;
+  onOpen(item: Backlink): void;
 }) {
+  const title = (item: Backlink) =>
+    item.day ? `Дневник, ${item.day}` : props.title(item.id);
   return (
     <View
       testID="note-backlinks"
-      class="flex-col"
       style={{
-        height: backlinksHeight(props.items.length),
-        paddingTop: 16,
+        height: backlinksHeight(props.items.length, props.open),
         paddingHorizontal: props.pad,
       }}
     >
       <View
-        class="border-t"
-        style={{ borderColor: props.colors.border, paddingTop: 10 }}
+        role="button"
+        focusable
+        accessibilityLabel={`Где упоминается: ${props.items.length}`}
+        accessibilityState={{ expanded: props.open }}
+        onPress={() => props.onToggle()}
+        class="flex-row items-center justify-between"
+        hoverStyle={{ backgroundColor: props.hover }}
+        style={{
+          height: LINE,
+          marginHorizontal: -8,
+          paddingHorizontal: 8,
+          borderRadius: 8,
+          cursor: "pointer",
+        }}
       >
-        <Text
+        <Text style={{ fontSize: 13, color: props.colors.muted }}>
+          Где упоминается
+        </Text>
+        <Text style={{ fontSize: 13, color: props.colors.muted }}>
+          {String(props.items.length)}
+        </Text>
+      </View>
+      {props.open && (
+        <View
+          testID="note-backlinks-list"
           style={{
-            fontSize: 12,
-            lineHeight: 16,
-            marginBottom: 4,
-            color: props.colors.muted,
+            height: tableHeight(props.items.length),
+            marginTop: GAP,
+            // The names stand under the line's own words.
+            marginHorizontal: -8,
+            borderWidth: BORDER,
+            borderColor: props.colors.border,
+            borderRadius: 8,
+            backgroundColor: props.colors.card,
+            overflow: "hidden",
           }}
         >
-          {`Где упоминается · ${props.items.length}`}
-        </Text>
-        <Each of={props.items} key={(item: Backlink) => item.id}>
-          {(item) => (
-            <View
-              role="button"
-              focusable
-              accessibilityLabel={`Открыть «${props.title(item().id)}»`}
-              onPress={() => props.onOpen(item().id)}
-              class="flex-col justify-center"
-              hoverStyle={{ backgroundColor: props.hover }}
-              style={{
-                height: ROW,
-                marginHorizontal: -8,
-                paddingHorizontal: 8,
-                borderRadius: 8,
-                cursor: "pointer",
-              }}
-            >
-              <View class="flex-row items-center" style={{ gap: 6 }}>
-                <Glyph name="note" size={14} color={props.colors.muted} />
-                <Text
-                  class="min-w-0 flex-1 truncate"
-                  style={{
-                    fontSize: 14,
-                    lineHeight: 20,
-                    color: props.colors.foreground,
-                  }}
-                >
-                  {props.title(item().id)}
-                </Text>
-              </View>
-              <Text
-                class="truncate"
+          <Each of={props.items} key={(item: Backlink) => item.id}>
+            {(item, index) => (
+              <View
+                role="button"
+                focusable
+                accessibilityLabel={`Открыть «${title(item())}»`}
+                onPress={() => props.onOpen(item())}
+                class="flex-row items-center"
+                hoverStyle={{ backgroundColor: props.hover }}
                 style={{
-                  fontSize: 12,
-                  lineHeight: 18,
-                  paddingLeft: 20,
-                  color: props.colors.muted,
+                  height: ROW,
+                  gap: 8,
+                  paddingHorizontal: 8 - BORDER,
+                  borderTopWidth: index() > 0 ? 1 : 0,
+                  borderColor: props.colors.border,
+                  cursor: "pointer",
                 }}
               >
-                {`${item().before}${props.name}${item().after}`}
-              </Text>
-            </View>
-          )}
-        </Each>
-      </View>
+                <Text
+                  class="min-w-0 flex-1 truncate"
+                  style={{ fontSize: 14, color: props.colors.foreground }}
+                >
+                  {title(item())}
+                </Text>
+                <Glyph
+                  name={item().day ? "journal" : "note"}
+                  size={16}
+                  color={props.colors.muted}
+                />
+              </View>
+            )}
+          </Each>
+        </View>
+      )}
     </View>
   );
 }
