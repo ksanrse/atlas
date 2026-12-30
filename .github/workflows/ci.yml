@@ -164,7 +164,11 @@ jobs:
     # repository made a release wait for an unrelated check, and a newer run
     # cancels a pending one there even with cancel-in-progress off. A dry macOS
     # pool is requeue-stranded-jobs.yml's to handle.
-    timeout-minutes: 60
+    # The own Mac runs one job at a time across repositories, and the wait for
+    # its turn counts against this limit.
+    timeout-minutes: >-
+      ${{ fromJSON(matrix.os == 'macos-latest' && github.run_attempt == 1 && needs.prepare.outputs.mac
+      && '150' || '60') }}
     defaults:
       run:
         shell: bash
