@@ -399,16 +399,18 @@ jobs:
           else
             gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft=false --latest
           fi
-      - name: Trial channel pointer (nightly)
-        if: needs.prepare.outputs.prerelease == 'true'
+      - name: Trial channel pointer
         run: |
           set -euo pipefail
-          # The trial channel has one address, whatever the nightly is called:
-          # the release an app is told to read (`updater.channels.beta`).
+          # The trial channel has one address, whatever the build is called:
+          # the release an app is told to read (`updater.channels.beta`). Both
+          # kinds of build move it: a release sorts above its own nightlies, so
+          # a person on trial builds gets it too, instead of being told that
+          # the last nightly is the newest version (v0.0.6, 2026-12-28).
           if gh release view nightly > /dev/null 2>&1; then
             gh release upload nightly dist/latest.json dist/latest.json.sig --clobber
           else
             gh release create nightly --title "Atlas — пробные сборки" --prerelease --latest=false \
-              --notes "Пробный канал: здесь лежит подписанный манифест последней ночной сборки." \
+              --notes "Пробный канал: здесь лежит подписанный манифест последней сборки, ночной или официальной." \
               dist/latest.json dist/latest.json.sig
           fi
