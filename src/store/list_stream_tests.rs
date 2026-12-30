@@ -127,7 +127,7 @@ fn serve(
     ));
     std::fs::create_dir_all(&dir).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let lock = json!({"format_version": 1, "api_version": {"major": 1},
+    let lock = json!({"format_version": 1, "official_build":false, "api_version": {"major": 1},
         "http_port": listener.local_addr().unwrap().port(), "auth_token": "a".repeat(64)});
     std::fs::write(dir.join("engine.lock.json"), lock.to_string()).unwrap();
     let server = std::thread::spawn(move || {
@@ -149,7 +149,7 @@ fn serve(
         answer(stream);
     });
     let mut engine = Engine::with_timeout(timeout);
-    engine.data_dir = Some(dir.clone());
+    engine.data_dir = Some(crate::store::data_dir::admitted(dir.clone()));
     (engine, dir, server)
 }
 

@@ -266,7 +266,7 @@ fn a_demo_never_writes_into_the_real_folder() {
     let given = |_: &str| Some(PathBuf::from("/run"));
     for demo in [true, false] {
         let folder = folder_from(demo, &given).unwrap();
-        assert_eq!(folder, PathBuf::from("/run/Atlas/link-previews"));
+        assert_eq!(folder, PathBuf::from("/run/Atlas Dev/link-previews"));
     }
 }
 

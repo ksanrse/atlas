@@ -1,3 +1,4 @@
+use super::data_dir::{DataDir, Guard, Refused};
 use super::{EngineError, ErrorKind};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -13,6 +14,9 @@ struct LockFile {
     #[serde(default)]
     ws_port: Option<u16>,
     auth_token: String,
+    /// Which kind of build the Engine is; absent before Mundus wrote it.
+    #[serde(default)]
+    official_build: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -29,7 +33,7 @@ pub(super) struct Lock {
 }
 
 pub struct Engine {
-    pub data_dir: Option<PathBuf>,
+    pub(crate) data_dir: Option<DataDir>,
     agent: ureq::Agent,
     /// For answers that grow with the library: the limit is on the silence
     /// between two pieces, not on the whole answer. A big list that is still
@@ -67,12 +71,8 @@ impl Engine {
     }
 
     /// The data dir this client reads discovery from.
-    pub(super) fn directory(&self) -> Result<PathBuf, EngineError> {
-        self.data_dir
-            .clone()
-            .map(Ok)
-            .unwrap_or_else(data_dir)
-            .map_err(|detail| EngineError::local(ErrorKind::NotRunning, detail))
+    fn directory(&self) -> Result<DataDir, EngineError> {
+        self.data_dir.clone().map_or_else(data_dir, Ok)
     }
 
     /// Re-read discovery: the Engine may have restarted on new ports with a
@@ -80,7 +80,7 @@ impl Engine {
     /// requests and the live event socket).
     pub(super) fn lock(&self) -> Result<Lock, EngineError> {
         let directory = self.directory()?;
-        let bytes = std::fs::read(directory.join("engine.lock.json")).map_err(|e| {
+        let bytes = directory.read_lock().map_err(refused)?.map_err(|e| {
             EngineError::local(
                 ErrorKind::NotRunning,
                 format!("engine.lock.json unreadable: {e}"),
@@ -92,6 +92,9 @@ impl Engine {
                 format!("engine.lock.json malformed: {e}"),
             )
         })?;
+        directory
+            .accept_engine(lock.official_build)
+            .map_err(refused)?;
         if lock.format_version != 1
             || lock.api_version.major != 1
             || lock.http_port == 0
@@ -179,54 +182,19 @@ pub(super) fn authorized(request: ureq::Request, lock: &Lock) -> ureq::Request {
         .set("X-Kosmos-Client-Pid", &std::process::id().to_string())
 }
 
-/// Per-OS config dir: `%APPDATA%` (Windows), `~/Library/Application Support`
-/// (macOS), `$XDG_CONFIG_HOME` / `~/.config` (Linux).
-#[cfg(target_os = "windows")]
-pub(crate) fn config_base(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
-    get("APPDATA")
-}
-#[cfg(target_os = "macos")]
-pub(crate) fn config_base(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
-    get("HOME").map(|v| v.join("Library/Application Support"))
-}
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
-pub(crate) fn config_base(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
-    get("XDG_CONFIG_HOME").or_else(|| get("HOME").map(|v| v.join(".config")))
+/// The data dir this run discovers its Engine in.
+fn data_dir() -> Result<DataDir, EngineError> {
+    Guard::this_build()
+        .engine_dir(&|key| std::env::var_os(key).map(PathBuf::from))
+        .map_err(refused)?
+        .ok_or_else(|| {
+            EngineError::local(
+                ErrorKind::NotRunning,
+                format!("Не найдена папка данных {}", crate::brand::NAME),
+            )
+        })
 }
 
-/// Engine data-dir candidates in priority order: `MUNDUS_DATA_DIR` →
-/// `KOSMOS_DATA_DIR` (legacy) → `<config>/Mundus` → `<config>/Kosmos` (legacy).
-// MIGRATION(KOS-267): drop the two legacy candidates after 2026-11-01.
-fn candidates(get: &dyn Fn(&str) -> Option<PathBuf>) -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
-    for key in [
-        crate::brand::DATA_DIR_ENV,
-        crate::brand::LEGACY_DATA_DIR_ENV,
-    ] {
-        if let Some(path) = get(key).filter(|v| !v.as_os_str().is_empty()) {
-            dirs.push(path);
-        }
-    }
-    if let Some(base) = config_base(get) {
-        dirs.push(base.join(crate::brand::DATA_DIR_NAME));
-        dirs.push(base.join(crate::brand::LEGACY_DATA_DIR_NAME));
-    }
-    dirs
-}
-
-/// First candidate holding `engine.lock.json` wins — a new app may still run
-/// against a pre-rename Engine that only wrote the legacy dir. With no lock
-/// anywhere the primary candidate is returned so the caller reports a stable
-/// path (and the missing-lock error stays the same).
-pub(super) fn resolve(get: &dyn Fn(&str) -> Option<PathBuf>) -> Result<PathBuf, String> {
-    let dirs = candidates(get);
-    dirs.iter()
-        .find(|dir| dir.join("engine.lock.json").is_file())
-        .cloned()
-        .or_else(|| dirs.into_iter().next())
-        .ok_or_else(|| format!("Не найдена папка данных {}", crate::brand::NAME))
-}
-
-fn data_dir() -> Result<PathBuf, String> {
-    resolve(&|key| std::env::var_os(key).map(PathBuf::from))
+fn refused(refused: Refused) -> EngineError {
+    EngineError::local(ErrorKind::LiveData, refused.to_string())
 }

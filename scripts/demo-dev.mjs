@@ -52,6 +52,7 @@ if (engine) {
   delete env.ATLAS_DEMO;
   delete env.ATLAS_DEVTASKS;
   env.MUNDUS_DATA_DIR = ENGINE_DIR;
+  delete env.KOSMOS_DATA_DIR;
 } else env.ATLAS_DEMO = "1";
 process.on("exit", () => stopEngine());
 

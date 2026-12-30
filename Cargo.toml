@@ -42,6 +42,14 @@ sha2 = "0.11"
 wgpu = { version = "=30.0.1", default-features = false, features = ["metal", "std", "wgsl"] }
 bytemuck = { version = "1.25", features = ["derive"] }
 
+# The user's own record of their home, and the identity of a folder
+# (`src/store/data_dir/`).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+same-file = "1"
+
 # The Dock's icon (`src/nsh_bridge/app_icon.rs`), at the versions NSH uses.
 [target.'cfg(target_os = "macos")'.dependencies]
 dispatch2 = "0.3.1"

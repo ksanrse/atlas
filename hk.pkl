@@ -71,6 +71,8 @@ local gate = new Mapping<String, Step> {
   // screen sends a command no Rust arm handles. Allowlist with reasons lives
   // in scripts/check-bridge-commands.allow.json.
   ["bridge-commands"] { check = "node scripts/check-bridge-commands.mjs" }
+  // Which Engine the demo may start: never an installed or official one.
+  ["demo-engine"] { check = "node --test scripts/engine-binary.test.mjs" }
   ["ui-test"] {
     // The screens' own tests (headless nsh hosts), through the CLI whose
     // version has to match nsh-base; scripts/test-all.sh finds it either way.

@@ -105,6 +105,10 @@ key stays the same.
 
 ## Development
 
+A build you make yourself cannot reach your real Mundus data: only the releases
+built by CI can. It looks for an Engine in the `Mundus Dev` folder or in the one
+named by `MUNDUS_DATA_DIR`, and refuses the installed `Mundus` folder.
+
 Run the Engine from the `mundus` repo, then point Atlas at the same data folder:
 
 ```sh
@@ -119,7 +123,7 @@ To run without an Engine, with demo data and UI hot reload:
 
 ```sh
 just demo                  # demo data, hot reload, no Engine
-just demo-engine           # a real Engine on a seeded test folder, .dev/engine
+just demo-engine           # a real (unofficial) Engine on a seeded test folder, .dev/engine
 just package               # the finished app in target/package
 just shot /tmp/a.png       # snapshot of that window
 ```

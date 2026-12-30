@@ -47,7 +47,7 @@ fn run(failure: Failure) {
     let directory = std::env::temp_dir().join(format!("atlas-recurrence-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&directory).unwrap();
     std::fs::write(directory.join("engine.lock.json"), json!({
-        "format_version":1,"api_version":{"major":1},"http_port":port,"auth_token":"a".repeat(64)
+        "format_version":1,"official_build":false,"api_version":{"major":1},"http_port":port,"auth_token":"a".repeat(64)
     }).to_string()).unwrap();
     let state = shared.clone();
     let server = std::thread::spawn(move || {
@@ -121,7 +121,7 @@ fn run(failure: Failure) {
         }
     });
     let mut engine = Engine::default();
-    engine.data_dir = Some(directory.clone());
+    engine.data_dir = Some(crate::store::data_dir::admitted(directory.clone()));
     let result = engine.save_with_next(Some(&before), &completed, Some(&next));
     let mut stop = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stop.write_all(b"GET /stop HTTP/1.1\r\n\r\n").unwrap();

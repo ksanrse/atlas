@@ -1,0 +1,11 @@
+{
+  "name": "Atlas",
+  "id": "com.mundus.atlas",
+  "updater": {
+    "github": "ksanrse/atlas",
+    "channels": {
+      "beta": "https://github.com/ksanrse/atlas/releases/download/nightly/latest.json"
+    },
+    "publicKey": "kWtdtixa7w/DEba5C5+fC5pSgUstdDOI0jRdt8zUDIc="
+  }
+}

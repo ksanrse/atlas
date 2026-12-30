@@ -1,4 +1,4 @@
-use super::transport::resolve;
+use super::data_dir::Guard;
 use super::Engine;
 use std::path::PathBuf;
 
@@ -10,6 +10,12 @@ fn fake_env(pairs: Vec<(&'static str, PathBuf)>) -> impl Fn(&str) -> Option<Path
             .find(|(k, _)| *k == key)
             .map(|(_, v)| v.clone())
     }
+}
+
+/// The candidate order of an official build, the one that knows every folder.
+fn resolve(get: &dyn Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+    let dir = Guard::new(true, &[]).engine_dir(get).unwrap();
+    dir.map(|dir| dir.path().to_path_buf())
 }
 
 fn tmpdir(tag: &str) -> PathBuf {
@@ -120,10 +126,9 @@ fn empty_env_var_is_ignored() {
 }
 
 #[test]
-fn no_candidates_is_an_error() {
+fn no_candidates_gives_no_folder() {
     let env = fake_env(vec![]);
-    let err = resolve(&env).unwrap_err();
-    assert!(err.contains(crate::brand::NAME), "{err}");
+    assert_eq!(resolve(&env), None);
 }
 
 /// The live event stream needs `ws_port`; an Engine too old to publish one still
@@ -132,12 +137,12 @@ fn no_candidates_is_an_error() {
 fn lock_reads_the_event_port_and_tolerates_its_absence() {
     let dir = tmpdir("lock");
     let mut client = Engine::default();
-    client.data_dir = Some(dir.clone());
+    client.data_dir = Some(crate::store::data_dir::admitted(dir.clone()));
     let write = |lock: serde_json::Value| {
         std::fs::write(dir.join("engine.lock.json"), lock.to_string()).unwrap();
     };
     let base = |ws_port: serde_json::Value| {
-        serde_json::json!({"format_version":1,"api_version":{"major":1},"http_port":52921,
+        serde_json::json!({"format_version":1,"official_build":false,"api_version":{"major":1},"http_port":52921,
             "ws_port":ws_port,"auth_token":"a".repeat(64)})
     };
 
@@ -158,5 +163,34 @@ fn lock_reads_the_event_port_and_tolerates_its_absence() {
         client.lock().unwrap_err().kind,
         crate::store::ErrorKind::NotCompatible
     );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A path cannot tell a copied lock file, so an unofficial build takes only an
+/// Engine that calls itself unofficial; the official one asks nothing, or it
+/// would stop working with a Mundus from before the field.
+#[test]
+fn only_an_unofficial_engine_answers_an_unofficial_build() {
+    let dir = tmpdir("kind");
+    let lock = serde_json::json!({"format_version":1,"api_version":{"major":1},
+        "http_port":52921,"auth_token":"a".repeat(64)});
+    let read = |official: bool, kind: Option<bool>| {
+        let mut lock = lock.clone();
+        if let Some(kind) = kind {
+            lock["official_build"] = kind.into();
+        }
+        std::fs::write(dir.join("engine.lock.json"), lock.to_string()).unwrap();
+        let mut client = Engine::default();
+        let guard = Guard::new(official, &[dir.join("config")]);
+        client.data_dir = Some(guard.admit(dir.clone()).unwrap());
+        client.lock().map(drop).map_err(|error| error.kind)
+    };
+    let refused = Err(crate::store::ErrorKind::LiveData);
+    assert_eq!(read(false, Some(false)), Ok(()));
+    assert_eq!(read(false, Some(true)), refused);
+    assert_eq!(read(false, None), refused);
+    for kind in [Some(false), Some(true), None] {
+        assert_eq!(read(true, kind), Ok(()), "{kind:?}");
+    }
     std::fs::remove_dir_all(dir).unwrap();
 }

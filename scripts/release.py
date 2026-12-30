@@ -1,6 +1,7 @@
 """Nightly release versioning and archives (Python 3.11+, standard library only)."""
 
 import argparse
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -8,9 +9,11 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import tomllib
+import zipfile
 
 
 def run(*args):
@@ -241,6 +244,101 @@ def bundle_metadata(root=Path(".")):
     return json.loads((root / "ui" / "nsh.json").read_text("utf-8"))
 
 
+# What only an official build may be: the installed app's name, id and update
+# source. `ui/nsh.json` holds the development ones.
+OFFICIAL_APP = Path(__file__).with_name("official-app.json")
+OFFICIAL_MARK = b"atlas-build-kind=official;"
+UNOFFICIAL_MARK = b"atlas-build-kind=unofficial;"
+
+
+def official_build():
+    """Set by `release.yml` alone; the same variable marks the compiled code."""
+    return os.environ.get("ATLAS_OFFICIAL_BUILD") == "1"
+
+
+@contextlib.contextmanager
+def official_identity(root=Path(".")):
+    """`ui/nsh.json` as the installed app, put back on the way out."""
+    path = root / "ui" / "nsh.json"
+    before = path.read_bytes()
+    bundle = json.loads(before)
+    bundle.update(json.loads(OFFICIAL_APP.read_text("utf-8")))
+    path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2) + "\n", "utf-8", newline="\n")
+    try:
+        yield
+    finally:
+        path.write_bytes(before)
+
+
+def bundle_files(path):
+    """`(name, bytes)` of every file of a built app: a folder or an archive."""
+    if path.is_dir():
+        for file in path.rglob("*"):
+            if file.is_file() and not file.is_symlink():
+                yield file.relative_to(path.parent).as_posix(), file.read_bytes()
+    elif path.name.endswith(".tar.gz"):
+        with tarfile.open(path) as archive:
+            for member in archive.getmembers():
+                if member.isfile():
+                    yield member.name, archive.extractfile(member).read()
+    else:
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                yield name, archive.read(name)
+
+
+def check_app(path, official):
+    """Fail unless every executable of the app at `path` is of the expected kind."""
+    files = {name: data for name, data in bundle_files(path)}
+    want, other = (OFFICIAL_MARK, UNOFFICIAL_MARK) if official else (UNOFFICIAL_MARK, OFFICIAL_MARK)
+    if path.name.endswith(".apk"):
+        # The phone's app holds no Rust: its id is all that names the data.
+        manifest = files.get("AndroidManifest.xml", b"")
+        ids = ["com.mundus.atlas", "com.mundus.atlas.dev"]
+        release_id, dev_id = (
+            any(i.encode(code) in manifest for code in ("utf-8", "utf-16-le")) for i in ids
+        )
+        if not release_id or dev_id == official:
+            raise SystemExit(f"{path}: the APK's id is not that of this kind of build")
+        return 1
+    infos = [name for name in files if name.endswith("nsh/app.json")]
+    for info in infos:
+        folder = info.removesuffix("nsh/app.json")
+        if folder.endswith("Contents/Resources/"):
+            binaries = folder.removesuffix("Resources/") + "MacOS/"
+            executables = [n for n in files if n.startswith(binaries)]
+        else:
+            executables = [
+                n for n in files
+                if n.startswith(folder) and n.endswith(".exe") and "/" not in n[len(folder):]
+            ]
+        if not executables:
+            raise SystemExit(f"{path}: no executable in it")
+        for name in executables:
+            if want not in files[name] or other in files[name]:
+                raise SystemExit(f"{path}: {name} is not {'an official' if official else 'a development'} build")
+        app_id = json.loads(files[info])["id"]
+        if (app_id == "com.mundus.atlas") != official:
+            raise SystemExit(f"{path}: unexpected app id {app_id}")
+        print(f"{path}: {', '.join(executables)}, id {app_id}")
+    return len(infos)
+
+
+def verify(kind, dist):
+    """Check every app `dist` holds, without running any of them."""
+    checked = 0
+    for path in sorted(dist.iterdir()):
+        if not (path.is_dir() or path.name.endswith((".tar.gz", ".zip", ".apk"))):
+            continue
+        found = check_app(path, kind == "official")
+        # An update archive without an app would pass unread.
+        if not found and UPDATE_ARCHIVE.fullmatch(path.name):
+            raise SystemExit(f"{path}: no app in it")
+        checked += found
+    if not checked:
+        raise SystemExit(f"nothing to verify in {dist}")
+
+
 # How long to wait before each new try at a disk image, in seconds.
 DISK_IMAGE_PAUSES = (5, 10, 20, 40)
 DISK_IMAGE_SPARE_KB = 64 * 1024
@@ -299,6 +397,11 @@ def archive_stem(bundle):
 
 
 def package(target):
+    with official_identity() if official_build() else contextlib.nullcontext():
+        build_package(target)
+
+
+def build_package(target):
     """Build the release outputs with `nsh package`, then name them for the updater.
 
     `nsh package` builds the Rust app, lays out the app and its resources
@@ -339,6 +442,11 @@ def package(target):
     # app carries, including a nightly suffix.
     produced = dist / f"{archive_stem(bundle)}-{archive_version}-{platform}{extension}"
     if not produced.is_file():
+        # An unofficial app has no update source, so `nsh package` writes the
+        # app alone: there is nothing to rename or hand out.
+        if "updater" not in bundle:
+            print(f"Unofficial build: the app is in {dist}, with no update archive")
+            return
         raise SystemExit(f"nsh package produced no {produced.name} in {dist}")
     # Rename through a distinct temporary name: on case-insensitive filesystems
     # (macOS, Windows) `Atlas-...` and `atlas-...` are the same file, so
@@ -384,6 +492,11 @@ def update_archives(dist=Path("dist")):
 
 
 def manifest(base_url, notes=None, dist=Path("dist"), root=Path(".")):
+    with official_identity(root):
+        sign_manifest(base_url, notes, dist, root)
+
+
+def sign_manifest(base_url, notes, dist, root):
     """Write and sign `latest.json` for the archives in `dist`.
 
     Signature and hashes are `nsh`'s own (`nsh update-manifest`), so the file the
@@ -434,6 +547,11 @@ if __name__ == "__main__":
     manifest_command = commands.add_parser("manifest")
     manifest_command.add_argument("--base-url", required=True)
     manifest_command.add_argument("--notes")
+    verify_command = commands.add_parser("verify")
+    verify_command.add_argument("kind", choices=["official", "unofficial"])
+    verify_command.add_argument("dist", type=Path)
+    # For a step that runs `nsh package` itself (the phone's).
+    commands.add_parser("identity")
     args = parser.parse_args()
     if args.command == "plan":
         plan(args.channel)
@@ -441,6 +559,16 @@ if __name__ == "__main__":
         set_version(args.version, bundle_version=args.bundle)
     elif args.command == "version-code":
         print(version_code(args.version, args.run_number))
+    elif args.command == "verify":
+        verify(args.kind, args.dist)
+    elif args.command == "identity":
+        if not official_build():
+            raise SystemExit("the official identity is for official builds only")
+        # Left written: the next command of the step packages it.
+        path = Path("ui") / "nsh.json"
+        bundle = json.loads(path.read_text("utf-8"))
+        bundle.update(json.loads(OFFICIAL_APP.read_text("utf-8")))
+        path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2) + "\n", "utf-8", newline="\n")
     elif args.command == "manifest":
         manifest(args.base_url, args.notes)
     else:

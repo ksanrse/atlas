@@ -461,6 +461,43 @@ def test_release():
     print("Release version checks passed")
 
 
+def test_official_identity_is_temporary_and_verified():
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "ui").mkdir()
+        path = root / "ui" / "nsh.json"
+        path.write_text('{"name": "Atlas Dev", "id": "com.mundus.atlas.dev"}', encoding="utf-8")
+        before = path.read_bytes()
+        with release.official_identity(root):
+            bundle = json.loads(path.read_text("utf-8"))
+            assert bundle["id"] == "com.mundus.atlas" and bundle["updater"]["publicKey"], bundle
+        assert path.read_bytes() == before
+
+        def app(mark, app_id):
+            dist = root / "dist"
+            shutil.rmtree(dist, ignore_errors=True)
+            contents = dist / "Atlas.app" / "Contents"
+            (contents / "MacOS").mkdir(parents=True)
+            (contents / "Resources" / "nsh").mkdir(parents=True)
+            (contents / "MacOS" / "atlas").write_bytes(b"code " + mark + b" code")
+            (contents / "Resources" / "nsh" / "app.json").write_text(json.dumps({"id": app_id}))
+            return dist
+
+        official = app(release.OFFICIAL_MARK, "com.mundus.atlas")
+        release.verify("official", official)
+        for kind, mark, app_id in [
+            ("unofficial", release.OFFICIAL_MARK, "com.mundus.atlas"),
+            ("official", release.UNOFFICIAL_MARK, "com.mundus.atlas"),
+            ("official", release.OFFICIAL_MARK, "com.mundus.atlas.dev"),
+            ("official", b"", "com.mundus.atlas"),
+        ]:
+            try:
+                release.verify(kind, app(mark, app_id))
+            except SystemExit:
+                continue
+            raise AssertionError(f"{kind} accepted {mark} {app_id}")
+
+
 def test_disk_image_retries():
     busy = subprocess.CalledProcessError(1, "hdiutil", stderr="hdiutil: create failed - Resource busy")
     pauses = list(release.DISK_IMAGE_PAUSES)
@@ -513,3 +550,4 @@ if __name__ == "__main__":
     test_release()
     test_disk_image_retries()
     test_disk_image_size_is_stated()
+    test_official_identity_is_temporary_and_verified()

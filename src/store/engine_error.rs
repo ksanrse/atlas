@@ -34,6 +34,10 @@ impl EngineError {
             ErrorKind::NotRunning => {
                 "Engine не запущен. Запустите Mundus и обновите список.".into()
             }
+            ErrorKind::LiveData => {
+                "Это сборка для разработки: живые данные Mundus ей закрыты. Нужен неофициальный Engine в своей папке (MUNDUS_DATA_DIR)."
+                    .into()
+            }
             ErrorKind::NotCompatible => {
                 "Состояние Engine несовместимо. Обновите Mundus.".into()
             }
@@ -81,6 +85,8 @@ impl std::error::Error for EngineError {}
 pub enum ErrorKind {
     /// engine.lock.json is missing/unreadable — Engine is not running.
     NotRunning,
+    /// An unofficial build was pointed at the installed Mundus's data.
+    LiveData,
     /// The lock file exists but its format/api version is incompatible.
     NotCompatible,
     /// The request left the app but no confirmed reply came back.
