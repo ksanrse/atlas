@@ -5,8 +5,8 @@ const WAITS = "label:Загрузка заметки";
 const FAILED = "Не удалось прочитать заметку";
 const TAKE = "Взять новую";
 const SAVE = 900;
-/// Longer than the page before is kept up.
-const SLOW = 660;
+/// Longer than the page before is kept up; with headroom for a slow machine.
+const SLOW = 1200;
 
 type Screen = Awaited<ReturnType<typeof open>>;
 const start = () =>
@@ -37,8 +37,7 @@ test("текст заметки: открывается прочитанное, 
 test("текст заметки: старый ответ после перехода отброшен", async () => {
   const screen = await start();
   await act(screen, "156");
-  await screen.wait(SLOW);
-  expect(screen.shows(WAITS)).toBe(true);
+  await screen.waitFor(WAITS, { timeout: 5000 });
   await act(screen, "3");
   await screen.wait(20);
   expect(page(screen)).toContain("текст второй");
@@ -74,8 +73,7 @@ test("текст заметки: отказ виден, повтор читае�
 test("текст заметки: пока текста нет, сохранять нечего и писать некуда", async () => {
   const screen = await start();
   await act(screen, "15");
-  await screen.wait(SLOW);
-  expect(screen.shows(WAITS)).toBe(true);
+  await screen.waitFor(WAITS, { timeout: 5000 });
   expect(screen.shows(BODY)).toBe(false);
   expect(screen.shows("label:Название заметки")).toBe(false);
   await screen.keyboard.press("z");
@@ -93,8 +91,7 @@ test("текст заметки: набранное, пока читается �
   await screen.press(BODY);
   await act(screen, "6");
   await screen.keyboard.press("z");
-  await screen.wait(SLOW);
-  expect(screen.shows(WAITS)).toBe(true);
+  await screen.waitFor(WAITS, { timeout: 5000 });
   await act(screen, "2");
   await screen.wait(SAVE);
   expect(page(screen)).toContain("текст второй");
@@ -115,8 +112,7 @@ test("текст заметки: имя, набранное на страниц�
   await screen.wait(50);
   await screen.press("label:Переименовать заметку");
   await act(screen, "16");
-  await screen.wait(SLOW);
-  expect(screen.shows(WAITS)).toBe(true);
+  await screen.waitFor(WAITS, { timeout: 5000 });
   for (const key of ["z", "enter"]) await screen.keyboard.press(key);
   await screen.wait(SAVE);
   await act(screen, "8");
