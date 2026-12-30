@@ -74,6 +74,7 @@ local gate = new Mapping<String, Step> {
   // Which Engine the demo may start: never an installed or official one.
   ["demo-engine"] { check = "node --test scripts/engine-binary.test.mjs" }
   ["push-scope"] { check = "node --test scripts/push-skips.test.mjs" }
+  ["own-runner"] { check = "node --test scripts/own-runner/own-runner.test.mjs" }
   ["ui-test"] {
     // The screens' own tests (headless nsh hosts), through the CLI whose
     // version has to match nsh-base; scripts/test-all.sh finds it either way.
