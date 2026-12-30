@@ -17,8 +17,6 @@ function sourceLabel(source: string) {
 /// name (editable), the exe it will launch, and where it came from — before the
 /// Engine gets a write. "Назад" returns to the picker in the same card.
 export function ConfirmGameDialog(props: { colors: ThemeColors }) {
-  const pending = gameLibrary.pendingAdd();
-  if (!pending) return <View />;
   const footer = (
     <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
       <Button
@@ -55,7 +53,7 @@ export function ConfirmGameDialog(props: { colors: ThemeColors }) {
         Поправь название, если угадалось неверно.
       </Text>
       <Input
-        value={pending.title}
+        value={gameLibrary.pendingAdd()?.title ?? ""}
         onChange={(e) => gameLibrary.editPendingTitle(e.value)}
         accessibilityLabel="Название игры"
         class="h-10 rounded-[10px] px-3 text-[15px]"
@@ -75,10 +73,10 @@ export function ConfirmGameDialog(props: { colors: ThemeColors }) {
           class="mt-1 text-[14px]"
           style={{ color: props.colors.foreground }}
         >
-          {pending.path}
+          {gameLibrary.pendingAdd()?.path ?? ""}
         </Text>
         <Text class="mt-2 text-[13px]" style={{ color: props.colors.muted }}>
-          Источник · {sourceLabel(pending.source)}
+          Источник · {sourceLabel(gameLibrary.pendingAdd()?.source ?? "")}
         </Text>
       </View>
       <Text

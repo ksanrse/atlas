@@ -268,7 +268,7 @@ export function SidebarEdge(props: {
   let closed = false;
   return (
     <View
-      role="adjustable"
+      role="splitter"
       accessibilityLabel="Ширина боковой панели"
       class="absolute"
       style={{

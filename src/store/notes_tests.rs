@@ -5,7 +5,9 @@ use super::journal_tests::FakeEngine;
 use super::notes::{
     body_doc, document, is_note, note_props, note_text, plain_text, Note, NOTE_TYPE, NOTE_VERSION,
 };
+use super::{NoteRow, Search};
 use serde_json::json;
+use std::sync::Arc;
 
 #[test]
 fn document_keeps_every_line_as_a_paragraph() {
@@ -104,4 +106,47 @@ fn journal_entries_are_not_notes() {
     assert!(is_note(&note));
     let deleted = json!({"id": "n3", "typeId": NOTE_TYPE, "deletedAt": "2026-01-01"});
     assert!(!is_note(&deleted));
+}
+
+/// A note saved by 0.12 keeps its single tildes as text; the list, the
+/// preview and the search read that text, never the Markdown escaping (`\~`).
+#[test]
+fn a_tilde_in_a_note_has_no_backslash_in_the_list_or_search() {
+    let doc = json!({
+        "type": "doc",
+        "content": [{
+            "type": "paragraph",
+            "content": [{"type": "text", "text": "до ~x~ и ~5 минут"}]
+        }]
+    });
+    let text = plain_text(&doc);
+    assert_eq!(text, "до ~x~ и ~5 минут");
+    let note = Note::demo_doc("tilde", "Тильда", &doc, "");
+    assert_eq!(note.text, text);
+    let row = std::sync::Arc::new(NoteRow::from(note));
+    assert_eq!(row.preview, "до ~x~ и ~5 минут");
+    assert!(!row.preview.contains('\\'));
+    let other = |id| {
+        Arc::new(NoteRow::from(Note::demo_doc(
+            id,
+            "Другая",
+            &json!({"type": "doc"}),
+            "",
+        )))
+    };
+    let notes = [row, other("one"), other("two")];
+    let found = Search::Library.run(&notes, "~x~", || false).unwrap();
+    assert_eq!(found.ids, ["tilde"]);
+    let palette = Search::Palette(20).run(&notes, "~x~", || false).unwrap();
+    assert_eq!(palette.ids, ["tilde"]);
+    assert!(Search::Library
+        .run(&notes, "\\~", || false)
+        .unwrap()
+        .ids
+        .is_empty());
+    assert!(Search::Palette(20)
+        .run(&notes, "\\~", || false)
+        .unwrap()
+        .ids
+        .is_empty());
 }

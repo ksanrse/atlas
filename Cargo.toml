@@ -9,8 +9,8 @@ publish = false
 [dependencies]
 # The graph page's force layout (`src/nsh_bridge/graph_sim`) runs on its own pool.
 rayon = "=1.12.0"
-nsh-core = { version = "=0.11.1", features = ["svg"] }
-nsh-gpu = "=0.11.1"
+nsh-core = { version = "=0.12.0", features = ["svg"] }
+nsh-gpu = "=0.12.0"
 tokio = { version = "1", default-features = false, features = ["sync"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde = { version = "1.0.229", features = ["derive"] }

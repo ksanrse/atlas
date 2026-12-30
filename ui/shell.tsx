@@ -382,6 +382,10 @@ let searchFrom: Point | undefined;
 const openSearch = (mode: PaletteMode, from?: Point) => {
   searchFrom = from;
   searchOpen.set(mode);
+  // The palette lives in the main window. Opened by a shortcut while the
+  // settings window has the keyboard, the main window has to take it back:
+  // each window keeps its own focus, and the finding field is in this one.
+  mainWindowRef()?.focus();
 };
 /// Its key closes what it opened; the other one's key turns to that list.
 const toggleSearch = (mode: PaletteMode) =>

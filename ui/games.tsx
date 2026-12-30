@@ -1,5 +1,5 @@
 import { Input } from "nsh/base";
-import { effect, signal, Text, View } from "nsh";
+import { computed, effect, signal, Text, View } from "nsh";
 import { Button } from "./kit";
 import type { ThemeColors } from "./themes";
 import { gameLibrary, guessTitle, visibleGameCards } from "./game-library";
@@ -23,6 +23,7 @@ export const livePrograms = signal<ProgramUsage[]>([]);
 const searchQuery = signal("");
 const fromDrop = signal(false);
 const selectedGameId = signal<string | null>(null);
+const pendingAddOpen = computed(() => gameLibrary.pendingAdd() !== null);
 export function openGameDetails(item: { id: string; title: string }) {
   selectedGameId.set(item.id);
   rememberRecent({ kind: "game", id: item.id, title: item.title });
@@ -246,7 +247,7 @@ export function GamesLibrary(props: {
           );
         }}
       </Each>
-      {gameLibrary.pendingAdd() ? (
+      {pendingAddOpen() ? (
         <ConfirmGameDialog colors={props.colors} />
       ) : (
         gameLibrary.addOpen() && (

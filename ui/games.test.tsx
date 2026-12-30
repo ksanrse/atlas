@@ -1,5 +1,6 @@
 import { expect, open, test } from "nsh/test";
 import { gameLibrary, visibleGameCards } from "./game-library";
+import { emit } from "./test-core";
 
 const card = (id: string, title: string, exePath: string, hidden = false) => ({
   id,
@@ -161,6 +162,25 @@ test("empty library hides search and puts add in the middle", async () => {
   expect(app.texts()).not.toContain("Игр пока нет");
   await app.press("Добавить игру");
   expect(app.texts()).toContain("Найти автоматически");
+});
+
+test("the game title field follows typing and changes from outside", async () => {
+  const app = await open("./test-app.tsx", {
+    platform: "windows",
+    width: 1100,
+    height: 800,
+  });
+  await app.press("Игры");
+  await emit(app, "picked", ["D:\\Games\\Hades.exe"]);
+  await app.waitFor("label:Название игры");
+  expect(app.value("Название игры")).toEqual("Hades");
+
+  await app.clear("Название игры");
+  await app.type("Название игры", "Новое имя");
+  expect(app.value("Название игры")).toEqual("Новое имя");
+
+  await emit(app, "picked", ["D:\\Games\\Ori.exe"]);
+  await app.waitUntil(() => app.value("Название игры") === "Ori");
 });
 
 test("shows ambiguous metadata candidates and lets the user choose one", () => {

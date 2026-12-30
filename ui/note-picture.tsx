@@ -286,7 +286,7 @@ function PictureView(props: RichNodeViewProps, group: object) {
   );
 }
 
-export const notePicture = RichImage.extend({
+export const notePicture = RichImage.configure({ inline: true }).extend({
   addNodeView: () => {
     // Asked once for each editor, so this names the editor.
     const group = {};

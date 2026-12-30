@@ -1,6 +1,7 @@
 import { createRichEditor } from "nsh/base";
 import { StarterKit } from "nsh/base";
 import { TableKit } from "nsh/base";
+import { notePicture } from "./note-picture";
 import { codeBlocksOf } from "./notes";
 import { expect, test } from "nsh/test";
 import { languageOf, scan, tokenColors } from "./highlight";
@@ -130,17 +131,23 @@ test("code blocks are found with their position and language", () => {
 // pasted image has to take, not a block of its own.
 test("the schema takes an image inside a paragraph", () => {
   const session = createRichEditor({
-    extensions: [StarterKit.configure({}), TableKit.configure({})],
+    extensions: [
+      StarterKit.configure({ image: false }),
+      TableKit.configure({ table: { resizable: false } }),
+      notePicture,
+    ],
     content: {
       type: "doc",
       content: [
         {
           type: "paragraph",
           content: [
+            { type: "text", text: "до " },
             {
               type: "image",
               attrs: { src: "data:image/png;base64,iVBORw0KGgo=", alt: "x" },
             },
+            { type: "text", text: " после" },
           ],
         },
       ],
@@ -148,8 +155,16 @@ test("the schema takes an image inside a paragraph", () => {
     format: "json",
   });
   try {
-    const doc = session.getJSON();
-    expect(JSON.stringify(doc)).toContain('"image"');
+    const doc = session.getJSON() as {
+      content: Array<{ type: string; content?: Array<{ type: string }> }>;
+    };
+    expect(doc.content.length).toEqual(1);
+    expect(doc.content[0].type).toEqual("paragraph");
+    expect(doc.content[0].content?.map((node) => node.type)).toEqual([
+      "text",
+      "image",
+      "text",
+    ]);
   } finally {
     session.dispose();
   }

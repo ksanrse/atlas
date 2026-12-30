@@ -264,3 +264,72 @@ test("текст заметки: после сохранения удалени�
   await act(screen, "0");
   expect(log(screen, "delete")).toEqual(["delete a v1+"]);
 });
+
+test("заметка с картинками: открытие и закрытие без правок не пишет в Engine", async () => {
+  const screen = await start();
+  await act(screen, "v");
+  await screen.wait(50);
+  expect(page(screen)).toContain("Соседний абзац");
+  await act(screen, "78");
+  await screen.wait(SAVE);
+  expect(log(screen, "save")).toEqual([]);
+});
+
+test("заметка с картинками: правка соседнего абзаца не меняет картинки", async () => {
+  const screen = await start();
+  await act(screen, "v");
+  await screen.wait(50);
+  await screen.type(BODY, "правка ");
+  await screen.wait(SAVE);
+  const saves = log(screen, "save");
+  expect(saves.length).toBe(1);
+  expect(saves[0]).toContain("save p v1 ");
+  const doc = JSON.parse(saves[0]!.slice("save p v1 ".length)) as {
+    content: unknown[];
+  };
+  const pixel = `mundus://image/${"a".repeat(64)}`;
+  expect(doc.content[0]).toEqual({
+    type: "paragraph",
+    content: [{ type: "text", text: "правка Соседний абзац" }],
+  });
+  expect(doc.content[1]).toEqual({
+    type: "paragraph",
+    content: [
+      { type: "text", text: "До " },
+      {
+        type: "image",
+        attrs: { alt: "схема", src: pixel, title: null },
+      },
+      { type: "text", text: " после" },
+    ],
+  });
+  expect(doc.content[2]).toEqual({
+    type: "paragraph",
+    content: [
+      {
+        type: "image",
+        attrs: { alt: "схема", src: pixel, title: null },
+        marks: [
+          {
+            type: "link",
+            attrs: { href: "https://example.com/page", title: null },
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("заметка с картинками: тема и фоновое обновление без правок не пишут в Engine", async () => {
+  const screen = await start();
+  await act(screen, "v");
+  await screen.wait(50);
+  await act(screen, "t");
+  await screen.wait(50);
+  await act(screen, "y");
+  await screen.wait(50);
+  await act(screen, "b");
+  await screen.wait(SAVE);
+  expect(page(screen)).toContain("Фоновая правка");
+  expect(log(screen, "save")).toEqual([]);
+});
