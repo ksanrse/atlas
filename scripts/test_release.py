@@ -423,6 +423,9 @@ def test_release():
             arguments = manifest_run.call_args.args
             assert arguments[:2] == ("nsh", "update-manifest")
             assert arguments[-4:] == ("--base-url", "https://example.invalid/releases/download/v1.0.2/", "-o", "dist")
+            # One manifest serves both channels and the 0.1.0 updater: a channel
+            # stamp would let only that channel's apps take it (#8402).
+            assert "--channel" not in arguments, arguments
             archives = arguments[2:arguments.index("--entry")]
             assert len(archives) == 3, archives
             assert all(release.UPDATE_ARCHIVE.fullmatch(Path(name).name) for name in archives)

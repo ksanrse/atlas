@@ -135,7 +135,7 @@ mise run demo:engine                       # то же на настоящем E
 `nsh dev`.
 
 CLI `nsh` должен совпадать по версии с `nsh-core` из `Cargo.toml`
-(сейчас 0.11.1): старый CLI не знает компонентов вроде `RichEditor` и падает
+(сейчас 0.12.0): старый CLI не знает компонентов вроде `RichEditor` и падает
 на «`nsh/base` has no export». Скрипт берёт `~/.nsh/bin/nsh`, если он
 есть, иначе `nsh` из `PATH`; путь можно задать через `NSH_BIN`. Версия одна
 на всю сборку: `scripts/nsh_version.py` читает её из `Cargo.lock`, по ней

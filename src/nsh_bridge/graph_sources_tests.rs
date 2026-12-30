@@ -55,3 +55,16 @@ fn a_hidden_game_stays_out() {
     ];
     assert_eq!(games(&cards), [item("a", "А", Vec::new())]);
 }
+
+/// The journal is plain text, and the graph takes its title as written:
+/// a single tilde stays a tilde, with no Markdown escape (`\~`) to show.
+#[test]
+fn a_journal_title_keeps_a_single_tilde_without_a_backslash() {
+    let mut entry = crate::model::seed_journal().remove(0);
+    entry.text = "до ~x~ и ~5 минут".into();
+    let [item] = &journal(&[entry])[..] else {
+        panic!("one entry");
+    };
+    assert_eq!(item.title, "до ~x~ и ~5 минут");
+    assert!(!item.title.contains('\\'));
+}

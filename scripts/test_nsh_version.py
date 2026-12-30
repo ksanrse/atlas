@@ -12,7 +12,7 @@ version = "0.0.4"
 
 [[package]]
 name = "nsh-core"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 """
@@ -29,7 +29,7 @@ def lock_file(text: str) -> Path:
     return root
 
 
-assert nsh_version.version(lock_file(LOCK)) == "0.11.1"
+assert nsh_version.version(lock_file(LOCK)) == "0.12.0"
 
 # A registry pin is a version, so the tag is `v` plus it.
 assert nsh_version.version(nsh_version.ROOT) == nsh_version.version()

@@ -13,8 +13,6 @@ import {
   Input,
   RichEditor,
   RichEditorPlugin,
-  StarterKit,
-  TableKit,
   chain,
   command,
   createRichEditor,
@@ -39,7 +37,6 @@ import {
   bindMentionLibrary,
   hasMentionAddress,
   mentionRows,
-  noteMention,
   mentionsFromLinks,
   mentionsToLinks,
   mentionsToWords,
@@ -57,7 +54,15 @@ import {
   linkFieldOpen,
   linkSelected,
 } from "./note-link-field";
-import { bindSites, settleSites, siteLink, siteLinks } from "./note-site";
+import { bindSites, settleSites, siteLinks } from "./note-site";
+import {
+  documentFrom,
+  documentOf,
+  editorExtensions,
+  htmlOf,
+  markdownOf,
+} from "./note-markdown";
+export { markdownOf } from "./note-markdown";
 import {
   bindPicker,
   closePicker,
@@ -123,7 +128,7 @@ import {
   unsavedDraft,
 } from "./note-save";
 import type { NoteDraft } from "./note-save";
-import { bindPictureRoom, notePicture } from "./note-picture";
+import { bindPictureRoom } from "./note-picture";
 import { sendAddressed } from "./note-data-pictures";
 import { pictureCopyMenu, watchPictureCopy } from "./note-picture-copy";
 import { MAX_PICTURE } from "./note-picture-files";
@@ -855,33 +860,6 @@ function schedulePaint() {
   paintTimer = setTimeout(paintCode, 60);
 }
 
-function editorExtensions(trailing = true) {
-  return [
-    StarterKit.configure({
-      heading: { levels: [1, 2, 3, 4, 5, 6] },
-      // Markdown's blocks and marks: a task list is `- [ ]`, which the
-      // document keeps as a `checked` attribute. The rest — text alignment,
-      // highlight, sub- and superscript — has no Markdown spelling and stays
-      // off.
-      highlight: false,
-      subscript: false,
-      superscript: false,
-      textStyle: false,
-      textAlign: false,
-      image: false,
-      // Split-note pieces hold one run (e.g. a lone codeBlock card). Letting
-      // TrailingNode append a phantom paragraph on the first transaction
-      // (including syntax-highlight setDecorations) mutates the doc, trips
-      // shapeDrifted(), rebuilds the split note, and hijacks focus/scroll.
-      ...(trailing ? {} : { trailingNode: false }),
-    }),
-    TableKit.configure({ table: { resizable: false } }),
-    noteMention,
-    siteLink,
-    notePicture,
-  ];
-}
-
 function docOf(nodes: unknown[]): unknown {
   return {
     type: "doc",
@@ -1458,65 +1436,6 @@ function makeEditor(doc: unknown, paste?: RichEditorPlugin): RichEditorSession {
     format: "json" as const,
   });
   return createRichEditor(options(doc));
-}
-
-/// A document that crossed from the host as a value of its own type goes back
-/// into the editor as plain JSON; an empty body is a document with one
-/// paragraph, which the schema needs.
-function documentOf(doc: unknown): unknown {
-  const content = (doc as { content?: unknown[] } | null)?.content;
-  if (!doc || (Array.isArray(content) && content.length === 0))
-    return { type: "doc", content: [{ type: "paragraph" }] };
-  try {
-    // The schema has no empty pieces of text, and there is nothing in them.
-    return JSON.parse(JSON.stringify(doc), (_key, value) =>
-      Array.isArray(value)
-        ? value.filter((node) => !(node?.type === "text" && node.text === ""))
-        : value,
-    );
-  } catch {
-    return { type: "doc", content: [{ type: "paragraph" }] };
-  }
-}
-
-/// The headings of a document, in order, with their positions. A position is
-/// what the editor's selection takes: a node starts after its content and one
-/// position per block, so the marks need the sizes of the blocks before them.
-/// A note as Markdown, as the editor writes it. The document is the truth; the
-/// Markdown spelling is the check that it stays Markdown's shape.
-export function markdownOf(doc: unknown): string {
-  return written(doc, (session) => session.getMarkdown());
-}
-
-/// The same as the HTML a paste into a note reads back.
-function htmlOf(doc: unknown): string {
-  return written(doc, (session) => session.getHTML());
-}
-
-function written(doc: unknown, take: (session: RichEditorSession) => string) {
-  const session = createRichEditor({
-    extensions: editorExtensions(),
-    content: mentionsToLinks(documentOf(doc)) as never,
-    format: "json",
-  });
-  try {
-    return take(session);
-  } finally {
-    session.dispose();
-  }
-}
-
-function documentFrom(source: string): unknown {
-  const session = createRichEditor({
-    extensions: editorExtensions(false),
-    content: source,
-    format: "markdown",
-  });
-  try {
-    return session.getJSON();
-  } finally {
-    session.dispose();
-  }
 }
 
 export function headingsOf(doc: unknown): OutlineMark[] {

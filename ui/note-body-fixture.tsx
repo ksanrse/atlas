@@ -18,10 +18,12 @@ import {
   setNotes,
 } from "./notes";
 import { fallback } from "./state";
+import { previewThemes } from "./themes";
 import type { Note } from "./state";
 
 /// A notes screen whose host answers a read when the test says so.
-const colors = fallback.colors;
+const dark = signal(true);
+const colors = signal(fallback.colors);
 const make = (id: string, title: string, words: string, version = "v1") =>
   ({
     id,
@@ -58,6 +60,57 @@ tall.doc = {
   })),
 };
 stored.push(tall);
+/// A note with a picture inside a paragraph and a picture that is a link.
+const PIXEL = `mundus://image/${"a".repeat(64)}`;
+const pictured = make("p", "Картинки", "соседний абзац");
+pictured.doc = {
+  type: "doc",
+  content: [
+    {
+      type: "paragraph",
+      content: [{ type: "text", text: "Соседний абзац" }],
+    },
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "До " },
+        {
+          type: "image",
+          attrs: {
+            alt: "схема",
+            height: null,
+            src: PIXEL,
+            title: null,
+            width: null,
+          },
+        },
+        { type: "text", text: " после" },
+      ],
+    },
+    {
+      type: "paragraph",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            alt: "схема",
+            height: null,
+            src: PIXEL,
+            title: null,
+            width: null,
+          },
+          marks: [
+            {
+              type: "link",
+              attrs: { href: "https://example.com/page", title: null },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+stored.push(pictured);
 /// The library as it was read before anybody else's change: its texts are old.
 const listed = stored.map((note) =>
   make(note.id, note.title, "старое из списка"),
@@ -125,6 +178,37 @@ const actions: Record<string, () => void> = {
   },
   "5": () => openNoteById("a"),
   "6": () => openNoteById("b"),
+  v: () => openNoteById("p"),
+  // Theme switch, the same library read again, and a background change of the
+  // note with pictures.
+  t: () => {
+    const next = !dark();
+    dark.set(next);
+    colors.set(previewThemes[0][next ? "dark" : "light"]);
+  },
+  y: () => setNotes(rowsOf(listed)),
+  b: () => {
+    const at = stored.findIndex((note) => note.id === "p");
+    const prev = stored[at]!;
+    const content = (prev.doc as { content: unknown[] }).content;
+    stored[at] = {
+      ...prev,
+      version: "v2",
+      updatedAt: "2026-11-10T10:00:00.000Z",
+      text: "Фоновая правка",
+      doc: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "Фоновая правка" }],
+          },
+          ...content.slice(1),
+        ],
+      },
+    };
+    setNotes(rowsOf(stored));
+  },
   l: () => openNoteById("t"),
   // To the second note and back within one press.
   g: () => {
@@ -153,8 +237,11 @@ for (const [key, action] of Object.entries(actions))
 
 function Fixture() {
   return (
-    <View class="h-full w-full" style={{ backgroundColor: colors.background }}>
-      <NotesPage colors={colors} dark={true} titlebarInset={0} />
+    <View
+      class="h-full w-full"
+      style={{ backgroundColor: colors().background }}
+    >
+      <NotesPage colors={colors()} dark={dark()} titlebarInset={0} />
       <Text testID="log">{log().join("\n")}</Text>
       <Text>{`открыта: ${openNoteId() ?? "ничего"} ${openNoteTitle()}`}</Text>
     </View>
