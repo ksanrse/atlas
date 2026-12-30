@@ -35,8 +35,8 @@ There are two channels. **Nightly builds** (`vX.Y.Z-nightly.N`) are trial builds
 they come out on their own every night, they are marked as a prerelease, and they
 never take the "Latest" badge. A **release** (`vX.Y.Z`) is the build to install
 on purpose, and a person publishes it by hand. A nightly arrives as an update only
-when **Пробные версии** is on in Settings; the released version never waits for
-one.
+when the trial channel is chosen in Settings. That channel carries releases too:
+whichever build is the newest arrives.
 
 Atlas needs a running Mundus Engine. Without one it opens with an empty journal
 and saves nothing, because there is nowhere to write. Start the Engine first (see
