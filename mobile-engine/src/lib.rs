@@ -236,6 +236,11 @@ fn global_core() -> &'static Mutex<Option<Arc<MobileCore>>> {
     CORE.get_or_init(|| Mutex::new(None))
 }
 
+fn open_lock() -> &'static Mutex<()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+}
+
 fn current_core() -> Option<Arc<MobileCore>> {
     global_core()
         .lock()
@@ -253,6 +258,7 @@ impl AtlasMobile {
     pub async fn open(data_dir: String) -> JsonValue {
         let (tx, rx) = tokio::sync::oneshot::channel();
         runtime().spawn_blocking(move || {
+            let _guard = open_lock().lock().unwrap_or_else(|e| e.into_inner());
             let target = PathBuf::from(&data_dir);
             let existing = {
                 let mut slot = global_core().lock().unwrap_or_else(|e| e.into_inner());
@@ -302,11 +308,13 @@ impl AtlasMobile {
     }
 
     pub fn shutdown() -> JsonValue {
+        let _guard = open_lock().lock().unwrap_or_else(|e| e.into_inner());
         if let Some(prev) = global_core()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .take()
         {
+            let _ = prev.call("sync.stop", json!({}));
             prev.shutdown();
         }
         json!({"ok": true, "data": true, "error": Value::Null})

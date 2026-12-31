@@ -122,6 +122,7 @@ async function startSyncTransport(): Promise<boolean> {
     port: null,
     seed_addresses: null,
     use_iroh: true,
+    discovery_enabled: false,
     bind: "all_interfaces",
     app_version: "atlas-mobile/0.1.0",
   });
