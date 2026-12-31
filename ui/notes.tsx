@@ -3318,67 +3318,32 @@ function libraryList(
         return (
           <View
             {...readsAhead(note)}
-            class="flex-row items-center"
+            onPress={() => select(note())}
+            role="button"
+            accessibilityLabel={title()}
+            hoverStyle={{ backgroundColor: wash }}
             style={{
-              marginBottom: 8,
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.card,
+              paddingLeft: 12,
+              paddingRight: 12,
+              paddingTop: 12,
+              paddingBottom: 12,
+              gap: 3,
+              borderRadius: 14,
+              cursor: "pointer",
             }}
           >
-            <View
-              onPress={() => select(note())}
-              onLongPress={(event) => openNoteMenu(note(), event)}
-              role="button"
-              accessibilityLabel={title()}
-              hoverStyle={{ backgroundColor: wash }}
-              activeStyle={{ backgroundColor: wash }}
-              class="min-w-0 flex-1"
-              style={{
-                paddingLeft: 14,
-                paddingRight: 8,
-                paddingTop: 12,
-                paddingBottom: 12,
-                gap: 3,
-                borderRadius: 16,
-                cursor: "pointer",
-              }}
+            <Text
+              class="text-[16px] font-semibold"
+              style={{ color: colors.foreground }}
             >
-              <Text
-                class="truncate text-[16px] font-semibold"
-                style={{ color: colors.foreground }}
-              >
-                {title()}
-              </Text>
-              <Text
-                class="truncate text-[14px]"
-                style={{ color: colors.muted }}
-              >
-                {listLine(note())}
-              </Text>
-              <Text
-                class="text-[12px]"
-                style={{ color: colorAlpha(colors.muted, 0.85) }}
-              >
-                {stamp(note().updatedAt)}
-              </Text>
-            </View>
-            <View
-              onPress={(event) => openNoteMenu(note(), event)}
-              role="button"
-              accessibilityLabel={`Меню: ${title()}`}
-              class="items-center justify-center"
-              style={{
-                width: 40,
-                height: 44,
-                marginRight: 4,
-                borderRadius: 10,
-                cursor: "pointer",
-              }}
-            >
-              <Glyph name="more" size={18} color={colors.muted} />
-            </View>
+              {title()}
+            </Text>
+            <Text class="text-[15px]" style={{ color: colors.muted }}>
+              {listLine(note())}
+            </Text>
+            <Text class="text-[13px]" style={{ color: colors.muted }}>
+              {stamp(note().updatedAt)}
+            </Text>
           </View>
         );
       }}
@@ -3958,7 +3923,7 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
   // and the page's clip then shaves the top of its first line.
   return (
     <View class="min-h-0 flex-1 flex-col">
-      {compact() && (
+      {isMobile() && (
         <MobileNoteBar
           title={openNoteTitle}
           scrolled={() => noteScrollY() > 72}
@@ -4101,7 +4066,7 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
                       autoCorrect={isMobile()}
                       autoCapitalize={isMobile() ? "sentences" : "none"}
                       scrollMargin={{
-                        top: compact() ? 16 : PAGE_BAR_HEIGHT,
+                        top: isMobile() ? 16 : PAGE_BAR_HEIGHT,
                         bottom: isMobile() ? 56 : 0,
                       }}
                       onScroll={({ offset }) => noteScrollY.set(offset.y)}
