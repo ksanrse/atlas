@@ -79,6 +79,9 @@ test("a failure reads as advice, not as a stack trace", () => {
   expect(failureText(new Error("connection reset by peer"))).toBe(
     "Нет связи с сайтом выпуска. Проверьте подключение.",
   );
+  expect(failureText(new Error("ERR_NSH_UPDATE_PERMISSION_REQUIRED"))).toBe(
+    "Разрешите установку из неизвестных источников и повторите.",
+  );
   expect(failureText(new Error("the signature does not match"))).toBe(
     "Подпись обновления не подходит. Скачайте выпуск с сайта вручную.",
   );

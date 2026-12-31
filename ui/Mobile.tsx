@@ -32,6 +32,8 @@ import {
 } from "./mobile-theme";
 import { initMobileTypes, isTypeEnabled, visibleTabs } from "./mobile-types";
 import type { MobileTabId } from "./mobile-types";
+import { initMobileUpdates } from "./mobile-update-nsh";
+import { MobileUpdateBanner } from "./mobile-update-section";
 import { enableMobileActionSheet } from "./native-menu";
 import { closeOpenNote, createNote, hasOpenNote, NotesPage } from "./notes";
 
@@ -188,6 +190,8 @@ function MobileApp() {
               : 0,
       }}
     >
+      <MobileUpdateBanner />
+
       <View class="relative min-h-0 flex-1">
         {isTypeEnabled("journal") && (
           <TabPane active={() => activeTab() === "journal"}>
@@ -225,4 +229,5 @@ enableMobileActionSheet();
 initMobileTheme();
 initMobileTypes();
 initMobileStore();
+initMobileUpdates();
 mount(MobileApp);

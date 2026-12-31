@@ -31,8 +31,8 @@ PLATFORMS = {
 # What `nsh update-manifest` accepts: `<name>-<version>-<os>-<arch>.<ext>`.
 UPDATE_ARCHIVE = re.compile(
     r"^[a-z0-9]+-(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
-    r"(?:-nightly\.[1-9][0-9]*)?-(?:windows|macos|linux)-(?:x86_64|aarch64|arm64)"
-    r"\.(?:zip|tar\.gz)$"
+    r"(?:-nightly\.[1-9][0-9]*)?-(?:windows|macos|linux|android)-(?:x86_64|aarch64|arm64)"
+    r"\.(?:zip|tar\.gz|apk)$"
 )
 
 

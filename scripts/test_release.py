@@ -419,8 +419,10 @@ def test_release():
                             assert config["sentinel"] == "nsh"
                 assert any(release.UPDATE_ARCHIVE.fullmatch(path.name) for path in Path("dist").iterdir())
 
-            # The manifest names every archive, and the key goes to a file only
-            # because the tool takes a path.
+            # The manifest names every archive, including Android APK when present,
+            # while ignoring the plain download name `Atlas.apk`.
+            (Path("dist") / "Atlas.apk").write_bytes(b"apk")
+            (Path("dist") / "atlas-1.0.2-android-aarch64.apk").write_bytes(b"apk")
             with patch.dict(os.environ, {"ATLAS_UPDATE_SECRET": "not a real key"}), \
                     patch.object(release, "run") as manifest_run:
                 release.manifest("https://example.invalid/releases/download/v1.0.2")
@@ -431,8 +433,13 @@ def test_release():
             # stamp would let only that channel's apps take it (#8402).
             assert "--channel" not in arguments, arguments
             archives = arguments[2:arguments.index("--entry")]
-            assert len(archives) == 3, archives
+            assert len(archives) == 4, archives
+            assert any(name.endswith("atlas-1.0.2-android-aarch64.apk") for name in archives), archives
+            assert not any(Path(name).name == "Atlas.apk" for name in archives), archives
             assert all(release.UPDATE_ARCHIVE.fullmatch(Path(name).name) for name in archives)
+            assert release.UPDATE_ARCHIVE.fullmatch("atlas-1.0.2-nightly.1-android-aarch64.apk")
+            (Path("dist") / "Atlas.apk").unlink()
+            (Path("dist") / "atlas-1.0.2-android-aarch64.apk").unlink()
             with patch.dict(os.environ, {"ATLAS_UPDATE_SECRET": ""}):
                 try:
                     release.manifest("https://example.invalid/")

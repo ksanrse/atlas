@@ -323,13 +323,25 @@ jobs:
           app["dependencies"] = {"atlas-mobile": {"path": "../mobile-engine"}}
           path.write_text(json.dumps(app, ensure_ascii=False, indent=2) + "\n", "utf-8")
           PY
+          # `Apply release version` already set `ui/nsh.json` version to
+          # `${RELEASE_TAG#v}` (e.g. `0.1.1-nightly.N` or `0.1.1`); omitting
+          # `--app-version` keeps `nsh-updater.json` and the archive name
+          # aligned with `latest.json`.
           nsh package --target android --abi arm64-v8a ui/Mobile.tsx \
             --keystore /opt/atlas-keystore.jks \
             --key-alias "$ATLAS_KEY_ALIAS" \
             --keystore-password "$KEY_PASSWORD" \
-            --app-version "$RELEASE_VERSION" \
             --build "$build" \
             -o dist
+          bundle_version="${RELEASE_TAG#v}"
+          produced="dist/Atlas-${bundle_version}-android-aarch64.apk"
+          archive="dist/atlas-${bundle_version}-android-aarch64.apk"
+          if [ ! -f "$produced" ]; then
+            echo "Expected Android update archive $produced from nsh package" >&2
+            ls -la dist >&2
+            exit 1
+          fi
+          mv "$produced" "$archive"
           ls -la dist
           python scripts/release.py verify official dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

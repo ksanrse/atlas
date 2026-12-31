@@ -9,6 +9,8 @@ import { MobilePalettePicker } from "./mobile-palette-picker";
 import { resetMobileDemoData } from "./mobile-store";
 import { engineAvailable } from "./mobile-sync";
 import { MobileSyncSection } from "./mobile-sync-section";
+import { mobileUpdatePorts } from "./mobile-update-nsh";
+import { MobileUpdateSection } from "./mobile-update-section";
 import {
   mobileColors,
   mobileDark,
@@ -416,6 +418,8 @@ export function MobileSettingsScreen() {
 
         <MobileSyncSection />
 
+        <MobileUpdateSection />
+
         {!engineAvailable() && (
           <View>
             <SectionHeader label="ДЕМО-ДАННЫЕ" />
@@ -449,7 +453,10 @@ export function MobileSettingsScreen() {
 
         <SectionHeader label="О ПРИЛОЖЕНИИ" />
         <Group>
-          <InfoRow label="Версия" value={info.version ?? "dev"} />
+          <InfoRow
+            label="Версия"
+            value={mobileUpdatePorts().version() ?? info.version ?? "dev"}
+          />
           <InsetDivider />
           <InfoRow label="Пакет" value={info.id ?? "com.mundus.atlas"} muted />
         </Group>

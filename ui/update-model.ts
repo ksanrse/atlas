@@ -113,6 +113,8 @@ export function failureText(error: unknown): string {
     )
   )
     return "Нет связи с сайтом выпуска. Проверьте подключение.";
+  if (/ERR_NSH_UPDATE_PERMISSION_REQUIRED|permission/i.test(message))
+    return "Разрешите установку из неизвестных источников и повторите.";
   if (/signature/i.test(message))
     return "Подпись обновления не подходит. Скачайте выпуск с сайта вручную.";
   if (/no such channel|declares no channel/i.test(message))
