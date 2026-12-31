@@ -3,7 +3,13 @@ import { Input } from "nsh/base";
 import { Glyph } from "./glyph";
 import { LayoutPicker } from "./layout-picker";
 import { SettingsSection } from "./settings";
-import { TITLEBAR_HEIGHT, mixHex } from "./chrome";
+import {
+  CAPTION_BUTTON_SIZE,
+  CaptionButtons,
+  TITLEBAR_HEIGHT,
+  hostOs,
+  mixHex,
+} from "./chrome";
 import { interfaceSize } from "./reading-size";
 import type { ThemeColors } from "./themes";
 
@@ -273,21 +279,24 @@ export function SettingsHub(props: {
             backgroundColor: ink(0.03),
             borderRightWidth: 1,
             borderColor: colors().border,
-            paddingTop: TITLEBAR_HEIGHT + 6,
+            // Only macOS draws its traffic lights over the sidebar's top edge.
+            paddingTop: hostOs() === "macos" ? TITLEBAR_HEIGHT + 6 : 10,
             paddingHorizontal: rail() ? 10 : 14,
             paddingBottom: 20,
           }}
         >
-          <View
-            desktop={{ windowDrag: true }}
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              height: TITLEBAR_HEIGHT,
-            }}
-          />
+          {hostOs() === "macos" && (
+            <View
+              desktop={{ windowDrag: true }}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                height: TITLEBAR_HEIGHT,
+              }}
+            />
+          )}
           {sidebarItems()}
         </Scroll>
         <View class="min-w-0 min-h-0 flex-1">
@@ -386,6 +395,13 @@ export function SettingsHub(props: {
             </View>
           </Scroll>
         </View>
+        {hostOs() !== "macos" && (
+          <CaptionButtons
+            muted={colors().muted}
+            wash={ink(0.08)}
+            top={(TITLEBAR_HEIGHT - CAPTION_BUTTON_SIZE) / 2}
+          />
+        )}
       </View>
     );
   }

@@ -68,7 +68,7 @@ const CLUSTER_GAP = 8;
 /// The caption buttons are the toggle's own square, glyph 14: the plate that
 /// lights under the pointer is the one the toggle draws, not a wider rectangle
 /// that reads as a different kind of control.
-const CAPTION_BUTTON_SIZE = 24;
+export const CAPTION_BUTTON_SIZE = 24;
 /// The foot of the bar: the glyph sits a step above the row icons beside it, and
 /// the plate around it is a target a hand finds without aiming — it shows only
 /// on hover and when the screen it names is the one open.
@@ -88,8 +88,6 @@ const FOOT_GLYPH_SIZE = 20;
 const TOGGLE_SIZE = 24;
 /// Between the pages along the top: one cluster, read at a glance.
 const PAGE_GAP = 4;
-
-const closeHovered = signal(false);
 
 /// A tab joining or leaving the bar: the strip is a row of chips, so the ones
 /// beside it slide over and the new one grows into the space it takes.
@@ -1017,7 +1015,7 @@ export function TitlebarOverlay(props: {
   // current window, so `titleBar()` throws there. Ask the app's window when
   // there is one and keep the bar's own layout when there is not: the host
   // puts its own controls where the system's would be.
-  const controls: TitleBarArea = windows()[0]?.titleBar() ?? {
+  const controls = (): TitleBarArea => windows()[0]?.titleBar() ?? {
     height: 0,
     left: 0,
     right: 0,
@@ -1031,14 +1029,14 @@ export function TitlebarOverlay(props: {
   // The burger's room in the cluster: the sidebar's toggle stands beside it
   // where it is drawn, and takes its place where it is not.
   const menuSlot = drawsMenu ? TOGGLE_SIZE + CLUSTER_GAP : 0;
-  const drawCaptions = drawsCaptionButtons(os, controls.right);
-  const captionWidth = drawCaptions ? CAPTION_BUTTON_SIZE * 3 : controls.right;
-  const sidebarLeft = leadingClusterLeft(os, controls.left);
-  const controlsRight = captionWidth + TRAILING_INSET;
-  const addGameRight = controlsRight;
+  const drawCaptions = () => drawsCaptionButtons(os, controls().right);
+  const captionWidth = () => (drawCaptions() ? CAPTION_BUTTON_SIZE * 3 : controls().right);
+  const sidebarLeft = () => leadingClusterLeft(os, controls().left);
+  const controlsRight = () => captionWidth() + TRAILING_INSET;
+  const addGameRight = () => controlsRight();
   const wash = hoverWash(props.dark);
-  const barHeight = controls.height || TITLEBAR_HEIGHT;
-  const dragLeft = macos ? Math.max(controls.left, 78) : 0;
+  const barHeight = () => controls().height || TITLEBAR_HEIGHT;
+  const dragLeft = () => (macos ? Math.max(controls().left, 78) : 0);
   // The burger keeps its slot whatever the sidebar and the row of tabs do: a
   // control that read the page's edge would slide every time the bar hid, and
   // a switch between layouts must not move the button a hand aims at.
@@ -1057,7 +1055,7 @@ export function TitlebarOverlay(props: {
   return (
     <View
       class="absolute left-0 right-0 top-0"
-      style={{ height: barHeight }}
+      style={{ height: barHeight() }}
       desktop={{ windowDrag: true }}
     >
       {/* The row of pages and tabs rides under the sheet: it is drawn here,
@@ -1092,7 +1090,7 @@ export function TitlebarOverlay(props: {
           left: 0,
           right: 0,
           top: 0,
-          height: barHeight,
+          height: barHeight(),
           pointerEvents: "box-none",
         }}
       >
@@ -1103,12 +1101,12 @@ export function TitlebarOverlay(props: {
           // end: a drag area over either would take the presses meant for
           // them. What is left is the empty middle of the bar.
           style={{
-            left: stripRoom() ? stripRoom()!.end + TAB_GAP : dragLeft,
+            left: stripRoom() ? stripRoom()!.end + TAB_GAP : dragLeft(),
             right: stripRoom() ? stripRoom()!.inset : 0,
             ...(props.pageBar && noteBarInWindowBand()
               ? {
                   right: undefined,
-                  width: Math.max(0, (props.pageInset ?? 0) - dragLeft),
+                  width: Math.max(0, (props.pageInset ?? 0) - dragLeft()),
                 }
               : {}),
           }}
@@ -1124,7 +1122,7 @@ export function TitlebarOverlay(props: {
                 hoverStyle={{ backgroundColor: wash }}
                 style={{
                   top: titlebarControlTop(TOGGLE_SIZE),
-                  left: sidebarLeft,
+                  left: sidebarLeft(),
                   width: TOGGLE_SIZE,
                   height: TOGGLE_SIZE,
                   borderRadius: TOGGLE_SIZE / 2,
@@ -1185,7 +1183,7 @@ export function TitlebarOverlay(props: {
             hoverStyle={{ backgroundColor: wash }}
             style={{
               top: titlebarControlTop(TOGGLE_SIZE),
-              left: sidebarLeft + menuSlot,
+              left: sidebarLeft() + menuSlot,
               width: TOGGLE_SIZE,
               height: TOGGLE_SIZE,
               borderRadius: TOGGLE_SIZE / 2,
@@ -1240,7 +1238,7 @@ export function TitlebarOverlay(props: {
             hoverStyle={{ backgroundColor: wash }}
             style={{
               top: titlebarControlTop(28),
-              right: addGameRight,
+              right: addGameRight(),
               width: 28,
               height: 28,
               borderRadius: CONTROL_RADIUS,
@@ -1251,73 +1249,13 @@ export function TitlebarOverlay(props: {
           </View>
         )}
       </View>
-      {drawCaptions && (
-        <View
-          class="right-0 flex-row"
-          desktop={{ windowDrag: false }}
-          style={{
-            position: "fixed",
-            zIndex: 40,
-            top: titlebarControlTop(CAPTION_BUTTON_SIZE),
-            height: CAPTION_BUTTON_SIZE,
-            paddingRight: TRAILING_INSET,
-          }}
-        >
-          <View
-            onPress={() => props.onChrome("window.minimize")}
-            role="button"
-            accessibilityLabel="Свернуть окно"
-            class="items-center justify-center"
-            desktop={{ windowDrag: false }}
-            hoverStyle={{ backgroundColor: wash }}
-            style={{
-              width: CAPTION_BUTTON_SIZE,
-              height: CAPTION_BUTTON_SIZE,
-              borderRadius: CONTROL_RADIUS,
-              cursor: "pointer",
-            }}
-          >
-            <Glyph name="windowMin" color={props.colors.muted} size={14} />
-          </View>
-          <View
-            onPress={() => props.onChrome("window.zoom")}
-            role="button"
-            accessibilityLabel="Развернуть окно"
-            class="items-center justify-center"
-            desktop={{ windowDrag: false }}
-            hoverStyle={{ backgroundColor: wash }}
-            style={{
-              width: CAPTION_BUTTON_SIZE,
-              height: CAPTION_BUTTON_SIZE,
-              borderRadius: CONTROL_RADIUS,
-              cursor: "pointer",
-            }}
-          >
-            <Glyph name="windowMax" color={props.colors.muted} size={14} />
-          </View>
-          <View
-            onPress={() => props.onChrome("window.close")}
-            onMouseEnter={() => closeHovered.set(true)}
-            onMouseLeave={() => closeHovered.set(false)}
-            role="button"
-            accessibilityLabel="Закрыть окно"
-            class="items-center justify-center"
-            desktop={{ windowDrag: false }}
-            hoverStyle={{ backgroundColor: "#e81123" }}
-            style={{
-              width: CAPTION_BUTTON_SIZE,
-              height: CAPTION_BUTTON_SIZE,
-              borderRadius: CONTROL_RADIUS,
-              cursor: "pointer",
-            }}
-          >
-            <Glyph
-              name="windowClose"
-              color={closeHovered() ? "#ffffff" : props.colors.muted}
-              size={14}
-            />
-          </View>
-        </View>
+      {drawCaptions() && (
+        <CaptionButtons
+          muted={props.colors.muted}
+          wash={wash}
+          top={titlebarControlTop(CAPTION_BUTTON_SIZE)}
+          onCommand={props.onChrome}
+        />
       )}
     </View>
   );
@@ -1423,12 +1361,7 @@ export function TitlebarTabs(props: {
   onCloseTab?: (key: string) => void;
   onTabMenu?: (key: string, at: Point) => void;
 }) {
-  const controls: TitleBarArea = windows()[0]?.titleBar() ?? {
-    height: 0,
-    left: 0,
-    right: 0,
-  };
-  const barHeight = controls.height || TITLEBAR_HEIGHT;
+  const barHeight = () => windows()[0]?.titleBar()?.height || TITLEBAR_HEIGHT;
   const wash = hoverWash(props.dark);
   const room = () =>
     tabStripRoom(
@@ -1442,7 +1375,7 @@ export function TitlebarTabs(props: {
   return (
     <View
       class="absolute left-0 right-0 top-0"
-      style={{ height: barHeight, pointerEvents: "box-none" }}
+      style={{ height: barHeight(), pointerEvents: "box-none" }}
     >
       <View
         class="absolute flex-row items-center"
@@ -1766,6 +1699,74 @@ export function SolidButton(props: {
       <Text class="text-[15px] font-medium" style={{ color: props.foreground }}>
         {props.label}
       </Text>
+    </View>
+  );
+}
+
+type CaptionControl = "minimize" | "maximize" | "close";
+
+const CAPTIONS: { control: CaptionControl; command: string; glyph: "windowMin" | "windowMax" | "windowClose"; label: string }[] = [
+  { control: "minimize", command: "window.minimize", glyph: "windowMin", label: "Свернуть окно" },
+  { control: "maximize", command: "window.zoom", glyph: "windowMax", label: "Развернуть окно" },
+  { control: "close", command: "window.close", glyph: "windowClose", label: "Закрыть окно" },
+];
+
+/// Atlas's own caption buttons for Windows and Linux, in a window whose title
+/// bar says `controls: "app"`. With `onCommand` a press goes through the app's
+/// own window commands (the main window asks before closing); without it each
+/// button is the system's `windowControl`, which also brings Windows 11's snap
+/// layouts to the maximize button.
+export function CaptionButtons(props: {
+  muted: string;
+  wash: string;
+  top: number;
+  onCommand?: (command: string) => void;
+}) {
+  const closeHovered = signal(false);
+  return (
+    <View
+      class="right-0 flex-row"
+      desktop={{ windowDrag: false }}
+      style={{
+        position: "fixed",
+        zIndex: 40,
+        top: props.top,
+        height: CAPTION_BUTTON_SIZE,
+        paddingRight: TRAILING_INSET,
+      }}
+    >
+      {CAPTIONS.map((item) => {
+        const close = item.control === "close";
+        const onCommand = props.onCommand;
+        return (
+          <View
+            onPress={onCommand ? () => onCommand(item.command) : undefined}
+            onMouseEnter={close ? () => closeHovered.set(true) : undefined}
+            onMouseLeave={close ? () => closeHovered.set(false) : undefined}
+            role="button"
+            accessibilityLabel={item.label}
+            class="items-center justify-center"
+            desktop={
+              onCommand
+                ? { windowDrag: false }
+                : { windowDrag: false, windowControl: item.control }
+            }
+            hoverStyle={{ backgroundColor: close ? "#e81123" : props.wash }}
+            style={{
+              width: CAPTION_BUTTON_SIZE,
+              height: CAPTION_BUTTON_SIZE,
+              borderRadius: CONTROL_RADIUS,
+              cursor: "pointer",
+            }}
+          >
+            <Glyph
+              name={item.glyph}
+              color={close && closeHovered() ? "#ffffff" : props.muted}
+              size={14}
+            />
+          </View>
+        );
+      })}
     </View>
   );
 }

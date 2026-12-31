@@ -135,6 +135,7 @@ import {
   TITLEBAR_HEIGHT,
   TitlebarOverlay,
   TitlebarTabs,
+  hostOs,
   animateSidebar,
   animateTabs,
   pageNavBand,
@@ -1430,7 +1431,11 @@ export function Shell(props: {
           title: "Настройки",
           defaultSize: { width: 880, height: 640 },
           minSize: { width: 640, height: 480 },
-          titleBar: { style: "hidden", height: TITLEBAR_HEIGHT },
+          titleBar: {
+            style: "hidden",
+            height: TITLEBAR_HEIGHT,
+            controls: hostOs() === "macos" ? "system" : "app",
+          },
           closeOnEscape: true,
           restoreBounds: true,
         },
@@ -1441,6 +1446,7 @@ export function Shell(props: {
             style: "hidden",
             height: TITLEBAR_HEIGHT,
             controlsOffset: { x: 18, y: 18 },
+            controls: hostOs() === "macos" ? "system" : "app",
           },
         });
       }, 50);
@@ -2201,6 +2207,9 @@ export function Shell(props: {
         style: "hidden",
         height: TITLEBAR_HEIGHT,
         controlsOffset: { x: 18, y: 18 },
+        // Windows and Linux get Atlas's own caption buttons (chrome.tsx);
+        // macOS keeps the system's traffic lights.
+        controls: hostOs() === "macos" ? "system" : "app",
       }}
       closeOnPress={false}
       ref={(node) => {
