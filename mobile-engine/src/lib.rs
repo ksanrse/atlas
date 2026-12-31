@@ -47,10 +47,43 @@ fn resolve_device_id(data_dir: &Path) -> Result<String, String> {
 
 /// Pure-Rust handle around one in-process `MundusCoreService` instance.
 pub struct MobileCore {
+    data_dir: PathBuf,
     device_id: String,
     service: Mutex<Option<Arc<MundusCoreService>>>,
     stop_events: Mutex<Option<watch::Sender<bool>>>,
     events_rx: Mutex<Option<UnboundedReceiver<Value>>>,
+}
+
+fn is_addr_in_use(err: &str) -> bool {
+    let lower = err.to_ascii_lowercase();
+    lower.contains("address already in use")
+        || lower.contains("os error 98")
+        || lower.contains("os error 48")
+        || lower.contains("os error 10048")
+}
+
+fn pick_ephemeral_port(bind: Option<&str>) -> Option<u16> {
+    let host = match bind {
+        Some("loopback") => "127.0.0.1:0",
+        _ => "0.0.0.0:0",
+    };
+    let listener = std::net::TcpListener::bind(host).ok()?;
+    let port = listener.local_addr().ok()?.port();
+    drop(listener);
+    (port != 0).then_some(port)
+}
+
+fn format_service_reply(result: Result<Value, MundusCoreServiceError>) -> Value {
+    match result {
+        Ok(data) => json!({"ok": true, "data": data, "error": Value::Null}),
+        Err(MundusCoreServiceError::Request(err)) => {
+            json!({"ok": false, "data": Value::Null, "error": err})
+        }
+        Err(MundusCoreServiceError::Busy(err)) => {
+            json!({"ok": false, "data": Value::Null, "error": format!("busy: {err}")})
+        }
+        Err(err) => json!({"ok": false, "data": Value::Null, "error": err.to_string()}),
+    }
 }
 
 impl MobileCore {
@@ -69,11 +102,16 @@ impl MobileCore {
         spawn_event_pump(service.subscribe(), tx, stop_rx);
 
         Ok(Self {
+            data_dir,
             device_id,
             service: Mutex::new(Some(service)),
             stop_events: Mutex::new(Some(stop_tx)),
             events_rx: Mutex::new(Some(rx)),
         })
+    }
+
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
     }
 
     pub fn device_id(&self) -> &str {
@@ -92,17 +130,33 @@ impl MobileCore {
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
         runtime().spawn(async move {
-            let reply = match service.call(&op, params).await {
-                Ok(data) => json!({"ok": true, "data": data, "error": Value::Null}),
-                Err(MundusCoreServiceError::Request(err)) => {
-                    json!({"ok": false, "data": Value::Null, "error": err})
+            let can_fallback_port = op == "sync.start"
+                && params
+                    .as_object()
+                    .and_then(|obj| obj.get("port"))
+                    .is_none_or(Value::is_null);
+            let first = service.call(&op, params.clone()).await;
+            let final_result = match first {
+                Err(MundusCoreServiceError::Request(ref err))
+                    if can_fallback_port && is_addr_in_use(err) =>
+                {
+                    let bind = params
+                        .as_object()
+                        .and_then(|obj| obj.get("bind"))
+                        .and_then(Value::as_str);
+                    if let Some(fallback_port) = pick_ephemeral_port(bind) {
+                        let mut retry_params = params;
+                        if let Some(obj) = retry_params.as_object_mut() {
+                            obj.insert("port".into(), json!(fallback_port));
+                        }
+                        service.call(&op, retry_params).await
+                    } else {
+                        first
+                    }
                 }
-                Err(MundusCoreServiceError::Busy(err)) => {
-                    json!({"ok": false, "data": Value::Null, "error": format!("busy: {err}")})
-                }
-                Err(err) => json!({"ok": false, "data": Value::Null, "error": err.to_string()}),
+                other => other,
             };
-            let _ = tx.send(reply);
+            let _ = tx.send(format_service_reply(final_result));
         });
         rx.await.unwrap_or_else(
             |_| json!({"ok": false, "data": Value::Null, "error": "engine task cancelled"}),
@@ -199,13 +253,28 @@ impl AtlasMobile {
     pub async fn open(data_dir: String) -> JsonValue {
         let (tx, rx) = tokio::sync::oneshot::channel();
         runtime().spawn_blocking(move || {
-            let reply = match MobileCore::open(data_dir) {
+            let target = PathBuf::from(&data_dir);
+            let existing = {
+                let mut slot = global_core().lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(core) = slot.as_ref() {
+                    if core.data_dir() == target {
+                        let id = core.device_id().to_owned();
+                        let _ = tx.send(
+                            json!({"ok": true, "data": {"deviceId": id}, "error": Value::Null}),
+                        );
+                        return;
+                    }
+                }
+                slot.take()
+            };
+            if let Some(prev) = existing {
+                let _ = prev.call("sync.stop", json!({}));
+                prev.shutdown();
+            }
+            let reply = match MobileCore::open(target) {
                 Ok(core) => {
                     let device_id = core.device_id().to_owned();
                     let mut slot = global_core().lock().unwrap_or_else(|e| e.into_inner());
-                    if let Some(prev) = slot.take() {
-                        prev.shutdown();
-                    }
                     *slot = Some(Arc::new(core));
                     json!({"ok": true, "data": {"deviceId": device_id}, "error": Value::Null})
                 }

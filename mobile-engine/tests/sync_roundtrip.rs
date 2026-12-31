@@ -242,3 +242,37 @@ fn p2p_pairing_and_atlas_note_sync_roundtrip() {
     phone.shutdown();
     desktop.shutdown();
 }
+
+#[test]
+fn sync_start_falls_back_when_default_port_21531_is_occupied() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    // Hold 127.0.0.1:21531 if nothing else already holds it; either way the
+    // default LAN sync port is occupied while `sync.start` runs with port: null.
+    let _occupier = std::net::TcpListener::bind("127.0.0.1:21531").ok();
+
+    let phone = MobileCore::open(dir.path()).expect("open phone core");
+    let res = phone.call(
+        "sync.start",
+        json!({
+            "space_id": "atlas-port-conflict-test",
+            "device_id": phone.device_id(),
+            "device_name": "Atlas Phone",
+            "port": null,
+            "seed_addresses": null,
+            "use_iroh": true,
+            "bind": "loopback",
+            "app_version": "atlas-mobile/test",
+        }),
+    );
+    assert_eq!(
+        res["ok"],
+        json!(true),
+        "sync.start should fall back from 21531: {res}"
+    );
+
+    let snap = phone.call("sync.snapshot", json!({}));
+    assert_eq!(snap["ok"], json!(true));
+    assert_eq!(snap["data"]["running"], json!(true));
+
+    phone.shutdown();
+}

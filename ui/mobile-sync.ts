@@ -302,7 +302,10 @@ export async function initMobileEngine(
 
   deviceId = opened.data.deviceId;
   engineReady.set(true);
-  void startSyncTransport();
+  const existing = await refreshSyncStatus();
+  if (!existing?.running) {
+    void startSyncTransport();
+  }
   void pumpEvents(onDataChange);
 
   let wasActive = lifecycle() === "active";
