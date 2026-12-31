@@ -55,11 +55,6 @@ local gate = new Mapping<String, Step> {
     exclusive = true
     check = "cargo deny check advisories bans sources"
   }
-  ["rustfmt"] {
-    exclusive = true
-    check = "cargo fmt --check"
-  }
-  ["ui-fmt"] { check = fmt }
   // A script, not a `cargo run --bin`: a Rust build would compile the whole
   // dependency graph before reading a single file.
   ["source-size"] { check = "bun scripts/check-source-size.mjs" }
@@ -86,16 +81,33 @@ local gate = new Mapping<String, Step> {
   }
 }
 
+// Formatting stays on pre-commit and pre-push rather than CI's `check` gate:
+// a stray unformatted line should be caught locally before pushing, not block
+// a release after every build and test passed.
+local formatting = new Mapping<String, Step> {
+  ["rustfmt"] {
+    exclusive = true
+    check = "cargo fmt --check"
+  }
+  ["ui-fmt"] { check = fmt }
+}
+
 // A push runs what it touched: the Rust steps and the screens' tests, the slow
 // ones, are left out only when scripts/push-skips.mjs is sure. The cheap steps
-// always run, and `check` (CI's list) skips nothing.
+// and formatting always run locally on push; `check` (CI's list) skips nothing
+// in `gate` and leaves formatting to local hooks.
 local rust_steps = Set("test", "cargo-shear", "clippy", "cargo-deny", "rustfmt")
 
 local function unless_skipped(group: String) =
   "!exec_ok('node scripts/push-skips.mjs \(group)')"
 
+local push_gate = new Mapping<String, Step> {
+  for (name, step in gate) { [name] = step }
+  for (name, step in formatting) { [name] = step }
+}
+
 local pushed = new Mapping<String, Step> {
-  for (name, step in gate) {
+  for (name, step in push_gate) {
     [name] = (step) {
       when (rust_steps.contains(name)) { step_condition = unless_skipped("rust") }
       when (name == "ui-test") { step_condition = unless_skipped("ui-test") }

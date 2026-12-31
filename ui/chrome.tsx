@@ -1015,11 +1015,12 @@ export function TitlebarOverlay(props: {
   // current window, so `titleBar()` throws there. Ask the app's window when
   // there is one and keep the bar's own layout when there is not: the host
   // puts its own controls where the system's would be.
-  const controls = (): TitleBarArea => windows()[0]?.titleBar() ?? {
-    height: 0,
-    left: 0,
-    right: 0,
-  };
+  const controls = (): TitleBarArea =>
+    windows()[0]?.titleBar() ?? {
+      height: 0,
+      left: 0,
+      right: 0,
+    };
   const menuOpen = signal(false);
   const searchLabel = () =>
     currentLayout() === "palette" ? "Командная палитра" : "Поиск";
@@ -1030,7 +1031,8 @@ export function TitlebarOverlay(props: {
   // where it is drawn, and takes its place where it is not.
   const menuSlot = drawsMenu ? TOGGLE_SIZE + CLUSTER_GAP : 0;
   const drawCaptions = () => drawsCaptionButtons(os, controls().right);
-  const captionWidth = () => (drawCaptions() ? CAPTION_BUTTON_SIZE * 3 : controls().right);
+  const captionWidth = () =>
+    drawCaptions() ? CAPTION_BUTTON_SIZE * 3 : controls().right;
   const sidebarLeft = () => leadingClusterLeft(os, controls().left);
   const controlsRight = () => captionWidth() + TRAILING_INSET;
   const addGameRight = () => controlsRight();
@@ -1705,10 +1707,30 @@ export function SolidButton(props: {
 
 type CaptionControl = "minimize" | "maximize" | "close";
 
-const CAPTIONS: { control: CaptionControl; command: string; glyph: "windowMin" | "windowMax" | "windowClose"; label: string }[] = [
-  { control: "minimize", command: "window.minimize", glyph: "windowMin", label: "Свернуть окно" },
-  { control: "maximize", command: "window.zoom", glyph: "windowMax", label: "Развернуть окно" },
-  { control: "close", command: "window.close", glyph: "windowClose", label: "Закрыть окно" },
+const CAPTIONS: {
+  control: CaptionControl;
+  command: string;
+  glyph: "windowMin" | "windowMax" | "windowClose";
+  label: string;
+}[] = [
+  {
+    control: "minimize",
+    command: "window.minimize",
+    glyph: "windowMin",
+    label: "Свернуть окно",
+  },
+  {
+    control: "maximize",
+    command: "window.zoom",
+    glyph: "windowMax",
+    label: "Развернуть окно",
+  },
+  {
+    control: "close",
+    command: "window.close",
+    glyph: "windowClose",
+    label: "Закрыть окно",
+  },
 ];
 
 /// Atlas's own caption buttons for Windows and Linux, in a window whose title
