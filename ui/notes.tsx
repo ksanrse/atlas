@@ -3,6 +3,8 @@ import {
   Clipboard,
   computed,
   effect,
+  keyboardFrame,
+  LayoutAnimation,
   List,
   Scroll,
   signal,
@@ -19,6 +21,7 @@ import {
   insertContent,
   insertTable,
   markdown,
+  scrollIntoView,
   selectAll,
   setNodeAttribute,
 } from "nsh/base";
@@ -93,6 +96,11 @@ import {
   TITLEBAR_HEIGHT,
 } from "./chrome";
 import { accentMark } from "./themes";
+import { MobileFormatBar, MobileNoteBar } from "./note-mobile-bar";
+
+const mobileMode = signal(false);
+const isMobile = () => mobileMode();
+const mobileBodyFocused = signal(false);
 import { Glyph } from "./glyph";
 import type { GlyphName } from "./icons";
 import { EngineBanner } from "./engine-banner";
@@ -449,6 +457,7 @@ const compactGrid = signal<boolean | null>(null);
 
 /// A phone's width: the library and the page take the narrow layout.
 function compact() {
+  if (isMobile()) return true;
   const measured = compactGrid();
   if (measured !== null) return measured;
   const room = pageRoom();
@@ -1916,6 +1925,15 @@ function select(row: NoteRow) {
     }
     return;
   }
+  if (isMobile()) {
+    LayoutAnimation.configureNext(
+      LayoutAnimation.create(
+        220,
+        LayoutAnimation.Types.easeInEaseOut,
+        LayoutAnimation.Properties.opacity,
+      ),
+    );
+  }
   flushSave();
   moveRecent(row);
   const draft = unsavedDraft(id);
@@ -1988,7 +2006,18 @@ export const openNoteId = () =>
   opening() ? text(opening()?.id) : selectedId();
 /// Whether a note is open, so the title bar names it instead of the page.
 export const hasOpenNote = () => openNoteId() !== null;
-export const closeOpenNote = () => closeNote();
+export const closeOpenNote = () => {
+  if (isMobile()) {
+    LayoutAnimation.configureNext(
+      LayoutAnimation.create(
+        220,
+        LayoutAnimation.Types.easeInEaseOut,
+        LayoutAnimation.Properties.opacity,
+      ),
+    );
+  }
+  closeNote();
+};
 /// A new note straight from the keyboard, the way the floating button does it.
 /// On a note that is still blank this is nothing: a held or repeated press must
 /// not leave a stack of empty notes behind, and the blank note already open is
@@ -2304,7 +2333,7 @@ function applyPreview() {
   );
 }
 
-function createNote() {
+export function createNote() {
   if (separate) return;
   flushSave();
   applyPreview();
@@ -2397,23 +2426,47 @@ function exportNoteMarkdown(note: ExportedNote) {
   commands.exportMarkdown?.(title, `${body.trim()}\n`);
 }
 
+function copyNoteMarkdown(note: ExportedNote) {
+  const { title, doc } = noteForExport(note);
+  let body: string;
+  try {
+    body = markdownOf(mentionsToWords(doc));
+  } catch (error) {
+    confirmNoteExport({ error: String(error) });
+    return;
+  }
+  const heading = title.trim() ? `# ${title.trim()}\n\n` : "";
+  void Clipboard.writeText(`${heading}${body.trim()}\n`);
+}
+
 /// What can be done with a note wherever it is named: under the three dots, in
 /// the sidebar and in the library. `onDeleted` is for a place that holds more
 /// than the note itself, as its tab.
 export function noteMenu(id: string, onDeleted?: () => void): NativeMenuItem[] {
   const note = notes().find((item) => text(item.id) === id);
   if (!note) return [];
+  const exportItems: NativeMenuItem[] = isMobile()
+    ? [
+        {
+          label: "Скопировать Markdown",
+          icon: "copy",
+          onSelect: () => withBody(note, copyNoteMarkdown),
+        },
+      ]
+    : [
+        {
+          label: "Экспорт в PDF",
+          icon: "pdf",
+          onSelect: () => withBody(note, exportNotePdf),
+        },
+        {
+          label: "Экспорт в Markdown",
+          icon: "code",
+          onSelect: () => withBody(note, exportNoteMarkdown),
+        },
+      ];
   return [
-    {
-      label: "Экспорт в PDF",
-      icon: "pdf",
-      onSelect: () => withBody(note, exportNotePdf),
-    },
-    {
-      label: "Экспорт в Markdown",
-      icon: "code",
-      onSelect: () => withBody(note, exportNoteMarkdown),
-    },
+    ...exportItems,
     null,
     {
       label: "Удалить заметку",
@@ -2490,11 +2543,13 @@ export function NotesPage(props: {
   colors: ThemeColors;
   dark: boolean;
   titlebarInset: number;
+  mobile?: boolean;
   onBack?: () => void;
   /// The Engine's own Russian text while notes cannot be read or written.
   error?: () => string | null;
   onRetry?: () => void;
 }) {
+  mobileMode.set(Boolean(props.mobile));
   askForNotes();
   const engineError = () => props.error?.() ?? null;
   const retry = () => {
@@ -2720,75 +2775,172 @@ function LibraryView(props: {
       // bar that keeps its own controls and its drag area floating over the
       // sheet, so a row inside the band never answers a press: the page's
       // own rows start below the band, where the press reaches them.
-      style={{ paddingTop: Math.max(0, TITLEBAR_HEIGHT - pageTopInset()) }}
+      style={{
+        paddingTop: isMobile()
+          ? 0
+          : Math.max(0, TITLEBAR_HEIGHT - pageTopInset()),
+      }}
     >
-      {/* A phone keeps the way back, and nothing else. */}
-      {compact() && props.onBack ? (
+      {isMobile() ? (
         <View
-          class="flex-row items-center"
-          style={{ height: 44, paddingLeft: 12, gap: 10 }}
+          class="shrink-0 flex-row items-center"
+          style={{
+            height: 52,
+            paddingLeft: 18,
+            paddingRight: 10,
+            gap: 6,
+            borderBottomWidth: 1,
+            borderColor: colorAlpha(
+              colors.foreground,
+              props.dark ? 0.09 : 0.08,
+            ),
+          }}
         >
-          <View
-            onPress={props.onBack}
-            role="button"
-            accessibilityLabel="Назад"
-            class="items-center justify-center"
-            style={{ width: 24, height: 28, cursor: "pointer" }}
+          {props.onBack ? (
+            <View
+              onPress={props.onBack}
+              role="button"
+              accessibilityLabel="Назад"
+              class="items-center justify-center"
+              style={{ width: 32, height: 36, cursor: "pointer" }}
+            >
+              <Glyph name="arrowLeft" size={18} color={colors.muted} />
+            </View>
+          ) : null}
+          <Text
+            class="text-[20px] font-semibold"
+            style={{ color: colors.foreground, letterSpacing: -0.4 }}
           >
-            <Text class="text-[20px]" style={{ color: colors.accent }}>
-              ‹
+            Заметки
+          </Text>
+          <View
+            style={{
+              paddingLeft: 7,
+              paddingRight: 7,
+              paddingTop: 2,
+              paddingBottom: 2,
+              borderRadius: 6,
+              backgroundColor: colorAlpha(
+                colors.foreground,
+                props.dark ? 0.07 : 0.045,
+              ),
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: MONO,
+                fontSize: 11.5,
+                fontWeight: 500,
+                color: colors.muted,
+              }}
+            >
+              {String(items().length)}
             </Text>
           </View>
+          <View class="flex-1" />
+          <LibraryToolButton
+            icon="search"
+            label="Поиск"
+            active={() => librarySearchOpen()}
+            onPress={() => librarySearchOpen.set(!librarySearchOpen())}
+            colors={colors}
+            dark={props.dark}
+          />
+          <LibraryToolButton
+            icon="sort"
+            label="Сортировка"
+            active={() => librarySort() !== "updated-desc"}
+            onPress={openSortMenu}
+            colors={colors}
+            dark={props.dark}
+          />
+          <LibraryToolButton
+            icon="filter"
+            label="Фильтр"
+            active={() => libraryFilter() !== "all"}
+            onPress={openFilterMenu}
+            colors={colors}
+            dark={props.dark}
+          />
         </View>
-      ) : null}
-      {/* The page names itself here, in the content and not in the bar: one
-        centered label, no icon, a step above the text it heads. Only the
-        library carries it — an open note is a note, not the page, so no
-        other screen ever shows it. The table sits below it. */}
-      <View class="items-center" style={{ paddingTop: 10, paddingBottom: 6 }}>
-        <Text
-          style={{ color: colors.foreground, fontSize: 20, fontWeight: 600 }}
-        >
-          Заметки
-        </Text>
-      </View>
-      {/* The library's tools at the row's right end, the way AnyType sets
-        them beside its New button: search, sort, filter. */}
-      <View
-        class="flex-row items-center"
-        style={{
-          height: 36,
-          paddingLeft: 16,
-          paddingRight: 16,
-          gap: 4,
-          justifyContent: "flex-end",
-        }}
-      >
-        <LibraryToolButton
-          icon="search"
-          label="Поиск"
-          active={() => librarySearchOpen()}
-          onPress={() => librarySearchOpen.set(!librarySearchOpen())}
-          colors={colors}
-          dark={props.dark}
-        />
-        <LibraryToolButton
-          icon="sort"
-          label="Сортировка"
-          active={() => librarySort() !== "updated-desc"}
-          onPress={openSortMenu}
-          colors={colors}
-          dark={props.dark}
-        />
-        <LibraryToolButton
-          icon="filter"
-          label="Фильтр"
-          active={() => libraryFilter() !== "all"}
-          onPress={openFilterMenu}
-          colors={colors}
-          dark={props.dark}
-        />
-      </View>
+      ) : (
+        <>
+          {/* A phone keeps the way back, and nothing else. */}
+          {compact() && props.onBack ? (
+            <View
+              class="flex-row items-center"
+              style={{ height: 44, paddingLeft: 12, gap: 10 }}
+            >
+              <View
+                onPress={props.onBack}
+                role="button"
+                accessibilityLabel="Назад"
+                class="items-center justify-center"
+                style={{ width: 24, height: 28, cursor: "pointer" }}
+              >
+                <Text class="text-[20px]" style={{ color: colors.accent }}>
+                  ‹
+                </Text>
+              </View>
+            </View>
+          ) : null}
+          {/* The page names itself here, in the content and not in the bar: one
+            centered label, no icon, a step above the text it heads. Only the
+            library carries it — an open note is a note, not the page, so no
+            other screen ever shows it. The table sits below it. */}
+          <View
+            class="items-center"
+            style={{ paddingTop: 10, paddingBottom: 6 }}
+          >
+            <Text
+              style={{
+                color: colors.foreground,
+                fontSize: 20,
+                fontWeight: 600,
+              }}
+            >
+              Заметки
+            </Text>
+          </View>
+          {/* The library's tools at the row's right end, the way AnyType sets
+            them beside its New button: search, sort, filter. */}
+          <View
+            class="flex-row items-center"
+            style={{
+              height: 36,
+              paddingLeft: 16,
+              paddingRight: 16,
+              gap: 4,
+              justifyContent: "flex-end",
+            }}
+          >
+            <LibraryToolButton
+              icon="search"
+              label="Поиск"
+              active={() => librarySearchOpen()}
+              onPress={() => librarySearchOpen.set(!librarySearchOpen())}
+              colors={colors}
+              dark={props.dark}
+            />
+            <LibraryToolButton
+              icon="sort"
+              label="Сортировка"
+              active={() => librarySort() !== "updated-desc"}
+              onPress={openSortMenu}
+              colors={colors}
+              dark={props.dark}
+            />
+            <LibraryToolButton
+              icon="filter"
+              label="Фильтр"
+              active={() => libraryFilter() !== "all"}
+              onPress={openFilterMenu}
+              colors={colors}
+              dark={props.dark}
+            />
+          </View>
+        </>
+      )}
       {/* The search field appears under the tools row while the search
         button is on: the query filters the rows as it is typed. */}
       {librarySearchOpen() ? (
@@ -2875,37 +3027,39 @@ function LibraryView(props: {
         )}
       </View>
       {/* Out of the header and over the page: the one thing the library always
-        offers stays within reach of the thumb and of the last row. Filled with
-        the accent rather than glassy: a floating button that lets the rows
-        show through reads as disabled. */}
-      <View
-        onPress={() => createNote()}
-        role="button"
-        accessibilityLabel="Новая заметка"
-        class="absolute flex-row items-center justify-center"
-        hoverStyle={{ backgroundColor: filledHover(colors.accent) }}
-        activeStyle={{ backgroundColor: filledPressed(colors.accent) }}
-        style={{
-          left: "50%",
-          marginLeft: -92,
-          bottom: 24,
-          width: 184,
-          height: 40,
-          gap: 8,
-          borderRadius: 20,
-          backgroundColor: colors.accent,
-          cursor: "pointer",
-          boxShadow: cardShadow(props.dark),
-        }}
-      >
-        <Glyph name="plus" size={15} color={accentMark(colors.accent)} />
-        <Text
-          class="text-[15px] font-medium"
-          style={{ color: accentMark(colors.accent) }}
+        offers stays within reach of the thumb and of the last row. On mobile
+        the floating Liquid Glass dock owns the contextual `+` button beside it,
+        so we avoid double floating buttons. */}
+      {!isMobile() && (
+        <View
+          onPress={() => createNote()}
+          role="button"
+          accessibilityLabel="Новая заметка"
+          class="absolute flex-row items-center justify-center"
+          hoverStyle={{ backgroundColor: filledHover(colors.accent) }}
+          activeStyle={{ backgroundColor: filledPressed(colors.accent) }}
+          style={{
+            left: "50%",
+            marginLeft: -92,
+            bottom: 24,
+            width: 184,
+            height: 40,
+            gap: 8,
+            borderRadius: 20,
+            backgroundColor: colors.accent,
+            cursor: "pointer",
+            boxShadow: cardShadow(props.dark),
+          }}
         >
-          Новая заметка
-        </Text>
-      </View>
+          <Glyph name="plus" size={15} color={accentMark(colors.accent)} />
+          <Text
+            class="text-[15px] font-medium"
+            style={{ color: accentMark(colors.accent) }}
+          >
+            Новая заметка
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -3037,6 +3191,115 @@ function libraryList(
   dark: boolean,
 ) {
   const wash = surfaceWash(dark, 0.07);
+  if (isMobile()) {
+    const hairline = colorAlpha(colors.foreground, dark ? 0.09 : 0.08);
+    const badgeFill = colorAlpha(colors.foreground, dark ? 0.07 : 0.045);
+    return (
+      <List
+        each={items()}
+        keyExtractor={(note: NoteRow) => "note:" + text(note.id)}
+        estimatedItemSize={76}
+        class="min-h-0 flex-1"
+        contentStyle={{
+          paddingLeft: 16,
+          paddingRight: 16,
+          paddingTop: 12,
+          paddingBottom: 112,
+        }}
+      >
+        {(note: () => NoteRow) => {
+          const title = () => noteLabel(note().title);
+          return (
+            <View
+              {...readsAhead(note)}
+              class="flex-row items-center"
+              style={{
+                marginBottom: 8,
+                borderRadius: 13,
+                borderCurve: "continuous",
+                borderWidth: 1,
+                borderColor: hairline,
+                backgroundColor: colors.card,
+              }}
+            >
+              <View
+                onPress={() => select(note())}
+                onLongPress={(event) => openNoteMenu(note(), event)}
+                role="button"
+                accessibilityLabel={title()}
+                activeStyle={{ transform: [{ scale: 0.985 }], opacity: 0.88 }}
+                class="min-w-0 flex-1 flex-row items-center"
+                style={{
+                  paddingLeft: 12,
+                  paddingRight: 6,
+                  paddingTop: 11,
+                  paddingBottom: 11,
+                  gap: 11,
+                  transitionProperty: "transform, opacity",
+                  transitionTimingFunction: "spring(460, 32)",
+                  cursor: "pointer",
+                }}
+              >
+                <View
+                  class="shrink-0 items-center justify-center"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 9,
+                    backgroundColor: badgeFill,
+                  }}
+                >
+                  <Glyph name="note" size={16} color={colors.muted} />
+                </View>
+                <View class="min-w-0 flex-1" style={{ gap: 2 }}>
+                  <View class="flex-row items-center" style={{ gap: 8 }}>
+                    <Text
+                      class="min-w-0 flex-1 truncate text-[15px] font-semibold"
+                      style={{ color: colors.foreground }}
+                    >
+                      {title()}
+                    </Text>
+                    <Text
+                      class="shrink-0"
+                      style={{
+                        fontFamily: MONO,
+                        fontSize: 11,
+                        color: colorAlpha(colors.muted, 0.78),
+                      }}
+                    >
+                      {stamp(note().updatedAt)}
+                    </Text>
+                  </View>
+                  <Text
+                    class="truncate text-[13.5px]"
+                    style={{ color: colors.muted }}
+                  >
+                    {listLine(note())}
+                  </Text>
+                </View>
+              </View>
+              <View
+                onPress={(event) => openNoteMenu(note(), event)}
+                role="button"
+                accessibilityLabel={`Меню: ${title()}`}
+                class="items-center justify-center"
+                activeStyle={{ backgroundColor: wash }}
+                style={{
+                  width: 36,
+                  height: 44,
+                  marginRight: 4,
+                  borderRadius: 10,
+                  cursor: "pointer",
+                }}
+              >
+                <Glyph name="more" size={16} color={colors.muted} />
+              </View>
+            </View>
+          );
+        }}
+      </List>
+    );
+  }
   return (
     <List
       each={items()}
@@ -3055,32 +3318,67 @@ function libraryList(
         return (
           <View
             {...readsAhead(note)}
-            onPress={() => select(note())}
-            role="button"
-            accessibilityLabel={title()}
-            hoverStyle={{ backgroundColor: wash }}
+            class="flex-row items-center"
             style={{
-              paddingLeft: 12,
-              paddingRight: 12,
-              paddingTop: 12,
-              paddingBottom: 12,
-              gap: 3,
-              borderRadius: 14,
-              cursor: "pointer",
+              marginBottom: 8,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.card,
             }}
           >
-            <Text
-              class="text-[16px] font-semibold"
-              style={{ color: colors.foreground }}
+            <View
+              onPress={() => select(note())}
+              onLongPress={(event) => openNoteMenu(note(), event)}
+              role="button"
+              accessibilityLabel={title()}
+              hoverStyle={{ backgroundColor: wash }}
+              activeStyle={{ backgroundColor: wash }}
+              class="min-w-0 flex-1"
+              style={{
+                paddingLeft: 14,
+                paddingRight: 8,
+                paddingTop: 12,
+                paddingBottom: 12,
+                gap: 3,
+                borderRadius: 16,
+                cursor: "pointer",
+              }}
             >
-              {title()}
-            </Text>
-            <Text class="text-[15px]" style={{ color: colors.muted }}>
-              {listLine(note())}
-            </Text>
-            <Text class="text-[13px]" style={{ color: colors.muted }}>
-              {stamp(note().updatedAt)}
-            </Text>
+              <Text
+                class="truncate text-[16px] font-semibold"
+                style={{ color: colors.foreground }}
+              >
+                {title()}
+              </Text>
+              <Text
+                class="truncate text-[14px]"
+                style={{ color: colors.muted }}
+              >
+                {listLine(note())}
+              </Text>
+              <Text
+                class="text-[12px]"
+                style={{ color: colorAlpha(colors.muted, 0.85) }}
+              >
+                {stamp(note().updatedAt)}
+              </Text>
+            </View>
+            <View
+              onPress={(event) => openNoteMenu(note(), event)}
+              role="button"
+              accessibilityLabel={`Меню: ${title()}`}
+              class="items-center justify-center"
+              style={{
+                width: 40,
+                height: 44,
+                marginRight: 4,
+                borderRadius: 10,
+                cursor: "pointer",
+              }}
+            >
+              <Glyph name="more" size={18} color={colors.muted} />
+            </View>
           </View>
         );
       }}
@@ -3543,13 +3841,14 @@ function SplitNote(props: {
         // eighth of the screen.
         smoothWheel
         wheelLineHeight={40}
+        keyboardDismissMode={isMobile() ? "interactive" : undefined}
         // No bar: the rail says where the reader is, and a second indicator down
         // the page's edge only competes with it.
         scrollbar={false}
         class="min-h-0 flex-1"
         contentStyle={{
           paddingTop: noteTopPad(),
-          paddingBottom: 0,
+          paddingBottom: isMobile() && keyboardFrame().height > 0 ? 48 : 0,
           paddingLeft: pagePad(),
           paddingRight: pagePad(),
           flexGrow: 1,
@@ -3641,12 +3940,33 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
     paintedDark = props.dark;
     queueMicrotask(paintCode);
   });
+  // On phones, keep the active caret above the software keyboard once the
+  // viewport shrinks for it.
+  if (isMobile()) {
+    effect(() => {
+      const kb = keyboardFrame().height;
+      if (kb > 0 && editor && bodyFocused) {
+        setTimeout(() => {
+          editor?.run(scrollIntoView());
+        }, 80);
+      }
+    });
+  }
   // No entrance motion on the page: the note's name and its text are native
   // editors, and a translate or an opacity over them is composited once, at
   // the frame the motion starts — the text stays drawn those few pixels up,
   // and the page's clip then shaves the top of its first line.
   return (
     <View class="min-h-0 flex-1 flex-col">
+      {compact() && (
+        <MobileNoteBar
+          title={openNoteTitle}
+          scrolled={() => noteScrollY() > 72}
+          colors={() => props.colors}
+          onBack={closeOpenNote}
+          onMenu={(at) => popupNativeMenu(noteMenu(selectedId() ?? ""), at)}
+        />
+      )}
       {/* The sheet is the page, not the column: the scroll view takes the whole
         width, so its indicator sits at the page's edge, and the text is inset
         to the column's width instead. */}
@@ -3725,9 +4045,16 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
                       }}
                       onFocus={() => {
                         bodyFocused = true;
+                        if (isMobile()) {
+                          mobileBodyFocused.set(true);
+                          setTimeout(() => {
+                            editor?.run(scrollIntoView());
+                          }, 120);
+                        }
                       }}
                       onBlur={() => {
                         bodyFocused = false;
+                        if (isMobile()) mobileBodyFocused.set(false);
                       }}
                       class="min-h-0 flex-1"
                       classes={NOTE_CLASSES}
@@ -3771,7 +4098,12 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
                       }
                       placeholder={NOTE_PLACEHOLDER}
                       accessibilityLabel="Текст заметки"
-                      scrollMargin={{ top: PAGE_BAR_HEIGHT }}
+                      autoCorrect={isMobile()}
+                      autoCapitalize={isMobile() ? "sentences" : "none"}
+                      scrollMargin={{
+                        top: compact() ? 16 : PAGE_BAR_HEIGHT,
+                        bottom: isMobile() ? 56 : 0,
+                      }}
                       onScroll={({ offset }) => noteScrollY.set(offset.y)}
                       onSelectionChange={({ selection }) => {
                         if (editor && !split) {
@@ -3824,16 +4156,21 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
             menu={() => noteMenu(selectedId() ?? "")}
           />
         )}
-        <NotesOutlineRail
-          marks={outline}
-          activePos={activeOutlinePos}
-          colors={props.colors}
-          dark={props.dark}
-          maxHeight={() => pageTall()}
-          onHoverOpen={syncOutlineFromViewport}
-          onSelect={jumpToOutline}
-        />
+        {!isMobile() && (
+          <NotesOutlineRail
+            marks={outline}
+            activePos={activeOutlinePos}
+            colors={props.colors}
+            dark={props.dark}
+            maxHeight={() => pageTall()}
+            onHoverOpen={syncOutlineFromViewport}
+            onSelect={jumpToOutline}
+          />
+        )}
       </View>
+      {isMobile() && (mobileBodyFocused() || keyboardFrame().height > 0) && (
+        <MobileFormatBar colors={() => props.colors} editor={() => editor} />
+      )}
     </View>
   );
 }
@@ -4012,6 +4349,7 @@ export function noteTopPadFor(tall: number): number {
 }
 
 function noteTopPad() {
+  if (isMobile()) return 8;
   return noteTopPadFor(pageVisibleTall());
 }
 /// The empty page's hints. They open with a zero-width space: nsh paints the

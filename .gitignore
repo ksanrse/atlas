@@ -24,3 +24,5 @@ ui/app.json
 # The app writes its own log through a stored Windows path; keep the tree clean.
 *atlas-life.log
 ui/assets/
+mobile-engine/target/
+mobile-engine/Cargo.lock

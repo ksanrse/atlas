@@ -277,6 +277,28 @@ jobs:
             exit 1
           fi
           echo "ATLAS_KEY_ALIAS=$alias" >> "$GITHUB_ENV"
+      - name: Fetch Mundus core for embedded Android sync
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/ksanrse/mundus.git ../mundus
+          rustup target add aarch64-linux-android
+          ndk_root="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+          if [ -z "$ndk_root" ] || [ ! -d "$ndk_root" ]; then
+            ndk_root=$(find "${ANDROID_HOME}/ndk" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+          fi
+          if [ -z "$ndk_root" ] || [ ! -d "$ndk_root" ]; then
+            sdkmanager=$(command -v sdkmanager || echo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager")
+            (yes | sudo "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > /dev/null) || true
+            sudo "$sdkmanager" --sdk_root="$ANDROID_HOME" "ndk;27.2.12479018" > /dev/null
+            ndk_root="${ANDROID_HOME}/ndk/27.2.12479018"
+          fi
+          {
+            echo "ANDROID_NDK_HOME=$ndk_root"
+            echo "ANDROID_NDK_ROOT=$ndk_root"
+            echo "CC_aarch64_linux_android=$ndk_root/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+            echo "AR_aarch64_linux_android=$ndk_root/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+            echo "RANLIB_aarch64_linux_android=$ndk_root/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
+          } >> "$GITHUB_ENV"
       - name: APK
         env:
           KEY_PASSWORD: ${{ secrets.ATLAS_ANDROID_KEY_PASSWORD }}
@@ -289,17 +311,16 @@ jobs:
           # next build of the same version and a reset run counter cannot put
           # it below what a phone already has installed.
           build=$(python scripts/release.py version-code "$RELEASE_VERSION" "$BUILD_NUMBER")
-          # The phone's screen uses none of Atlas's Rust, and with the crate
-          # listed nsh would build it for the phone. Without it the ready-made
-          # runtime is packed, and no Rust or NDK is needed here.
+          # Link the isolated `mobile-engine` NSH module so the APK embeds
+          # `mundus/core/crates/kernel` for in-process `ark.db` + iroh P2P sync.
           python - <<'PY'
           import json, pathlib
           path = pathlib.Path("ui/nsh.json")
           app = json.loads(path.read_text("utf-8"))
-          del app["dependencies"]
+          app["dependencies"] = {"atlas-mobile": {"path": "../mobile-engine"}}
           path.write_text(json.dumps(app, ensure_ascii=False, indent=2) + "\n", "utf-8")
           PY
-          nsh package --target android ui/Mobile.tsx \
+          nsh package --target android --abi arm64-v8a ui/Mobile.tsx \
             --keystore /opt/atlas-keystore.jks \
             --key-alias "$ATLAS_KEY_ALIAS" \
             --keystore-password "$KEY_PASSWORD" \

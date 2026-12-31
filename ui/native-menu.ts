@@ -1,4 +1,7 @@
+import { platform } from "nsh";
 import type { Point } from "nsh";
+import { AlertDialog } from "nsh/base";
+import type { AlertDialogAction } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { glyphs } from "./icons";
 
@@ -25,9 +28,41 @@ export type NativeMenuItem = {
   onSelect: () => void;
 } | null;
 
-/// The context menu is the system's own through `nsh/desktop`: the same
-/// `Menu.popup` the controls already use, with the app's labels and icons.
+let useSheetMenu = platform.os === "android";
+
+/// Enables native mobile ActionSheet presentation for popup menus (called by
+/// `Mobile.tsx` so desktop headless tests keep using `Menu.popup`).
+export function enableMobileActionSheet() {
+  useSheetMenu = true;
+}
+
+/// The context menu is the system's own: `Menu.popup` through `nsh/desktop` on
+/// desktop platforms, and a native bottom action sheet via `AlertDialog` on
+/// mobile so shared screens work natively on phones.
 export function popupNativeMenu(items: NativeMenuItem[], at: Point) {
+  if (useSheetMenu) {
+    const entries = items.filter(
+      (item): item is Exclude<NativeMenuItem, null> => item !== null,
+    );
+    if (entries.length === 0) return;
+    const actions: AlertDialogAction[] = entries.map((item, index) => ({
+      id: `item:${index}`,
+      label: item.checked ? `✓ ${item.label}` : item.label,
+      role: item.destructive ? "destructive" : "default",
+    }));
+    actions.push({ id: "__cancel", label: "Отмена", role: "cancel" });
+    void AlertDialog.show({
+      presentation: "actionSheet",
+      actions,
+      closeOnBackdropPress: true,
+      closeOnEscape: true,
+    }).then((result) => {
+      if (!result?.action || !result.action.startsWith("item:")) return;
+      const idx = Number(result.action.slice(5));
+      entries[idx]?.onSelect();
+    });
+    return;
+  }
   void Menu.popup(
     items.map((item) =>
       item
