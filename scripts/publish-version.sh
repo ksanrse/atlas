@@ -6,7 +6,11 @@ git fetch origin "$DEFAULT_BRANCH" --tags
 python scripts/release.py set "$RELEASE_VERSION"
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-git add Cargo.toml Cargo.lock
+# The stable channel rendered the release into both changelogs and consumed the
+# fragments it used: that text and the deletion it left belong to this commit,
+# so the branch no longer carries notes that already shipped.
+git add Cargo.toml Cargo.lock CHANGELOG.md CHANGELOG.ru.md
+git add -A -- changelog/unreleased
 tag="v$RELEASE_VERSION"
 remote=$(git rev-parse "origin/$DEFAULT_BRANCH")
 if [ "$remote" != "$SOURCE_SHA" ]; then

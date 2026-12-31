@@ -313,6 +313,10 @@ def test_release():
             # Publish against a local bare remote, including retry and concurrent work.
             Path("scripts").mkdir()
             shutil.copy2(scripts / "release.py", "scripts/release.py")
+            # The version commit stages the changelog the stable release wrote.
+            Path("CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
+            Path("CHANGELOG.ru.md").write_text("# Changelog\n", encoding="utf-8")
+            Path("changelog/unreleased").mkdir(parents=True)
             git("add", ".")
             git("commit", "-m", "release script")
             remote = root / "remote.git"
