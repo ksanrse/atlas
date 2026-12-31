@@ -289,6 +289,9 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 https://github.com/ksanrse/mundus.git ../mundus
+          # nsh-updater 0.12.0 requires ed25519-dalek ^3 (3.0.0); align mundus's
+          # rc pin until ksanrse/mundus bumps it upstream.
+          sed -i 's/ed25519-dalek = "=3\.0\.0-rc\.0"/ed25519-dalek = "3.0.0"/' ../mundus/Cargo.toml
           rustup target add aarch64-linux-android
           ndk_root="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
           if [ -z "$ndk_root" ] || [ ! -d "$ndk_root" ]; then
