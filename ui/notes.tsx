@@ -96,7 +96,11 @@ import {
   TITLEBAR_HEIGHT,
 } from "./chrome";
 import { accentMark } from "./themes";
-import { MobileFormatBar, MobileNoteBar } from "./note-mobile-bar";
+import {
+  MobileFormatBar,
+  MobileNoteBar,
+  MobileNoteHeader,
+} from "./note-mobile-bar";
 
 const mobileMode = signal(false);
 const isMobile = () => mobileMode();
@@ -527,7 +531,9 @@ const toggleMentions = () =>
   mentionsOpenOn.set(mentionsOpen() ? null : openNoteId());
 /// Where the text of a one-piece note starts, and how tall it is laid out.
 const textTop = () =>
-  noteTopPad() + titleHeight() + NOTE_TITLE_GAP + NOTE_TOP_PAD;
+  isMobile()
+    ? 12
+    : noteTopPad() + titleHeight() + NOTE_TITLE_GAP + NOTE_TOP_PAD;
 const textTall = signal(0);
 /// The empty page below the last line; a press there goes to the text's end.
 const NOTE_TAIL = 120;
@@ -2353,6 +2359,10 @@ function closeNote() {
 /// The name typed in the note's bar goes into the big name's own editor, which
 /// is the one place the note's title is read and saved from.
 function renameOpenNote(title: string) {
+  if (isMobile()) {
+    editTitle(title);
+    return;
+  }
   titleSession?.setContent({
     type: "doc",
     content: [
@@ -3824,7 +3834,7 @@ function SplitNote(props: {
       >
         {/* The title is the document's first block, not a band over it: it
             scrolls away with the text the way a heading does. */}
-        <NoteTitle colors={props.colors} />
+        {!isMobile() && <NoteTitle colors={props.colors} />}
         <Each
           of={segmentList()}
           key={
@@ -3926,10 +3936,19 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
       {isMobile() && (
         <MobileNoteBar
           title={openNoteTitle}
-          scrolled={() => noteScrollY() > 72}
+          scrolled={() => noteScrollY() > 16}
           colors={() => props.colors}
           onBack={closeOpenNote}
           onMenu={(at) => popupNativeMenu(noteMenu(selectedId() ?? ""), at)}
+        />
+      )}
+      {isMobile() && !pageWait() && unreadableText() === null && (
+        <MobileNoteHeader
+          title={draftTitle}
+          note={selected}
+          colors={() => props.colors}
+          dates={{ ru: stamp }}
+          onTitleChange={editTitle}
         />
       )}
       {/* The sheet is the page, not the column: the scroll view takes the whole
@@ -4035,15 +4054,17 @@ function NoteView(props: { colors: ThemeColors; dark: boolean }) {
                           class="absolute left-0 right-0 top-0"
                           style={{ height: 0 }}
                         >
-                          <View
-                            class="absolute left-0 right-0"
-                            style={{
-                              top: noteTopPad(),
-                              pointerEvents: "box-none",
-                            }}
-                          >
-                            <NoteTitle colors={props.colors} pad />
-                          </View>
+                          {!isMobile() && (
+                            <View
+                              class="absolute left-0 right-0"
+                              style={{
+                                top: noteTopPad(),
+                                pointerEvents: "box-none",
+                              }}
+                            >
+                              <NoteTitle colors={props.colors} pad />
+                            </View>
+                          )}
                           {mentionsRoom() > 0 && (
                             <View
                               class="absolute left-0 right-0"

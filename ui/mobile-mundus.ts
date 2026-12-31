@@ -148,6 +148,7 @@ export function splitNotesAndJournal(objects: MundusObject[]): {
         text,
         createdAt: obj.createdAt,
         updatedAt: obj.updatedAt,
+        version: obj.updatedAt,
         ...(unreadable ? { unreadable: true } : {}),
       });
     }

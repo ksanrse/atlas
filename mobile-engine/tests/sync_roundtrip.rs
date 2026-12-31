@@ -239,6 +239,41 @@ fn p2p_pairing_and_atlas_note_sync_roundtrip() {
         "desktop note did not replicate to phone"
     );
 
+    // Edit the replicated note on the phone and verify the updated title and
+    // body replicate back to the desktop peer.
+    let edited = json!({
+        "id": "note:from-desktop",
+        "typeId": atlas_types::NOTE_TYPE,
+        "typeVersion": atlas_types::NOTE_VERSION,
+        "title": "С телефона (обновлено)",
+        "createdAt": now,
+        "updatedAt": "2026-12-31T10:05:00.000Z",
+        "deletedAt": null,
+        "contentJson": {
+            "type": "doc",
+            "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Изменено на телефоне"}]}]
+        },
+        "propsJson": {
+            "description": "Изменено на телефоне",
+            "kind": "note"
+        }
+    });
+    let edit_res = phone.call("objects.upsert", json!({"object": edited}));
+    assert_eq!(
+        edit_res["ok"],
+        json!(true),
+        "phone note edit failed: {edit_res}"
+    );
+
+    assert!(
+        wait_until(Duration::from_secs(15), || {
+            let got = desktop.call("objects.get", json!({"id": "note:from-desktop"}));
+            got["data"]["title"] == "С телефона (обновлено)"
+                && got["data"]["propsJson"]["description"] == "Изменено на телефоне"
+        }),
+        "phone note edit did not replicate back to desktop"
+    );
+
     phone.shutdown();
     desktop.shutdown();
 }

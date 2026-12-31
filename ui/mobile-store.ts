@@ -13,9 +13,16 @@ import {
   toTaskObject,
 } from "./mobile-mundus";
 import { engineCall, initMobileEngine, isEngineActive } from "./mobile-sync";
-import { bodiesFrom, rowsOf } from "./note-row";
+import { bodiesFrom, bodyOf, rowOf, rowsOf } from "./note-row";
 import { searchIn } from "./note-search";
-import { bindNoteCommands, closeOpenNote, setNotes } from "./notes";
+import {
+  addNote,
+  bindNoteCommands,
+  closeOpenNote,
+  confirmNoteSave,
+  failNoteSave,
+  setNotes,
+} from "./notes";
 import { forgetRecent, loadRecent } from "./recent";
 import type { JournalEntry, Note, Todo } from "./state";
 
@@ -319,9 +326,10 @@ export function initMobileStore() {
         text: plainTextFromDoc(body) || title,
         createdAt: at,
         updatedAt: at,
+        version: at,
       };
       library.set([note, ...library()]);
-      setNotes(rowsOf(library()));
+      addNote(bodyOf(note));
       if (isEngineActive()) {
         upsertObject(toNoteObject(note));
       } else {
@@ -340,15 +348,45 @@ export function initMobileStore() {
             doc: body,
             text: plainTextFromDoc(body) || title,
             updatedAt: at,
+            version: at,
           };
           return updated;
         }),
       );
-      setNotes(rowsOf(library()));
-      if (isEngineActive() && updated) {
-        upsertObject(toNoteObject(updated));
+      if (!updated) {
+        failNoteSave(id);
+        return;
+      }
+      const savedNote: Note = updated;
+      const row = rowOf(savedNote);
+      const shown = {
+        preview: row.preview,
+        wordless: row.wordless,
+        links: row.links,
+      };
+      if (isEngineActive()) {
+        void engineCall<MundusObject>("objects.upsert", {
+          object: toNoteObject(savedNote),
+        }).then((reply) => {
+          if (!reply.ok) {
+            failNoteSave(id);
+            return;
+          }
+          const version = reply.data?.updatedAt || savedNote.updatedAt;
+          if (version !== savedNote.updatedAt) {
+            library.set(
+              library().map((note) =>
+                note.id === id
+                  ? { ...note, updatedAt: version, version }
+                  : note,
+              ),
+            );
+          }
+          confirmNoteSave(id, version, shown);
+        });
       } else {
         persistLocal();
+        confirmNoteSave(id, savedNote.updatedAt, shown);
       }
     },
     remove(id: string) {

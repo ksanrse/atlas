@@ -47,7 +47,7 @@ const activeTab = signal<MobileTabId>("journal");
 function TabPane(props: { active: () => boolean; children: unknown }) {
   return (
     <View
-      class="absolute bottom-0 left-0 right-0 top-0"
+      class="absolute bottom-0 left-0 right-0 top-0 flex-col"
       style={{
         opacity: props.active() ? 1 : 0,
         transform: [{ translateY: props.active() ? 0 : 10 }],
@@ -64,7 +64,7 @@ function TabPane(props: { active: () => boolean; children: unknown }) {
 function MobileNotesTab() {
   return (
     <View
-      class="h-full w-full"
+      class="h-full w-full flex-col"
       style={{ backgroundColor: mobileColors().background }}
     >
       <Each of={[mobileThemeStamp()]} key={((stamp: string) => stamp) as never}>
