@@ -1,8 +1,8 @@
 name: CI
 
 # Every change is checked here: the lint, test and format gate that pre-push
-# runs, both platforms' builds, and the screens' own tests. Nothing is
-# published: release builds and archives live in `release.yml`.
+# runs, the platform compile checks, and the screens' own tests. Nothing is
+# published or packaged: release builds and archives live in `release.yml`.
 
 on:
   push:
@@ -29,12 +29,11 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: '0'
-  # `nsh package` and `nsh test` build the generated workspace under
-  # `ui/.nsh/rust` (or `ui/.nsh/test`). Without this Cargo puts its target
-  # directory in `ui/target`, where rust-cache does not look; the root `target`
-  # is the workspace directory rust-cache hashes and saves. The cache key is
-  # hashed from `Cargo.lock` and the manifests, not from the screens, so a UI
-  # edit still reuses the compiled Rust crates.
+  # `nsh test` builds the generated workspace under `ui/.nsh/test`. Without
+  # this Cargo puts its target directory in `ui/target`, where rust-cache does
+  # not look; the root `target` is the workspace directory rust-cache hashes
+  # and saves. The cache key is hashed from `Cargo.lock` and the manifests, not
+  # from the screens, so a UI edit still reuses the compiled Rust crates.
   CARGO_TARGET_DIR: ${{ github.workspace }}/target
 
 jobs:
@@ -133,6 +132,10 @@ jobs:
           reporter: github-check
           fail_level: error
 
+  # Compiles the app on each desktop platform: platform-specific code the
+  # Linux gate never sees. No `nsh package` here: its fat-LTO runner build
+  # costs ~15-20 minutes per platform and duplicates the official build that
+  # `release.yml` makes; packaging is verified there alone.
   build:
     needs: prepare
     name: Build (${{ matrix.target }})
@@ -179,21 +182,6 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        if: runner.environment == 'github-hosted'
-        with:
-          python-version: '3.12'
-      # setup-python installs a macOS package with sudo, which the own Mac's
-      # account does not have; uv unpacks one into its own folder.
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        if: runner.environment == 'self-hosted'
-        with:
-          enable-cache: false
-      - name: Python (own Mac)
-        if: runner.environment == 'self-hosted'
-        run: |
-          uv venv --python 3.12 "$RUNNER_TEMP/python"
-          echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
       - name: Install Rust
         run: |
           rustup toolchain install --profile minimal --component rustfmt --component clippy
@@ -223,37 +211,6 @@ jobs:
           fi
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        if: runner.os == 'Windows'
-      - name: Source size
-        if: runner.os == 'Windows'
-        run: bun scripts/check-source-size.mjs
-      - name: LLVM for bindgen (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          # The runner's nsh-js uses QuickJS, whose bindgen needs libclang.
-          $llvm = "${env:ProgramFiles}\LLVM\bin"
-          if (-not (Test-Path (Join-Path $llvm "libclang.dll"))) {
-            choco install llvm --no-progress -y
-          }
-          if (-not (Test-Path (Join-Path $llvm "libclang.dll"))) {
-            throw "libclang.dll not found at $llvm"
-          }
-          "LIBCLANG_PATH=$llvm" >> $env:GITHUB_ENV
-          "RUST_MIN_STACK=268435456" >> $env:GITHUB_ENV
-      - uses: ./.github/actions/nsh-cli
-      - name: Package
-        run: |
-          if [ "$BUILD_TARGET" = "aarch64-apple-darwin" ]; then
-            # Absolute: `actool` reads a relative `.icon` from a folder of its own.
-            nsh package "$PWD/ui" --target macos --arch arm64 --sign - -o dist
-          else
-            nsh package ui --target windows -o dist
-          fi
-      # A pull request's build must not be able to open the person's data.
-      - name: Verify the build is not official
-        run: python scripts/release.py verify unofficial dist
 
   # The own Mac can fall asleep after it was picked: a job still queued for it
   # is cancelled here and re-run on GitHub (requeue-stranded-jobs.yml).

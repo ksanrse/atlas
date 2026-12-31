@@ -294,19 +294,23 @@ Windows — «More info → Run anyway»; macOS — правый клик → «
 в `main`. Джобы: `prepare` (правила версий: `python scripts/test_release.py`,
 `python scripts/test_release_notes.py`, `python scripts/test_nsh_version.py`),
 `check` (`hk check --all`), `Build (x86_64-pc-windows-msvc)`,
-`Build (aarch64-apple-darwin)` и `UI tests (nsh)` — тесты экранов. Сборка
-Windows и macOS упаковывает приложение через `nsh package` (на macOS с
-ad-hoc подписью `--sign -`); отдельной `cargo build --release` сборки больше
-нет. Упаковка, DMG, установщик и Android живут в `release.yml` и на каждый PR
-не идут. Android собирается без Rust-крейта: телефонный экран им не пользуется,
+`Build (aarch64-apple-darwin)` и `UI tests (nsh)` — тесты экранов. `Build`
+на Windows и macOS гоняет `cargo clippy` под платформенным компилятором;
+упаковки через `nsh package` в CI нет: её fat-LTO раннер занимает ~15–20
+минут на платформу и дублировал бы официальную сборку. Пакет собирается один
+раз в `release.yml` (nightly/stable), на macOS с ad-hoc подписью `--sign -`;
+отдельной `cargo build --release` сборки нет. Упаковка, DMG, установщик и
+Android живут в `release.yml` и на каждый PR не идут. Android собирается без
+Rust-крейта: телефонный экран им не пользуется,
 поэтому шаг `APK` убирает `dependencies` из `ui/nsh.json` и берёт готовый
 рантайм NSH. Linux в матрице сборки нет; на Linux идёт
 только гейт.
 
 `UI tests (nsh)` собирает headless-раннер с Rust-крейтом приложения, поэтому
 в нём тоже стоят Rust и Linux-зависимости. В обоих workflow каталог сборки
-Cargo вынесен в корень (`CARGO_TARGET_DIR`): `nsh package` и `nsh test` пишут
-в него, а не в `ui/target`, и `rust-cache` сохраняет собранные зависимости.
+Cargo вынесен в корень (`CARGO_TARGET_DIR`): `nsh test` (и `nsh package` в
+релизе) пишет в него, а не в `ui/target`, и `rust-cache` сохраняет собранные
+зависимости.
 Правка экранов ключ кэша не меняет — в него входят `Cargo.lock` и манифесты,
 а не `ui/`.
 
