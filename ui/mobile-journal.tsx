@@ -204,7 +204,7 @@ export function MobileJournalScreen() {
               color: mobileColors().muted,
             }}
           >
-            {String(entries().length)}
+            {String(rows().length)}
           </Text>
         </View>
         <View class="flex-1" />
@@ -299,6 +299,7 @@ export function MobileJournalScreen() {
         ref={(ref) => {
           listRef = ref;
         }}
+        testID="mobile-journal-list"
         each={rows()}
         keyExtractor={(row: JournalFeedRow) => row.key}
         estimatedItemSize={94}
