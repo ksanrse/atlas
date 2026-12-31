@@ -71,14 +71,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/release.py plan --channel "$RELEASE_CHANNEL"
-      - name: Changelog fragments
-        # The notes and the changelog are written from `changelog/unreleased/`,
-        # never from commits: a release with no fragments has nothing to tell a
-        # person, and fails before anything is built. A retried publication
-        # follows the version commit, whose changelogs already carry the
-        # version; the version says which section to look for.
-        if: steps.plan.outputs.release == 'true'
-        run: python scripts/release_notes.py --check --version "${{ steps.plan.outputs.version }}"
 
   build:
     needs: prepare
@@ -403,9 +395,12 @@ jobs:
           STABLE: ${{ needs.prepare.outputs.prerelease == 'false' }}
         run: |
           set -euo pipefail
-          # The fragments are the only source of the text. Stable writes them
-          # into both changelogs and deletes them in the version commit; a
-          # nightly only renders the notes and leaves the branch alone.
+          # The fragments are the only source of the text, and a release never
+          # fails over them: a malformed fragment is skipped with a warning, and
+          # without one the notes carry the compare link alone. Stable writes
+          # the rendered section into both changelogs and deletes the fragments
+          # it used; a nightly only renders the notes and leaves the branch
+          # alone.
           #
           # The date is the day the shipped commit was made, not today: a
           # retried publication must render the same body, or the version

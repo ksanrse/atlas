@@ -1,9 +1,10 @@
 """Changelog: `changelog/unreleased/*.md` fragments rendered into release notes.
 
-`python scripts/release_notes.py --check` validates every fragment and fails
-when there are none. `--release --version V --previous TAG --head SHA --date
-YYYY-MM-DD` renders the release body from those fragments; the stable channel
-adds `--write-changelog --consume`, a nightly only renders notes.
+`--release --version V --previous TAG --head SHA --date YYYY-MM-DD` renders the
+release body from those fragments; the stable channel adds `--write-changelog
+--consume`, a nightly only renders notes. A malformed fragment is skipped with
+a warning, and a release with no valid fragment still succeeds: its body is the
+compare link alone. `--check` is the optional strict lint no release calls.
 
 A fragment is frontmatter alone:
 
@@ -15,8 +16,8 @@ A fragment is frontmatter alone:
     ---
 
 `kind` is `feature` or `fix`; `en` and `ru` are the text a person reads. The
-entries come from the fragments alone: a release without fragments fails, and
-nothing is invented from the commits that shipped them.
+entries come from the fragments alone: nothing is invented from the commits
+that shipped them.
 """
 
 import argparse
@@ -195,7 +196,12 @@ def parse_fragment(text, path="<fragment>"):
     return Fragment(kind=kind, order=order, en=texts["en"], ru=texts["ru"], path=Path(path))
 
 
-def load_fragments(root=Path(".")):
+def warn(message):
+    print(f"warning: {message}", file=sys.stderr)
+
+
+def load_fragments(root=Path("."), strict=False):
+    """Every valid fragment; a broken one is skipped with a warning unless `strict`."""
     directory = Path(root) / FRAGMENTS
     if not directory.is_dir():
         return []
@@ -204,10 +210,15 @@ def load_fragments(root=Path(".")):
         if not path.is_file():
             continue
         try:
-            text = path.read_text(encoding="utf-8")
+            fragments.append(parse_fragment(path.read_text(encoding="utf-8"), path))
+        except ChangelogError as error:
+            if strict:
+                raise
+            warn(f"{error}; skipped")
         except OSError as error:
-            raise ChangelogError(f"{path}: cannot read: {error}") from None
-        fragments.append(parse_fragment(text, path))
+            if strict:
+                raise ChangelogError(f"{path}: cannot read: {error}") from None
+            warn(f"{path}: cannot read: {error}; skipped")
     return fragments
 
 
@@ -216,7 +227,7 @@ def no_fragments():
 
 
 def require_fragments(fragments):
-    """The release gate when the fragments are gone: no text, no release. Never made up from commits."""
+    """The strict lint's verdict when no fragment and no released section can supply text."""
     if not fragments:
         raise ChangelogError(no_fragments())
     return len(fragments)
@@ -247,13 +258,20 @@ def compare_url(repository, previous, head):
 
 
 def render_body(sections, previous, head, repository):
-    """The release a person reads: Russian first, English behind the fold, the diff below."""
+    """The release a person reads: Russian first, English behind the fold, the diff below.
+
+    With nothing to render (`sections` is None) the body is the compare link
+    alone: no section, no invented text.
+    """
+    footer = f"[Полный список изменений]({compare_url(repository, previous, head)})\n"
+    if sections is None:
+        return footer
     return (
         f"{sections['ru']}\n\n"
         "<details>\n<summary>English</summary>\n\n"
         f"{sections['en']}\n\n"
         "</details>\n\n"
-        f"[Полный список изменений]({compare_url(repository, previous, head)})\n"
+        f"{footer}"
     )
 
 
@@ -323,8 +341,8 @@ def released_sections(root=Path("."), version=None):
 
 
 def check(root=Path("."), version=None):
-    """The release gate: fragments to render, or a version both changelogs already carry."""
-    fragments = load_fragments(root)
+    """The optional strict lint: valid fragments, or a version both changelogs already carry."""
+    fragments = load_fragments(root, strict=True)
     if not fragments and released_sections(root, version) is not None:
         return 0
     return require_fragments(fragments)
@@ -341,7 +359,12 @@ def release(
     write_changelog=False,
     consume=False,
 ):
-    """Render one release and, on the stable channel, write the changelogs and consume the fragments."""
+    """Render one release and, on the stable channel, write the changelogs and consume the fragments.
+
+    Broken fragments never stop a release: they are skipped with a warning, and
+    when nothing valid rendered the notes carry the compare link alone. The
+    changelogs are then left untouched, as are the fragments themselves.
+    """
     fragments = load_fragments(root)
     version = (version or "").strip()
     if not version:
@@ -358,19 +381,35 @@ def release(
         # the fragments: the changelogs it already carries render the same
         # notes, and there is nothing left to write or delete.
         sections = released_sections(root, version)
-        if sections is None:
-            raise ChangelogError(no_fragments())
         write_changelog = consume = False
-        print(f"{PRODUCT} {version} is already in the changelogs: rendering the notes from them")
+        if sections is not None:
+            print(f"{PRODUCT} {version} is already in the changelogs: rendering the notes from them")
+        else:
+            # The changelog is an ideal, never a release gate: a release without
+            # fragments has no section to tell, not a reason to fail.
+            warn(f"{PRODUCT} {version}: nothing to render, the notes carry the compare link alone")
     body = render_body(sections, previous, head, repository)
+    recorded = not write_changelog
     if write_changelog:
-        write_changelogs(root, version, sections)
+        try:
+            write_changelogs(root, version, sections)
+            recorded = True
+        except (ChangelogError, OSError) as error:
+            # The changelog is an ideal: a history it refuses (a version
+            # already written, an unwritable file) is a warning, not a failed
+            # release.
+            warn(f"could not write the changelog — the release continues ({error})")
     if notes_file:
         Path(notes_file).write_text(body, encoding="utf-8", newline="\n")
-    if consume:
-        for fragment in fragments:
-            fragment.path.unlink()
-        print(f"Consumed {len(fragments)} changelog fragment(s)")
+    if consume and not recorded:
+        warn("the changelog was not written — fragments left for a retry")
+    elif consume:
+        try:
+            for fragment in fragments:
+                fragment.path.unlink()
+            print(f"Consumed {len(fragments)} changelog fragment(s)")
+        except OSError as error:
+            warn(f"could not delete the rendered fragments — the release continues ({error})")
     return body
 
 
@@ -378,7 +417,7 @@ def build_parser():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     parser.add_argument(
         "--check", action="store_true",
-        help="validate every fragment, or accept a version both changelogs already carry",
+        help="strict lint: validate every fragment, or accept a version both changelogs already carry",
     )
     parser.add_argument("--release", action="store_true", help="render the release from the fragments")
     parser.add_argument("--version", help="the version the release carries, without the tag's `v`")

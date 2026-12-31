@@ -2,6 +2,7 @@
 
 import contextlib
 from datetime import date
+import io
 import json
 import os
 from pathlib import Path
@@ -170,19 +171,73 @@ with tempfile.TemporaryDirectory() as scratch:
     first = notes.render_release(fragments, "1.2.3", day, "", "abc123", "example/atlas")
     assert first.endswith("[Полный список изменений](https://github.com/example/atlas/commits/abc123)\n"), first[-120:]
 
-# An empty set is a failure: --check and --release both refuse, and nothing is written.
+# The strict lint refuses an empty set; a release does not.
 assert notes.load_fragments(Path(".") / "__no_changelog__") == []
 with rejects("empty fragment set"):
     notes.require_fragments([])
 assert notes.require_fragments(fragments) == 4
 
+COMPARE = "[Полный список изменений](https://github.com/example/atlas/compare/v1.2.2...abc123)\n"
+
+# Zero fragments: the body is the compare link alone, and the stable flags
+# write nothing and consume nothing.
 with tempfile.TemporaryDirectory() as scratch:
     root = Path(scratch)
     (root / "changelog" / "unreleased").mkdir(parents=True)
-    (root / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
-    with rejects("release without fragments"):
-        notes.release("1.2.3", "v1.2.2", "abc123", day, "example/atlas", root=root, notes_file=root / "notes.md")
-    assert not (root / "notes.md").exists()
+    for name in ("CHANGELOG.md", "CHANGELOG.ru.md"):
+        (root / name).write_text("# Changelog\n", encoding="utf-8")
+    body = notes.release(
+        "1.2.3", "v1.2.2", "abc123", day, "example/atlas",
+        root=root, notes_file=root / "notes.md", write_changelog=True, consume=True,
+    )
+    assert body == COMPARE, body
+    assert "## Atlas" not in body and "<details>" not in body, body
+    assert (root / "notes.md").read_text(encoding="utf-8") == body
+    for name in ("CHANGELOG.md", "CHANGELOG.ru.md"):
+        assert (root / name).read_text(encoding="utf-8") == "# Changelog\n", name
+
+# Zero fragments through the CLI: exit 0, a notes file, no changelog touched.
+with tempfile.TemporaryDirectory() as scratch:
+    root = Path(scratch).resolve()
+    (root / "changelog" / "unreleased").mkdir(parents=True)
+    cwd = os.getcwd()
+    os.chdir(root)
+    try:
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "example/atlas"}):
+            code, failure = run_cli([
+                "--release", "--version", "1.2.3-nightly.1", "--previous", "v1.2.2",
+                "--head", "abc123", "--date", "2026-12-31", "--notes-file", "release-notes.md",
+                "--write-changelog", "--consume",
+            ])
+        assert (code, failure) == (0, None), failure
+    finally:
+        os.chdir(cwd)
+    assert (root / "release-notes.md").read_text(encoding="utf-8") == COMPARE
+    assert not (root / "CHANGELOG.md").exists() and not (root / "CHANGELOG.ru.md").exists()
+
+# A malformed fragment is skipped with a warning; the valid one still renders,
+# and only the fragment that rendered is consumed.
+with tempfile.TemporaryDirectory() as scratch:
+    root = Path(scratch).resolve()
+    broken = root / "changelog" / "unreleased" / "broken.md"
+    broken.parent.mkdir(parents=True)
+    broken.write_text('---\nkind: feature\nen: "fix: crash"\nru: Падение\n---\n', encoding="utf-8")
+    rendered = write_fragment(root, "good.md", en="Search finds notes", ru="Поиск находит заметки")
+    for name in ("CHANGELOG.md", "CHANGELOG.ru.md"):
+        (root / name).write_text("# Changelog\n", encoding="utf-8")
+    with rejects("strict lint on the broken fragment"):
+        notes.check(root)
+    complaint = io.StringIO()
+    with contextlib.redirect_stderr(complaint):
+        body = notes.release(
+            "1.2.3", "v1.2.2", "abc123", day, "example/atlas",
+            root=root, notes_file=root / "notes.md", write_changelog=True, consume=True,
+        )
+    assert "broken.md" in complaint.getvalue() and "skipped" in complaint.getvalue(), complaint.getvalue()
+    assert body.startswith("## Atlas 1.2.3 · 31 декабря 2026\n\n- Поиск находит заметки\n"), body
+    assert "- Search finds notes\n" in body, body
+    assert not rendered.exists() and broken.exists(), "only the rendered fragment is consumed"
+    assert "## Atlas 1.2.3 · 31 December 2026" in (root / "CHANGELOG.md").read_text(encoding="utf-8")
 
 # The whole stable path: notes written, both changelogs prepended, fragments deleted.
 with tempfile.TemporaryDirectory() as scratch:
@@ -220,17 +275,18 @@ with tempfile.TemporaryDirectory() as scratch:
     assert "- Old thing" in english and "- Старое" in russian
     assert english[-1] == "- Old thing" and russian[-1] == "- Старое", (english[-1], russian[-1])
 
-    # Writing the same version twice is an error, and nothing is consumed.
+    # Writing the same version twice warns, still writes the notes, and keeps
+    # the fragment: the release never fails over the changelog.
     before = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     write_fragment(root, "again.md", en="Again", ru="Снова")
-    with rejects("duplicate version"):
-        notes.release(
-            "1.2.3", "v1.2.2", "abc123", day, "example/atlas",
-            root=root, notes_file=root / "notes.md", write_changelog=True, consume=True,
-        )
+    body = notes.release(
+        "1.2.3", "v1.2.2", "abc123", day, "example/atlas",
+        root=root, notes_file=root / "notes.md", write_changelog=True, consume=True,
+    )
+    assert "## Atlas 1.2.3" in body
     assert (root / "changelog" / "unreleased" / "again.md").exists()
     assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == before
-    assert not (root / "notes.md").exists()
+    assert (root / "notes.md").exists()
 
 # A nightly renders notes only: no changelog files, no deletions.
 with tempfile.TemporaryDirectory() as scratch:
@@ -244,7 +300,8 @@ with tempfile.TemporaryDirectory() as scratch:
     assert not (root / "CHANGELOG.md").exists() and not (root / "CHANGELOG.ru.md").exists()
     assert (root / "notes.md").read_text(encoding="utf-8") == body
 
-# --check passes with fragments and fails without them, and validates all of them.
+# --check is the strict lint: it passes with fragments, validates all of them,
+# and refuses an empty set.
 with tempfile.TemporaryDirectory() as scratch:
     root = Path(scratch).resolve()
     write_fragment(root, "good.md")
@@ -315,14 +372,17 @@ with tempfile.TemporaryDirectory() as scratch:
     assert (root / "release-notes.md").read_text(encoding="utf-8") == body
     assert {name: (root / name).read_text(encoding="utf-8") for name in before} == before
 
-    # One changelog without the section is not a retry: it is a release with no text.
+    # One changelog without the section is no retry: with nothing to render the
+    # notes are the compare link alone, and neither file is touched.
     (root / "CHANGELOG.ru.md").write_text("# Changelog\n", encoding="utf-8")
-    with rejects("retry with one changelog missing the version"):
-        notes.release(
-            "1.2.3", "v1.2.2", "abc123", day, "example/atlas",
-            root=root, notes_file=root / "missing.md", write_changelog=True, consume=True,
-        )
-    assert not (root / "missing.md").exists()
+    partial = notes.release(
+        "1.2.3", "v1.2.2", "abc123", day, "example/atlas",
+        root=root, notes_file=root / "missing.md", write_changelog=True, consume=True,
+    )
+    assert partial == COMPARE, partial
+    assert (root / "missing.md").read_text(encoding="utf-8") == partial
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == before["CHANGELOG.md"]
+    assert (root / "CHANGELOG.ru.md").read_text(encoding="utf-8") == "# Changelog\n"
 
 # --check accepts a released version only when both changelogs carry it.
 with tempfile.TemporaryDirectory() as scratch:
