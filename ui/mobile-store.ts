@@ -1,5 +1,7 @@
 import { signal, Storage } from "nsh";
 import {
+  LEGACY_JOURNAL_TYPE,
+  LEGACY_TASK_TYPE,
   type MundusObject,
   NOTE_TYPE,
   plainTextFromDoc,
@@ -162,18 +164,31 @@ function persistLocal() {
 
 async function loadFromEngine() {
   if (!isEngineActive()) return;
-  const [noteReply, taskReply] = await Promise.all([
-    engineCall<MundusObject[]>("objects.list", { typeId: NOTE_TYPE }),
-    engineCall<MundusObject[]>("objects.list", { typeId: TASK_TYPE }),
-  ]);
+  const [noteReply, legacyJournalReply, taskReply, legacyTaskReply] =
+    await Promise.all([
+      engineCall<MundusObject[]>("objects.list", { typeId: NOTE_TYPE }),
+      engineCall<MundusObject[]>("objects.list", {
+        typeId: LEGACY_JOURNAL_TYPE,
+      }),
+      engineCall<MundusObject[]>("objects.list", { typeId: TASK_TYPE }),
+      engineCall<MundusObject[]>("objects.list", { typeId: LEGACY_TASK_TYPE }),
+    ]);
   if (noteReply.ok && Array.isArray(noteReply.data)) {
-    const split = splitNotesAndJournal(noteReply.data);
+    const legacyJournal =
+      legacyJournalReply.ok && Array.isArray(legacyJournalReply.data)
+        ? legacyJournalReply.data
+        : [];
+    const split = splitNotesAndJournal([...noteReply.data, ...legacyJournal]);
     entries.set(split.entries);
     library.set(split.notes);
     setNotes(rowsOf(split.notes));
   }
   if (taskReply.ok && Array.isArray(taskReply.data)) {
-    todos.set(readTasks(taskReply.data));
+    const legacyTasks =
+      legacyTaskReply.ok && Array.isArray(legacyTaskReply.data)
+        ? legacyTaskReply.data
+        : [];
+    todos.set(readTasks([...taskReply.data, ...legacyTasks]));
   }
 }
 

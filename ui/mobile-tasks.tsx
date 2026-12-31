@@ -19,9 +19,11 @@ import { mobileColors, mobileHairline, mobileSubtleFill } from "./mobile-theme";
 import type { Todo } from "./state";
 import { accentMark } from "./themes";
 
-type TaskRow =
-  | { kind: "section"; key: string; label: string }
-  | { kind: "task"; key: string; todo: Todo };
+type TaskRow = {
+  key: string;
+  todo: Todo;
+  sectionLabel: string | null;
+};
 
 const taskDraft = signal("");
 const taskComposing = signal(false);
@@ -58,18 +60,20 @@ const rows = computed<TaskRow[]>(() => {
   const open = todos().filter((item) => !item.is_completed);
   const done = todos().filter((item) => item.is_completed);
   const out: TaskRow[] = [];
-  if (open.length > 0) {
-    out.push({ kind: "section", key: "sec:open", label: "ОТКРЫТЫЕ" });
-    for (const todo of open) {
-      out.push({ kind: "task", key: `task:${todo.id}`, todo });
-    }
-  }
-  if (done.length > 0) {
-    out.push({ kind: "section", key: "sec:done", label: "ВЫПОЛНЕННЫЕ" });
-    for (const todo of done) {
-      out.push({ kind: "task", key: `task:${todo.id}`, todo });
-    }
-  }
+  open.forEach((todo, idx) => {
+    out.push({
+      key: `task:${todo.id}`,
+      todo,
+      sectionLabel: idx === 0 ? "ОТКРЫТЫЕ" : null,
+    });
+  });
+  done.forEach((todo, idx) => {
+    out.push({
+      key: `task:${todo.id}`,
+      todo,
+      sectionLabel: idx === 0 ? "ВЫПОЛНЕННЫЕ" : null,
+    });
+  });
   return out;
 });
 
@@ -190,94 +194,95 @@ export function MobileTasksScreen() {
         }
       >
         {(row: () => TaskRow) => {
-          const item = row();
-          if (item.kind === "section") {
-            return (
+          // A recycled List cell gets a new row through the same signal: every
+          // field is read lazily inside JSX, never captured once in the cell body.
+          const todo = () => row().todo;
+          return (
+            <View>
+              {row().sectionLabel && (
+                <View
+                  class="flex-row items-center"
+                  style={{
+                    paddingLeft: 18,
+                    paddingRight: 18,
+                    paddingTop: 18,
+                    paddingBottom: 8,
+                    gap: 10,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: MONO,
+                      fontSize: 11,
+                      fontWeight: 600,
+                      letterSpacing: 0.7,
+                      color: colorAlpha(mobileColors().muted, 0.85),
+                    }}
+                  >
+                    {row().sectionLabel}
+                  </Text>
+                  <View
+                    class="flex-1"
+                    style={{ height: 1, backgroundColor: mobileHairline() }}
+                  />
+                </View>
+              )}
               <View
+                onPress={() => {
+                  Haptics.selection();
+                  toggleTodo(todo().id);
+                }}
+                onLongPress={() => openTaskActions(todo())}
+                role="button"
+                accessibilityLabel={todo().title}
+                activeStyle={{ backgroundColor: mobileSubtleFill() }}
                 class="flex-row items-center"
                 style={{
                   paddingLeft: 18,
-                  paddingRight: 18,
-                  paddingTop: 18,
-                  paddingBottom: 8,
-                  gap: 10,
+                  paddingRight: 16,
+                  paddingTop: 13,
+                  paddingBottom: 13,
+                  gap: 12,
+                  borderBottomWidth: 1,
+                  borderColor: mobileHairline(),
+                  cursor: "pointer",
                 }}
               >
-                <Text
+                <View
+                  class="shrink-0 items-center justify-center"
                   style={{
-                    fontFamily: MONO,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    letterSpacing: 0.7,
-                    color: colorAlpha(mobileColors().muted, 0.85),
+                    width: 20,
+                    height: 20,
+                    borderRadius: 10,
+                    borderWidth: todo().is_completed ? 0 : 1.5,
+                    borderColor: colorAlpha(mobileColors().muted, 0.65),
+                    backgroundColor: todo().is_completed
+                      ? mobileColors().accent
+                      : "transparent",
                   }}
                 >
-                  {item.label}
+                  {todo().is_completed && (
+                    <Glyph
+                      name="check"
+                      size={13}
+                      color={accentMark(mobileColors().accent)}
+                    />
+                  )}
+                </View>
+                <Text
+                  class="min-w-0 flex-1 text-[15px]"
+                  style={{
+                    color: todo().is_completed
+                      ? mobileColors().muted
+                      : mobileColors().foreground,
+                    textDecorationLine: todo().is_completed
+                      ? "line-through"
+                      : "none",
+                  }}
+                >
+                  {todo().title}
                 </Text>
-                <View
-                  class="flex-1"
-                  style={{ height: 1, backgroundColor: mobileHairline() }}
-                />
               </View>
-            );
-          }
-          const todo = item.todo;
-          return (
-            <View
-              onPress={() => {
-                Haptics.selection();
-                toggleTodo(todo.id);
-              }}
-              onLongPress={() => openTaskActions(todo)}
-              role="button"
-              accessibilityLabel={todo.title}
-              activeStyle={{ backgroundColor: mobileSubtleFill() }}
-              class="flex-row items-center"
-              style={{
-                paddingLeft: 18,
-                paddingRight: 16,
-                paddingTop: 13,
-                paddingBottom: 13,
-                gap: 12,
-                borderBottomWidth: 1,
-                borderColor: mobileHairline(),
-                cursor: "pointer",
-              }}
-            >
-              <View
-                class="shrink-0 items-center justify-center"
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 10,
-                  borderWidth: todo.is_completed ? 0 : 1.5,
-                  borderColor: colorAlpha(mobileColors().muted, 0.65),
-                  backgroundColor: todo.is_completed
-                    ? mobileColors().accent
-                    : "transparent",
-                }}
-              >
-                {todo.is_completed && (
-                  <Glyph
-                    name="check"
-                    size={13}
-                    color={accentMark(mobileColors().accent)}
-                  />
-                )}
-              </View>
-              <Text
-                class="min-w-0 flex-1 text-[15px]"
-                style={{
-                  color: todo.is_completed
-                    ? mobileColors().muted
-                    : mobileColors().foreground,
-                  textDecorationLine: todo.is_completed
-                    ? "line-through"
-                    : "none",
-                }}
-              >
-                {todo.title}
-              </Text>
             </View>
           );
         }}

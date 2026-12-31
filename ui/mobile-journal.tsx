@@ -12,10 +12,8 @@ import {
 import type { ListRef } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import { Haptics } from "nsh/mobile";
-import { colorAlpha } from "./chrome";
 import { MONO } from "./fonts";
 import { Glyph } from "./glyph";
-import { journalWords } from "./journal-links";
 import {
   buildJournalDays,
   formatJournalDay,
@@ -23,24 +21,15 @@ import {
 } from "./journal-model";
 import { MobileComposerBar } from "./mobile-composer";
 import { MOBILE_DOCK_CLEARANCE } from "./mobile-dock";
+import { type JournalFeedRow, MobileJournalRow } from "./mobile-journal-row";
 import {
   addJournalEntry,
   entries,
   removeJournalEntry,
   updateJournalEntry,
 } from "./mobile-store";
-import {
-  mobileColors,
-  mobileDark,
-  mobileHairline,
-  mobileSubtleFill,
-} from "./mobile-theme";
-import { textSize } from "./reading-size";
+import { mobileColors, mobileHairline, mobileSubtleFill } from "./mobile-theme";
 import type { JournalEntry } from "./state";
-
-type FeedRow =
-  | { kind: "day"; key: string; label: string }
-  | { kind: "entry"; key: string; entry: JournalEntry; isLastInDay: boolean };
 
 const draft = signal("");
 const editingId = signal<string | null>(null);
@@ -75,24 +64,24 @@ export function closeJournalComposer() {
   Keyboard.dismiss();
 }
 
-const rows = computed<FeedRow[]>(() => {
+const rows = computed<JournalFeedRow[]>(() => {
   const needle = searchQuery().trim().toLowerCase();
   const source = needle
-    ? entries().filter((item) => item.text.toLowerCase().includes(needle))
+    ? entries().filter(
+        (item) =>
+          item.text.toLowerCase().includes(needle) ||
+          (item.voice !== undefined && "голосовая запись".includes(needle)),
+      )
     : entries();
   const days = buildJournalDays(source);
-  const out: FeedRow[] = [];
+  const out: JournalFeedRow[] = [];
   for (const day of days) {
-    out.push({
-      kind: "day",
-      key: `day:${day.key}`,
-      label: formatJournalDay(day).toUpperCase(),
-    });
+    const label = formatJournalDay(day).toUpperCase();
     day.entries.forEach((entry, idx) => {
       out.push({
-        kind: "entry",
         key: `entry:${entry.id}`,
         entry,
+        dayLabel: idx === 0 ? label : null,
         isLastInDay: idx === day.entries.length - 1,
       });
     });
@@ -122,15 +111,19 @@ function submit() {
 
 function openEntryActions(entry: JournalEntry) {
   Haptics.selection();
+  const hasText = entry.text.trim().length > 0;
+  const actions = [
+    ...(hasText
+      ? [{ id: "copy", label: "Скопировать", role: "default" as const }]
+      : []),
+    { id: "edit", label: "Редактировать", role: "default" as const },
+    { id: "delete", label: "Удалить", role: "destructive" as const },
+    { id: "cancel", label: "Отмена", role: "cancel" as const },
+  ];
   void AlertDialog.show({
     presentation: "actionSheet",
     title: formatJournalStamp(entry.createdAt),
-    actions: [
-      { id: "copy", label: "Скопировать", role: "default" },
-      { id: "edit", label: "Редактировать", role: "default" },
-      { id: "delete", label: "Удалить", role: "destructive" },
-      { id: "cancel", label: "Отмена", role: "cancel" },
-    ],
+    actions,
     closeOnBackdropPress: true,
     closeOnEscape: true,
   }).then((result) => {
@@ -307,7 +300,7 @@ export function MobileJournalScreen() {
           listRef = ref;
         }}
         each={rows()}
-        keyExtractor={(row: FeedRow) => row.key}
+        keyExtractor={(row: JournalFeedRow) => row.key}
         estimatedItemSize={94}
         initialScrollAtEnd
         keyboardDismissMode="interactive"
@@ -332,140 +325,13 @@ export function MobileJournalScreen() {
           </View>
         }
       >
-        {(row: () => FeedRow) => {
-          const item = row();
-          if (item.kind === "day") {
-            return (
-              <View
-                class="flex-row items-center"
-                style={{
-                  paddingLeft: 18,
-                  paddingRight: 18,
-                  paddingTop: 18,
-                  paddingBottom: 10,
-                  gap: 10,
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: MONO,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    letterSpacing: 0.7,
-                    color: colorAlpha(mobileColors().muted, 0.85),
-                  }}
-                >
-                  {item.label}
-                </Text>
-                <View
-                  class="flex-1"
-                  style={{ height: 1, backgroundColor: mobileHairline() }}
-                />
-              </View>
-            );
-          }
-          const entry = item.entry;
-          const isEditing = editingId() === entry.id;
-          return (
-            <View
-              class="flex-row"
-              style={{
-                paddingLeft: 18,
-                paddingRight: 16,
-                paddingBottom: item.isLastInDay ? 6 : 10,
-                gap: 10,
-              }}
-            >
-              {/* Timeline spine */}
-              <View class="items-center" style={{ width: 12, paddingTop: 16 }}>
-                <View
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: 4,
-                    backgroundColor: isEditing
-                      ? mobileColors().accent
-                      : colorAlpha(
-                          mobileColors().types.journal,
-                          mobileDark() ? 0.75 : 0.8,
-                        ),
-                  }}
-                />
-                {!item.isLastInDay && (
-                  <View
-                    class="flex-1"
-                    style={{
-                      width: 1,
-                      marginTop: 6,
-                      backgroundColor: mobileHairline(),
-                    }}
-                  />
-                )}
-              </View>
-
-              {/* Elevated Linear card */}
-              <View
-                onPress={() => openEntryActions(entry)}
-                onLongPress={() => openEntryActions(entry)}
-                role="button"
-                accessibilityLabel={entry.text}
-                activeStyle={{ transform: [{ scale: 0.985 }], opacity: 0.88 }}
-                class="min-w-0 flex-1"
-                style={{
-                  paddingLeft: 14,
-                  paddingRight: 10,
-                  paddingTop: 11,
-                  paddingBottom: 13,
-                  borderRadius: 13,
-                  borderCurve: "continuous",
-                  borderWidth: 1,
-                  borderColor: isEditing
-                    ? mobileColors().accent
-                    : mobileHairline(),
-                  backgroundColor: mobileColors().card,
-                  transitionProperty: "transform, opacity",
-                  transitionTimingFunction: "spring(460, 32)",
-                  cursor: "pointer",
-                }}
-              >
-                <View
-                  class="flex-row items-center"
-                  style={{ marginBottom: 4, gap: 6 }}
-                >
-                  <Text
-                    class="flex-1"
-                    style={{
-                      fontFamily: MONO,
-                      fontSize: 11.5,
-                      fontWeight: 500,
-                      color: isEditing
-                        ? mobileColors().accent
-                        : colorAlpha(mobileColors().muted, 0.82),
-                    }}
-                  >
-                    {formatJournalStamp(entry.createdAt)}
-                  </Text>
-                  <View
-                    class="items-center justify-center"
-                    style={{ width: 24, height: 20, opacity: 0.45 }}
-                  >
-                    <Glyph name="more" size={14} color={mobileColors().muted} />
-                  </View>
-                </View>
-                <Text
-                  style={{
-                    paddingRight: 4,
-                    color: mobileColors().foreground,
-                    fontSize: textSize(),
-                    lineHeight: Math.round(textSize() * 1.44),
-                  }}
-                >
-                  {journalWords(entry.text)}
-                </Text>
-              </View>
-            </View>
-          );
-        }}
+        {(row: () => JournalFeedRow) => (
+          <MobileJournalRow
+            row={row}
+            editingId={editingId}
+            onAction={openEntryActions}
+          />
+        )}
       </List>
 
       {composing() && (

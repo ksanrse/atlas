@@ -1,12 +1,15 @@
-import type { JournalEntry, Note, Todo } from "./state";
+import { isJournalVoice } from "./state";
+import type { JournalEntry, JournalVoice, Note, Todo } from "./state";
 
 /// Pure schema adapter between Mundus Core `core.note` (0.2.0) / `core.task`
 /// (0.2.0) objects and Atlas UI state. Matches `src/store/{types,notes,journal,mapping}.rs`.
 
 export const NOTE_TYPE = "core.note";
 export const NOTE_VERSION = "0.2.0";
+export const LEGACY_JOURNAL_TYPE = "com.mundus.atlas.journal";
 export const TASK_TYPE = "core.task";
 export const TASK_VERSION = "0.2.0";
+export const LEGACY_TASK_TYPE = "com.mundus.atlas.task";
 
 export interface MundusObject {
   id: string;
@@ -27,6 +30,10 @@ function collectText(node: unknown, out: string[]) {
     return;
   }
   const obj = node as Record<string, unknown>;
+  if (obj.type === "hardBreak") {
+    out.push("\n");
+    return;
+  }
   if (typeof obj.text === "string") {
     out.push(obj.text);
     return;
@@ -35,6 +42,46 @@ function collectText(node: unknown, out: string[]) {
     for (const child of obj.content) collectText(child, out);
     if (obj.type !== "text") out.push("\n");
   }
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function isDocument(doc: Record<string, unknown>): boolean {
+  return doc.type === "doc";
+}
+
+function isUnreadableNote(
+  content: Record<string, unknown>,
+  propDesc: string,
+): boolean {
+  const described = propDesc.trim().length > 0;
+  if (isDocument(content)) {
+    const blocks = content.content;
+    const blank = !Array.isArray(blocks) || blocks.length === 0;
+    return described && blank;
+  }
+  return described || Object.keys(content).length > 0;
+}
+
+function voiceOf(props: Record<string, unknown>): JournalVoice | undefined {
+  const ext = asRecord(props.extensions);
+  const candidate = props.voice ?? ext.voice;
+  return isJournalVoice(candidate) ? candidate : undefined;
 }
 
 export function plainTextFromDoc(doc: unknown): string {
@@ -59,10 +106,10 @@ function isDeleted(obj: MundusObject): boolean {
 }
 
 function isJournalObject(obj: MundusObject): boolean {
-  const props = obj.propsJson ?? {};
-  const ext = (props.extensions as Record<string, unknown> | undefined) ?? {};
+  const props = asRecord(obj.propsJson);
+  const ext = asRecord(props.extensions);
   return (
-    obj.typeId === "com.mundus.atlas.journal" ||
+    obj.typeId === LEGACY_JOURNAL_TYPE ||
     props.kind === "journal" ||
     ext.entry_kind === "journal"
   );
@@ -72,29 +119,36 @@ export function splitNotesAndJournal(objects: MundusObject[]): {
   notes: Note[];
   entries: JournalEntry[];
 } {
+  const seen = new Set<string>();
   const notes: Note[] = [];
   const entries: JournalEntry[] = [];
   for (const obj of objects) {
-    if (isDeleted(obj)) continue;
-    const props = obj.propsJson ?? {};
-    const desc =
-      typeof props.description === "string"
-        ? props.description
-        : plainTextFromDoc(obj.contentJson);
+    if (isDeleted(obj) || seen.has(obj.id)) continue;
+    seen.add(obj.id);
+    const props = asRecord(obj.propsJson);
+    const content = asRecord(obj.contentJson);
+    const contentText = plainTextFromDoc(content);
+    const propDesc =
+      typeof props.description === "string" ? props.description : "";
+    const text = contentText.trim().length > 0 ? contentText : propDesc;
     if (isJournalObject(obj)) {
+      const voice = voiceOf(props);
       entries.push({
         id: obj.id,
-        text: desc,
+        text,
         createdAt: obj.createdAt,
+        ...(voice ? { voice } : {}),
       });
     } else if (obj.typeId === NOTE_TYPE) {
+      const unreadable = isUnreadableNote(content, propDesc);
       notes.push({
         id: obj.id,
         title: obj.title || "Без названия",
-        doc: obj.contentJson,
-        text: desc,
+        doc: isDocument(content) ? content : docFromText(""),
+        text,
         createdAt: obj.createdAt,
         updatedAt: obj.updatedAt,
+        ...(unreadable ? { unreadable: true } : {}),
       });
     }
   }
@@ -104,11 +158,13 @@ export function splitNotesAndJournal(objects: MundusObject[]): {
 }
 
 export function readTasks(objects: MundusObject[]): Todo[] {
+  const seen = new Set<string>();
   const items: Todo[] = [];
   for (const obj of objects) {
-    if (isDeleted(obj)) continue;
-    const props = obj.propsJson ?? {};
-    const state = (props.state as Record<string, unknown> | undefined) ?? {};
+    if (isDeleted(obj) || seen.has(obj.id)) continue;
+    seen.add(obj.id);
+    const props = asRecord(obj.propsJson);
+    const state = asRecord(props.state);
     items.push({
       id: obj.id,
       title: obj.title || "",
@@ -134,7 +190,7 @@ export function toJournalObject(
     propsJson: {
       description: entry.text,
       kind: "journal",
-      voice: null,
+      voice: entry.voice ?? null,
     },
   };
 }
