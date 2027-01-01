@@ -9,7 +9,7 @@
     "android": {
       "foreground": "../assets/app-icon/android-foreground.svg",
       "background": "../assets/app-icon/android-background.svg",
-      "monochrome": "../assets/app-icon/android-foreground.svg"
+      "monochrome": "../assets/app-icon/android-monochrome.svg"
     }
   },
   "dependencies": {
