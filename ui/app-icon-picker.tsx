@@ -1,64 +1,57 @@
-import { Image, Text, View } from "nsh";
-import { appIconChoice, pickAppIcon } from "./app-icon-model";
-import type { AppIconChoice } from "./app-icon-model";
-import { appIcons } from "./app-icons";
+import { colorScheme, Image, Text, View } from "nsh";
+import {
+  appIconChoice,
+  iconModes,
+  iconPalettes,
+  iconPreview,
+  pickAppIcon,
+} from "./app-icon-model";
 import { interfaceSize } from "./reading-size";
 import { SettingsSection } from "./settings";
 import type { ThemeColors } from "./themes";
 
-type Look = keyof typeof appIcons;
-
-const ALTERNATES: { choice: AppIconChoice & Look; label: string }[] = [
-  { choice: "light", label: "Светлая" },
-  { choice: "dark", label: "Тёмная" },
-  { choice: "color", label: "Цветная" },
-];
-
-/// One choice: its icons on a plate, ringed while it is the one picked.
 function Tile(props: {
   colors: ThemeColors;
-  choice: AppIconChoice;
   label: string;
-  looks: Look[];
-  width: number;
+  group: string;
+  selected: boolean;
+  image: string;
+  secondImage?: string;
+  onPress: () => void;
 }) {
-  const selected = () => appIconChoice() === props.choice;
   return (
-    <View class="items-center shrink-0" style={{ gap: 7 }}>
+    <View
+      class="items-center shrink-0"
+      role="button"
+      accessibilityLabel={`${props.group}: ${props.label}`}
+      accessibilityState={{ selected: props.selected }}
+      onPress={props.onPress}
+      style={{ gap: 6, cursor: "pointer" }}
+    >
       <View
-        role="button"
-        accessibilityLabel={`Иконка: ${props.label}`}
-        accessibilityState={{ selected: selected() }}
-        onPress={() => pickAppIcon(props.choice)}
+        class="flex-row items-center justify-center"
         style={{
-          padding: 3,
-          borderRadius: 17,
+          width: props.secondImage ? 124 : 84,
+          height: 68,
+          gap: 8,
+          borderRadius: 15,
           borderWidth: 2,
-          borderColor: selected() ? props.colors.accent : "transparent",
-          cursor: "pointer",
+          backgroundColor: props.colors.background,
+          borderColor: props.selected
+            ? props.colors.accent
+            : props.colors.border,
         }}
       >
-        <View
-          class="flex-row items-center justify-center border"
-          style={{
-            width: props.width,
-            height: 70,
-            gap: 8,
-            borderRadius: 13,
-            backgroundColor: props.colors.background,
-            borderColor: props.colors.border,
-          }}
-        >
-          {props.looks.map((look) => (
-            <Image src={appIcons[look]} style={{ width: 44, height: 44 }} />
-          ))}
-        </View>
+        <Image src={props.image} style={{ width: 44, height: 44 }} />
+        {props.secondImage && (
+          <Image src={props.secondImage} style={{ width: 44, height: 44 }} />
+        )}
       </View>
       <Text
         style={{
           fontSize: interfaceSize() - 1,
-          fontWeight: selected() ? 600 : 400,
-          color: selected() ? props.colors.foreground : props.colors.muted,
+          fontWeight: props.selected ? 600 : 400,
+          color: props.selected ? props.colors.foreground : props.colors.muted,
         }}
       >
         {props.label}
@@ -67,30 +60,54 @@ function Tile(props: {
   );
 }
 
-/** The app's icon: the system's adaptive one, or one look that stays. */
 export function AppIconSection(props: { colors: ThemeColors }) {
   return (
     <SettingsSection colors={props.colors} title="Иконка приложения">
-      <View
-        class="flex-row items-start"
-        style={{ padding: 14, gap: 8, flexWrap: "wrap" }}
-      >
-        <Tile
-          colors={props.colors}
-          choice="dynamic"
-          label="Динамическая"
-          looks={["light", "dark", "tinted"]}
-          width={172}
-        />
-        {ALTERNATES.map((item) => (
-          <Tile
-            colors={props.colors}
-            choice={item.choice}
-            label={item.label}
-            looks={[item.choice]}
-            width={94}
-          />
-        ))}
+      <View style={{ padding: 14, gap: 14 }}>
+        <View
+          class="flex-row items-start"
+          style={{ gap: 10, flexWrap: "wrap" }}
+        >
+          {(Object.keys(iconModes) as (keyof typeof iconModes)[]).map(
+            (mode) => (
+              <Tile
+                colors={props.colors}
+                group="Иконка"
+                label={iconModes[mode]}
+                selected={appIconChoice().mode === mode}
+                image={iconPreview(appIconChoice().palette, mode)}
+                secondImage={
+                  mode === "dynamic"
+                    ? iconPreview(appIconChoice().palette, mode, true)
+                    : undefined
+                }
+                onPress={() => pickAppIcon({ mode })}
+              />
+            ),
+          )}
+        </View>
+        <Text style={{ color: props.colors.muted, fontSize: interfaceSize() }}>
+          Палитра
+        </Text>
+        <View
+          class="flex-row items-start"
+          style={{ gap: 10, flexWrap: "wrap" }}
+        >
+          {iconPalettes.map((palette) => (
+            <Tile
+              colors={props.colors}
+              group="Палитра"
+              label={palette}
+              selected={appIconChoice().palette === palette}
+              image={iconPreview(
+                palette,
+                appIconChoice().mode,
+                colorScheme() === "dark",
+              )}
+              onPress={() => pickAppIcon({ palette })}
+            />
+          ))}
+        </View>
       </View>
     </SettingsSection>
   );

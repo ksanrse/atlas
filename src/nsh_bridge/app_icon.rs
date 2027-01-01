@@ -21,7 +21,14 @@ mod macos {
 
     const LIGHT: &[u8] = include_bytes!("../../assets/app-icon/light.png");
     const DARK: &[u8] = include_bytes!("../../assets/app-icon/dark.png");
-    const COLOR: &[u8] = include_bytes!("../../assets/app-icon/color.png");
+    macro_rules! looks {
+        ($choice:expr, $($name:literal),+) => {
+            match $choice {
+                $($name => Some(include_bytes!(concat!("../../assets/app-icon/", $name, ".png")).as_slice()),)+
+                _ => None,
+            }
+        };
+    }
 
     pub(super) fn apply(choice: &str) {
         let Some(main) = MainThreadMarker::new() else {
@@ -31,11 +38,25 @@ mod macos {
         let picture = match choice {
             "light" => Some(LIGHT),
             "dark" => Some(DARK),
-            "color" => Some(COLOR),
-            _ if bundled() => None,
-            // The demo's host has no bundle, so no icon to go back to.
-            _ if is_dark(&app) => Some(DARK),
-            _ => Some(LIGHT),
+            "dynamic" if bundled() => None,
+            "dynamic" if is_dark(&app) => Some(DARK),
+            "dynamic" => Some(LIGHT),
+            other => looks!(
+                other,
+                "color",
+                "siriusLight",
+                "siriusDark",
+                "siriusColor",
+                "venusLight",
+                "venusDark",
+                "venusColor",
+                "orionLight",
+                "orionDark",
+                "orionColor",
+                "auroraLight",
+                "auroraDark",
+                "auroraColor"
+            ),
         };
         let image = picture
             .and_then(|png| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(png)));

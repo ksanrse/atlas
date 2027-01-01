@@ -8,15 +8,18 @@ Usage: `uv run scripts/app-icons.py`, on macOS with Xcode 26 or later. Icon
 Composer's own renderer draws the documents, so the settings show what the Dock
 shows. Writes:
 
-- `assets/app-icon/{light,dark,color}.png`: what the Dock wears by choice;
+- `assets/app-icon/*.png`: the Dock looks, including light and dark palettes;
 - `windows/app-icon.png`, `windows/app.ico`: Windows, the dark look;
-- `assets/app-icon/android.png`: Android, the coloured one;
+- `assets/app-icon/android.png`: Android, the dark look;
 - `ui/app-icons.ts`: the pictures the settings draw.
 """
 import base64
 import io
+import json
+import shutil
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from PIL import Image, ImageFilter
@@ -27,10 +30,6 @@ ICONS = ROOT / "assets" / "app-icon"
 PICTURES = {
     "light": ("Atlas.icon", ["Default"]),
     "dark": ("Atlas.icon", ["Dark"]),
-    "tinted": (
-        "Atlas.icon",
-        ["TintedDark", "--tint-color", "0.6", "--tint-strength", "0.5"],
-    ),
     "color": ("AtlasColor.icon", ["Default"]),
 }
 # Apple's grid: the shape takes 824 of the canvas's 1024 pixels.
@@ -39,7 +38,7 @@ PREVIEW = 96
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
 
 
-def render(document: str, rendition: list[str], out: Path) -> Image.Image:
+def render(document: str | Path, rendition: list[str], out: Path) -> Image.Image:
     xcode = subprocess.check_output(["xcode-select", "-p"], text=True).strip()
     tool = (
         Path(xcode).parent
@@ -80,10 +79,34 @@ with tempfile.TemporaryDirectory() as work:
         for name, (document, rendition) in PICTURES.items()
     }
 
-for name in ("light", "dark", "color"):
-    on_dock_canvas(icons[name]).save(ICONS / f"{name}.png", optimize=True)
+    document = Path(work) / "Atlas.icon"
+    colored = Path(work) / "AtlasColor.icon"
+    shutil.copytree(ICONS / "AtlasColor.icon", colored)
+    config = colored / "icon.json"
+    background = json.loads(config.read_text())
+    shutil.copytree(ICONS / "Atlas.icon", document)
+    for palette in ("Sirius", "Venus", "Orion", "Aurora"):
+        source = ICONS / f"{palette}.svg"
+        shutil.copyfile(source, document / "Assets/atlas.svg")
+        for look in ("light", "dark"):
+            key = palette.lower() + look.capitalize()
+            icons[key] = render(document, PICTURES[look][1], Path(work) / f"{key}.png")
 
-icons["color"].save(ICONS / "android.png", optimize=True)
+        # The white mark sits on the same gradient as the palette's middle wave.
+        gradient = ET.parse(source).find(".//*[@id='middle']")
+        stops = []
+        for stop in reversed(list(gradient)):
+            rgb = bytes.fromhex(stop.attrib["stop-color"].lstrip("#"))
+            stops.append("extended-srgb:" + ",".join(f"{c / 255:.5f}" for c in rgb) + ",1.0")
+        background["fill"]["linear-gradient"] = stops
+        config.write_text(json.dumps(background))
+        key = palette.lower() + "Color"
+        icons[key] = render(colored, ["Default"], Path(work) / f"{key}.png")
+
+for name, picture in icons.items():
+    on_dock_canvas(picture).save(ICONS / f"{name}.png", optimize=True)
+
+icons["dark"].save(ICONS / "android.png", optimize=True)
 icons["dark"].save(ROOT / "windows" / "app-icon.png", optimize=True)
 icons["dark"].save(
     ROOT / "windows" / "app.ico", format="ICO", sizes=[(s, s) for s in ICO_SIZES]
