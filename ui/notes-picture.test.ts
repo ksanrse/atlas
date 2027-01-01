@@ -20,12 +20,11 @@ const PHONE = new URL("../docs/screens/android-tasks.png", import.meta.url)
 const readPaste = (files: unknown[], uris: string[] = []) =>
   pastedPictures({ files, tooLarge: [], uris } as never);
 
-/// The start of the address the fixture's host gives a file of this size:
-/// PICTURE and PHONE are told apart by their weight.
-const address = (size: number) =>
-  `mundus://image/${String(size).padEnd(64, "0")}`.slice(0, 22);
-const ICON = address(456_706);
-const SCREEN = address(86_294);
+// The fixture uses PNG width, not the size of the compressed file.
+const address = (width: number) =>
+  `mundus://image/${String(width).padEnd(64, "0")}`.slice(0, 22);
+const ICON = address(1024);
+const SCREEN = address(1080);
 
 test("pasted picture bytes are taken, other files are not", async () => {
   const { pictures, trouble } = await readPaste(
@@ -300,7 +299,7 @@ test("a read that failed says so and is made again with the Engine", async () =>
 
 const DATA =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-const PIXEL = address(70);
+const PIXEL = address(1);
 const EMBEDDED = DATA.slice(0, 22);
 
 for (const [how, content] of [
