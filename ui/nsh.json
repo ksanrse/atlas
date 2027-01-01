@@ -6,7 +6,11 @@
   "icon": {
     "macos": "../assets/app-icon/Atlas.icon",
     "windows": "../windows/app-icon.png",
-    "android": "../assets/app-icon/android.png"
+    "android": {
+      "foreground": "../assets/app-icon/android-foreground.svg",
+      "background": "../assets/app-icon/android-background.svg",
+      "monochrome": "../assets/app-icon/android-foreground.svg"
+    }
   },
   "dependencies": {
     "atlas": {
