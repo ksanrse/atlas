@@ -170,7 +170,8 @@ test("journal links: a note says which entries name it, and leads to them", asyn
     },
   });
   await app.press("label:Где упоминается: 1");
-  await app.press("label:Открыть «Дневник, четверг, 1 января»");
+  const suffix = new Date().getFullYear() === 2026 ? "" : " 2026";
+  await app.press(`label:Открыть «Дневник, четверг, 1 января${suffix}»`);
   expect(app.layout(`label:${FIELD}`)).toBeTruthy();
 });
 
