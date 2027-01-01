@@ -2,12 +2,13 @@ name: Release
 
 # Two channels, one workflow.
 #
-# A nightly is a trial build: the schedule numbers it on the next patch after
-# the latest published stable (`v0.0.5-nightly.1` after `v0.0.4`), publishes it
-# as a prerelease and never as the latest release, and leaves the version on
-# the branch alone. The release people download on purpose is a manual run on
-# the stable channel, which is the only thing that carries `--latest` and the
-# only thing that bumps `Cargo.toml`.
+# A nightly is a smart static trial build: one rolling `nightly` release holds
+# the latest build per platform, rebuilding only the platforms touched since
+# each platform's last build (or the subset chosen manually). Each platform
+# reads its own signed `latest-<platform>.json` manifest so independent nightly
+# numbers never cause re-download loops on untouched platforms. The release
+# people download on purpose is a manual run on the stable channel, which builds
+# all platforms together, carries `--latest`, and bumps `Cargo.toml`.
 
 on:
   schedule:
@@ -15,10 +16,15 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: 'nightly publishes vX.Y.Z-nightly.N as a prerelease; stable publishes vX.Y.Z as Latest'
+        description: 'nightly updates the static nightly release; stable publishes vX.Y.Z as Latest'
         type: choice
         options: [stable, nightly]
         default: stable
+      platforms:
+        description: 'nightly only: auto detects touched platforms; stable always builds all'
+        type: choice
+        options: [auto, all, android, windows, macos]
+        default: auto
 
 permissions:
   contents: read
@@ -36,6 +42,7 @@ env:
   # cache key, which hashes Cargo.lock and the manifests.
   CARGO_TARGET_DIR: ${{ github.workspace }}/target
   RELEASE_CHANNEL: ${{ github.event_name == 'schedule' && 'nightly' || inputs.channel }}
+  RELEASE_PLATFORMS: ${{ github.event_name == 'schedule' && 'auto' || inputs.platforms || 'auto' }}
 
 jobs:
   prepare:
@@ -44,10 +51,15 @@ jobs:
       sha: ${{ steps.plan.outputs.sha }}
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
+      nightly_number: ${{ steps.plan.outputs.nightly_number }}
       release: ${{ steps.plan.outputs.release }}
       prerelease: ${{ steps.plan.outputs.prerelease }}
       previous_tag: ${{ steps.plan.outputs.previous_tag }}
       channel: ${{ steps.plan.outputs.channel }}
+      platforms: ${{ steps.plan.outputs.platforms }}
+      desktop_matrix: ${{ steps.plan.outputs.desktop_matrix }}
+      build_desktop: ${{ steps.plan.outputs.build_desktop }}
+      build_android: ${{ steps.plan.outputs.build_android }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -70,21 +82,16 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/release.py plan --channel "$RELEASE_CHANNEL"
+        run: python scripts/release.py plan --channel "$RELEASE_CHANNEL" --platforms "$RELEASE_PLATFORMS"
 
   build:
     needs: prepare
-    if: needs.prepare.outputs.release == 'true'
+    if: needs.prepare.outputs.release == 'true' && needs.prepare.outputs.build_desktop == 'true'
     name: Build (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-2022
-            target: x86_64-pc-windows-msvc
-          # SDK 26+ enables Tahoe's native window controls, matching Cortex.
-          - os: macos-26
-            target: aarch64-apple-darwin
+        include: ${{ fromJson(needs.prepare.outputs.desktop_matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -195,7 +202,7 @@ jobs:
   android:
     name: Build (android)
     needs: prepare
-    if: needs.prepare.outputs.release == 'true'
+    if: needs.prepare.outputs.release == 'true' && needs.prepare.outputs.build_android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -302,13 +309,23 @@ jobs:
             echo "AR_aarch64_linux_android=$ndk_root/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
             echo "RANLIB_aarch64_linux_android=$ndk_root/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib"
           } >> "$GITHUB_ENV"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ui/.nsh/android-rust
+          key: android-rust-${{ runner.os }}-${{ hashFiles('mobile-engine/Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            android-rust-${{ runner.os }}-
       - name: APK
         env:
           KEY_PASSWORD: ${{ secrets.ATLAS_ANDROID_KEY_PASSWORD }}
           ATLAS_OFFICIAL_BUILD: '1'
         run: |
           set -euo pipefail
-          python scripts/release.py identity
+          python scripts/release.py identity --platform android-aarch64
           # The build number only ever grows: it is derived from the version,
           # with the workflow's own run number on top, so the phone accepts the
           # next build of the same version and a reset run counter cannot put
@@ -352,8 +369,12 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: [prepare, build]
-    if: needs.prepare.outputs.release == 'true'
+    needs: [prepare, build, android]
+    if: >-
+      always()
+      && needs.prepare.outputs.release == 'true'
+      && (needs.build.result == 'success' || needs.build.result == 'skipped')
+      && (needs.android.result == 'success' || needs.android.result == 'skipped')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -361,6 +382,7 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      NIGHTLY_NUMBER: ${{ needs.prepare.outputs.nightly_number }}
       PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
       SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -431,31 +453,23 @@ jobs:
         env:
           ATLAS_UPDATE_SECRET: ${{ secrets.ATLAS_UPDATE_SECRET }}
         run: |
+          set -euo pipefail
+          if [ "$PRERELEASE" = "true" ]; then
+            base_url="https://github.com/${{ github.repository }}/releases/download/nightly/"
+          else
+            base_url="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/"
+          fi
           python scripts/release.py manifest \
-            --base-url "https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/" \
-            --notes release-notes.md
+            --base-url "$base_url" \
+            --notes release-notes.md \
+            --per-platform
       - name: Commit the version and tag it (stable)
         if: needs.prepare.outputs.prerelease == 'false'
         run: bash scripts/publish-version.sh
-      - name: Tag the tested source (nightly)
-        if: needs.prepare.outputs.prerelease == 'true'
+      - name: Publish all platforms together (stable)
+        if: needs.prepare.outputs.prerelease == 'false'
         run: |
           set -euo pipefail
-          # A nightly changes nothing on the branch: it marks the commit it was
-          # built from, so the next nightly has something to measure from.
-          if git rev-parse --verify "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
-            test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$SOURCE_SHA"
-          else
-            git tag "$RELEASE_TAG" "$SOURCE_SHA"
-            git push origin "refs/tags/$RELEASE_TAG"
-          fi
-      - name: Publish all platforms together
-        run: |
-          set -euo pipefail
-          # Everything a person can download, the disk image included: the
-          # README sends readers here before they open an unsigned build. The
-          # manifest and its signature ride along: the app's own check reads
-          # them from the newest release.
           shopt -s nullglob
           assets=(dist/*.zip dist/*.tar.gz dist/*.dmg dist/*.exe dist/*.apk)
           shopt -u nullglob
@@ -464,29 +478,50 @@ jobs:
             python -c 'import json; assert json.load(open("release-state.json"))["isDraft"], "Release already published"'
             gh release upload "$RELEASE_TAG" "${assets[@]}" dist/latest.json dist/latest.json.sig --clobber
           else
-            flags=(--verify-tag --draft --title "Atlas $RELEASE_TAG" --notes-file release-notes.md)
-            if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
-            gh release create "$RELEASE_TAG" "${assets[@]}" dist/latest.json dist/latest.json.sig "${flags[@]}"
+            gh release create "$RELEASE_TAG" "${assets[@]}" dist/latest.json dist/latest.json.sig \
+              --verify-tag --draft --title "Atlas $RELEASE_TAG" --notes-file release-notes.md
           fi
-          # A nightly must never take the "Latest" badge from the release a
-          # person downloads on purpose.
-          if [ "$PRERELEASE" = "true" ]; then
-            gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft=false --prerelease --latest=false
-          else
-            gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft=false --latest
-          fi
-      - name: Trial channel pointer
+          gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft=false --latest
+      - name: Trial channel pointer (stable)
+        if: needs.prepare.outputs.prerelease == 'false'
         run: |
           set -euo pipefail
-          # The trial channel has one address, whatever the build is called:
-          # the release an app is told to read (`updater.channels.beta`). Both
-          # kinds of build move it: a release sorts above its own nightlies, so
-          # a person on trial builds gets it too, instead of being told that
-          # the last nightly is the newest version (v0.0.6, 2026-12-28).
+          shopt -s nullglob
+          manifests=(dist/latest*.json dist/latest*.json.sig)
+          shopt -u nullglob
           if gh release view nightly > /dev/null 2>&1; then
-            gh release upload nightly dist/latest.json dist/latest.json.sig --clobber
+            gh release upload nightly "${manifests[@]}" --clobber
           else
             gh release create nightly --title "Atlas — пробные сборки" --prerelease --latest=false \
-              --notes "Пробный канал: здесь лежит подписанный манифест последней сборки, ночной или официальной." \
-              dist/latest.json dist/latest.json.sig
+              --notes "Пробный канал: статичный релиз с актуальными ночными и официальными манифестами." \
+              "${manifests[@]}"
           fi
+      - name: Update static nightly release
+        if: needs.prepare.outputs.prerelease == 'true'
+        run: |
+          set -euo pipefail
+          python scripts/release.py nightly-state \
+            --base "$RELEASE_VERSION" \
+            --number "$NIGHTLY_NUMBER" \
+            --sha "$SOURCE_SHA" \
+            --version "${RELEASE_TAG#v}" \
+            --dist dist \
+            --stale-out stale-assets.txt
+          shopt -s nullglob
+          assets=(dist/*.zip dist/*.tar.gz dist/*.dmg dist/*.exe dist/*.apk)
+          manifests=(dist/latest*.json dist/latest*.json.sig dist/nightly-state.json)
+          shopt -u nullglob
+          if gh release view nightly > /dev/null 2>&1; then
+            gh release upload nightly "${assets[@]}" "${manifests[@]}" --clobber
+            gh release edit nightly --notes-file release-notes.md --prerelease --latest=false
+          else
+            gh release create nightly "${assets[@]}" "${manifests[@]}" \
+              --target "$SOURCE_SHA" \
+              --title "Atlas — пробные сборки" \
+              --prerelease --latest=false \
+              --notes-file release-notes.md
+          fi
+          while IFS= read -r stale; do
+            [ -n "$stale" ] || continue
+            gh release delete-asset nightly "$stale" --yes || true
+          done < stale-assets.txt

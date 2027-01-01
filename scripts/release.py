@@ -15,6 +15,8 @@ import time
 import tomllib
 import zipfile
 
+import nightly_plan
+
 
 def run(*args):
     return subprocess.check_output(args, text=True).strip()
@@ -200,43 +202,58 @@ def last_nightly():
     return max(tags, key=parse_nightly, default=None)
 
 
-def plan(channel="stable"):
-    """Plan one release: nightly is a trial build, stable is the release a person asks for."""
+def plan(channel="stable", platforms="auto"):
+    """Plan one release: nightly is a smart static trial build, stable is the release a person asks for."""
     if channel not in ("stable", "nightly"):
         raise ValueError(f"Unknown release channel {channel!r}")
     current = tomllib.loads(Path("Cargo.toml").read_text("utf-8"))["package"]["version"]
     sha = run("git", "rev-parse", "HEAD")
+    nightly_number = ""
     if channel == "nightly":
-        # A nightly never writes the version on the branch. It numbers itself
-        # on the next patch after the latest published stable so the trial
-        # sorts above what people already have, and restarts at 1 when that
-        # base moves. Existing tags are left alone.
+        # A nightly never writes the version on the branch and publishes into
+        # one static `nightly` release, rebuilding only the affected platforms.
         previous_tag = last_nightly()
         published = published_stable_tag()
-        changed = changes_since(previous_tag or published)
+        repo = os.environ.get("GITHUB_REPOSITORY", "")
+        state = nightly_plan.fetch_nightly_state(repo) if repo else None
+        fallback_ref = previous_tag or published
+        selected = nightly_plan.select_platforms(platforms, state, fallback_ref)
         version = nightly_base(current, published[1:] if published else None)
         prerelease = True
-        number = (
-            parse_nightly(previous_tag)[1] + 1
-            if previous_tag and parse_nightly(previous_tag)[0] == version_tuple(version)
-            else 1
+        number = nightly_plan.next_nightly_number(
+            version, state, previous_tag, parse_nightly, version_tuple
         )
-        tag = nightly_tag(version, number) if changed else ""
+        nightly_number = str(number)
+        tag = nightly_tag(version, number) if selected else ""
     else:
         previous_tag = published_stable_tag()
         changed = changes_since(previous_tag)
         version = next_version(current, previous_tag[1:] if previous_tag else None, changed)
         prerelease = False
         tag = f"v{version}" if version else ""
+        selected = list(nightly_plan.ALL_PLATFORMS) if tag else []
+    desktop_matrix = nightly_plan.desktop_matrix_for(selected)
     values = {
-        "channel": channel, "sha": sha, "version": version or "", "tag": tag,
-        "release": str(tag != "").lower(), "prerelease": str(prerelease).lower(),
+        "channel": channel,
+        "sha": sha,
+        "version": version or "",
+        "tag": tag,
+        "nightly_number": nightly_number,
+        "release": str(tag != "").lower(),
+        "prerelease": str(prerelease).lower(),
         "previous_tag": previous_tag or "",
+        "platforms": ",".join(selected),
+        "desktop_matrix": json.dumps(desktop_matrix, separators=(",", ":")),
+        "build_desktop": str(bool(desktop_matrix)).lower(),
+        "build_android": str("android" in selected).lower(),
     }
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         for key, value in values.items():
             print(f"{key}={value}", file=output)
-    print(f"Release {tag}" if tag else f"No changes since {previous_tag or 'the first release'}")
+    if tag:
+        print(f"Release {tag} ({', '.join(selected)})")
+    else:
+        print(f"No changes since {previous_tag or 'the first release'}")
 
 
 def bundle_metadata(root=Path(".")):
@@ -256,13 +273,24 @@ def official_build():
     return os.environ.get("ATLAS_OFFICIAL_BUILD") == "1"
 
 
+def official_bundle_patch(platform=None):
+    """Official identity overrides, optionally pointing beta at a per-platform feed."""
+    patch = json.loads(OFFICIAL_APP.read_text("utf-8"))
+    if platform:
+        channels = patch.get("updater", {}).get("channels")
+        if isinstance(channels, dict) and "beta" in channels:
+            base = channels["beta"].rsplit("/", 1)[0]
+            channels["beta"] = f"{base}/latest-{platform}.json"
+    return patch
+
+
 @contextlib.contextmanager
-def official_identity(root=Path(".")):
+def official_identity(root=Path("."), platform=None):
     """`ui/nsh.json` as the installed app, put back on the way out."""
     path = root / "ui" / "nsh.json"
     before = path.read_bytes()
     bundle = json.loads(before)
-    bundle.update(json.loads(OFFICIAL_APP.read_text("utf-8")))
+    bundle.update(official_bundle_patch(platform))
     path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2) + "\n", "utf-8", newline="\n")
     try:
         yield
@@ -397,7 +425,8 @@ def archive_stem(bundle):
 
 
 def package(target):
-    with official_identity() if official_build() else contextlib.nullcontext():
+    platform = PLATFORMS[target]
+    with official_identity(platform=platform) if official_build() else contextlib.nullcontext():
         build_package(target)
 
 
@@ -491,13 +520,13 @@ def update_archives(dist=Path("dist")):
     )
 
 
-def manifest(base_url, notes=None, dist=Path("dist"), root=Path(".")):
+def manifest(base_url, notes=None, dist=Path("dist"), root=Path("."), per_platform=False):
     with official_identity(root):
-        sign_manifest(base_url, notes, dist, root)
+        sign_manifest(base_url, notes, dist, root, per_platform=per_platform)
 
 
-def sign_manifest(base_url, notes, dist, root):
-    """Write and sign `latest.json` for the archives in `dist`.
+def sign_manifest(base_url, notes, dist, root, per_platform=False):
+    """Write and sign `latest.json` (and optional `latest-<platform>.json`) for `dist`.
 
     Signature and hashes are `nsh`'s own (`nsh update-manifest`), so the file the
     app checks at run time and the file the release publishes are made by the
@@ -511,6 +540,7 @@ def sign_manifest(base_url, notes, dist, root):
     key = os.environ.get("ATLAS_UPDATE_SECRET", "").strip()
     if not key:
         raise SystemExit("ATLAS_UPDATE_SECRET is not set: the manifest cannot be signed")
+    normalized_url = base_url if base_url.endswith("/") else base_url + "/"
     with tempfile.TemporaryDirectory() as scratch:
         key_path = Path(scratch) / "update.secret"
         key_path.write_text(key + "\n", encoding="utf-8")
@@ -520,17 +550,42 @@ def sign_manifest(base_url, notes, dist, root):
             "--entry", str(root / "ui"),
             "--key", str(key_path),
             *(["--notes", str(notes)] if notes else []),
-            "--base-url", base_url if base_url.endswith("/") else base_url + "/",
+            "--base-url", normalized_url,
             "-o", str(dist),
         )
-    print(f"Signed {dist / 'latest.json'} for {', '.join(path.name for path in archives)}")
+        print(f"Signed {dist / 'latest.json'} for {', '.join(path.name for path in archives)}")
+        if per_platform:
+            for archive in archives:
+                platform = nightly_plan.platform_for_asset(archive.name)
+                if not platform:
+                    continue
+                stage = Path(scratch) / platform
+                stage.mkdir(exist_ok=True)
+                run(
+                    "nsh", "update-manifest", str(archive),
+                    "--entry", str(root / "ui"),
+                    "--key", str(key_path),
+                    *(["--notes", str(notes)] if notes else []),
+                    "--base-url", normalized_url,
+                    "-o", str(stage),
+                )
+                for suffix in ("", ".sig"):
+                    src = stage / f"latest.json{suffix}"
+                    dst = dist / f"latest-{platform}.json{suffix}"
+                    if src.is_file():
+                        shutil.copy2(src, dst)
+                print(f"Signed {dist / f'latest-{platform}.json'} for {archive.name}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("plan").add_argument(
+    plan_command = commands.add_parser("plan")
+    plan_command.add_argument(
         "--channel", choices=["stable", "nightly"], default=os.environ.get("RELEASE_CHANNEL", "stable"),
+    )
+    plan_command.add_argument(
+        "--platforms", default=os.environ.get("RELEASE_PLATFORMS", "auto"),
     )
     set_command = commands.add_parser("set")
     set_command.add_argument("version")
@@ -547,14 +602,23 @@ if __name__ == "__main__":
     manifest_command = commands.add_parser("manifest")
     manifest_command.add_argument("--base-url", required=True)
     manifest_command.add_argument("--notes")
+    manifest_command.add_argument("--per-platform", action="store_true")
     verify_command = commands.add_parser("verify")
     verify_command.add_argument("kind", choices=["official", "unofficial"])
     verify_command.add_argument("dist", type=Path)
     # For a step that runs `nsh package` itself (the phone's).
-    commands.add_parser("identity")
+    identity_command = commands.add_parser("identity")
+    identity_command.add_argument("--platform")
+    state_command = commands.add_parser("nightly-state")
+    state_command.add_argument("--base", required=True)
+    state_command.add_argument("--number", type=int, required=True)
+    state_command.add_argument("--sha", required=True)
+    state_command.add_argument("--version", required=True)
+    state_command.add_argument("--dist", type=Path, default=Path("dist"))
+    state_command.add_argument("--stale-out", type=Path)
     args = parser.parse_args()
     if args.command == "plan":
-        plan(args.channel)
+        plan(args.channel, args.platforms)
     elif args.command == "set":
         set_version(args.version, bundle_version=args.bundle)
     elif args.command == "version-code":
@@ -567,9 +631,26 @@ if __name__ == "__main__":
         # Left written: the next command of the step packages it.
         path = Path("ui") / "nsh.json"
         bundle = json.loads(path.read_text("utf-8"))
-        bundle.update(json.loads(OFFICIAL_APP.read_text("utf-8")))
+        bundle.update(official_bundle_patch(args.platform))
         path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2) + "\n", "utf-8", newline="\n")
     elif args.command == "manifest":
-        manifest(args.base_url, args.notes)
+        manifest(args.base_url, args.notes, per_platform=args.per_platform)
+    elif args.command == "nightly-state":
+        repo = os.environ["GITHUB_REPOSITORY"]
+        prev = nightly_plan.fetch_nightly_state(repo)
+        new_state, stale = nightly_plan.merge_nightly_state(
+            prev, args.base, args.number, args.sha, args.version, args.dist
+        )
+        (args.dist / "nightly-state.json").write_text(
+            json.dumps(new_state, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        if args.stale_out:
+            args.stale_out.write_text(
+                "\n".join(stale) + ("\n" if stale else ""),
+                encoding="utf-8",
+                newline="\n",
+            )
     else:
         package(args.target)

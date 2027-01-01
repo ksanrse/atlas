@@ -12,6 +12,7 @@ import tomllib
 from unittest.mock import patch
 import zipfile
 
+import nightly_plan
 import release
 from release import (
     next_version, nightly_base, nightly_tag, numeric_version, parse_nightly, set_version, version_code, version_tuple,
@@ -248,14 +249,14 @@ def test_release():
             git("commit", "-m", "initial")
             real_run = release.run
 
-            def planned(tags, channel="stable"):
+            def planned(tags, channel="stable", platforms="auto", nightly_state=None):
                 output = root / "output"
                 output.write_text("", encoding="utf-8")
                 pages = [[{"tag_name": tag, "draft": False, "prerelease": False} for tag in tags]]
                 with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output), "GITHUB_REPOSITORY": "test/repo"}), patch.object(
                     release, "run", side_effect=lambda *args: json.dumps(pages) if args[0] == "gh" else real_run(*args)
-                ):
-                    release.plan(channel)
+                ), patch.object(nightly_plan, "fetch_nightly_state", return_value=nightly_state):
+                    release.plan(channel, platforms)
                 return dict(line.split("=", 1) for line in output.read_text("utf-8").splitlines())
 
             assert planned([])["version"] == "0.1.0"
@@ -313,6 +314,7 @@ def test_release():
             # Publish against a local bare remote, including retry and concurrent work.
             Path("scripts").mkdir()
             shutil.copy2(scripts / "release.py", "scripts/release.py")
+            shutil.copy2(scripts / "nightly_plan.py", "scripts/nightly_plan.py")
             # The version commit stages the changelog the stable release wrote.
             Path("CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
             Path("CHANGELOG.ru.md").write_text("# Changelog\n", encoding="utf-8")
@@ -560,8 +562,83 @@ def test_disk_image_size_is_stated():
     print("Disk image size checks passed")
 
 
+def test_smart_nightly_routing_and_state():
+    # File classifier isolates Android, Windows, macOS, desktop-shared, docs/tests, and fail-open shared files.
+    assert nightly_plan.classify_file("ui/Mobile.tsx") == {"android"}
+    assert nightly_plan.classify_file("ui/mobile-store.ts") == {"android"}
+    assert nightly_plan.classify_file("mobile-engine/src/lib.rs") == {"android"}
+    assert nightly_plan.classify_file("assets/app-icon/android-foreground.svg") == {"android"}
+    assert nightly_plan.classify_file("windows/atlas.rc") == {"windows"}
+    assert nightly_plan.classify_file("scripts/atlas.nsi") == {"windows"}
+    assert nightly_plan.classify_file("src/native_menu/macos.rs") == {"macos"}
+    assert nightly_plan.classify_file("assets/app-icon/Atlas.icon/icon.json") == {"macos"}
+    assert nightly_plan.classify_file("src/app.rs") == {"windows", "macos"}
+    assert nightly_plan.classify_file("ui/shell.tsx") == {"windows", "macos"}
+    assert nightly_plan.classify_file("ui/notes.tsx") == {"windows", "macos", "android"}
+    assert nightly_plan.classify_file("README.md") == set()
+    assert nightly_plan.classify_file("ui/mobile-notes.test.tsx") == set()
+    assert nightly_plan.classify_file("scripts/test_release.py") == set()
+
+    # Auto selection inspects each platform against its own last-built SHA.
+    state = {
+        "base": "0.1.1",
+        "number": 7,
+        "platforms": {
+            "windows-x86_64": {"sha": "sha-win", "version": "0.1.1-nightly.7", "assets": ["atlas-0.1.1-nightly.7-windows-x86_64.zip"]},
+            "macos-aarch64": {"sha": "sha-mac", "version": "0.1.1-nightly.7", "assets": ["atlas-0.1.1-nightly.7-macos-aarch64.tar.gz"]},
+            "android-aarch64": {"sha": "sha-and", "version": "0.1.1-nightly.7", "assets": ["atlas-0.1.1-nightly.7-android-aarch64.apk"]},
+        },
+    }
+    diffs = {
+        "sha-win": ["ui/mobile-store.ts"],
+        "sha-mac": ["ui/mobile-store.ts"],
+        "sha-and": ["ui/mobile-store.ts"],
+    }
+    assert nightly_plan.select_platforms("auto", state, None, diff_fn=diffs.get) == ["android"]
+    assert nightly_plan.select_platforms("windows", state, None, diff_fn=lambda _: []) == ["windows"]
+    assert nightly_plan.select_platforms("all", state, None, diff_fn=lambda _: []) == ["windows", "macos", "android"]
+    assert nightly_plan.desktop_matrix_for(["android"]) == []
+    assert [row["target"] for row in nightly_plan.desktop_matrix_for(["windows"])] == ["x86_64-pc-windows-msvc"]
+
+    # State merge preserves untouched platforms and flags only superseded assets of rebuilt platforms.
+    with tempfile.TemporaryDirectory() as directory:
+        dist = Path(directory)
+        (dist / "atlas-0.1.1-nightly.8-android-aarch64.apk").write_bytes(b"apk")
+        new_state, stale = nightly_plan.merge_nightly_state(
+            state, "0.1.1", 8, "sha-head", "0.1.1-nightly.8", dist
+        )
+        assert new_state["number"] == 8
+        assert new_state["platforms"]["windows-x86_64"]["version"] == "0.1.1-nightly.7"
+        assert new_state["platforms"]["android-aarch64"]["version"] == "0.1.1-nightly.8"
+        assert stale == ["atlas-0.1.1-nightly.7-android-aarch64.apk"], stale
+
+        # Per-platform official identity points beta at `latest-<platform>.json`.
+        patch_and = release.official_bundle_patch("android-aarch64")
+        assert patch_and["updater"]["channels"]["beta"].endswith("/nightly/latest-android-aarch64.json")
+
+        # Per-platform manifest signs both `latest.json` and `latest-<platform>.json`.
+        root = Path(directory) / "root"
+        (root / "ui").mkdir(parents=True)
+        (root / "ui" / "nsh.json").write_text('{"name": "Atlas", "id": "com.mundus.atlas.dev"}', encoding="utf-8")
+
+        def fake_manifest_run(*args):
+            out = Path(args[args.index("-o") + 1])
+            (out / "latest.json").write_text("{}", encoding="utf-8")
+            (out / "latest.json.sig").write_text("sig", encoding="utf-8")
+            return ""
+
+        with patch.dict(os.environ, {"ATLAS_UPDATE_SECRET": "not a real key"}), \
+                patch.object(release, "run", side_effect=fake_manifest_run):
+            release.manifest("https://example.invalid/releases/download/nightly", dist=dist, root=root, per_platform=True)
+        assert (dist / "latest.json").is_file()
+        assert (dist / "latest-android-aarch64.json").is_file()
+        assert (dist / "latest-android-aarch64.json.sig").is_file()
+    print("Smart nightly routing checks passed")
+
+
 if __name__ == "__main__":
     test_release()
     test_disk_image_retries()
     test_disk_image_size_is_stated()
     test_official_identity_is_temporary_and_verified()
+    test_smart_nightly_routing_and_state()

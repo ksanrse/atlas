@@ -12,7 +12,12 @@ import {
   toNoteObject,
   toTaskObject,
 } from "./mobile-mundus";
-import { engineCall, initMobileEngine, isEngineActive } from "./mobile-sync";
+import {
+  engineAvailable,
+  engineCall,
+  initMobileEngine,
+  isEngineActive,
+} from "./mobile-sync";
 import { bodiesFrom, bodyOf, rowOf, rowsOf } from "./note-row";
 import { searchIn } from "./note-search";
 import {
@@ -414,6 +419,9 @@ export function initMobileStore() {
   void initMobileEngine(scheduleEngineReload).then((active) => {
     if (active) {
       void loadFromEngine();
+      return;
+    }
+    if (engineAvailable()) {
       return;
     }
     void Storage.getItem(STORAGE_KEY).then((raw) => {
