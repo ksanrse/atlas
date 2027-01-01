@@ -20,11 +20,19 @@ on:
         type: choice
         options: [stable, nightly]
         default: stable
-      platforms:
-        description: 'nightly only: auto detects touched platforms; stable always builds all'
-        type: choice
-        options: [auto, all, android, windows, macos]
-        default: auto
+      # Nightly only; stable always builds all. None ticked: the touched ones.
+      windows:
+        description: 'nightly: build Windows'
+        type: boolean
+        default: false
+      macos:
+        description: 'nightly: build macOS'
+        type: boolean
+        default: false
+      android:
+        description: 'nightly: build Android'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,7 +50,6 @@ env:
   # cache key, which hashes Cargo.lock and the manifests.
   CARGO_TARGET_DIR: ${{ github.workspace }}/target
   RELEASE_CHANNEL: ${{ github.event_name == 'schedule' && 'nightly' || inputs.channel }}
-  RELEASE_PLATFORMS: ${{ github.event_name == 'schedule' && 'auto' || inputs.platforms || 'auto' }}
 
 jobs:
   prepare:
@@ -82,7 +89,12 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/release.py plan --channel "$RELEASE_CHANNEL" --platforms "$RELEASE_PLATFORMS"
+          PICK_WINDOWS: ${{ inputs.windows && 'windows' || '' }}
+          PICK_MACOS: ${{ inputs.macos && 'macos' || '' }}
+          PICK_ANDROID: ${{ inputs.android && 'android' || '' }}
+        run: |
+          picked=$(printf '%s\n' "$PICK_WINDOWS" "$PICK_MACOS" "$PICK_ANDROID" | paste -sd, - | sed 's/^,*//;s/,*$//;s/,,*/,/g')
+          python scripts/release.py plan --channel "$RELEASE_CHANNEL" --platforms "${picked:-auto}"
 
   build:
     needs: prepare

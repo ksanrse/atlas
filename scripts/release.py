@@ -585,7 +585,7 @@ if __name__ == "__main__":
         "--channel", choices=["stable", "nightly"], default=os.environ.get("RELEASE_CHANNEL", "stable"),
     )
     plan_command.add_argument(
-        "--platforms", default=os.environ.get("RELEASE_PLATFORMS", "auto"),
+        "--platforms", default="auto",
     )
     set_command = commands.add_parser("set")
     set_command.add_argument("version")
