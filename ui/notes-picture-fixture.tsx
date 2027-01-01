@@ -84,9 +84,9 @@ bindPictureFiles({
       if (manner === "old")
         return pictureStored({ request, error: "old-engine" });
       if (manner === "down") return pictureStored({ request, error: "failed" });
-      // The address tells one test's picture from another by its size.
-      const bytes = Buffer.from(data, "base64").length;
-      const sha256 = String(bytes).padEnd(64, "0");
+      // PNG fixtures differ in width, regardless of compression.
+      const width = Buffer.from(data.slice(0, 28), "base64").readUInt32BE(16);
+      const sha256 = String(width).padEnd(64, "0");
       files.set(sha256, `data:${mime};base64,${data}`);
       pictureStored({ request, sha256 });
     };
