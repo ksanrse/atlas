@@ -21,9 +21,9 @@ import {
 } from "./mobile-theme";
 import type { MobileThemeMode } from "./mobile-theme";
 import {
-  enabledTypes,
+  availableTypes,
+  effectiveEnabledTypes,
   isTypeEnabled,
-  MOBILE_TYPES,
   toggleMobileType,
 } from "./mobile-types";
 import { setReadingSize, textSize } from "./reading-size";
@@ -333,9 +333,9 @@ export function MobileSettingsScreen() {
 
         <SectionHeader label="РАЗДЕЛЫ И ТИПЫ" />
         <Group>
-          {MOBILE_TYPES.map((type, index) => {
+          {availableTypes().map((type, index) => {
             const on = () => isTypeEnabled(type.id);
-            const locked = () => on() && enabledTypes().length <= 1;
+            const locked = () => on() && effectiveEnabledTypes().length <= 1;
             return (
               <View>
                 {index > 0 && <InsetDivider />}

@@ -26,6 +26,8 @@ import {
   addJournalEntry,
   entries,
   removeJournalEntry,
+  storeError,
+  storeLoading,
   updateJournalEntry,
 } from "./mobile-store";
 import { mobileColors, mobileHairline, mobileSubtleFill } from "./mobile-theme";
@@ -242,6 +244,38 @@ export function MobileJournalScreen() {
         </View>
       </View>
 
+      {storeError() && (
+        <View
+          class="shrink-0 flex-row items-center"
+          style={{
+            paddingLeft: 16,
+            paddingRight: 10,
+            paddingTop: 8,
+            paddingBottom: 8,
+            gap: 8,
+            borderBottomWidth: 1,
+            borderColor: mobileHairline(),
+            backgroundColor: mobileSubtleFill(),
+          }}
+        >
+          <Text
+            class="min-w-0 flex-1 text-[12.5px]"
+            style={{ color: mobileColors().types.training }}
+          >
+            {storeError()}
+          </Text>
+          <View
+            onPress={() => storeError.set(null)}
+            role="button"
+            accessibilityLabel="Скрыть ошибку"
+            class="items-center justify-center"
+            style={{ width: 28, height: 28 }}
+          >
+            <Glyph name="close" size={13} color={mobileColors().muted} />
+          </View>
+        </View>
+      )}
+
       {searchOpen() && (
         <View
           class="shrink-0"
@@ -316,13 +350,22 @@ export function MobileJournalScreen() {
               class="text-[15px] font-medium"
               style={{ color: mobileColors().foreground }}
             >
-              {searchQuery() ? "Ничего не найдено" : "Пока нет записей"}
+              {storeLoading()
+                ? "Загрузка…"
+                : searchQuery()
+                  ? "Ничего не найдено"
+                  : "Пока нет записей"}
             </Text>
-            <Text class="text-[13.5px]" style={{ color: mobileColors().muted }}>
-              {searchQuery()
-                ? "Попробуйте другой запрос"
-                : "Нажмите кнопку справа внизу, чтобы записать мысль."}
-            </Text>
+            {!storeLoading() && (
+              <Text
+                class="text-[13.5px]"
+                style={{ color: mobileColors().muted }}
+              >
+                {searchQuery()
+                  ? "Попробуйте другой запрос"
+                  : "Нажмите кнопку справа внизу, чтобы записать мысль."}
+              </Text>
+            )}
           </View>
         }
       >

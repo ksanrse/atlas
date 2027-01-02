@@ -14,7 +14,6 @@ import {
   syncError,
   syncNotice,
   syncSnapshot,
-  toggleSyncRunning,
 } from "./mobile-sync";
 import {
   mobileColors,
@@ -23,7 +22,6 @@ import {
   mobileSubtleFill,
 } from "./mobile-theme";
 import { accentMark } from "./themes";
-import { Toggle } from "./toggle";
 
 const codeDraft = signal("");
 const copiedCode = signal(false);
@@ -46,12 +44,17 @@ function statusDotColor(): string {
   const peers = snap?.peers?.length ?? 0;
   if (snap?.running && peers > 0) return mobileColors().types.game;
   if (snap?.running) return mobileColors().accent;
+  if (syncError()) return mobileColors().types.training;
   return mobileColors().muted;
 }
 
 function statusTitle(): string {
   if (!engineAvailable()) return "Mundus Engine не встроен";
-  if (!engineReady()) return "Запуск Mundus Engine…";
+  if (!engineReady()) {
+    return syncError()
+      ? "Ошибка запуска Mundus Engine"
+      : "Запуск Mundus Engine…";
+  }
   const snap = syncSnapshot();
   const peers = snap?.peers?.length ?? 0;
   if (snap?.running && peers > 0) {
@@ -60,7 +63,8 @@ function statusTitle(): string {
       : `Подключено устройств: ${peers}`;
   }
   if (snap?.running) return "Синхронизация готова";
-  return "Синхронизация на паузе";
+  if (syncError()) return "Ошибка запуска синхронизации";
+  return "Запуск синхронизации…";
 }
 
 function statusSubtitle(): string {
@@ -71,7 +75,10 @@ function statusSubtitle(): string {
   if (snap?.running) {
     return "P2P через iroh (ark.db). Введите код из Mundus Manager или покажите свой.";
   }
-  return "Данные сохраняются в локальную базу ark.db на телефоне.";
+  if (syncError()) {
+    return "Не удалось запустить P2P-синк. Данные сохраняются в локальную базу ark.db на телефоне.";
+  }
+  return "Подключение запускается автоматически. Данные сохраняются в локальную базу ark.db.";
 }
 
 export function MobileSyncSection() {
@@ -152,18 +159,6 @@ export function MobileSyncSection() {
               {statusSubtitle()}
             </Text>
           </View>
-          {engineAvailable() && (
-            <Toggle
-              colors={mobileColors()}
-              label="Синхронизация Mundus"
-              on={Boolean(syncSnapshot()?.running)}
-              disabled={syncBusy() || !engineReady()}
-              onPress={() => {
-                Haptics.selection();
-                void toggleSyncRunning();
-              }}
-            />
-          )}
         </View>
 
         {(syncSnapshot()?.peers?.length ?? 0) > 0 && (

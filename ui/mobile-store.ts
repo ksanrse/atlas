@@ -1,5 +1,6 @@
 import { signal, Storage } from "nsh";
 import {
+  isMundusObject,
   LEGACY_JOURNAL_TYPE,
   LEGACY_TASK_TYPE,
   type MundusObject,
@@ -15,9 +16,22 @@ import {
 import {
   engineAvailable,
   engineCall,
+  type EngineReply,
   initMobileEngine,
   isEngineActive,
+  syncError,
 } from "./mobile-sync";
+import {
+  demoEntries,
+  demoNotes,
+  demoTodos,
+  readStored,
+  replaceKnownObjects,
+  restoreItem,
+  sameEntries,
+  sameNotes,
+  sameTodos,
+} from "./mobile-store-data";
 import { bodiesFrom, bodyOf, rowOf, rowsOf } from "./note-row";
 import { searchIn } from "./note-search";
 import {
@@ -27,143 +41,56 @@ import {
   confirmNoteSave,
   failNoteSave,
   setNotes,
+  takeUnreadNotes,
 } from "./notes";
 import { forgetRecent, loadRecent } from "./recent";
 import type { JournalEntry, Note, Todo } from "./state";
 
 const STORAGE_KEY = "mundus.atlas.mobile.v1";
 
+export interface MobileStorePorts {
+  engineAvailable: () => boolean;
+  isEngineActive: () => boolean;
+  engineCall: typeof engineCall;
+  initEngine: typeof initMobileEngine;
+  syncError: () => string | null;
+}
+
+const defaultPorts: MobileStorePorts = {
+  engineAvailable,
+  isEngineActive,
+  engineCall,
+  initEngine: initMobileEngine,
+  syncError,
+};
+
+let ports: MobileStorePorts = defaultPorts;
+
+export function bindMobileStorePorts(next: MobileStorePorts) {
+  ports = next;
+}
+
 export const entries = signal<JournalEntry[]>([]);
 export const todos = signal<Todo[]>([]);
 export const library = signal<Note[]>([]);
+export const storeLoading = signal(true);
+export const storeError = signal<string | null>(null);
 
 let saved = false;
+let storeMode: "pending" | "engine" | "demo" = "pending";
+let loadingInFlight = false;
+let reloadPending = false;
 let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+const knownNotes = new Map<string, MundusObject>();
+const knownTasks = new Map<string, MundusObject>();
 
 function uid(prefix: string): string {
   const rand = Math.random().toString(16).slice(2, 10);
   return `${prefix}:${Date.now().toString(36)}-${rand}`;
 }
 
-function doc(text: string, heading?: string) {
-  const content: unknown[] = [];
-  if (heading) {
-    content.push({
-      type: "heading",
-      attrs: { level: 1 },
-      content: [{ type: "text", text: heading }],
-    });
-  }
-  for (const line of text.split("\n")) {
-    if (line.trim()) {
-      content.push({
-        type: "paragraph",
-        content: [{ type: "text", text: line }],
-      });
-    }
-  }
-  return { type: "doc", content };
-}
-
-function demoEntries(): JournalEntry[] {
-  const day = (offset: number, hour: number) => {
-    const date = new Date();
-    date.setDate(date.getDate() - offset);
-    date.setHours(hour, 0, 0, 0);
-    return date.toISOString();
-  };
-  return [
-    {
-      id: "m-j1",
-      text: "Утро началось с тишины. Разобрал входящие, выпил кофе, записал план на день.",
-      createdAt: day(2, 8),
-    },
-    {
-      id: "m-j2",
-      text: "Долгий день: сводил макеты, спорил про отступы. В итоге оставил 16 на 24.",
-      createdAt: day(1, 21),
-    },
-    {
-      id: "m-j3",
-      text: "Гулял два часа. Придумал, как сделать нативную навигацию на телефоне.",
-      createdAt: day(0, 9),
-    },
-  ];
-}
-
-function demoNotes(): Note[] {
-  const stamp = (offset: number) => {
-    const date = new Date();
-    date.setDate(date.getDate() - offset);
-    return date.toISOString();
-  };
-  return [
-    {
-      id: "m-n1",
-      title: "Как устроены заметки",
-      doc: doc(
-        "Заметка живёт в Engine как объект core.note. Другие приложения видят те же заметки.\nТекст — документ, не Markdown. Внутри JSON, снаружи обычный вид.\nТаблицы, код и чек-листы разрешены.",
-        "Заметки",
-      ),
-      text: "Заметки",
-      createdAt: stamp(0),
-      updatedAt: stamp(0),
-    },
-    {
-      id: "m-n2",
-      title: "Идеи",
-      doc: doc(
-        "быстрый поиск по заметкам\nсвязи между заметками\nэкспорт в папку .md\nсинхронизация с Mundus",
-      ),
-      text: "Идеи",
-      createdAt: stamp(1),
-      updatedAt: stamp(1),
-    },
-    {
-      id: "m-n3",
-      title: "Борщ",
-      doc: doc(
-        "Свёкла — 2 шт, капуста — 300 г, говядина — 500 г.\nСварить бульон, потушить свёклу с томатом, добавить капусту.\nДать настояться полчаса.",
-        "Рецепт",
-      ),
-      text: "Борщ",
-      createdAt: stamp(2),
-      updatedAt: stamp(2),
-    },
-    {
-      id: "m-n4",
-      title: "План недели",
-      doc: doc(
-        "Разобрать входящие\nСвести макеты\nПроверить длинную заметку\nСозвон в четверг",
-      ),
-      text: "План недели",
-      createdAt: stamp(3),
-      updatedAt: stamp(3),
-    },
-  ];
-}
-
-function demoTodos(): Todo[] {
-  return [
-    { id: "m-t1", title: "Перечитать бриф по лендингу", is_completed: false },
-    { id: "m-t2", title: "Созвон по дизайну", is_completed: false },
-    { id: "m-t3", title: "Отправить инвойс клиенту", is_completed: false },
-    { id: "m-t4", title: "Поливать цветы", is_completed: false },
-    { id: "m-t5", title: "Утренняя планёрка", is_completed: true },
-  ];
-}
-
-function readStored<T>(raw: string | null): T | null {
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
-}
-
 function persistLocal() {
-  if (!saved || isEngineActive()) return;
+  if (!saved || ports.isEngineActive()) return;
   void Storage.setItem(
     STORAGE_KEY,
     JSON.stringify({
@@ -174,33 +101,64 @@ function persistLocal() {
   );
 }
 
-async function loadFromEngine() {
-  if (!isEngineActive()) return;
-  const [noteReply, legacyJournalReply, taskReply, legacyTaskReply] =
-    await Promise.all([
-      engineCall<MundusObject[]>("objects.list", { typeId: NOTE_TYPE }),
-      engineCall<MundusObject[]>("objects.list", {
-        typeId: LEGACY_JOURNAL_TYPE,
-      }),
-      engineCall<MundusObject[]>("objects.list", { typeId: TASK_TYPE }),
-      engineCall<MundusObject[]>("objects.list", { typeId: LEGACY_TASK_TYPE }),
-    ]);
-  if (noteReply.ok && Array.isArray(noteReply.data)) {
-    const legacyJournal =
-      legacyJournalReply.ok && Array.isArray(legacyJournalReply.data)
-        ? legacyJournalReply.data
-        : [];
-    const split = splitNotesAndJournal([...noteReply.data, ...legacyJournal]);
-    entries.set(split.entries);
-    library.set(split.notes);
-    setNotes(rowsOf(split.notes));
+function reportError(message: string | null | undefined, fallback: string) {
+  storeError.set(message && message.trim() ? message : fallback);
+}
+
+export async function loadFromEngine() {
+  if (!ports.isEngineActive()) return;
+  if (loadingInFlight) {
+    reloadPending = true;
+    return;
   }
-  if (taskReply.ok && Array.isArray(taskReply.data)) {
-    const legacyTasks =
-      legacyTaskReply.ok && Array.isArray(legacyTaskReply.data)
-        ? legacyTaskReply.data
-        : [];
-    todos.set(readTasks([...taskReply.data, ...legacyTasks]));
+  loadingInFlight = true;
+  try {
+    const call = ports.engineCall;
+    const [noteReply, legacyJournalReply, taskReply, legacyTaskReply] =
+      await Promise.all([
+        call<MundusObject[]>("objects.list", { typeId: NOTE_TYPE }),
+        call<MundusObject[]>("objects.list", { typeId: LEGACY_JOURNAL_TYPE }),
+        call<MundusObject[]>("objects.list", { typeId: TASK_TYPE }),
+        call<MundusObject[]>("objects.list", { typeId: LEGACY_TASK_TYPE }),
+      ]);
+    const errors: string[] = [];
+    if (noteReply.ok && Array.isArray(noteReply.data)) {
+      const legacy =
+        legacyJournalReply.ok && Array.isArray(legacyJournalReply.data)
+          ? legacyJournalReply.data
+          : [];
+      const merged = [...noteReply.data, ...legacy];
+      replaceKnownObjects(knownNotes, merged);
+      const split = splitNotesAndJournal(merged);
+      if (!sameEntries(entries(), split.entries)) entries.set(split.entries);
+      const notesChanged = !sameNotes(library(), split.notes);
+      if (notesChanged) library.set(split.notes);
+      if (storeLoading() || notesChanged) setNotes(rowsOf(split.notes));
+    } else {
+      errors.push(noteReply.error ?? "Не удалось загрузить заметки и дневник");
+      takeUnreadNotes(rowsOf(library()));
+    }
+    if (taskReply.ok && Array.isArray(taskReply.data)) {
+      const legacy =
+        legacyTaskReply.ok && Array.isArray(legacyTaskReply.data)
+          ? legacyTaskReply.data
+          : [];
+      const merged = [...taskReply.data, ...legacy];
+      replaceKnownObjects(knownTasks, merged);
+      const nextTodos = readTasks(merged);
+      if (!sameTodos(todos(), nextTodos)) todos.set(nextTodos);
+    } else {
+      errors.push(taskReply.error ?? "Не удалось загрузить задачи");
+    }
+    if (errors.length > 0) storeError.set(errors.join(". "));
+    else if (storeError() !== null) storeError.set(null);
+  } finally {
+    loadingInFlight = false;
+    if (storeLoading()) storeLoading.set(false);
+    if (reloadPending) {
+      reloadPending = false;
+      void loadFromEngine();
+    }
   }
 }
 
@@ -212,14 +170,38 @@ function scheduleEngineReload() {
   }, 120);
 }
 
-function upsertObject(object: MundusObject) {
-  if (!isEngineActive()) return;
-  void engineCall("objects.upsert", { object });
+async function upsertObject(
+  object: MundusObject,
+  target: Map<string, MundusObject>,
+  onError?: () => void,
+): Promise<EngineReply<MundusObject>> {
+  const reply = await ports.engineCall<MundusObject>("objects.upsert", {
+    object,
+  });
+  if (!reply.ok) {
+    reportError(reply.error, "Не удалось сохранить изменения");
+    onError?.();
+    return reply;
+  }
+  target.set(object.id, isMundusObject(reply.data) ? reply.data : object);
+  if (storeError() !== null) storeError.set(null);
+  return reply;
 }
 
-function deleteObject(id: string) {
-  if (!isEngineActive()) return;
-  void engineCall("objects.delete", { id });
+async function deleteObject(
+  id: string,
+  target: Map<string, MundusObject>,
+  onError?: () => void,
+): Promise<EngineReply> {
+  const reply = await ports.engineCall("objects.delete", { id });
+  if (!reply.ok) {
+    reportError(reply.error, "Не удалось удалить запись");
+    onError?.();
+    return reply;
+  }
+  target.delete(id);
+  if (storeError() !== null) storeError.set(null);
+  return reply;
 }
 
 export function addJournalEntry(text: string) {
@@ -227,13 +209,15 @@ export function addJournalEntry(text: string) {
   if (!clean) return;
   const now = new Date().toISOString();
   const entry: JournalEntry = {
-    id: isEngineActive() ? uid("journal") : `m-j-${Date.now()}`,
+    id: ports.isEngineActive() ? uid("journal") : `m-j-${Date.now()}`,
     text: clean,
     createdAt: now,
   };
   entries.set([...entries(), entry]);
-  if (isEngineActive()) {
-    upsertObject(toJournalObject(entry, now));
+  if (ports.isEngineActive()) {
+    void upsertObject(toJournalObject(entry, now), knownNotes, () => {
+      entries.set(entries().filter((item) => item.id !== entry.id));
+    });
   } else {
     persistLocal();
   }
@@ -243,25 +227,43 @@ export function updateJournalEntry(id: string, text: string) {
   const clean = text.trim();
   if (!clean) return;
   const now = new Date().toISOString();
+  let previous: JournalEntry | null = null;
   let updated: JournalEntry | null = null;
   entries.set(
     entries().map((entry) => {
       if (entry.id !== id) return entry;
+      previous = entry;
       updated = { ...entry, text: clean };
       return updated;
     }),
   );
-  if (isEngineActive() && updated) {
-    upsertObject(toJournalObject(updated, now));
+  if (ports.isEngineActive() && updated && previous) {
+    const prevEntry = previous;
+    const nextEntry = updated;
+    void upsertObject(
+      toJournalObject(nextEntry, now, knownNotes.get(id)),
+      knownNotes,
+      () => {
+        entries.set(
+          entries().map((item) => (item === nextEntry ? prevEntry : item)),
+        );
+      },
+    );
   } else {
     persistLocal();
   }
 }
 
 export function removeJournalEntry(id: string) {
-  entries.set(entries().filter((entry) => entry.id !== id));
-  if (isEngineActive()) {
-    deleteObject(id);
+  const current = entries();
+  const index = current.findIndex((entry) => entry.id === id);
+  if (index === -1) return;
+  const removed = current[index]!;
+  entries.set(current.filter((entry) => entry.id !== id));
+  if (ports.isEngineActive()) {
+    void deleteObject(id, knownNotes, () => {
+      entries.set(restoreItem(entries(), removed, index));
+    });
   } else {
     persistLocal();
   }
@@ -272,13 +274,15 @@ export function addTodo(title: string) {
   if (!clean) return;
   const now = new Date().toISOString();
   const todo: Todo = {
-    id: isEngineActive() ? uid("task") : `m-t-${Date.now()}`,
+    id: ports.isEngineActive() ? uid("task") : `m-t-${Date.now()}`,
     title: clean,
     is_completed: false,
   };
   todos.set([todo, ...todos()]);
-  if (isEngineActive()) {
-    upsertObject(toTaskObject(todo, now));
+  if (ports.isEngineActive()) {
+    void upsertObject(toTaskObject(todo, now), knownTasks, () => {
+      todos.set(todos().filter((item) => item.id !== todo.id));
+    });
   } else {
     persistLocal();
   }
@@ -286,32 +290,48 @@ export function addTodo(title: string) {
 
 export function toggleTodo(id: string) {
   const now = new Date().toISOString();
+  let previous: Todo | null = null;
   let toggled: Todo | null = null;
   todos.set(
     todos().map((todo) => {
       if (todo.id !== id) return todo;
+      previous = todo;
       toggled = { ...todo, is_completed: !todo.is_completed };
       return toggled;
     }),
   );
-  if (isEngineActive() && toggled) {
-    upsertObject(toTaskObject(toggled, now));
+  if (ports.isEngineActive() && toggled && previous) {
+    const prevTodo = previous;
+    const nextTodo = toggled;
+    void upsertObject(
+      toTaskObject(nextTodo, now, knownTasks.get(id)),
+      knownTasks,
+      () => {
+        todos.set(todos().map((item) => (item === nextTodo ? prevTodo : item)));
+      },
+    );
   } else {
     persistLocal();
   }
 }
 
 export function removeTodo(id: string) {
-  todos.set(todos().filter((todo) => todo.id !== id));
-  if (isEngineActive()) {
-    deleteObject(id);
+  const current = todos();
+  const index = current.findIndex((todo) => todo.id === id);
+  if (index === -1) return;
+  const removed = current[index]!;
+  todos.set(current.filter((todo) => todo.id !== id));
+  if (ports.isEngineActive()) {
+    void deleteObject(id, knownTasks, () => {
+      todos.set(restoreItem(todos(), removed, index));
+    });
   } else {
     persistLocal();
   }
 }
 
 export function resetMobileDemoData() {
-  if (isEngineActive()) return;
+  if (ports.isEngineActive()) return;
   closeOpenNote();
   entries.set(demoEntries());
   todos.set(demoTodos());
@@ -321,11 +341,17 @@ export function resetMobileDemoData() {
 }
 
 export function initMobileStore() {
+  storeMode = "pending";
+  storeLoading.set(true);
+  storeError.set(null);
+  knownNotes.clear();
+  knownTasks.clear();
+
   bindNoteCommands({
     create(title: string, body: unknown) {
       const at = new Date().toISOString();
       const note: Note = {
-        id: isEngineActive() ? uid("note") : `m-n-${Date.now()}`,
+        id: ports.isEngineActive() ? uid("note") : `m-n-${Date.now()}`,
         title,
         doc: body,
         text: plainTextFromDoc(body) || title,
@@ -335,8 +361,11 @@ export function initMobileStore() {
       };
       library.set([note, ...library()]);
       addNote(bodyOf(note));
-      if (isEngineActive()) {
-        upsertObject(toNoteObject(note));
+      if (ports.isEngineActive()) {
+        void upsertObject(toNoteObject(note), knownNotes, () => {
+          library.set(library().filter((item) => item.id !== note.id));
+          setNotes(rowsOf(library()));
+        });
       } else {
         persistLocal();
       }
@@ -369,15 +398,15 @@ export function initMobileStore() {
         wordless: row.wordless,
         links: row.links,
       };
-      if (isEngineActive()) {
-        void engineCall<MundusObject>("objects.upsert", {
-          object: toNoteObject(savedNote),
+      if (ports.isEngineActive()) {
+        const object = toNoteObject(savedNote, knownNotes.get(id));
+        void upsertObject(object, knownNotes, () => {
+          failNoteSave(id);
         }).then((reply) => {
-          if (!reply.ok) {
-            failNoteSave(id);
-            return;
-          }
-          const version = reply.data?.updatedAt || savedNote.updatedAt;
+          if (!reply.ok) return;
+          const version =
+            (isMundusObject(reply.data) && reply.data.updatedAt) ||
+            savedNote.updatedAt;
           if (version !== savedNote.updatedAt) {
             library.set(
               library().map((note) =>
@@ -395,20 +424,29 @@ export function initMobileStore() {
       }
     },
     remove(id: string) {
-      library.set(library().filter((note) => note.id !== id));
+      const current = library();
+      const index = current.findIndex((note) => note.id === id);
+      if (index === -1) return;
+      const removed = current[index]!;
+      library.set(current.filter((note) => note.id !== id));
       setNotes(rowsOf(library()));
       forgetRecent("note", id);
-      if (isEngineActive()) {
-        deleteObject(id);
+      if (ports.isEngineActive()) {
+        void deleteObject(id, knownNotes, () => {
+          library.set(restoreItem(library(), removed, index));
+          setNotes(rowsOf(library()));
+        });
       } else {
         persistLocal();
       }
     },
     reload() {
-      if (isEngineActive()) {
+      if (ports.isEngineActive()) {
         void loadFromEngine();
-      } else {
+      } else if (storeMode === "demo") {
         setNotes(rowsOf(library()));
+      } else if (storeMode === "engine") {
+        takeUnreadNotes(rowsOf(library()));
       }
     },
     read: bodiesFrom(library),
@@ -416,14 +454,20 @@ export function initMobileStore() {
   });
 
   loadRecent();
-  void initMobileEngine(scheduleEngineReload).then((active) => {
+  void ports.initEngine(scheduleEngineReload).then((active) => {
     if (active) {
+      storeMode = "engine";
       void loadFromEngine();
       return;
     }
-    if (engineAvailable()) {
+    if (ports.engineAvailable()) {
+      storeMode = "engine";
+      reportError(ports.syncError(), "Не удалось открыть базу Mundus");
+      storeLoading.set(false);
+      takeUnreadNotes(rowsOf(library()));
       return;
     }
+    storeMode = "demo";
     void Storage.getItem(STORAGE_KEY).then((raw) => {
       const stored = readStored<{
         entries?: JournalEntry[];
@@ -435,6 +479,7 @@ export function initMobileStore() {
       library.set(stored?.notes ?? demoNotes());
       setNotes(rowsOf(library()));
       saved = true;
+      storeLoading.set(false);
     });
   });
 }

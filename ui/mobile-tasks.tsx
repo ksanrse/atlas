@@ -14,7 +14,14 @@ import { MONO } from "./fonts";
 import { Glyph } from "./glyph";
 import { MobileComposerBar } from "./mobile-composer";
 import { MOBILE_DOCK_CLEARANCE } from "./mobile-dock";
-import { addTodo, removeTodo, todos, toggleTodo } from "./mobile-store";
+import {
+  addTodo,
+  removeTodo,
+  storeError,
+  storeLoading,
+  todos,
+  toggleTodo,
+} from "./mobile-store";
 import { mobileColors, mobileHairline, mobileSubtleFill } from "./mobile-theme";
 import type { Todo } from "./state";
 import { accentMark } from "./themes";
@@ -169,6 +176,38 @@ export function MobileTasksScreen() {
         </View>
       </View>
 
+      {storeError() && (
+        <View
+          class="shrink-0 flex-row items-center"
+          style={{
+            paddingLeft: 16,
+            paddingRight: 10,
+            paddingTop: 8,
+            paddingBottom: 8,
+            gap: 8,
+            borderBottomWidth: 1,
+            borderColor: mobileHairline(),
+            backgroundColor: mobileSubtleFill(),
+          }}
+        >
+          <Text
+            class="min-w-0 flex-1 text-[12.5px]"
+            style={{ color: mobileColors().types.training }}
+          >
+            {storeError()}
+          </Text>
+          <View
+            onPress={() => storeError.set(null)}
+            role="button"
+            accessibilityLabel="Скрыть ошибку"
+            class="items-center justify-center"
+            style={{ width: 28, height: 28 }}
+          >
+            <Glyph name="close" size={13} color={mobileColors().muted} />
+          </View>
+        </View>
+      )}
+
       <List
         each={rows()}
         keyExtractor={(row: TaskRow) => row.key}
@@ -185,11 +224,16 @@ export function MobileTasksScreen() {
               class="text-[15px] font-medium"
               style={{ color: mobileColors().foreground }}
             >
-              Задач пока нет
+              {storeLoading() ? "Загрузка…" : "Задач пока нет"}
             </Text>
-            <Text class="text-[13.5px]" style={{ color: mobileColors().muted }}>
-              Нажмите + справа внизу, чтобы добавить задачу.
-            </Text>
+            {!storeLoading() && (
+              <Text
+                class="text-[13.5px]"
+                style={{ color: mobileColors().muted }}
+              >
+                Нажмите + справа внизу, чтобы добавить задачу.
+              </Text>
+            )}
           </View>
         }
       >

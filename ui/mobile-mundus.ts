@@ -158,6 +158,10 @@ export function splitNotesAndJournal(objects: MundusObject[]): {
   return { notes, entries };
 }
 
+function isClosedState(kind: unknown): boolean {
+  return kind === "done" || kind === "canceled" || kind === "completed";
+}
+
 export function readTasks(objects: MundusObject[]): Todo[] {
   const seen = new Set<string>();
   const items: Todo[] = [];
@@ -169,34 +173,53 @@ export function readTasks(objects: MundusObject[]): Todo[] {
     items.push({
       id: obj.id,
       title: obj.title || "",
-      is_completed: state.kind === "completed",
+      is_completed: isClosedState(state.kind),
     });
   }
   return items;
 }
 
+export function isMundusObject(value: unknown): value is MundusObject {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.id === "string" &&
+    typeof candidate.typeId === "string" &&
+    typeof candidate.typeVersion === "string"
+  );
+}
+
 export function toJournalObject(
   entry: JournalEntry,
   updatedAt: string,
+  base?: MundusObject | null,
 ): MundusObject {
+  const baseProps = asRecord(base?.propsJson);
+  const voice = entry.voice ?? baseProps.voice ?? null;
   return {
+    ...(base ?? {}),
     id: entry.id,
-    typeId: NOTE_TYPE,
-    typeVersion: NOTE_VERSION,
-    title: "Запись",
-    createdAt: entry.createdAt,
+    typeId: base?.typeId ?? NOTE_TYPE,
+    typeVersion: base?.typeVersion ?? NOTE_VERSION,
+    title: base?.title ?? "Запись",
+    createdAt: base?.createdAt ?? entry.createdAt,
     updatedAt,
     deletedAt: null,
     contentJson: docFromText(entry.text),
     propsJson: {
+      ...baseProps,
       description: entry.text,
-      kind: "journal",
-      voice: entry.voice ?? null,
+      kind: baseProps.kind ?? "journal",
+      voice,
     },
   };
 }
 
-export function toNoteObject(note: Note): MundusObject {
+export function toNoteObject(
+  note: Note,
+  base?: MundusObject | null,
+): MundusObject {
+  const baseProps = asRecord(base?.propsJson);
   const body =
     note.doc &&
     typeof note.doc === "object" &&
@@ -204,47 +227,81 @@ export function toNoteObject(note: Note): MundusObject {
       ? (note.doc as Record<string, unknown>)
       : docFromText(note.text ?? "");
   return {
+    ...(base ?? {}),
     id: note.id,
-    typeId: NOTE_TYPE,
-    typeVersion: NOTE_VERSION,
+    typeId: base?.typeId ?? NOTE_TYPE,
+    typeVersion: base?.typeVersion ?? NOTE_VERSION,
     title: note.title.trim() || "Без названия",
-    createdAt: note.createdAt,
+    createdAt: base?.createdAt ?? note.createdAt,
     updatedAt: note.updatedAt,
     deletedAt: null,
     contentJson: body,
     propsJson: {
+      ...baseProps,
       description: plainTextFromDoc(body),
-      kind: "note",
+      kind: baseProps.kind ?? "note",
     },
   };
 }
 
-export function toTaskObject(todo: Todo, now: string): MundusObject {
+export function toTaskObject(
+  todo: Todo,
+  now: string,
+  base?: MundusObject | null,
+): MundusObject {
+  const baseProps = asRecord(base?.propsJson);
+  const baseExt = asRecord(baseProps.extensions);
+  const baseState = asRecord(baseProps.state);
+  const planning = asRecord(baseProps.planning);
+  const wasDone = baseState.kind === "done" || baseState.kind === "completed";
+  const state = todo.is_completed
+    ? baseState.kind === "canceled"
+      ? { ...baseState }
+      : {
+          ...baseState,
+          kind: "done",
+          at: wasDone && baseState.at ? baseState.at : now,
+        }
+    : baseState.kind === "inProgress"
+      ? { ...baseState }
+      : {
+          ...baseState,
+          kind: "open",
+          at: null,
+        };
+  const openStatus =
+    baseExt.status &&
+    baseExt.status !== "done" &&
+    baseExt.status !== "completed"
+      ? baseExt.status
+      : planning.kind && planning.kind !== "inbox"
+        ? "todo"
+        : "inbox";
   return {
+    ...(base ?? {}),
     id: todo.id,
-    typeId: TASK_TYPE,
-    typeVersion: TASK_VERSION,
+    typeId: base?.typeId ?? TASK_TYPE,
+    typeVersion: base?.typeVersion ?? TASK_VERSION,
     title: todo.title,
-    createdAt: now,
+    createdAt: base?.createdAt ?? now,
     updatedAt: now,
     deletedAt: null,
-    contentJson: { type: "doc", content: [] },
+    contentJson: base?.contentJson ?? { type: "doc", content: [] },
     propsJson: {
-      state: {
-        kind: todo.is_completed ? "completed" : "open",
-        at: todo.is_completed ? now : null,
-      },
       planning: { kind: "inbox", date: null, period: "any" },
       deadline: null,
       reminders: [],
       recurrence: null,
       priority: "none",
       checklist: [],
+      ...baseProps,
+      state,
       extensions: {
         description: null,
         scheduled_date: null,
         sort_order: 0,
-        status: todo.is_completed ? "completed" : "inbox",
+        ...baseExt,
+        status: todo.is_completed ? "done" : openStatus,
       },
     },
   };

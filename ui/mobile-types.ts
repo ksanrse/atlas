@@ -1,4 +1,5 @@
 import { computed, signal, Storage } from "nsh";
+import { isOfficialMobileBuild } from "./mobile-build";
 import navigation from "./navigation.json";
 import type { GlyphName } from "./icons";
 
@@ -18,7 +19,7 @@ export type MobileTypeInfo = {
   devOnly: boolean;
 };
 
-const TYPES_KEY = "mundus.atlas.mobile.types.v1";
+export const TYPES_KEY = "mundus.atlas.mobile.types.v1";
 
 /// Supported content types on a phone, derived from desktop's `navigation.json`
 /// so experimental (`devOnly`) sections stay hidden until explicitly enabled.
@@ -43,19 +44,52 @@ const DEFAULT_ENABLED: MobileContentType[] = MOBILE_TYPES.filter(
   (item) => !item.devOnly,
 ).map((item) => item.id);
 
+export function allowedMobileTypes(
+  official = isOfficialMobileBuild(),
+): MobileTypeInfo[] {
+  return official ? MOBILE_TYPES.filter((item) => !item.devOnly) : MOBILE_TYPES;
+}
+
+export const availableTypes = computed<MobileTypeInfo[]>(() =>
+  allowedMobileTypes(),
+);
+
+export function sanitizeEnabledTypes(
+  raw: unknown,
+  official = isOfficialMobileBuild(),
+): MobileContentType[] {
+  const allowed = allowedMobileTypes(official);
+  if (Array.isArray(raw)) {
+    const valid = allowed
+      .map((item) => item.id)
+      .filter((id) => raw.includes(id));
+    if (valid.length > 0) return valid;
+  }
+  return [...DEFAULT_ENABLED];
+}
+
 export const enabledTypes = signal<MobileContentType[]>([...DEFAULT_ENABLED]);
+
+export const effectiveEnabledTypes = computed<MobileContentType[]>(() => {
+  const allowed = availableTypes();
+  const active = new Set(enabledTypes());
+  const filtered = allowed
+    .map((item) => item.id)
+    .filter((id) => active.has(id));
+  return filtered.length > 0 ? filtered : [...DEFAULT_ENABLED];
+});
 
 let loaded = false;
 
 export const visibleTabs = computed<MobileTab[]>(() => {
-  const active = new Set(enabledTypes());
-  const contentTabs = MOBILE_TYPES.filter((item) => active.has(item.id)).map(
-    (item) => ({
+  const active = new Set(effectiveEnabledTypes());
+  const contentTabs = availableTypes()
+    .filter((item) => active.has(item.id))
+    .map((item) => ({
       id: item.id as MobileTabId,
       label: item.label,
       glyph: item.glyph,
-    }),
-  );
+    }));
   return [
     ...contentTabs,
     { id: "settings", label: "Настройки", glyph: "settings" },
@@ -63,18 +97,20 @@ export const visibleTabs = computed<MobileTab[]>(() => {
 });
 
 export function isTypeEnabled(id: MobileContentType): boolean {
-  return enabledTypes().includes(id);
+  return effectiveEnabledTypes().includes(id);
 }
 
 export function toggleMobileType(id: MobileContentType) {
-  const current = enabledTypes();
+  const allowed = availableTypes();
+  if (!allowed.some((item) => item.id === id)) return;
+  const current = effectiveEnabledTypes();
   if (current.includes(id)) {
     if (current.length <= 1) return;
     enabledTypes.set(current.filter((item) => item !== id));
   } else {
-    const next = MOBILE_TYPES.map((item) => item.id).filter(
-      (candidate) => candidate === id || current.includes(candidate),
-    );
+    const next = allowed
+      .map((item) => item.id)
+      .filter((candidate) => candidate === id || current.includes(candidate));
     enabledTypes.set(next);
   }
   if (loaded) {
@@ -82,21 +118,17 @@ export function toggleMobileType(id: MobileContentType) {
   }
 }
 
-export function initMobileTypes() {
-  void Storage.getItem(TYPES_KEY).then((raw) => {
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          const valid = parsed.filter((id): id is MobileContentType =>
-            MOBILE_TYPES.some((item) => item.id === id),
-          );
-          if (valid.length > 0) enabledTypes.set(valid);
-        }
-      } catch {
-        /* ignore malformed preference */
-      }
+export async function initMobileTypes(): Promise<void> {
+  const raw = await Storage.getItem(TYPES_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      enabledTypes.set(sanitizeEnabledTypes(parsed));
+    } catch {
+      enabledTypes.set([...DEFAULT_ENABLED]);
     }
-    loaded = true;
-  });
+  } else {
+    enabledTypes.set([...DEFAULT_ENABLED]);
+  }
+  loaded = true;
 }
